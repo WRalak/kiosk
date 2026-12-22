@@ -32,6 +32,9 @@ const businessSchema = new Schema(
     commissionPct: { type: Number, required: true, min: 0, max: 100 },
     status: { type: String, enum: BUSINESS_STATUSES, required: true, default: 'pending' },
     rating: { type: Number, min: 0, max: 5 },
+    ratingCount: { type: Number, required: true, default: 0 },
+    /** Owned by a store-review login: hidden from everyone else. */
+    review: { type: Boolean, required: true, default: false },
     documents: [document],
   },
   { timestamps: true },
@@ -39,6 +42,7 @@ const businessSchema = new Schema(
 businessSchema.index({ location: '2dsphere' });
 businessSchema.index({ status: 1, category: 1, estate: 1 });
 export const Business = model('Business', businessSchema);
+export type BusinessDoc = InstanceType<typeof Business>;
 
 const staffSchema = new Schema(
   {
@@ -96,6 +100,7 @@ const productSchema = new Schema(
 );
 productSchema.index({ businessId: 1, section: 1, name: 1 });
 export const Product = model('Product', productSchema);
+export type ProductDoc = InstanceType<typeof Product>;
 
 const orderSchema = new Schema(
   {
@@ -118,7 +123,22 @@ const orderSchema = new Schema(
     ],
     subtotal: ksh(),
     deliveryFee: ksh(),
+    /** What the customer saves: the sum of `promotions`. */
     discount: ksh(),
+    promotions: [
+      new Schema(
+        {
+          promotionId: ref('Promotion'),
+          amount: ksh(),
+          funder: { type: String, enum: ['business', 'kiosk'], required: true },
+        },
+        { _id: false },
+      ),
+    ],
+    code: { type: String },
+    /** Fixed when the order is placed, so a later rate change can't alter it. */
+    commissionPct: { type: Number, required: true, default: 0 },
+    commission: ksh({ default: 0 }),
     total: ksh(),
     slot: { type: String, enum: ['now', 'scheduled'], required: true, default: 'now' },
     scheduledFor: { type: Date },
@@ -147,11 +167,22 @@ const orderSchema = new Schema(
     deliveryPinHash: { type: String, select: false },
     proofPhotoKey: { type: String },
     failReason: { type: String },
+    /** Why the business rejected or cancelled it. */
+    closeReason: { type: String },
     rating: { type: Number, min: 1, max: 5 },
+    ratedAt: { type: Date },
+    clientKey: { type: String },
+    refundRequests: { type: Number, required: true, default: 0 },
   },
   { timestamps: true },
 );
 orderSchema.index({ businessId: 1, createdAt: -1 });
 orderSchema.index({ customerId: 1, createdAt: -1 });
+orderSchema.index(
+  { customerId: 1, clientKey: 1 },
+  { unique: true, partialFilterExpression: { clientKey: { $exists: true } } },
+);
+orderSchema.index({ status: 1, paymentStatus: 1, createdAt: 1 });
 orderSchema.index({ riderId: 1, createdAt: -1 });
 export const Order = model('Order', orderSchema);
+export type OrderDoc = InstanceType<typeof Order>;

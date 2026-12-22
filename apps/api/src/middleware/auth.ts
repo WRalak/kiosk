@@ -39,6 +39,8 @@ export function auth(req: Request): AuthContext {
   return context;
 }
 
+export const maybeAuth = (req: Request): AuthContext | undefined => contexts.get(req);
+
 /** Only for routes behind requireStaff. */
 export function staffOf(req: Request): StaffContext {
   const { staff } = auth(req);
@@ -61,6 +63,17 @@ export function guards({ env, vault }: Deps) {
     const account = session && (await Account.findById(session.accountId));
     if (!account || account.deletion) throw unauthenticated();
     contexts.set(req, { account, sessionId: session._id, activeRole: session.activeRole });
+    next();
+  };
+
+  /** For public routes that differ slightly when signed in. A bad token is treated as a guest. */
+  const optionalSession: RequestHandler = async (req, res, next) => {
+    if (!req.headers.authorization) return next();
+    try {
+      await signedIn(req, res, () => undefined);
+    } catch (err) {
+      if (!(err instanceof ApiError)) throw err;
+    }
     next();
   };
 
@@ -110,7 +123,7 @@ export function guards({ env, vault }: Deps) {
     },
   ];
 
-  return { signedIn, requireRole, requireStaff, service, adminSignedIn, requireSection };
+  return { signedIn, optionalSession, requireRole, requireStaff, service, adminSignedIn, requireSection };
 }
 
 /** Throws 403 and writes the refusal to the audit log. */

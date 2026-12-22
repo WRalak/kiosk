@@ -11,6 +11,8 @@ import { Api } from './http/route';
 import { adminRoutes } from './modules/admin';
 import { authRoutes } from './modules/auth';
 import { businessRoutes } from './modules/business';
+import { catalogRoutes } from './modules/catalog';
+import { customerRoutes } from './modules/customer';
 import { healthRoutes } from './modules/health';
 import { meRoutes } from './modules/me';
 import { riderRoutes } from './modules/rider';
@@ -33,6 +35,8 @@ export function buildApi(deps: Deps): Api {
   healthRoutes(api);
   authRoutes(api, deps);
   meRoutes(api, deps);
+  catalogRoutes(api, deps);
+  customerRoutes(api, deps);
   businessRoutes(api, deps);
   riderRoutes(api, deps);
   adminRoutes(api, deps);

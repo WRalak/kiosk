@@ -3,6 +3,7 @@ import mongoose, { type Types } from 'mongoose';
 import type { Deps } from '../app';
 import { ApiError, forbidden } from '../http/errors';
 import { Account, RoleGrant, Session, type AccountDoc } from '../models/identity';
+import { Address, Favourite } from '../models/commerce';
 import { Business, Order, Rider, Staff } from '../models/marketplace';
 import { newToken } from './crypto';
 
@@ -146,6 +147,8 @@ export async function deleteAccount(accountId: Types.ObjectId): Promise<Date> {
     if (deleted.modifiedCount !== 1) throw new ApiError(409, 'ALREADY_DELETED', 'This account is deleted.');
     await Session.deleteMany({ accountId }, { session });
     await RoleGrant.deleteMany({ accountId }, { session });
+    await Address.deleteMany({ accountId }, { session });
+    await Favourite.deleteMany({ accountId }, { session });
     await Staff.updateMany({ accountId }, { $set: { active: false } }, { session });
     await Business.updateMany(
       { _id: { $in: businessIds } },

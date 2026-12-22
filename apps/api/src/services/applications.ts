@@ -5,7 +5,11 @@ import { ApiError, notFound } from '../http/errors';
 import { Account, RoleGrant } from '../models/identity';
 import { Business, Rider, Staff } from '../models/marketplace';
 
-export async function apply(accountId: Types.ObjectId, input: ApplicationInput): Promise<void> {
+export async function apply(
+  accountId: Types.ObjectId,
+  input: ApplicationInput,
+  review: boolean,
+): Promise<void> {
   try {
     await mongoose.connection.transaction(async (session) => {
       const existing = await RoleGrant.findOne({ accountId, role: input.role }).session(session);
@@ -16,7 +20,10 @@ export async function apply(accountId: Types.ObjectId, input: ApplicationInput):
 
       const target =
         input.role === 'business'
-          ? { businessId: await saveBusiness(input, existing?.businessId, session), staffRole: 'owner' }
+          ? {
+              businessId: await saveBusiness(input, review, existing?.businessId, session),
+              staffRole: 'owner',
+            }
           : { riderId: await saveRider(accountId, input, session) };
       await RoleGrant.updateOne(
         { accountId, role: input.role },
@@ -33,6 +40,7 @@ export async function apply(accountId: Types.ObjectId, input: ApplicationInput):
 
 async function saveBusiness(
   input: Extract<ApplicationInput, { role: 'business' }>,
+  review: boolean,
   previousId: Types.ObjectId | null | undefined,
   session: ClientSession,
 ): Promise<Types.ObjectId> {
@@ -44,6 +52,7 @@ async function saveBusiness(
     commissionPct: defaultCommissionPct(input.category),
     status: 'pending' as const,
     open: false,
+    review,
   };
   if (previousId) {
     await Business.updateOne({ _id: previousId }, { $set: values }, { session, runValidators: true });

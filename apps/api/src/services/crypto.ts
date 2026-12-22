@@ -8,6 +8,8 @@ import {
   timingSafeEqual,
 } from 'node:crypto';
 
+type HashPurpose = 'session' | 'admin-session' | 'otp' | 'delivery-pin' | 'promo-phone';
+
 /** Every keyed operation in the API, each with its own key derived from SESSION_PEPPER. */
 export class Vault {
   constructor(private readonly pepper: string) {}
@@ -16,8 +18,16 @@ export class Vault {
     return Buffer.from(hkdfSync('sha256', this.pepper, 'kiosk', purpose, 32));
   }
 
-  hash(purpose: 'session' | 'admin-session' | 'otp', value: string): string {
+  hash(purpose: HashPurpose, value: string): string {
     return createHmac('sha256', this.key(purpose)).update(value).digest('base64url');
+  }
+
+  /** A repeatable 32-bit number for `value` that can't be guessed without the secret. */
+  number(purpose: 'delivery-pin', value: string): number {
+    return createHmac('sha256', this.key(`${purpose}-value`))
+      .update(value)
+      .digest()
+      .readUInt32BE(0);
   }
 
   encrypt(plain: string): string {

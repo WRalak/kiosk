@@ -16,6 +16,7 @@ import { Account, RoleGrant, Session } from '../models/identity';
 import { deleteAccount, describeMe, openRole } from '../services/accounts';
 import { apply, decide } from '../services/applications';
 import { audit } from '../services/audit';
+import { isReviewer } from '../services/orders';
 
 export function meRoutes(api: Api, deps: Deps): void {
   const { signedIn } = guards(deps);
@@ -82,7 +83,7 @@ export function meRoutes(api: Api, deps: Deps): void {
     handler: async ({ body }, req) => {
       const { account, activeRole } = auth(req);
       if (!account.name) throw new ApiError(409, 'NAME_REQUIRED', 'Add your name before you apply.');
-      await apply(account._id, body);
+      await apply(account._id, body, isReviewer(deps, account.phone));
       return describeMe(account, activeRole);
     },
   });

@@ -22,3 +22,14 @@ export function formatKsh(amount: number): string {
     .replace(/\B(?=(\d{3})+$)/g, ',');
   return `${amount < 0 ? '− ' : ''}KSh ${digits}`;
 }
+
+/** Minutes since midnight in Kenya, which is UTC+3 all year. */
+export const nairobiMinutes = (date: Date): number =>
+  (date.getUTCHours() * 60 + date.getUTCMinutes() + 180) % 1440;
+
+/** Handles hours that run past midnight, such as 18:00 to 02:00. */
+export function isWithinHours(opensAt: string, closesAt: string, date: Date): boolean {
+  const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+  const [open, close, now] = [minutes(opensAt), minutes(closesAt), nairobiMinutes(date)];
+  return open < close ? now >= open && now < close : now >= open || now < close;
+}

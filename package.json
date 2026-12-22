@@ -19,6 +19,7 @@
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",
     "dev:api": "npm run dev -w @kiosk/api",
+    "seed": "npm run seed -w @kiosk/api --",
     "openapi": "npm run openapi -w @kiosk/api"
   },
   "devDependencies": {

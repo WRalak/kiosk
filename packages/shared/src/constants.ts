@@ -160,3 +160,34 @@ export type KioskEnv = (typeof KIOSK_ENVS)[number];
 /** Works only when KIOSK_ENV is not production. */
 export const TEST_OTP = '246810';
 export const OTP_RESEND_SECONDS = 30;
+
+export const PROMOTION_TYPES = ['percent', 'fixed', 'bogo', 'deal', 'free_delivery'] as const;
+export type PromotionType = (typeof PROMOTION_TYPES)[number];
+
+export const STOCK_REASONS = ['restock', 'adjustment', 'damaged', 'return'] as const;
+
+export const MPESA_WAIT_SECONDS = 60;
+
+/** Approximate centres [lng, lat], used when someone picks an estate instead of sharing their location. */
+export const ESTATE_CENTRES: Record<Estate, [number, number]> = {
+  Bamburi: [39.717, -3.997],
+  Nyali: [39.713, -4.033],
+  Kisauni: [39.692, -4.012],
+  Mtwapa: [39.736, -3.943],
+  Likoni: [39.662, -4.086],
+  Tudor: [39.665, -4.04],
+  Changamwe: [39.629, -4.027],
+  'Mombasa CBD': [39.668, -4.062],
+};
+
+/** What a business may do to an order, and from which status. */
+export const BUSINESS_ORDER_MOVES = {
+  accepted: ['pending'],
+  rejected: ['pending'],
+  preparing: ['accepted'],
+  ready: ['preparing'],
+  cancelled: ['accepted', 'preparing'],
+  on_the_way: ['ready'],
+  delivered: ['ready', 'on_the_way'],
+} as const satisfies Partial<Record<OrderStatus, readonly OrderStatus[]>>;
+export type BusinessOrderMove = keyof typeof BUSINESS_ORDER_MOVES;

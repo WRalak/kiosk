@@ -30,6 +30,7 @@ import { randomBytes } from 'node:crypto';
 import { Types } from 'mongoose';
 import { z } from 'zod';
 import type { Deps } from '../app';
+import { serviceStates } from '../env';
 import { ApiError, notFound } from '../http/errors';
 import type { Api } from '../http/route';
 import { adminOf, guards } from '../middleware/auth';
@@ -157,6 +158,11 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
             lastAt: f.lastAt.toISOString(),
             requestId: f.requestId ?? null,
             version: f.version ?? null,
+          })),
+          services: serviceStates(deps.env).map((s) => ({
+            name: s.label,
+            set: s.state === 'set',
+            without: s.without,
           })),
           alerts: {
             webhook: Boolean(deps.env.ALERT_WEBHOOK_URL),

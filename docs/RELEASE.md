@@ -13,19 +13,23 @@ npm install -g eas-cli
 cd mobile && eas login && eas init
 ```
 
-`eas init` prints a project id. The config file is code, so it can't save the id itself: set `EAS_PROJECT_ID` for
-every EAS environment, along with `EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_SITE_URL` (where the privacy policy is) and, for Android,
-`GOOGLE_MAPS_ANDROID_API_KEY`. For example:
+`eas init` prints a project id. Copy `mobile/.env.production.example` to `mobile/.env.production`, fill it in, delete the
+lines you leave empty, and send it to Expo. Do the same with the `staging` file and `preview`:
 
 ```bash
-eas env:create --environment production --name EXPO_PUBLIC_API_URL --value https://api.your-domain --visibility plaintext
+cd mobile && eas env:push --environment production --path .env.production
 ```
 
-For push notifications, add an FCM v1 key and an APNs key when EAS asks (`eas credentials`).
+```bash
+cd mobile && eas env:push --environment preview --path .env.staging
+```
+
+Then set up Firebase for Android and the push key for iPhone:
+[ENVIRONMENT_SETUP.md](ENVIRONMENT_SETUP.md#notifications-expo-and-firebase).
 
 ## Each release
 
-1. `npm run ci` passes, and your real number is in `SUPPORT_PHONE` in `shared/src/constants.ts`.
+1. `npm run ci` passes.
 2. Raise `version` in `mobile/app.json`. EAS raises the build number.
 3. Build and try it on real phones against staging:
 
@@ -62,6 +66,7 @@ cd mobile && eas submit --profile production --platform all
 | `preview`     | Staging               | Yes                   | Testers    |
 | `production`  | `EXPO_PUBLIC_API_URL` | No                    | The stores |
 
-The production profile stops if the API or site address isn't https, `EAS_PROJECT_ID` is missing, or the support number
+Preview and production builds stop if the API or site address isn't https, or `EAS_PROJECT_ID` or Android's Firebase file is
+missing. Production also stops if the support number
 is still the placeholder. Hiding test buttons is only tidiness: the production
 **server** refuses the test code, test approvals and simulated positions.

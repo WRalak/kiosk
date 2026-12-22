@@ -87,6 +87,22 @@ export default async function Health() {
         </Table>
       </Section>
       <Section
+        title="Connected services"
+        note="Filled in means the settings are there. It doesn’t mean the service has been tested"
+      >
+        <Table cols={['Service', 'Without it', 'Settings']} count={h.services.length} empty="None.">
+          {h.services.map((s) => (
+            <tr key={s.name}>
+              <td className="font-semibold">{s.name}</td>
+              <td className="text-muted">{s.set ? '–' : s.without}</td>
+              <td>
+                <Chip tone={s.set ? 'green' : 'orange'}>{s.set ? 'Filled in' : 'Missing'}</Chip>
+              </td>
+            </tr>
+          ))}
+        </Table>
+      </Section>
+      <Section
         title="Errors in the last 7 days"
         note="Numbers and addresses are removed. Search the API log for the reference to see more"
       >

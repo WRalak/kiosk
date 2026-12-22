@@ -11,74 +11,8 @@ Three things run: the **API** (one Node process), the **console and public site*
 
 ## Settings
 
-Copy each `.env.example`. Never commit a filled one. Both programs refuse to start, naming what is missing, if a
-production setting is absent.
-
-### API (`backend/.env`)
-
-| Name                                                         | Production          | What it is                                                                                   |
-| ------------------------------------------------------------ | ------------------- | -------------------------------------------------------------------------------------------- |
-| `KIOSK_ENV`                                                  | `production`        | Turns off the test code, simulated payments and test buttons                                 |
-| `PORT`, `LOG_LEVEL`                                          | optional            | 8787 and `info`                                                                              |
-| `MONGODB_URI`                                                | required            | Must be a replica set (Atlas is). Orders and money use transactions                          |
-| `CORS_ORIGINS`                                               | the console address | Needed for live deliveries in the console                                                    |
-| `TRUST_PROXY_HOPS`                                           | usually 1           | Proxies in front of the API. Wrong values break rate limits                                  |
-| `SESSION_PEPPER`                                             | required, 32+       | Protects sessions, codes and authenticator keys. **Back it up; changing it locks staff out** |
-| `ADMIN_SERVICE_TOKEN`                                        | required, 32+       | Same value on the console                                                                    |
-| `DARAJA_ENV`                                                 | `production`        |                                                                                              |
-| `DARAJA_CONSUMER_KEY`, `DARAJA_CONSUMER_SECRET`              | required            | From your Daraja app                                                                         |
-| `DARAJA_SHORTCODE`, `DARAJA_PASSKEY`                         | required            | The Paybill that collects                                                                    |
-| `DARAJA_CALLBACK_BASE_URL`                                   | required, https     | The API's public address                                                                     |
-| `MPESA_CALLBACK_SECRET`                                      | required, 32+       | Secret part of the callback addresses. Letters and digits only                               |
-| `DARAJA_INITIATOR`, `DARAJA_SECURITY_CREDENTIAL`             | required            | The API operator that sends money                                                            |
-| `DARAJA_PAYOUT_SHORTCODE`                                    | optional            | If payouts leave from another shortcode                                                      |
-| `AT_API_KEY`, `AT_USERNAME`                                  | required            | Africa's Talking                                                                             |
-| `AT_SENDER_ID`                                               | recommended         | A registered sender name                                                                     |
-| `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | required            | A **private** bucket                                                                         |
-| `S3_REGION`                                                  | optional            | `auto` for R2, the real region for S3                                                        |
-| `REVIEW_LOGINS`                                              | during review only  | See [APP_REVIEW.md](APP_REVIEW.md)                                                           |
-| `ALERT_WEBHOOK_URL`, `ALERT_PHONES`                          | one is required     | Who hears about problems: a chat webhook, and phones for critical ones                       |
-| `HEARTBEAT_URL`                                              | recommended         | Called every minute, so an outside service notices if the API is down                        |
-| `RELEASE`                                                    | set by the image    | The version shown by `/health` and System health                                             |
-| `UPLOAD_DIR`, `PUBLIC_API_URL`                               | not used            | Development without a bucket                                                                 |
-
-Make a secret with:
-
-```bash
-openssl rand -hex 32
-```
-
-Make `DARAJA_SECURITY_CREDENTIAL` from the initiator's password and the production certificate that you download from the
-Daraja portal. This asks for the password without saving it:
-
-```bash
-read -rs P && printf %s "$P" | openssl pkeyutl -encrypt -certin -inkey ProductionCertificate.cer -pkeyopt rsa_padding_mode:pkcs1 | base64 | tr -d '\n'
-```
-
-### Console (`admin-web/.env`)
-
-| Name                   | Production      | What it is                                                   |
-| ---------------------- | --------------- | ------------------------------------------------------------ |
-| `KIOSK_ENV`            | `production`    | Hides the test banner                                        |
-| `API_URL`              | required        | Where this server reaches the API. A private address is fine |
-| `LIVE_URL`             | required, https | The API's public address, for live deliveries                |
-| `ADMIN_SESSION_SECRET` | required, 32+   | Seals the session cookie                                     |
-| `ADMIN_SERVICE_TOKEN`  | required        | Same as the API                                              |
-| `ADMIN_HOST`           | required        | For example `admin.kiosk.co.ke`                              |
-| `TRUST_PROXY_HOPS`     | usually 1       |                                                              |
-| `SUPPORT_EMAIL`        | recommended     | Shown on the support page. Google Play also asks for one     |
-
-### Mobile build
-
-| Name                          | What it is                                                              |
-| ----------------------------- | ----------------------------------------------------------------------- |
-| `EXPO_PUBLIC_API_URL`         | The API's https address. A production build stops without it            |
-| `EXPO_PUBLIC_SITE_URL`        | The public site's https address, for the privacy policy                 |
-| `EXPO_PUBLIC_KIOSK_ENV`       | Set by each EAS profile                                                 |
-| `EAS_PROJECT_ID`              | From `eas init`. Push notifications need it                             |
-| `GOOGLE_MAPS_ANDROID_API_KEY` | Optional. Restrict it to `co.ke.kiosk.app` and your signing certificate |
-
-`EXPO_PUBLIC_` values are inside the app and readable by anyone. Never put a secret there.
+Every setting, where to get it and which file it goes in: [ENVIRONMENT_SETUP.md](ENVIRONMENT_SETUP.md). Both programs
+refuse to start, naming what is missing or wrong, if a production setting is absent.
 
 ## Three environments
 
@@ -116,11 +50,15 @@ rsync -a deploy/ root@your-server:/srv/kiosk/
 ```
 
 ```bash
-cd /srv/kiosk && cp deploy.env.example deploy.env && cp backup.env.example backup.env && touch api.env console.env && chmod 600 *.env
+cd /srv/kiosk && cp deploy.env.example deploy.env && cp backup.env.example backup.env && cp api.production.env.example api.env && cp console.production.env.example console.env && chmod 600 *.env
 ```
 
-Fill `api.env` and `console.env` from the tables above, without quotes. `PORT`, `TRUST_PROXY_HOPS`, `API_URL`,
-`LIVE_URL` and `ADMIN_HOST` are set for you.
+On staging, copy the two `staging` examples instead. Fill them in with
+[ENVIRONMENT_SETUP.md](ENVIRONMENT_SETUP.md). Once a version is on the server, check `api.env` with:
+
+```bash
+cd /srv/kiosk && docker compose --env-file deploy.env run --rm --no-deps api node dist/check-env.js
+```
 
 3. Put a version on it, one of the two ways below. The first run starts everything and prepares the database.
 4. Create the first super admin. The password and authenticator key are shown once:

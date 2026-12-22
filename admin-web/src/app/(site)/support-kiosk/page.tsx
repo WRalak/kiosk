@@ -1,4 +1,3 @@
-import { SUPPORT_PHONE } from '@kiosk/shared';
 import type { Metadata } from 'next';
 import { env } from '@/lib/env';
 
@@ -27,7 +26,7 @@ const ANSWERS = [
 ] as const;
 
 export default function Support() {
-  const { SUPPORT_EMAIL } = env();
+  const { SUPPORT_EMAIL, SUPPORT_PHONE } = env();
   return (
     <>
       <h1 className="mb-4 text-3xl">Support</h1>

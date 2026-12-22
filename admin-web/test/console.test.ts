@@ -1,8 +1,10 @@
+import { readFileSync } from 'node:fs';
+import { parseEnv } from 'node:util';
 import { ADMIN_ACCESS, ADMIN_ROLES, ADMIN_SECTIONS, CONFIG } from '@kiosk/shared';
 import { describe, expect, it } from 'vitest';
 import { ACTIONS, resolve } from '@/lib/actions-list';
 import { changes } from '@/lib/config';
-import { envSchema } from '@/lib/env';
+import { envSchema } from '@/lib/settings';
 import { toBody, type FieldSpec } from '@/lib/fields';
 import { readFilters } from '@/lib/filters';
 import { change, GROUPS, isoDay, ksh, listQuery, search, SECTIONS, share } from '@/lib/format';
@@ -86,9 +88,24 @@ describe('settings for the console', () => {
         ...base,
         KIOSK_ENV: 'production',
         ADMIN_HOST: 'admin.example.com',
+        SUPPORT_PHONE: '0712 345 678',
         LIVE_URL: 'https://api.example.com',
       }).success,
     ).toBe(true);
+  });
+  it('lists every setting in its example file', () => {
+    const file = parseEnv(readFileSync(new URL('../.env.example', import.meta.url), 'utf8'));
+    expect(Object.keys(file).sort()).toEqual(Object.keys(envSchema.shape).sort());
+  });
+  it('refuses the placeholder support number in production', () => {
+    const result = envSchema.safeParse({
+      ...base,
+      KIOSK_ENV: 'production',
+      ADMIN_HOST: 'admin.example.com',
+      LIVE_URL: 'https://api.example.com',
+      SUPPORT_PHONE: '',
+    });
+    expect(result.error?.issues.map((i) => i.path[0])).toEqual(['SUPPORT_PHONE']);
   });
   it('refuses short secrets', () => {
     expect(

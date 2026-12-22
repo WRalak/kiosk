@@ -30,14 +30,17 @@ You need Node 22.18 or newer, npm, and Docker for MongoDB.
 
 ```bash
 npm ci
-cp backend/.env.example backend/.env
+npm run env:setup -- --secrets
 npm run db:up
 npm run seed
 npm run dev
 ```
 
-Before `npm run seed`, set `SESSION_PEPPER` and `ADMIN_SERVICE_TOKEN` in `backend/.env`. Generate each with
-`openssl rand -base64 48`. The API listens on <http://localhost:8787>; check it at `/health/ready`.
+`env:setup` makes the three `.env` files and KIOSK's own development secrets. To use Atlas instead of Docker, put its
+address in `MONGODB_URI` in `backend/.env` and skip `db:up`. `npm run env:check` says what is missing or wrong. Every
+setting is explained in [ENVIRONMENT_SETUP](docs/ENVIRONMENT_SETUP.md).
+
+The API listens on <http://localhost:8787>; check it at `/health/ready`.
 
 MongoDB must run as a **replica set**, because orders and payments use transactions. `npm run db:up` starts a
 single-node one. To use your own `mongod`, start it with `--replSet rs0` and run `rs.initiate()` once.
@@ -86,7 +89,6 @@ Money and data rules are in [`docs/DECISIONS.md`](docs/DECISIONS.md).
 ## Run the mobile app
 
 ```bash
-cp mobile/.env.example mobile/.env
 npm run dev:mobile
 ```
 
@@ -96,11 +98,9 @@ Press `i` for the iOS Simulator, `a` for an Android emulator or `w` for a browse
 ## Run the admin console
 
 ```bash
-cp admin-web/.env.example admin-web/.env
 npm run dev:admin
 ```
 
-Set `ADMIN_SESSION_SECRET`, and copy `ADMIN_SERVICE_TOKEN` from `backend/.env`.
 Open <http://localhost:3000> and sign in with a staff login that `npm run seed` printed;
 add its key to an authenticator app first. The public pages are at `/about`, `/privacy`, `/terms`, `/support-kiosk` and
 `/delete-account`.

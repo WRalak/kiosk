@@ -1,6 +1,6 @@
-import { SUPPORT_PHONE } from '@kiosk/shared';
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
+import { env } from '@/lib/env';
 
 export const metadata: Metadata = {
   title: { default: 'KIOSK', template: '%s · KIOSK' },
@@ -40,7 +40,7 @@ export default function Site({ children }: { children: ReactNode }) {
               {label}
             </a>
           ))}
-          <span className="text-muted">{SUPPORT_PHONE}</span>
+          <span className="text-muted">{env().SUPPORT_PHONE}</span>
         </nav>
       </footer>
     </div>

@@ -76,6 +76,8 @@ export const adminHealth = z.object({
       version: z.string().nullable(),
     }),
   ),
+  /** Whether the settings are filled in. Not whether the service works, and never what they are. */
+  services: z.array(z.object({ name: z.string(), set: z.boolean(), without: z.string() })),
   /** Whether anyone is told when something breaks. */
   alerts: z.object({ webhook: z.boolean(), phones: z.number().int(), heartbeat: z.boolean() }),
 });

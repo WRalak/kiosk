@@ -94,12 +94,14 @@ The decisions left these open. **Each is a starting value to confirm**, and all 
 
 ## Other choices
 
-| Rule                                                                                                | Why                                                       |
-| --------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| Riders see jobs within 8 km of where they are, or of their home estate if they don't share location |                                                           |
-| 300 requests a minute per session, or per device before signing in                                  | Kenyan mobile networks put many people behind one address |
-| Shops give a separate phone number, shown only to customers who order there                         | The owner's own number is their login                     |
-| Staff reorder and hide categories. A new category or estate needs a code change                     | Both have fixed pictures, map positions and rules         |
-| Android without a Google Maps key, and the web version, draw a simple map                           | Google's map would crash                                  |
-| `0800 720 000` is the support number from the designs, in `shared/src/constants.ts`                 | **Placeholder. Replace it with your own**                 |
-| The privacy policy and terms are a first draft                                                      | **A lawyer should read them before launch**               |
+| Rule                                                                                                | Why                                                                  |
+| --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Riders see jobs within 8 km of where they are, or of their home estate if they don't share location |                                                                      |
+| 300 requests a minute per session, or per device before signing in                                  | Kenyan mobile networks put many people behind one address            |
+| Shops give a separate phone number, shown only to customers who order there                         | The owner's own number is their login                                |
+| Staff reorder and hide categories. A new category or estate needs a code change                     | Both have fixed pictures, map positions and rules                    |
+| Android without a Google Maps key, and the web version, draw a simple map                           | Google's map would crash                                             |
+| `0800 720 000` is the support number from the designs, shown until you set `SUPPORT_PHONE`          | **Placeholder. Production refuses it**                               |
+| Code lifetime, tries and request limits are not settings                                            | They are security rules, and a setting could weaken them by accident |
+| Live M-Pesa is refused unless `KIOSK_ENV` is production                                             | Anyone can sign in elsewhere with the public test code               |
+| The privacy policy and terms are a first draft                                                      | **A lawyer should read them before launch**                          |

@@ -30200,6 +30200,28 @@
                         ]
                       }
                     },
+                    "services": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "set": {
+                            "type": "boolean"
+                          },
+                          "without": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "set",
+                          "without"
+                        ]
+                      }
+                    },
                     "alerts": {
                       "type": "object",
                       "properties": {
@@ -30225,6 +30247,7 @@
                     "incidents",
                     "work",
                     "faults",
+                    "services",
                     "alerts"
                   ]
                 }

@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import { createApp, createDeps } from './app';
 import { connectDb, disconnectDb } from './db';
-import { loadEnv, type Env } from './env';
+import { loadEnv, serviceStates, type Env } from './env';
 import { createLogger } from './logger';
 import { scheduleSweeper } from './services/payments';
 import { scheduleMonitor } from './services/monitor';
@@ -21,7 +21,8 @@ const logger = createLogger(env);
 await connectDb(env.MONGODB_URI);
 const deps = createDeps(env, logger);
 schedulePurge(deps);
-if (!deps.mpesa) logger.warn('Daraja is not configured: payments are simulated');
+for (const s of serviceStates(env))
+  if (s.state !== 'set') logger.warn(`${s.label} isn’t set up. ${s.without}`);
 scheduleSweeper(deps);
 scheduleMoney(deps);
 scheduleMonitor(deps);

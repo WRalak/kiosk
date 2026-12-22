@@ -7,6 +7,7 @@ export default defineConfig({
     setup: 'scripts/setup.ts',
     migrate: 'scripts/migrate.ts',
     reconcile: 'scripts/reconcile.ts',
+    'check-env': 'scripts/check-env.ts',
     'check-mpesa': 'scripts/check-mpesa.ts',
     'create-admin': 'scripts/create-admin.ts',
   },

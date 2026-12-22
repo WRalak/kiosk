@@ -1,11 +1,10 @@
-import { SUPPORT_PHONE } from '@kiosk/shared';
 import type { Metadata } from 'next';
 import { env } from '@/lib/env';
 
 export const metadata: Metadata = { title: 'Privacy policy' };
 
 export default function Privacy() {
-  const { SUPPORT_EMAIL } = env();
+  const { SUPPORT_EMAIL, SUPPORT_PHONE } = env();
   return (
     <>
       <h1 className="mb-1 text-3xl">Privacy policy</h1>

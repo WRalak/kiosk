@@ -24,6 +24,8 @@
     "dev:backend": "npm run dev -w @kiosk/backend",
     "dev:mobile": "npm run dev -w @kiosk/mobile",
     "dev:admin": "npm run dev -w @kiosk/admin-web",
+    "env:setup": "node scripts/env.mjs setup",
+    "env:check": "tsx scripts/env.mjs check",
     "seed": "npm run seed -w @kiosk/backend --",
     "openapi": "npm run openapi -w @kiosk/backend",
     "migrate": "npm run migrate -w @kiosk/backend --",

@@ -179,10 +179,11 @@ export type KioskEnv = (typeof KIOSK_ENVS)[number];
 /** Works only when KIOSK_ENV is not production. */
 export const TEST_OTP = '246810';
 export const OTP_RESEND_SECONDS = 30;
-/** Shown in the app and on the public pages. */
-/** From the designs. A production build of the app and of the console stops while this is the number in use. */
+/**
+ * From the designs, and shown until SUPPORT_PHONE (console) and EXPO_PUBLIC_SUPPORT_PHONE (app) are set. Production
+ * refuses it.
+ */
 export const PLACEHOLDER_PHONE = '0800 720 000';
-export const SUPPORT_PHONE: string = '0800 720 000';
 
 export const PROMOTION_TYPES = ['percent', 'fixed', 'bogo', 'deal', 'free_delivery'] as const;
 export type PromotionType = (typeof PROMOTION_TYPES)[number];

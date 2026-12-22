@@ -29,11 +29,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
-      - name: Production needs your own support number
-        if: inputs.environment == 'production'
-        run: |
-          ! grep -q "SUPPORT_PHONE: string = '0800 720 000'" shared/src/constants.ts || {
-            echo '::error::Put your real support number in shared/src/constants.ts'; exit 1; }
       - id: name
         run: |
           echo "release=${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"

@@ -22,14 +22,38 @@ only from these records, never from the request.
 authenticator checks. The staff identity is never a header the console asserts, so a leaked service token alone
 gives no access. Sections come from `ADMIN_ACCESS`; refusals are written to `auditLogs`.
 
+## Orders
+
+`priceOrder()` works out every amount from database values; anything a client sends about money is dropped. Placing
+an order writes the order, stock, stock log and offer budgets in one transaction. The app sends a `clientKey` per
+checkout, so a double tap returns the same order. `moveOrder()` is the only code that changes an order's status, and
+its filter makes sure two people acting at once can't both succeed.
+
+## M-Pesa
+
+1. `startStk` marks the order `processing`, then sends the prompt. One pending prompt per order, enforced by an index.
+2. The callback is answered at once and treated only as a hint. `checkPayment` asks STK Query, and `confirm` runs only
+   if Safaricom says the payment succeeded.
+3. Polling, retries and the sweeper use the same `checkPayment`, so a lost callback delays nothing for long.
+4. The receipt number comes from the callback, because STK Query doesn't return it. It is stored only after the
+   payment is confirmed, if its amount matches and no other payment has it. It can be missing if the callback is lost.
+5. Money for an order already paid or closed opens a refund. Money that matches no order is stored without one.
+
 ## Additions to the brief's data model
 
-| Addition                                                   | Why                                                    |
-| ---------------------------------------------------------- | ------------------------------------------------------ |
-| `adminSessions`                                            | Staff sessions live in the API, so they can be revoked |
-| `adminUsers.failedAttempts`, `lockedUntil`, `lastTotpStep` | The lockout, and using each authenticator code once    |
-| `rateLimits`                                               | Sign-in limits that hold across several API servers    |
-| `accounts.deletion.purgedAt`                               | Marks an account whose 30-day purge has run            |
+| Addition                                                                            | Why                                                                                      |
+| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `adminSessions`                                                                     | Staff sessions live in the API, so they can be revoked                                   |
+| `adminUsers.failedAttempts`, `lockedUntil`, `lastTotpStep`                          | The lockout, and using each authenticator code once                                      |
+| `rateLimits`                                                                        | Sign-in limits that hold across several API servers                                      |
+| `promotions` type `free_delivery`, `minSpend`, `estates`, `firstOrderOnly`, `spent` | KARIBU and FREEDEL, and enforcing budgets                                                |
+| `promotionUses`                                                                     | One first-order code per phone, kept as a keyed hash                                     |
+| `orders.promotions`, `commissionPct`, `commission`                                  | Who funds each discount, and commission fixed at the time of sale                        |
+| `orders.clientKey`, `closeReason`, `paymentStartedAt`, `ratedAt`, `refundRequests`  | Double taps, the reason shown to the customer, payment follow-up, reviews, refund limits |
+| `businesses.ratingCount`, `review`                                                  | "312 ratings", and keeping store reviewers apart                                         |
+| `payments.simulated`, `resultCode`, `lastCheckedAt`; `orderId` optional             | Test payments, failure messages, polling limits, unmatched money                         |
+| `favourites`, `settings`, `counters`                                                | Saved shops, rider pay rules, order numbers                                              |
+| `accounts.deletion.purgedAt`                                                        | Marks an account whose 30-day purge has run                                              |
 
 ## Keys
 

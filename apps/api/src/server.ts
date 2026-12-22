@@ -3,6 +3,7 @@ import { createApp, createDeps } from './app';
 import { connectDb, disconnectDb } from './db';
 import { loadEnv, type Env } from './env';
 import { createLogger } from './logger';
+import { scheduleSweeper } from './services/payments';
 import { schedulePurge } from './services/purge';
 
 let env: Env;
@@ -16,7 +17,10 @@ try {
 const logger = createLogger(env);
 await connectDb(env.MONGODB_URI);
 schedulePurge(logger);
-const server = createServer(createApp(createDeps(env, logger)));
+const deps = createDeps(env, logger);
+if (!deps.mpesa) logger.warn('Daraja is not configured: payments are simulated');
+scheduleSweeper(deps);
+const server = createServer(createApp(deps));
 server.listen(env.PORT, () => logger.info({ port: env.PORT, env: env.KIOSK_ENV }, 'KIOSK API is up'));
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {

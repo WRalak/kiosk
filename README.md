@@ -4,8 +4,8 @@
 
 | Folder            | What it is                                                                                          | Status          |
 | ----------------- | --------------------------------------------------------------------------------------------------- | --------------- |
-| `apps/api`        | Express 5 + MongoDB API. The only place that decides roles, permissions, prices and payment status. | Phases 1–2 done |
-| `packages/shared` | Types, Zod schemas, design tokens, Kenyan helpers, access tables                                    | Phases 1–2 done |
+| `apps/api`        | Express 5 + MongoDB API. The only place that decides roles, permissions, prices and payment status. | Phases 1–4 done |
+| `packages/shared` | Types, Zod schemas, design tokens, Kenyan helpers, access tables                                    | Phases 1–4 done |
 | `apps/mobile`     | One Expo app with customer, business and rider roles                                                | Phases 5–7      |
 | `apps/admin`      | Next.js console for KIOSK staff                                                                     | Phase 8         |
 | `design`          | Exported screens and prototypes, read only                                                          |                 |
@@ -18,14 +18,35 @@ You need Node 22.18 or newer, npm, and Docker for MongoDB.
 npm ci
 cp apps/api/.env.example apps/api/.env
 npm run db:up
+npm run seed
 npm run dev:api
 ```
 
-Before the first start, set `SESSION_PEPPER` and `ADMIN_SERVICE_TOKEN` in `apps/api/.env`. Generate each with
+Before `npm run seed`, set `SESSION_PEPPER` and `ADMIN_SERVICE_TOKEN` in `apps/api/.env`. Generate each with
 `openssl rand -base64 48`. The API listens on <http://localhost:8787>; check it at `/health/ready`.
 
 MongoDB must run as a **replica set**, because orders and payments use transactions. `npm run db:up` starts a
 single-node one. To use your own `mongod`, start it with `--replSet rs0` and run `rs.initiate()` once.
+
+### Test accounts
+
+`npm run seed` fills an empty database and prints a temporary login for each staff role. `npm run seed -- --reset`
+deletes everything first. It refuses to run in production.
+
+| Number       | Role                        |
+| ------------ | --------------------------- |
+| 0712 345 678 | Customer (Amina)            |
+| 0722 000 001 | Owner of Mama Wanjiku Kiosk |
+| 0798 551 220 | Rider (Kevin)               |
+| 0711 000 003 | All three roles             |
+
+Shops keep the opening hours in the designs, so some are closed at night. Three Roles Test Shop is always open.
+
+### M-Pesa
+
+With no Daraja settings, payments are simulated and `POST /v1/payments/:orderId/simulate` chooses the outcome. To use
+the Daraja sandbox, fill in every `DARAJA_*` setting and `MPESA_CALLBACK_SECRET`. The callback address must be public
+https, so use a tunnel locally; without one, payments are still confirmed by status checks, only without a receipt.
 
 ### Sign in
 
@@ -45,6 +66,8 @@ npm run admin:create -w @kiosk/api -- --email you@example.com --name "Your Name"
 ```
 
 Roles: `super_admin`, `operations`, `finance`, `support`, `verification`, `rider_ops`.
+
+Money and data rules are in [`docs/DECISIONS.md`](docs/DECISIONS.md).
 
 ## Checks
 

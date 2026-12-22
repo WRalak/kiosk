@@ -15,8 +15,10 @@ import { catalogRoutes } from './modules/catalog';
 import { customerRoutes } from './modules/customer';
 import { healthRoutes } from './modules/health';
 import { meRoutes } from './modules/me';
+import { paymentRoutes } from './modules/payments';
 import { riderRoutes } from './modules/rider';
 import { Vault } from './services/crypto';
+import { createMpesa, type Mpesa } from './services/mpesa';
 import { createSms, type SmsSender } from './services/sms';
 
 export interface Deps {
@@ -24,10 +26,21 @@ export interface Deps {
   logger: Logger;
   vault: Vault;
   sms: SmsSender;
+  /** Null when Daraja isn't configured; payments are then simulated. Never null in production. */
+  mpesa: Mpesa | null;
+  /** Runs work after the response has gone, and logs it if it fails. */
+  background(work: Promise<unknown>, label: string): void;
 }
 
 export function createDeps(env: Env, logger: Logger): Deps {
-  return { env, logger, vault: new Vault(env.SESSION_PEPPER), sms: createSms(env, logger) };
+  return {
+    env,
+    logger,
+    vault: new Vault(env.SESSION_PEPPER),
+    sms: createSms(env, logger),
+    mpesa: createMpesa(env),
+    background: (work, label) => void work.catch((err: unknown) => logger.error({ err }, `${label} failed`)),
+  };
 }
 
 export function buildApi(deps: Deps): Api {
@@ -37,6 +50,7 @@ export function buildApi(deps: Deps): Api {
   meRoutes(api, deps);
   catalogRoutes(api, deps);
   customerRoutes(api, deps);
+  paymentRoutes(api, deps);
   businessRoutes(api, deps);
   riderRoutes(api, deps);
   adminRoutes(api, deps);
@@ -76,7 +90,8 @@ export function createApp(deps: Deps): Express {
       limit: 300,
       standardHeaders: 'draft-7',
       legacyHeaders: false,
-      skip: (req) => req.path.startsWith('/health'),
+      // Safaricom calls from few addresses; losing a callback would delay a payment.
+      skip: (req) => req.path.startsWith('/health') || req.path.startsWith('/v1/payments/mpesa/callback/'),
       handler: (_req, _res, next) => next(tooMany(60, 'Too many requests. Try again in a minute.')),
     }),
   );

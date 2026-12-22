@@ -151,6 +151,7 @@ const orderSchema = new Schema(
     instructions: { type: String },
     paymentMethod: { type: String, enum: PAYMENT_METHODS, required: true },
     paymentStatus: { type: String, enum: PAYMENT_STATUSES, required: true, default: 'unpaid' },
+    paymentStartedAt: { type: Date },
     status: { type: String, enum: ORDER_STATUSES, required: true, default: 'pending' },
     history: [
       new Schema(

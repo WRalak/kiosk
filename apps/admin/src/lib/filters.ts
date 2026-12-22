@@ -1,0 +1,55 @@
+import {
+  CATEGORIES,
+  ESTATES,
+  ORDER_STATUSES,
+  PAYMENT_METHODS,
+  reportFilters,
+  type ReportFilters,
+} from '@kiosk/shared';
+import { isoDay, ORDER, search } from './format';
+
+const DAY = 86_400_000;
+const FIELDS = [
+  'category',
+  'businessId',
+  'riderId',
+  'customerId',
+  'estate',
+  'paymentMethod',
+  'status',
+] as const;
+export interface Chosen {
+  from: string;
+  to: string;
+  filters: ReportFilters;
+  /** Ready to put after `?` for the API. */
+  query: string;
+  /** The last filters were wrong and have been left out. */
+  invalid: boolean;
+}
+
+/** Dates in the address are Kenyan days, both included. The API takes exact times. */
+export function readFilters(params: Record<string, string | string[] | undefined>, now = new Date()): Chosen {
+  const day = (key: string) => {
+    const v = params[key];
+    return typeof v === 'string' && /^\d{4}-\d\d-\d\d$/.test(v) && !Number.isNaN(Date.parse(v)) ? v : null;
+  };
+  const to = day('to') ?? isoDay(now);
+  const from = day('from') ?? isoDay(new Date(Date.parse(to) - 29 * DAY));
+  const range = {
+    from: new Date(`${from}T00:00:00+03:00`).toISOString(),
+    to: new Date(Date.parse(`${to}T00:00:00+03:00`) + DAY).toISOString(),
+  };
+  const picked = Object.fromEntries(
+    FIELDS.flatMap((f) => (typeof params[f] === 'string' && params[f] ? [[f, params[f]]] : [])),
+  );
+  const parsed = reportFilters.safeParse({ ...range, ...picked });
+  const filters = parsed.success ? parsed.data : range;
+  return { from, to, filters, query: search(filters).slice(1), invalid: !parsed.success || from > to };
+}
+export const CHOICES: [(typeof FIELDS)[number], string, [string, string][]][] = [
+  ['category', 'Category', CATEGORIES.map((c) => [c.key, c.label])],
+  ['estate', 'Estate', ESTATES.map((e) => [e, e])],
+  ['paymentMethod', 'Payment', PAYMENT_METHODS.map((m) => [m, m === 'mpesa' ? 'M-Pesa' : 'Cash'])],
+  ['status', 'Order status', ORDER_STATUSES.map((s) => [s, ORDER[s][0]])],
+];

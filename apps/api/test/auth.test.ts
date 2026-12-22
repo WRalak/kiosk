@@ -87,12 +87,12 @@ describe('signing in', () => {
   it('limits codes per IP address', async () => {
     const app = testApp();
     const statuses = [];
-    for (let i = 0; i < 21; i++)
+    for (let i = 0; i < 101; i++)
       statuses.push(
-        (await post(app, '/v1/auth/otp', { phone: `07000000${String(i).padStart(2, '0')}` })).status,
+        (await post(app, '/v1/auth/otp', { phone: `0700000${String(i).padStart(3, '0')}` })).status,
       );
-    expect(statuses.slice(0, 20).every((s) => s === 200)).toBe(true);
-    expect(statuses[20]).toBe(429);
+    expect(statuses.slice(0, 100).every((s) => s === 200)).toBe(true);
+    expect(statuses[100]).toBe(429);
   });
 
   it('creates one account when two first sign-ins race', async () => {

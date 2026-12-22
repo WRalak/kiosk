@@ -108,14 +108,18 @@ export async function offersFor(rider: RiderDoc, review: boolean): Promise<JobDo
   const jobs = await Job.find({ status: 'offered', declinedBy: { $ne: rider._id }, review })
     .sort({ createdAt: 1 })
     .limit(200);
-  return jobs
-    .filter((j) => near(rider, j) <= OFFER_WITHIN_KM && cashOf(j) <= cashRoom(config, rider))
-    .sort((a, b) => near(rider, a) - near(rider, b))
-    .slice(0, 10);
+  return (
+    jobs
+      // A store reviewer's phone is usually on another continent.
+      .filter((j) => (review || near(rider, j) <= OFFER_WITHIN_KM) && cashOf(j) <= cashRoom(config, rider))
+      .sort((a, b) => near(rider, a) - near(rider, b))
+      .slice(0, 10)
+  );
 }
 
 /** Riders who would see a job, for telling them about it. */
 export async function ridersNear(job: JobDoc): Promise<Types.ObjectId[]> {
+  if (job.review) return [];
   const riders = await Rider.find({ status: 'online', suspended: false }).limit(500);
   return riders
     .filter((r) => near(r, job) <= OFFER_WITHIN_KM)

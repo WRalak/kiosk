@@ -23,7 +23,8 @@
     "seed": "npm run seed -w @kiosk/api --",
     "openapi": "npm run openapi -w @kiosk/api",
     "migrate": "npm run migrate -w @kiosk/api --",
-    "simulate:delivery": "npm run simulate:delivery -w @kiosk/api --"
+    "simulate:delivery": "npm run simulate:delivery -w @kiosk/api --",
+    "setup": "npm run setup -w @kiosk/api"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

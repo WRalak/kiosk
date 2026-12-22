@@ -499,7 +499,6 @@ export const adminRefunds = paged(
     orderId: objectId,
     business: z.string(),
     amount: money,
-    asked: money,
     reason: z.string(),
     kind: z.enum(['complaint', 'cancelled', 'overpayment']),
     businessView: z.enum(['agrees', 'disagrees']).nullable(),

@@ -1,0 +1,37 @@
+import { adminOrders } from '@kiosk/shared';
+import type { Metadata } from 'next';
+import { load } from '@/lib/api';
+import { listQuery, search } from '@/lib/format';
+import { OrdersTable } from '@/ui/orders';
+import { Export, Filters, Head, Pager } from '@/ui/parts';
+
+export const metadata: Metadata = { title: 'Orders' };
+
+export default async function Orders({ searchParams }: PageProps<'/orders'>) {
+  const query = listQuery(await searchParams);
+  const data = await load(`/orders${search(query)}`, adminOrders);
+  return (
+    <>
+      <Head title="Orders" note="Every order across KIOSK, newest first">
+        <Export report="orders" />
+        <Export report="orders" format="xlsx" label="Excel" />
+      </Head>
+      <Filters
+        path="/orders"
+        query={query}
+        placeholder="Number, customer or business"
+        views={[
+          ['all', 'All'],
+          ['new', 'New'],
+          ['preparing', 'Preparing'],
+          ['on_the_way', 'On the way'],
+          ['delivered', 'Delivered'],
+          ['cancelled', 'Cancelled'],
+          ['problem', 'Problem'],
+        ]}
+      />
+      <OrdersTable rows={data.rows} />
+      <Pager path="/orders" query={query} total={data.total} pageSize={data.pageSize} />
+    </>
+  );
+}

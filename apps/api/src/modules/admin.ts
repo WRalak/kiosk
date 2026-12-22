@@ -1,5 +1,6 @@
 import {
   ADMIN_ACCESS,
+  ADMIN_SECTIONS,
   adminSignInBody,
   adminSignInResponse,
   adminUser,
@@ -81,6 +82,20 @@ export function adminRoutes(api: Api, deps: Deps): void {
     use: adminSignedIn,
     response: adminUser,
     handler: async (_input, req) => toUser(adminOf(req).user),
+  });
+
+  api.route({
+    ...common,
+    method: 'get',
+    path: '/v1/admin/open/:section',
+    summary: 'Checks one section for pages that load no data of their own. A refusal is audited.',
+    use: adminSignedIn,
+    params: z.object({ section: z.enum(ADMIN_SECTIONS) }),
+    response: okResponse,
+    handler: async ({ params }, req) => {
+      await checkSection(req, params.section);
+      return { ok: true as const };
+    },
   });
 
   api.route({

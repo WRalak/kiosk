@@ -1,7 +1,13 @@
 import { defineConfig } from 'tsup';
 
 export default defineConfig({
-  entry: ['src/server.ts'],
+  // The scripts run in production too, where the development tools aren't installed.
+  entry: {
+    server: 'src/server.ts',
+    setup: 'scripts/setup.ts',
+    migrate: 'scripts/migrate.ts',
+    'create-admin': 'scripts/create-admin.ts',
+  },
   format: 'esm',
   target: 'node22',
   clean: true,

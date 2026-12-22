@@ -1,13 +1,14 @@
-import { ADMIN_ROLES, ADMIN_ROLE_LABELS, ESTATE_CENTRES, ESTATES } from '@kiosk/shared';
+import { ADMIN_ROLES, ADMIN_ROLE_LABELS, ESTATE_CENTRES } from '@kiosk/shared';
 import type { Category, Estate, StaffRole } from '@kiosk/shared';
 import { randomBytes } from 'node:crypto';
 import mongoose from 'mongoose';
 import { AdminUser } from './models/admin';
-import { Address, Promotion, Zone } from './models/commerce';
+import { Address, Promotion } from './models/commerce';
 import { Account, RoleGrant } from './models/identity';
 import { Business, Product, Rider, Staff } from './models/marketplace';
 import { hashPassword } from './services/admin-auth';
 import { newTotpSecret, type Vault } from './services/crypto';
+import { setupZones } from './setup';
 
 type Seed = [
   name: string,
@@ -223,17 +224,6 @@ const RIDERS = [
   ['254711000003', 'Test Person', 'motorbike', 'KMTE 003T', 'Mombasa CBD', 4.5, 90],
 ] as const;
 
-const FEES: Record<Estate, number> = {
-  Bamburi: 60,
-  Nyali: 70,
-  Kisauni: 60,
-  Mtwapa: 80,
-  Likoni: 80,
-  Tudor: 60,
-  Changamwe: 70,
-  'Mombasa CBD': 60,
-};
-
 export interface AdminLogin {
   role: string;
   email: string;
@@ -251,25 +241,7 @@ async function person(phone: string, name: string) {
 
 /** Fills an empty database. The caller checks the environment. */
 export async function seed(vault: Vault): Promise<AdminLogin[]> {
-  await Zone.create(
-    ESTATES.map((estate) => {
-      // Rough squares around each estate, until staff draw the real zones.
-      const [lng, lat] = ESTATE_CENTRES[estate];
-      const d = 0.012;
-      const ring = [
-        [lng - d, lat - d],
-        [lng + d, lat - d],
-        [lng + d, lat + d],
-        [lng - d, lat + d],
-        [lng - d, lat - d],
-      ];
-      return {
-        estate,
-        deliveryFee: FEES[estate],
-        polygon: { type: 'Polygon' as const, coordinates: [ring] },
-      };
-    }),
-  );
+  await setupZones();
 
   const amina = await person('254712345678', 'Amina Hassan');
   await Address.create({
@@ -393,6 +365,10 @@ export async function seed(vault: Vault): Promise<AdminLogin[]> {
 export const isEmpty = async () => !(await Account.exists({})) && !(await AdminUser.exists({}));
 
 export async function clearDatabase(): Promise<void> {
-  // The driver's own call: the audit log refuses deletes through its model.
-  await Promise.all(Object.values(mongoose.models).map((m) => m.collection.deleteMany({})));
+  // Every collection, not only the ones this script has models for. The driver's own call, because the audit
+  // log refuses deletes through its model.
+  const found = await mongoose.connection.db!.collections();
+  await Promise.all(
+    found.filter((c) => !/^(system\.|migrations$)/.test(c.collectionName)).map((c) => c.deleteMany({})),
+  );
 }

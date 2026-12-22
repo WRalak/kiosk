@@ -2,3 +2,4 @@ design/
 dist/
 package-lock.json
 apps/api/openapi.json
+next-env.d.ts

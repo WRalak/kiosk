@@ -11,7 +11,8 @@ import { seed } from '../src/seed';
 import { completeOrder } from '../src/services/orders';
 import { purgeDeletedAccounts } from '../src/services/purge';
 import mongoose from 'mongoose';
-import { signIn, testDeps, type Client } from './helpers';
+import { setupReviewers, setupZones } from '../src/setup';
+import { productionEnv, settled, signIn, testDeps, type Client } from './helpers';
 
 let deps = testDeps();
 let app = createApp(deps);
@@ -408,4 +409,60 @@ it('keeps store reviewers and real businesses apart', async () => {
       fulfilment: 'pickup',
     })
     .expect(404);
+});
+
+it('lets a store reviewer run a whole order alone in production', async () => {
+  const REVIEW_LOGINS = JSON.stringify([
+    { phone: '0799000900', code: '135790', expiresAt: '2030-01-01T00:00:00Z' },
+  ]);
+  const live = testDeps({ REVIEW_LOGINS }, productionEnv);
+  const app = createApp(live);
+  expect(await setupReviewers(live.env.REVIEW_LOGINS)).toBe(1);
+  await setupReviewers(live.env.REVIEW_LOGINS);
+  expect(await Business.countDocuments({ review: true })).toBe(1);
+  expect(await setupZones()).toBe(0);
+
+  await request(app).post('/v1/auth/otp').send({ phone: '0799000900' }).expect(200);
+  const { token } = (
+    await request(app).post('/v1/auth/verify').send({ phone: '0799000900', code: '135790' }).expect(200)
+  ).body;
+  const call = (method: 'get' | 'post', path: string, body?: object) =>
+    request(app)[method](path).set('Authorization', `Bearer ${token}`).send(body);
+  const as = (role: string) => call('post', '/v1/me/role', { role }).expect(200);
+
+  await as('customer');
+  const shop = (await call('get', '/v1/catalog/businesses').expect(200)).body.businesses[0];
+  const product = await Product.findOne({ businessId: shop.id }).orFail();
+  const address = await Address.findOne({ landmark: 'Test address for app review' }).orFail();
+  const basket = {
+    businessId: shop.id,
+    items: [{ productId: product.id, qty: 1 }],
+    fulfilment: 'delivery',
+    addressId: address.id,
+  };
+  const quote = (await call('post', '/v1/customer/orders/quote', basket).expect(200)).body;
+  const order = (
+    await call('post', '/v1/customer/orders', {
+      ...basket,
+      paymentMethod: 'cash',
+      expectedTotal: quote.total,
+      clientKey: randomUUID(),
+    }).expect(201)
+  ).body;
+
+  await as('business');
+  for (const body of [
+    { status: 'accepted' },
+    { status: 'preparing' },
+    { status: 'ready', deliveryMode: 'kiosk_rider' },
+  ])
+    await call('post', `/v1/business/orders/${order.id}/status`, body).expect(200);
+
+  await as('rider');
+  // The app sends no position from outside Kenya, so the rider's home estate counts.
+  await call('post', '/v1/rider/status', { status: 'online' }).expect(200);
+  const { offers } = (await call('get', '/v1/rider/jobs').expect(200)).body;
+  expect(offers).toHaveLength(1);
+  await settled();
+  expect(live.sent).toEqual([]);
 });

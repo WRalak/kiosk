@@ -171,6 +171,8 @@ export type KioskEnv = (typeof KIOSK_ENVS)[number];
 /** Works only when KIOSK_ENV is not production. */
 export const TEST_OTP = '246810';
 export const OTP_RESEND_SECONDS = 30;
+/** Shown in the app and on the public pages. */
+export const SUPPORT_PHONE = '0800 720 000';
 
 export const PROMOTION_TYPES = ['percent', 'fixed', 'bogo', 'deal', 'free_delivery'] as const;
 export type PromotionType = (typeof PROMOTION_TYPES)[number];
@@ -190,6 +192,19 @@ export const ESTATE_CENTRES: Record<Estate, [number, number]> = {
   Changamwe: [39.629, -4.027],
   'Mombasa CBD': [39.668, -4.062],
 };
+
+/** The coast from Kilifi to Diani, roughly. East of it is sea. */
+export const COAST: [number, number][] = [
+  [39.86, -3.63],
+  [39.76, -3.93],
+  [39.742, -3.98],
+  [39.728, -4.02],
+  [39.72, -4.045],
+  [39.69, -4.068],
+  [39.68, -4.085],
+  [39.665, -4.105],
+  [39.6, -4.28],
+];
 
 /** What a business may do to an order, and from which status. */
 export const BUSINESS_ORDER_MOVES = {

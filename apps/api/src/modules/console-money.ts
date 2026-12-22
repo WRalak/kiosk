@@ -39,6 +39,7 @@ import { Business, Order, Rider } from '../models/marketplace';
 import { Payment, Refund } from '../models/payments';
 import { orderArrived } from '../services/events';
 import { kenyaDay, REAL, toPayout } from '../services/finance';
+import { configAt } from '../services/config';
 import { balance, post, reverse, trialBalance } from '../services/ledger';
 import { notify } from '../services/notify';
 import { checkPayment, matchPayment } from '../services/payments';
@@ -487,6 +488,13 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
     },
   });
 
+  /** Money going back to a customer has already been decided on, so it goes at once, unless a second person
+   *  must approve every payout. A send that fails stays on the Payouts page to be tried again. */
+  const sendNow = async (payoutId: Types.ObjectId, email: string) => {
+    const { twoPeople } = await configAt('settlements');
+    if (!twoPeople) await approve(deps, payoutId, email, () => Promise.resolve());
+  };
+
   // ---- M-Pesa reconciliation ----
   const transactions = { ...common, use: requireSection('transactions') } as const;
 
@@ -624,7 +632,7 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
       const payout = await act(req, `Returned an unmatched payment: ${body.reason}`, params.id, (session) =>
         returnPayment(deps, params.id, email, session),
       );
-      await approve(deps, payout._id, email, () => Promise.resolve());
+      await sendNow(payout._id, email);
       return { ok: true as const };
     },
   });
@@ -670,7 +678,6 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
             orderId: String(o._id),
             business: shops.find((b) => b._id.equals(o.businessId))?.name ?? '',
             amount: r.amount,
-            asked: r.amount,
             reason: r.reason,
             kind: r.kind,
             businessView: r.businessView ?? null,
@@ -734,8 +741,7 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
           };
         },
       );
-      // A send that fails stays on the Payouts page to be tried again.
-      await approve(deps, payout._id, user.email, () => Promise.resolve());
+      await sendNow(payout._id, user.email);
       deps.background(
         tell(orderId, 'Refund approved', `KSh ${amount} is on its way back to your M-Pesa.`),
         'Refund notice',

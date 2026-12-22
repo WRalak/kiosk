@@ -336,6 +336,28 @@ describe('payouts and refunds', () => {
     expect(deps.sent.some((s) => s.message.includes('KSh 150 is on its way back'))).toBe(true);
   });
 
+  it('waits for a second person when the rule asks for one', async () => {
+    const boss = await admin('super_admin');
+    const second = await admin('finance');
+    const { configs } = (await boss.get('/v1/admin/settings').expect(200)).body;
+    const { value } = configs.find((c: { key: string }) => c.key === 'settlements');
+    const put = boss.put('/v1/admin/settings/settlements', { value: { ...value, twoPeople: true } });
+    await put.expect(200);
+    const order = await deliver(await place());
+    await amina
+      .call('post', '/v1/customer/refunds', { orderId: order.id, amount: 200, reason: 'One was missing' })
+      .expect(201);
+    const refund = await Refund.findOne().orFail();
+    const decision = { decision: 'approve', borneBy: 'kiosk' };
+    await boss.post(`/v1/admin/refunds/${refund.id}/decision`, decision).expect(200);
+    const payout = await Payout.findOne({ payeeType: 'customer' }).orFail();
+    expect(payout.status).toBe('waiting');
+    const own = await boss.post('/v1/admin/payouts/approve', { ids: [payout.id] }).expect(200);
+    expect(own.body.results[0].status).toBe('refused');
+    const other = await second.post('/v1/admin/payouts/approve', { ids: [payout.id] }).expect(200);
+    expect(other.body.results[0].status).toBe('paid');
+  });
+
   it('can’t decline money for an order that never arrived', async () => {
     const boss = await admin('finance');
     const order = await place({ paymentMethod: 'mpesa' });

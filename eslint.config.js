@@ -4,7 +4,7 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['**/dist/**', '**/.next/**', '**/.expo/**', 'design/**', 'coverage/**'] },
+  { ignores: ['**/dist/**', '**/.next/**', '**/.expo/**', 'design/**', '**/next-env.d.ts', 'coverage/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
@@ -15,7 +15,7 @@ export default tseslint.config(
       'no-console': 'error',
     },
   },
-  { files: ['apps/mobile/**/*.{ts,tsx}'], ...reactHooks.configs.flat.recommended },
+  { files: ['apps/{mobile,admin}/**/*.{ts,tsx}'], ...reactHooks.configs.flat.recommended },
   { files: ['**/*.cjs'], languageOptions: { sourceType: 'commonjs' } },
   {
     // Metro finds images through require().

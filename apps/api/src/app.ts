@@ -1,11 +1,13 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { isIP } from 'node:net';
 import cors from 'cors';
 import express, { type Express } from 'express';
-import { rateLimit } from 'express-rate-limit';
+import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import helmet from 'helmet';
 import type { Logger } from 'pino';
 import { pinoHttp } from 'pino-http';
 import type { Env } from './env';
+import { safeEqual } from './services/crypto';
 import { errorHandler, notFoundHandler, tooMany } from './http/errors';
 import { Api } from './http/route';
 import { adminRoutes } from './modules/admin';
@@ -89,6 +91,14 @@ export function createApp(deps: Deps): Express {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', env.TRUST_PROXY_HOPS);
+  // The console's server calls on behalf of a browser. Limits and the audit log need that browser's address,
+  // and only a caller holding the service token may name it.
+  app.use((req, _res, next) => {
+    const behalf = req.get('x-client-ip');
+    if (behalf && isIP(behalf) && safeEqual(req.get('x-service-token') ?? '', env.ADMIN_SERVICE_TOKEN))
+      Object.defineProperty(req, 'ip', { value: behalf });
+    next();
+  });
 
   app.use(
     pinoHttp({
@@ -111,17 +121,27 @@ export function createApp(deps: Deps): Express {
   );
   app.use(helmet());
   app.use(cors({ origin: env.CORS_ORIGINS }));
-  app.use(
+  // Kenyan mobile networks put many people behind one address, so the tight limit follows the sign-in and the
+  // address only has a high ceiling. Codes, sign-ins and payments have limits of their own.
+  const perMinute = (limit: number, keyGenerator: (req: express.Request) => string) =>
     rateLimit({
       windowMs: 60_000,
-      limit: 300,
+      limit,
       standardHeaders: 'draft-7',
       legacyHeaders: false,
+      keyGenerator,
       // Safaricom calls from few addresses; losing a callback would delay a payment.
       skip: (req) =>
         req.path.startsWith('/health') ||
         /^\/v1\/payments\/mpesa\/(callback|result|timeout)\//.test(req.path),
       handler: (_req, _res, next) => next(tooMany(60, 'Too many requests. Try again in a minute.')),
+    });
+  const byAddress = (req: express.Request) => ipKeyGenerator(req.ip ?? 'unknown');
+  app.use(perMinute(3000, byAddress));
+  app.use(
+    perMinute(300, (req) => {
+      const token = req.get('authorization');
+      return token ? createHash('sha256').update(token).digest('base64url') : `ip:${byAddress(req)}`;
     }),
   );
   app.use(express.json({ limit: '100kb' }));

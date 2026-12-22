@@ -1,4 +1,4 @@
-import { ESTATE_CENTRES } from '@kiosk/shared';
+import { COAST, ESTATE_CENTRES } from '@kiosk/shared';
 import { useState } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, G, Path, Text as SvgText } from 'react-native-svg';
@@ -17,18 +17,6 @@ export interface MapProps {
   height: number;
 }
 
-/** The coast from Kilifi to Diani, roughly. East of it is sea. */
-const COAST: [number, number][] = [
-  [39.86, -3.63],
-  [39.76, -3.93],
-  [39.742, -3.98],
-  [39.728, -4.02],
-  [39.72, -4.045],
-  [39.69, -4.068],
-  [39.68, -4.085],
-  [39.665, -4.105],
-  [39.6, -4.28],
-];
 const SHOP = 'M3 9l1.2-5h15.6L21 9M4 9v11h16V9M9 20v-6h6v6';
 const HOUSE = 'M3 11l9-8 9 8M5 10v10h14V10';
 const BIKE =

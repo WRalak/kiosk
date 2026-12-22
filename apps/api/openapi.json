@@ -20032,6 +20032,120 @@
         }
       }
     },
+    "/v1/admin/open/{section}": {
+      "get": {
+        "summary": "Checks one section for pages that load no data of their own. A refusal is audited.",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "overview",
+                "orders",
+                "zones",
+                "businesses",
+                "approvals",
+                "riders",
+                "customers",
+                "categories",
+                "products",
+                "promotions",
+                "finance",
+                "payouts",
+                "transactions",
+                "refunds",
+                "disputes",
+                "support",
+                "compliance",
+                "reports",
+                "settings"
+              ]
+            },
+            "required": true,
+            "name": "section",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/admin/applications": {
       "get": {
         "summary": "Business or rider applications, oldest first",
@@ -29102,10 +29216,6 @@
                             "type": "integer",
                             "minimum": 0
                           },
-                          "asked": {
-                            "type": "integer",
-                            "minimum": 0
-                          },
                           "reason": {
                             "type": "string"
                           },
@@ -29160,7 +29270,6 @@
                           "orderId",
                           "business",
                           "amount",
-                          "asked",
                           "reason",
                           "kind",
                           "businessView",

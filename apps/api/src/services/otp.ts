@@ -15,7 +15,8 @@ function reviewLogin({ env }: Deps, phone: string) {
 }
 
 export async function requestOtp(deps: Deps, phone: string, ip: string): Promise<void> {
-  await consume(`otp-ip:${ip}`, 20, HOUR);
+  // Many phones on one mobile network share an address.
+  await consume(`otp-ip:${ip}`, 100, HOUR);
 
   const now = new Date();
   const existing = await OtpCode.findOne({ phone });

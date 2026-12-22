@@ -40,7 +40,7 @@ export function authRoutes(api: Api, deps: Deps): void {
     body: verifyOtpBody,
     response: verifyOtpResponse,
     handler: async ({ body }, req) => {
-      await consume(`verify-ip:${req.ip ?? 'unknown'}`, 60, 3600);
+      await consume(`verify-ip:${req.ip ?? 'unknown'}`, 300, 3600);
       await checkOtp(deps, body.phone, body.code);
       const { account, isNew } = await findOrCreateAccount(body.phone);
       const { token, expiresAt, activeRole } = await createSession(deps, account, body.device);

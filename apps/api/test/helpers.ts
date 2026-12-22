@@ -156,6 +156,7 @@ export async function createAdmin(deps: Deps, role: AdminRole) {
         headers,
         get: (path: string) => request(app).get(path).set(headers),
         post: (path: string, body: object = {}) => request(app).post(path).set(headers).send(body),
+        put: (path: string, body: object = {}) => request(app).put(path).set(headers).send(body),
       };
     },
   };

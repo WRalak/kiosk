@@ -5,6 +5,7 @@ import { createApp } from '../src/app';
 import { AdminSession, AdminUser, AuditLog } from '../src/models/admin';
 import { RoleGrant } from '../src/models/identity';
 import { Business } from '../src/models/marketplace';
+import { RateLimit } from '../src/models/identity';
 import { totpAt } from '../src/services/crypto';
 import { businessForm, createAdmin, riderForm, signIn, testDeps } from './helpers';
 
@@ -33,6 +34,22 @@ describe('staff sign-in', () => {
     const res = await admin.attempt(app).expect(200);
     expect(res.body.user.sections).toEqual(['overview', 'businesses', 'approvals', 'compliance']);
     expect(await AuditLog.countDocuments({ outcome: 'failed' })).toBe(3);
+  });
+
+  it('records the browser’s address, but only on the word of the console', async () => {
+    const { deps, app } = setup();
+    const admin = await createAdmin(deps, 'finance');
+    await admin.attempt(app).set('X-Client-IP', '41.90.1.1').expect(200);
+    expect((await AuditLog.findOne({ outcome: 'ok' }))!.ip).toBe('41.90.1.1');
+    // Without the service token the header is ignored, so nobody can dodge the limits by changing it.
+    const ask = (n: number) =>
+      request(app)
+        .post('/v1/auth/otp')
+        .set('X-Client-IP', `41.90.2.${n}`)
+        .send({ phone: `07120001${String(n).padStart(2, '0')}` });
+    await ask(1).expect(200);
+    await ask(2).expect(200);
+    expect(await RateLimit.countDocuments({ key: /^otp-ip/ })).toBe(1);
   });
 
   it('accepts each authenticator code once', async () => {

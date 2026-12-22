@@ -47,7 +47,8 @@ export async function notify(
       } catch (err) {
         deps.logger.warn({ err }, 'Push failed');
       }
-      if (sms)
+      // Store reviewers' numbers may belong to nobody, or to somebody else.
+      if (sms && !deps.env.REVIEW_LOGINS.some((r) => r.phone === account.phone))
         await deps.sms
           .send(account.phone, `KIOSK: ${message.body}`)
           .catch((err: unknown) => deps.logger.error({ err }, 'SMS failed'));

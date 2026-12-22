@@ -197,7 +197,7 @@ export async function refundPayout(
         net: refund.amount,
         channel: 'b2c',
         destination: phone,
-        preparedBy: 'system:refunds',
+        preparedBy: actor,
         // Test money goes back as test money.
         simulated: order.review || Boolean(paid?.simulated) || !deps.mpesa,
       },
@@ -248,7 +248,7 @@ export async function returnPayment(
         net: payment.amount,
         channel: 'b2c',
         destination: payment.phone!,
-        preparedBy: 'system:returns',
+        preparedBy: actor,
         simulated: payment.simulated,
       },
     ],

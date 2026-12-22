@@ -2,8 +2,8 @@
 
 Agreed with the owner on 22 December 2026:
 
-1. **Rider pay** is set in admin settings, separate from what the customer pays: KSh 150 for the first drop,
-   KSh 130 for each extra drop on the same job, KSh 60 for a failed delivery.
+1. **Rider pay** is set in admin settings, separate from what the customer pays. The amounts first agreed (150 / 130)
+   were replaced by the launch decisions below. A failed delivery still pays KSh 60.
 2. **Payouts:** businesses are paid to their Till or Paybill by Daraja **B2B**; riders to their phone by **B2C**.
 3. **Promotions** gain a `free_delivery` type, a minimum spend, estates and a first-order-only rule.
 4. **Who pays for discounts:** KIOSK funds its own codes and takes commission on the full item price. Businesses
@@ -40,8 +40,30 @@ The later brief on money replaces some of the rules above. [FINANCE.md](FINANCE.
 | Commission is booked when the order is delivered                                  | Only recorded on the order       |
 | Background is `#F8F8F5`                                                           | The cream in the designs         |
 
-**Rider pay stayed at the agreed 150 / 130 / 60**, because the brief gives no new figure, only 75 in an example. With delivery
-fees of 60 to 140 that loses money on each delivery, so it needs the owner's decision.
+## Launch decisions
+
+Made by the owner after the monetisation brief:
+
+| Decision                                                                                                                      |
+| ----------------------------------------------------------------------------------------------------------------------------- |
+| First drop pays by distance: up to 2 km 75, 4 km 90, 6 km 110, 8 km 130. 75 is provisional and is the least a first drop pays |
+| Extra drops on a trip are worked out on their own, from distance and workload                                                 |
+| A delivery's economics are worked out before the order is accepted, and a loss is never accepted silently                     |
+| KIOSK may choose to cover losses from a promotional budget, booked apart from ordinary revenue                                |
+| An address alone never blocks a sign-in. The limits stay at 5 codes an hour per number and 100 per address                    |
+| KIOSK isn't production-ready until every test in [LAUNCH_READINESS.md](LAUNCH_READINESS.md) passes                            |
+
+The decisions left these open. **Each is a starting value to confirm**, and all but the last three are in Settings:
+
+| Chosen                                                                                                          | Why                                                                   |
+| --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Beyond 8 km a rider earns 20 more for each started km                                                           | The same as the customer pays, so the margin stays at 10              |
+| An extra drop pays 40, plus 10 for each started km from the drop before, plus 2 for each item past 10, up to 40 | Cheaper than a separate trip, and still more for a longer or big one  |
+| The minimum margin is 0 and the subsidy is **off**                                                              | Nobody has agreed a budget, so spending one would be a guess          |
+| Processing and running costs are 0                                                                              | Real figures are needed. Invented ones would make false profit        |
+| A delivery that isn't covered is refused, and the customer is pointed to pickup                                 | The alternatives are a silent loss or charging more than the fee list |
+| A delivery for less than the rider earns is flagged even when a subsidy covers it                               | So it can be found: Orders → Rider pay over fee                       |
+| Saving prices that lose money needs a tick to accept it, and the audit log records which distances              |                                                                       |
 
 ## Chosen while building the money system
 
@@ -63,7 +85,7 @@ fees of 60 to 140 that loses money on each delivery, so it needs the owner's dec
 | Rule                                                                                                | Why                                                       |
 | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
 | Riders see jobs within 8 km of where they are, or of their home estate if they don't share location |                                                           |
-| 300 requests a minute per session. Codes: 5 an hour per phone, 100 an hour per address              | Kenyan mobile networks put many people behind one address |
+| 300 requests a minute per session, or per device before signing in                                  | Kenyan mobile networks put many people behind one address |
 | Shops give a separate phone number, shown only to customers who order there                         | The owner's own number is their login                     |
 | Staff reorder and hide categories. A new category or estate needs a code change                     | Both have fixed pictures, map positions and rules         |
 | Android without a Google Maps key, and the web version, draw a simple map                           | Google's map would crash                                  |

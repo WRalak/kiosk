@@ -17,11 +17,18 @@ export const FIELD: Record<string, string> = {
   freeOver: 'Free delivery from this item total (KSh, 0 = off)',
   upTo: 'Item total up to (KSh, empty = no limit)',
   waived: 'Waive the fee for everyone',
-  firstDrop: 'First delivery of a job (KSh)',
-  extraDrop: 'Each extra delivery on the same job (KSh)',
+  zoneFees: 'Fee from an estate, used when pricing by estate (KSh)',
+  firstDrop: 'First delivery of a trip',
+  minimum: 'Never less than (KSh)',
+  pay: 'Rider earns (KSh)',
+  extraDrop: 'Each extra delivery on the same trip',
+  base: 'For each extra delivery (KSh)',
+  perKm: 'Each km after that (KSh)',
+  includedItems: 'Items included',
+  perExtraItem: 'Each item after that (KSh)',
+  maxForItems: 'Most added for items (KSh)',
   failedDrop: 'Failed delivery (KSh)',
   includedKm: 'Kilometres included',
-  perExtraKm: 'Each km after that (KSh)',
   zoneBonus: 'Bonus for an estate (KSh)',
   peak: 'Peak times',
   from: 'From (24-hour)',
@@ -56,6 +63,14 @@ export const FIELD: Record<string, string> = {
   twoPeople: 'One person prepares, another approves',
   collectionPercent: 'What Safaricom charges to collect a payment (%)',
   payoutFee: 'What Safaricom charges per payout (KSh)',
+  deliveriesPerPayout: 'Deliveries in a usual rider payout',
+  operatingPerDelivery: 'Other cost of each delivery (KSh)',
+  operatingPerKm: 'Other cost of each km (KSh)',
+  minimumMargin: 'Least KIOSK must make on a delivery (KSh)',
+  subsidy: 'Promotional delivery subsidy',
+  budget: 'Budget (KSh)',
+  period: 'Budget starts again',
+  maxPerOrder: 'Most on one order (KSh)',
   perDay: 'Price per day (KSh)',
   featured_store: 'Featured store',
   search: 'Sponsored search',
@@ -81,7 +96,9 @@ export const ABOUT: Partial<Record<ConfigKey, string>> = {
   promotions: 'Limits for codes made by KIOSK and by businesses.',
   refunds: 'When customers can ask for money back.',
   settlements: 'When payouts are prepared. A person always approves before money moves.',
-  costs: 'From your own Safaricom tariff. Used only for profit figures.',
+  deliveryMargin:
+    'A delivery that makes less than the minimum is refused, unless this budget covers the difference.',
+  costs: 'From your own Safaricom tariff and running costs. Used to work out what each delivery makes.',
   ads: 'Keep this off until adverts are ready to sell.',
   subscriptions: 'Keep this off until the benefits listed in each plan are ready.',
 };
@@ -89,12 +106,13 @@ export const ABOUT: Partial<Record<ConfigKey, string>> = {
 export const NEW_ROW: Record<string, unknown> = {
   'delivery.bands': { upToKm: 10, fee: 0 },
   'serviceFee.bands': { upTo: null, fee: 0 },
+  'riderPay.firstDrop.bands': { upToKm: 10, pay: 0 },
   'riderPay.peak': { from: '17:00', to: '20:00', bonusPerDrop: 0 },
 };
 /** Fields that may be left empty. */
 export const EMPTY_OK = new Set(['upTo', 'price']);
 /** Settings that hold an amount for some estates. */
-export const BY_ESTATE = new Set(['zoneExtra', 'zoneBonus']);
+export const BY_ESTATE = new Set(['zoneFees', 'zoneExtra', 'zoneBonus']);
 
 const flat = (value: unknown, path: string[] = []): [string, string][] => {
   if (value !== null && typeof value === 'object')

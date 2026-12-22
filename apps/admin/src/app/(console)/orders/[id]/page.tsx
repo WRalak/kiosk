@@ -1,7 +1,7 @@
 import { adminOrder, FAIL_REASONS, formatPhone } from '@kiosk/shared';
 import type { Metadata } from 'next';
 import { load } from '@/lib/api';
-import { ksh, ORDER, payment, tone, when, words } from '@/lib/format';
+import { flagTone, ksh, ORDER, payment, tone, when, words } from '@/lib/format';
 import { Act } from '@/ui/act';
 import { Chip, Facts, Head, Section, Table } from '@/ui/parts';
 
@@ -43,7 +43,7 @@ export default async function Order({ params }: PageProps<'/orders/[id]'>) {
         <Chip tone={statusTone}>{status}</Chip>
         <Chip tone={paidTone}>{paid}</Chip>
         {o.flags.map((f) => (
-          <Chip key={f} tone="red">
+          <Chip key={f} tone={flagTone(f)}>
             {words(f)}
           </Chip>
         ))}
@@ -82,6 +82,32 @@ export default async function Order({ params }: PageProps<'/orders/[id]'>) {
               </p>
             </div>
           </Section>
+          {o.economics && (
+            <Section title="Delivery, as expected when placed">
+              <div className="card">
+                <Facts
+                  rows={[
+                    ['Customer’s delivery fee', ksh(o.economics.fee)],
+                    ['Rider pay', ksh(-o.economics.riderPay)],
+                    ['Payment processing', ksh(-o.economics.processing)],
+                    ['Running cost', ksh(-o.economics.operating)],
+                    ['KIOSK makes', <strong key="m">{ksh(o.economics.margin)}</strong>],
+                    ...(o.subsidy
+                      ? [
+                          [
+                            o.subsidy.used === null ? 'Subsidy set aside' : 'Subsidy used',
+                            ksh(o.subsidy.used ?? o.subsidy.reserved),
+                          ] as [string, string],
+                        ]
+                      : []),
+                  ]}
+                />
+                <p className="mt-2 text-xs text-muted">
+                  What the rider really earned is on the trip. Orders that share a trip cost less than this.
+                </p>
+              </div>
+            </Section>
+          )}
         </div>
         <div>
           <Section title="People">

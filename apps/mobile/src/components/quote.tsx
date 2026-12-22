@@ -48,11 +48,12 @@ export const AmountRows = ({ of: a, itemsLine = true }: { of: Amounts; itemsLine
 
 export function Totals({ quote }: { quote: z.output<typeof quoteResponse> | undefined }) {
   const basket = useBasket();
+  const signedIn = useSession((s) => s.signedIn);
   if (!quote)
     return (
       <Card>
         <Line label={t('basket.items')} value={formatKsh(itemsTotal(basket))} />
-        <Text v="tiny">{t('basket.guestNote')}</Text>
+        {!signedIn && <Text v="tiny">{t('basket.guestNote')}</Text>}
       </Card>
     );
   return (

@@ -77,6 +77,29 @@ const sessionSchema = new Schema(
 );
 export const Session = model('Session', sessionSchema);
 
+/**
+ * What happened when people signed in, kept to spot abuse. Numbers, devices and addresses are stored only as
+ * keyed hashes, and each row deletes itself.
+ */
+const signInEventSchema = new Schema(
+  {
+    kind: { type: String, enum: ['sent', 'verified', 'wrong_code', 'refused'], required: true },
+    phoneHash: { type: String, required: true },
+    /** A random id the app makes for itself. Missing on the website. */
+    deviceHash: { type: String },
+    ipHash: { type: String, required: true },
+    reason: { type: String },
+    at: { type: Date, required: true },
+    expiresAt: { type: Date, required: true, expires: 0 },
+  },
+  { collection: 'signInEvents', versionKey: false },
+);
+signInEventSchema.index({ phoneHash: 1, at: -1 });
+signInEventSchema.index({ deviceHash: 1, at: -1 }, { sparse: true });
+signInEventSchema.index({ ipHash: 1, at: -1 });
+signInEventSchema.index({ kind: 1, at: -1 });
+export const SignInEvent = model('SignInEvent', signInEventSchema);
+
 /** Counters shared by every API server, so limits hold however many are running. */
 const rateLimitSchema = new Schema(
   {

@@ -41,6 +41,7 @@ import { hashPassword } from '../services/admin-auth';
 import { addCommissionRule, configAt, pickRate, saveConfig } from '../services/config';
 import { newTotpSecret } from '../services/crypto';
 import { kenyaDay } from '../services/finance';
+import { losingRows, marginNow } from '../services/margin';
 import { choosePlan } from '../services/growth';
 import { notify } from '../services/notify';
 import { consume } from '../services/rate-limit';
@@ -339,6 +340,7 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
         })),
         rules: rules.slice(0, 200).map((r) => toRule(r, who(r), rules)),
       },
+      margins: await marginNow(),
     };
   };
 
@@ -361,10 +363,17 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
     handler: async ({ params, body }, req) => {
       await needPower(req, 'prices');
       const from = body.effectiveFrom ? new Date(body.effectiveFrom) : new Date();
+      const losing = await losingRows(params.key, body.value, from);
+      if (losing.length && !body.acceptLoss)
+        throw new ApiError(
+          409,
+          'NEGATIVE_MARGIN',
+          `KIOSK would lose money on these deliveries: ${losing.join('; ')}. Confirm that you mean it, or change the prices.`,
+        );
       await act(
         req,
         `Changed ${CONFIG_LABELS[params.key]}${body.note ? `: ${body.note}` : ''}`,
-        `from ${from.toISOString()}`,
+        `from ${from.toISOString()}${losing.length ? `, accepting a loss on: ${losing.join('; ')}` : ''}`,
         (session) => saveConfig(params.key, body.value, from, adminOf(req).user.email, body.note, session),
       );
       return readSettings();

@@ -556,6 +556,7 @@ describe('settings', () => {
     await send(boss, 'put', '/v1/admin/settings/delivery', { value: { bands: [] } }).expect(400);
     await send(boss, 'put', '/v1/admin/settings/delivery', {
       value: {},
+      acceptLoss: true,
       effectiveFrom: '2020-01-01T00:00:00.000Z',
     }).expect(400);
     expect(await AuditLog.countDocuments({ action: /Changed Customer service fee/ })).toBe(1);

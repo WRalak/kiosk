@@ -17,7 +17,11 @@ export class ApiError extends Error {
 export class OfflineError extends Error {}
 
 /** Set by the session store. Kept here so the two files don't import each other. */
-export const session = { token: null as string | null, expired: () => {} };
+export const session = {
+  token: null as string | null,
+  expired: () => {},
+  device: async (): Promise<string | null> => null,
+};
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
@@ -29,6 +33,7 @@ export async function api<S extends z.ZodType>(
   body?: object,
 ): Promise<z.output<S>> {
   const token = session.token;
+  const device = token ? null : await session.device();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 20_000);
   let res: Response;
@@ -40,6 +45,7 @@ export async function api<S extends z.ZodType>(
         Accept: 'application/json',
         ...(body && { 'Content-Type': 'application/json' }),
         ...(token && { Authorization: `Bearer ${token}` }),
+        ...(device && { 'X-Device-Id': device }),
       },
       ...(body && { body: JSON.stringify(body) }),
       signal: controller.signal,

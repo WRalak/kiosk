@@ -144,6 +144,7 @@ export const en = {
   'basket.minimum': 'Add {amount} more to reach the {min} minimum.',
   'basket.checkout': 'Go to checkout',
   'basket.guest': 'Sign in to order',
+  'basket.collect': 'This shop offers pickup. Go to checkout and choose it.',
   'basket.guestNote': 'You’ll see the delivery fee and any offers once you’re signed in.',
 
   'checkout.title': 'Checkout',
@@ -512,7 +513,7 @@ export const en = {
   'apply.plate': 'Number plate',
   'apply.where': 'Where will you ride?',
   'apply.riderPay':
-    'You earn a set amount for every drop, shown before you accept. It’s paid daily to M-Pesa, and every deduction is shown in Earnings.',
+    'You earn by distance, with more for each extra drop on a trip. You see the amount before you accept. It’s paid daily to M-Pesa, and every deduction is shown in Earnings.',
   'apply.riderRules':
     'Every delivery ends with the customer’s 4-digit PIN. Cash you collect belongs to KIOSK until you send it in.',
   'apply.businessStatus': 'Business application',

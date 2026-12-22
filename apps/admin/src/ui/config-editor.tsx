@@ -1,24 +1,61 @@
 'use client';
 
-import { CONFIG, ESTATES, type ConfigKey } from '@kiosk/shared';
+import {
+  CONFIG,
+  ESTATES,
+  MARGIN_KEYS,
+  marginTable,
+  subsidyCovers,
+  type ConfigKey,
+  type Estate,
+  type MarginConfigs,
+} from '@kiosk/shared';
 import { useRouter } from 'next/navigation';
 import { useId, useState, useTransition, type FormEvent } from 'react';
 import { run } from '@/lib/actions';
 import { BY_ESTATE, DAYS, EMPTY_OK, FIELD, NEW_ROW } from '@/lib/config';
 import { words } from '@/lib/format';
+import { Margins } from './margins';
 import { toast } from './toast';
 
 type Json = Record<string, unknown>;
 type Change = (value: unknown) => void;
 
+export interface Pricing {
+  configs: MarginConfigs;
+  zones: { estate: Estate; fee: number }[];
+  /** Subsidy already used this day or month. */
+  used: number;
+}
+/** What deliveries would make with the values being typed. The API works it out again before saving. */
+function preview(name: ConfigKey, draft: Json, pricing: Pricing | undefined) {
+  if (!pricing || !(MARGIN_KEYS as readonly string[]).includes(name)) return null;
+  const checked = CONFIG[name].safeParse(draft);
+  if (!checked.success) return null;
+  const configs = { ...pricing.configs, [name]: checked.data } as MarginConfigs;
+  const { subsidy } = configs.deliveryMargin;
+  // Changing how often the budget starts again starts a new count.
+  const used = subsidy.period === pricing.configs.deliveryMargin.subsidy.period ? pricing.used : 0;
+  const rows = marginTable(configs, pricing.zones);
+  return {
+    rows,
+    losing: rows.filter((r) => r.margin < 0),
+    refused: rows
+      .filter((r) => !subsidyCovers(configs.deliveryMargin, used, r.shortfall))
+      .map((r) => r.label),
+  };
+}
+
 /** Builds the form from the current value and checks it with the same rules the API uses. */
-export function ConfigEditor({ name, value }: { name: ConfigKey; value: Json }) {
+export function ConfigEditor({ name, value, pricing }: { name: ConfigKey; value: Json; pricing?: Pricing }) {
   const [draft, setDraft] = useState<Json>(value);
   const [from, setFrom] = useState('');
   const [note, setNote] = useState('');
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, start] = useTransition();
   const router = useRouter();
+  const [acceptLoss, setAcceptLoss] = useState(false);
+  const margins = preview(name, draft, pricing);
   const save = (e: FormEvent) => {
     e.preventDefault();
     const checked = CONFIG[name].safeParse(draft);
@@ -35,6 +72,7 @@ export function ConfigEditor({ name, value }: { name: ConfigKey; value: Json }) 
         value: checked.data,
         ...(from && { effectiveFrom: new Date(`${from}:00+03:00`).toISOString() }),
         ...(note && { note }),
+        ...(margins?.losing.length && { acceptLoss }),
       });
       if (!result.ok) return setErrors([result.message, ...Object.values(result.fields ?? {}).flat()]);
       toast(from ? 'Scheduled' : 'Saved. It applies to new orders from now.');
@@ -43,7 +81,48 @@ export function ConfigEditor({ name, value }: { name: ConfigKey; value: Json }) 
   };
   return (
     <form onSubmit={save} className="card space-y-5">
-      <Fields path={name} value={draft} onChange={(v) => setDraft(v as Json)} />
+      <Fields
+        path={name}
+        value={draft}
+        onChange={(v) => {
+          setDraft(v as Json);
+          // Agreeing to one set of losses isn't agreeing to the next.
+          setAcceptLoss(false);
+        }}
+      />
+      {margins && (
+        <section className="space-y-3 border-t border-line pt-5">
+          <h2>What each delivery makes with these values</h2>
+          {margins.losing.length > 0 && (
+            <div role="alert" className="rounded-xl border border-red bg-red-tint p-4">
+              <p className="font-semibold text-red">
+                {`KIOSK loses money on ${margins.losing.length} of these ${margins.rows.length} kinds of delivery.`}
+              </p>
+              <p className="mt-1 text-[13px]">
+                {margins.refused.length === 0
+                  ? 'The promotional subsidy pays the difference until its budget runs out. After that, these orders are refused.'
+                  : 'Orders marked Refused can’t be placed. Raise the delivery fee, lower rider pay, or set a subsidy that covers them.'}
+              </p>
+              <label className="mt-3 flex min-h-11 items-center gap-2.5 font-semibold">
+                <input
+                  type="checkbox"
+                  className="size-4.5 accent-navy"
+                  checked={acceptLoss}
+                  onChange={(e) => setAcceptLoss(e.target.checked)}
+                />
+                I understand these deliveries lose money
+              </label>
+            </div>
+          )}
+          <Margins rows={margins.rows} refused={margins.refused} />
+          <p className="text-xs text-muted">
+            Each row is its worst distance, with one order on the trip, paid by M-Pesa and no surge. Orders
+            that share a trip cost less.
+            {margins.rows.every((r) => r.processing === 0 && r.operating === 0) &&
+              ' Processing and running costs are still set to 0, so real margins are lower than shown.'}
+          </p>
+        </section>
+      )}
       <div className="grid gap-4 border-t border-line pt-5 sm:grid-cols-2">
         <div>
           <label className="label" htmlFor="from">
@@ -78,7 +157,7 @@ export function ConfigEditor({ name, value }: { name: ConfigKey; value: Json }) 
           ))}
         </ul>
       )}
-      <button className="btn btn-navy" disabled={busy}>
+      <button className="btn btn-navy" disabled={busy || Boolean(margins?.losing.length && !acceptLoss)}>
         {busy ? 'Saving…' : 'Save new version'}
       </button>
     </form>
@@ -163,7 +242,12 @@ function Field({
         ]
       : name === 'businessDay'
         ? DAYS.map((d, i) => [String(i), d])
-        : null;
+        : name === 'period'
+          ? [
+              ['day', 'Every day'],
+              ['month', 'Every month'],
+            ]
+          : null;
   return (
     <div>
       <label className="label" htmlFor={id}>
@@ -174,7 +258,7 @@ function Field({
           id={id}
           className="field"
           value={String(value)}
-          onChange={(e) => onChange(name === 'mode' ? e.target.value : Number(e.target.value))}
+          onChange={(e) => onChange(name === 'businessDay' ? Number(e.target.value) : e.target.value)}
         >
           {options.map(([k, l]) => (
             <option key={k} value={k}>

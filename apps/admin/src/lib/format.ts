@@ -53,6 +53,9 @@ export const words = (key: string) => {
   const text = key.replace(/[_.]/g, ' ');
   return text === 'mpesa' ? 'M-Pesa' : text.charAt(0).toUpperCase() + text.slice(1);
 };
+/** How a delivery was paid for is worth knowing, not a problem to fix. */
+export const flagTone = (flag: string) =>
+  ['rider_pay_over_fee', 'delivery_subsidised'].includes(flag) ? ('orange' as const) : ('red' as const);
 export const initials = (name: string) =>
   name
     .split(/\s+/)

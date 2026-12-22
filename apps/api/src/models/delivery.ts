@@ -17,6 +17,7 @@ const jobSchema = new Schema(
           estate: { type: String, required: true },
           location: { type: point, required: true },
           collectCash: ksh({ default: 0 }),
+          items: { type: Number, required: true, default: 1, min: 0 },
           status: {
             type: String,
             enum: ['waiting', 'delivered', 'failed', 'cancelled'],

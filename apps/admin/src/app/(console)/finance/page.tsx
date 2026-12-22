@@ -84,10 +84,17 @@ export default async function Finance({ searchParams }: PageProps<'/finance'>) {
               'total',
               'Only this part of delivery counts as revenue',
             )}
+            {line(
+              'Loss KIOSK chose to cover',
+              s.deliverySubsidies,
+              'in',
+              'Moved to promotional delivery subsidies below, so it doesn’t distort ordinary revenue',
+            )}
             {line('Service fees', s.serviceFees)}
             {line('Advertising', s.advertising)}
             {line('Subscriptions', s.subscriptions)}
             {line('Gross platform revenue', s.grossRevenue, 'total')}
+            {line('Promotional delivery subsidies', s.deliverySubsidies, 'out')}
             {line('Payment processing', s.processing, 'out')}
             {line('KIOSK promotions', s.promotions, 'out')}
             {line('Referral rewards', s.referrals, 'out')}
@@ -128,6 +135,10 @@ export default async function Finance({ searchParams }: PageProps<'/finance'>) {
                   ['KIOSK credit customers hold', ksh(d.customerCredit)],
                   ['Cash riders are holding', ksh(d.cashWithRiders)],
                   ['Refunded in this period', ksh(s.refunds)],
+                  [
+                    `Delivery subsidy this ${d.subsidy.period}`,
+                    d.subsidy.on ? `${ksh(d.subsidy.used)} of ${ksh(d.subsidy.budget)}` : 'Off',
+                  ],
                 ]}
               />
             </div>

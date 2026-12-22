@@ -29,6 +29,9 @@ import { useChosenAddress, useStore } from '@/lib/data';
 import { useBasket } from '@/stores/basket';
 import { useSession } from '@/stores/session';
 
+/** The server's reasons for not delivering an order it would otherwise take. */
+const NO_DELIVERY = ['DELIVERY_NOT_COVERED', 'TOO_FAR', 'NO_DELIVERY'];
+
 export default function Basket() {
   const router = useRouter();
   const basket = useBasket();
@@ -56,6 +59,11 @@ export default function Basket() {
   const cover = picture(basket.shop.cover);
   const codeError =
     quote.error instanceof ApiError && basket.code !== '' && quote.error.status === 400 ? quote.error : null;
+  // Delivery is off for this address, but the customer can still choose pickup at checkout.
+  const collect =
+    quote.error instanceof ApiError &&
+    NO_DELIVERY.includes(quote.error.code) &&
+    store.data?.deliveryModes.includes('pickup') === true;
   const applied = basket.code !== '' && quote.data?.code === basket.code && !codeError;
 
   return (
@@ -66,7 +74,7 @@ export default function Basket() {
           <Button
             kind="orange"
             label={t('basket.checkout')}
-            disabled={short > 0 || !quote.data || quote.isPlaceholderData || quote.isError}
+            disabled={short > 0 || (!collect && (!quote.data || quote.isPlaceholderData || quote.isError))}
             onPress={() => router.push('/customer/checkout')}
           />
         ) : (
@@ -167,6 +175,7 @@ export default function Basket() {
         ))}
       {codeError && <ErrorText>{codeError.fields.code?.[0] ?? message(codeError)}</ErrorText>}
       {quote.error && !codeError && <ErrorText>{message(quote.error)}</ErrorText>}
+      {collect && <Text v="small">{t('basket.collect')}</Text>}
       <Totals quote={quote.data} />
       {short > 0 && (
         <Text v="small" color={colors.orangeText}>

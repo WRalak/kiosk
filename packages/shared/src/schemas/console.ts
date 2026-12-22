@@ -67,6 +67,14 @@ export const adminOrderRow = z.object({
   flags: z.array(z.string()),
 });
 export const adminOrders = paged(adminOrderRow);
+const economics = z.object({
+  fee: money,
+  riderPay: money,
+  processing: money,
+  operating: money,
+  margin: signed,
+  shortfall: money,
+});
 export const adminOrder = adminOrderRow.extend({
   customerPhone: z.string().nullable(),
   items: z.array(z.object({ name: z.string(), qty: z.number().int(), unitPrice: money })),
@@ -78,6 +86,10 @@ export const adminOrder = adminOrderRow.extend({
   commissionPct: z.number(),
   commission: money,
   distanceKm: z.number().nullable(),
+  /** Expected when the order was accepted. Null when the business delivers or the customer collects. */
+  economics: economics.extend({ minimumMargin: money }).nullable(),
+  /** `used` is null until the trip ends. */
+  subsidy: z.object({ reserved: money, used: money.nullable() }).nullable(),
   deliveryMode: z.enum(DELIVERY_MODES).nullable(),
   closeReason: z.string().nullable(),
   failReason: z.string().nullable(),
@@ -121,6 +133,8 @@ export const adminZones = z.object({
   ),
   /** False while delivery is priced by distance, when zone fees aren't used. */
   feesUsed: z.boolean(),
+  /** Trips KIOSK is turning away because they lose money and no subsidy covers them. */
+  refused: z.array(z.string()),
 });
 export const zoneBody = z.strictObject({ active: z.boolean() });
 
@@ -352,18 +366,21 @@ export const profitability = z.object({
   commission: signed,
   deliveryFees: signed,
   riderPayments: signed,
+  /** Delivery fees less everything riders were paid, before any subsidy. */
   deliveryMargin: signed,
+  /** Losses KIOSK chose to cover from its promotional budget. */
+  deliverySubsidies: signed,
   serviceFees: signed,
   advertising: signed,
   subscriptions: signed,
-  /** Commission + delivery margin + service fees + advertising + subscriptions. */
+  /** Commission + delivery margin with subsidised losses taken out + service fees + advertising + subscriptions. */
   grossRevenue: signed,
   processing: signed,
   promotions: signed,
   referrals: signed,
   loyalty: signed,
   refundLosses: signed,
-  /** Gross revenue less processing, promotions, rewards and refund losses. */
+  /** Gross revenue less delivery subsidies, processing, promotions, rewards and refund losses. */
   netRevenue: signed,
   expenses: z.array(z.object({ category: z.string(), amount: signed })),
   operatingExpenses: signed,
@@ -384,6 +401,14 @@ export const adminFinance = z.object({
   refundsWaiting: signed,
   customerCredit: signed,
   cashWithRiders: signed,
+  subsidy: z.object({
+    on: z.boolean(),
+    budget: money,
+    period: z.enum(['day', 'month']),
+    maxPerOrder: money,
+    /** Used by finished deliveries and set aside for open ones, in the current period. */
+    used: money,
+  }),
   weeks: z.array(
     z.object({
       label: z.string(),
@@ -648,12 +673,28 @@ export const adminSettings = z.object({
     byCategory: z.array(z.object({ category: z.enum(CATEGORY_KEYS), pct: z.number() })),
     rules: z.array(commissionRule),
   }),
+  /** What one delivery earns at each distance with the prices in force. */
+  margins: z.object({
+    zones: z.array(z.object({ estate: z.enum(ESTATES), fee: money })),
+    rows: z.array(economics.extend({ label: z.string(), km: z.number() })),
+    /** Rows that lose money with no budget to cover them, so orders there are refused. */
+    refused: z.array(z.string()),
+    subsidy: z.object({
+      on: z.boolean(),
+      budget: money,
+      period: z.enum(['day', 'month']),
+      maxPerOrder: money,
+      used: money,
+    }),
+  }),
 });
 export const configBody = z.strictObject({
   value: z.record(z.string(), z.unknown()),
   /** Left out, the change starts now. */
   effectiveFrom: isoDate.optional(),
   note: z.string().trim().max(200).optional(),
+  /** Needed when the change leaves some deliveries earning less than they cost. */
+  acceptLoss: z.boolean().optional(),
 });
 export const commissionBody = z.strictObject({
   category: z.enum(CATEGORY_KEYS).optional(),

@@ -15,6 +15,7 @@ import { Business, Order, Rider, type OrderDoc } from '../models/marketplace';
 import { configAt } from './config';
 import { safeEqual } from './crypto';
 import { lockPayee, post } from './ledger';
+import { bookSubsidies } from './margin';
 import { closeOrder, completeOrder, moveOrder } from './orders';
 import { consume } from './rate-limit';
 import { attachFile } from './storage';
@@ -37,18 +38,28 @@ export const pickupOf = (b: { location?: { coordinates: number[] } | null; estat
 export const dropOf = (o: OrderDoc): At =>
   o.address?.location?.coordinates ?? centre(o.address?.estate ?? 'Mombasa CBD');
 
-const tripKm = (from: At, drops: { location: { coordinates: At } }[]) => {
+interface Leg {
+  estate: string;
+  location: { coordinates: At };
+  items: number;
+  status: string;
+}
+/** How far each drop is from the stop before it. Cancelled drops aren't visited. */
+const legsOf = (from: At, drops: Leg[]) => {
   let at = from;
-  let km = 0;
-  for (const d of drops) {
-    km += distanceKm(at, d.location.coordinates);
-    at = d.location.coordinates;
-  }
-  return Math.round(km * 10) / 10;
+  return drops.map(({ estate, location, items, status }) => {
+    const cancelled = status === 'cancelled';
+    const km = cancelled ? 0 : distanceKm(at, location.coordinates);
+    if (!cancelled) at = location.coordinates;
+    return { estate, items, km, cancelled, failed: status === 'failed' };
+  });
 };
 
 /** Offers a ready order to riders, on the same trip as another from this business if it's on the way. */
 export async function dispatch(order: OrderDoc, session: ClientSession): Promise<void> {
+  // Without this the trip was never costed, so nobody agreed to pay for it.
+  if (!order.economics)
+    throw new ApiError(409, 'OWN_DELIVERY', 'This order was placed for your own staff to deliver.');
   const business = await Business.findById(order.businessId).session(session).orFail();
   const config = await configAt('riderPay');
   const pickup = pickupOf(business);
@@ -57,6 +68,7 @@ export async function dispatch(order: OrderDoc, session: ClientSession): Promise
     estate: order.address?.estate ?? business.estate,
     location: pointAt(dropOf(order)),
     collectCash: order.paymentMethod === 'cash' ? order.total : 0,
+    items: order.items.reduce((n, i) => n + i.qty, 0),
     status: 'waiting' as const,
   };
   const offered = await Job.find({
@@ -71,8 +83,9 @@ export async function dispatch(order: OrderDoc, session: ClientSession): Promise
   const drops = [...(same?.drops.map((d) => d.toObject()) ?? []), drop].sort(
     (a, b) => distanceKm(pickup, a.location.coordinates) - distanceKm(pickup, b.location.coordinates),
   );
-  const km = tripKm(pickup, drops);
-  const pay = riderPay(config, { drops, km, at: new Date() });
+  const legs = legsOf(pickup, drops);
+  const km = Math.round(legs.reduce((n, l) => n + l.km, 0) * 10) / 10;
+  const pay = riderPay(config, { drops: legs, at: new Date() });
   const values = { drops, distanceKm: km, earnings: pay.total, earningLines: pay.lines };
   if (same) {
     const joined = await Job.updateOne({ _id: same._id, status: 'offered' }, { $set: values }, { session });
@@ -272,9 +285,9 @@ export async function finishDrop(
     const from = ['on_the_way', 'picked_up'] as const;
     const extra = {
       ...(finish.how === 'photo' && { proofPhotoKey: finish.key }),
-      ...(flags.length && { flags }),
     };
-    if (Object.keys(extra).length) await Order.updateOne(scope, { $set: extra }, { session });
+    if (finish.how === 'photo' || flags.length)
+      await Order.updateOne(scope, { $set: extra, $addToSet: { flags: { $each: flags } } }, { session });
     const order =
       finish.how === 'fail'
         ? await closeOrder(
@@ -325,12 +338,7 @@ async function endJob(job: JobDoc, session: ClientSession): Promise<JobDoc> {
       ? Math.floor((job.pickedUpAt.getTime() - job.arrivedAt.getTime()) / 60_000)
       : 0;
   const pay = riderPay(config, {
-    drops: job.drops.map((d) => ({
-      estate: d.estate,
-      failed: d.status === 'failed',
-      cancelled: d.status === 'cancelled',
-    })),
-    km: job.distanceKm,
+    drops: legsOf(job.pickup.coordinates, job.drops),
     at: job.acceptedAt ?? now,
     waitMinutes,
   });
@@ -360,6 +368,13 @@ async function endJob(job: JobDoc, session: ClientSession): Promise<JobDoc> {
     'system:jobs',
     session,
   );
+  // Paying for failed and cancelled drops is an ordinary cost, never a promotion.
+  const undelivered = job.drops.reduce(
+    (n, d) =>
+      n + (d.status === 'failed' ? config.failedDrop : d.status === 'cancelled' ? config.cancelled : 0),
+    0,
+  );
+  await bookSubsidies(ended, pay.total - undelivered, session);
   if (delivered && config.dailyBonus.drops && config.dailyBonus.amount && !job.review) {
     // The day in Kenya, UTC+3.
     const day = new Date(now.getTime() + 3 * 3_600_000).toISOString().slice(0, 10);

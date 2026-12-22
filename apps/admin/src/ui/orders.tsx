@@ -1,7 +1,7 @@
 import type { adminOrderRow } from '@kiosk/shared';
 import type { z } from 'zod';
 import Link from 'next/link';
-import { ksh, ORDER, payment, when, words } from '@/lib/format';
+import { ksh, ORDER, payment, when, words, flagTone } from '@/lib/format';
 import { Chip, Table, Who } from './parts';
 
 export function OrdersTable({
@@ -27,7 +27,10 @@ export function OrdersTable({
                 #{o.number}
               </Link>
               {o.flags.map((f) => (
-                <div key={f} className="mt-1 text-xs font-semibold text-red">
+                <div
+                  key={f}
+                  className={`mt-1 text-xs font-semibold ${flagTone(f) === 'red' ? 'text-red' : 'text-muted'}`}
+                >
                   {words(f)}
                 </div>
               ))}

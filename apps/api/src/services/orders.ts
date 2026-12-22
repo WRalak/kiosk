@@ -18,6 +18,7 @@ import { Address, Counter, Promotion, PromotionUse, Zone } from '../models/comme
 import type { AccountDoc } from '../models/identity';
 import { Business, Order, Product, type BusinessDoc, type OrderDoc } from '../models/marketplace';
 import { Refund } from '../models/payments';
+import { assessDelivery, closeSubsidy, openBudget, reserveSubsidy } from './margin';
 import { commissionFor, configAt } from './config';
 import { priceLines, priceOrder, type Price } from './pricing';
 import { moveCredit } from './rewards';
@@ -30,7 +31,13 @@ const NOT_COUNTED = ['cancelled', 'rejected'] as const;
 export const isReviewer = (deps: Deps, phone: string) =>
   deps.env.REVIEW_LOGINS.some((r) => r.phone === phone);
 
-async function gather(deps: Deps, account: AccountDoc, basket: Basket) {
+const itemsIn = (o: { items: { qty: number }[] }) => o.items.reduce((n, i) => n + i.qty, 0);
+
+async function gather(
+  deps: Deps,
+  account: AccountDoc,
+  basket: Basket & Partial<Pick<CreateOrder, 'paymentMethod' | 'scheduledFor'>>,
+) {
   const delivery = basket.fulfilment === 'delivery';
   const addressId = delivery ? basket.addressId : undefined;
   const [business, products, offers, code, address, firstOrder] = await Promise.all([
@@ -90,7 +97,12 @@ async function gather(deps: Deps, account: AccountDoc, basket: Basket) {
     const start = business.location?.coordinates ?? ESTATE_CENTRES[business.estate];
     // Without an address yet, show the price for a delivery close by.
     km = address ? distanceKm(start, address.location?.coordinates ?? ESTATE_CENTRES[address.estate]) : 0;
-    const charge = deliveryPrice(deliveryRules, { km, to: address?.estate, zoneFee: from.deliveryFee });
+    const charge = deliveryPrice(deliveryRules, {
+      km,
+      from: business.estate,
+      to: address?.estate,
+      zoneFee: from.deliveryFee,
+    });
     if (!charge) throw new ApiError(409, 'TOO_FAR', `${business.name} is too far away to deliver there.`);
     deliveryFee = charge.fee;
     surge = charge.surge;
@@ -116,7 +128,20 @@ async function gather(deps: Deps, account: AccountDoc, basket: Basket) {
     isFirstOrder,
     now: new Date(),
   });
-  return { business, address, price, surge, km, checkout, rate };
+  // Only KIOSK's own riders cost KIOSK money. A business that always sends its own staff keeps the fee.
+  const delivered =
+    address && business.deliveryModes.includes('kiosk_rider')
+      ? await assessDelivery({
+          fee: price.deliveryFee,
+          km: km!,
+          items: itemsIn(basket),
+          estate: address.estate,
+          mpesa: basket.paymentMethod !== 'cash',
+          at: basket.scheduledFor ? new Date(basket.scheduledFor) : new Date(),
+          review: business.review,
+        })
+      : undefined;
+  return { business, address, price, surge, km, checkout, rate, delivered };
 }
 
 export async function quote(deps: Deps, account: AccountDoc, basket: Basket) {
@@ -200,7 +225,11 @@ export async function placeOrder(deps: Deps, account: AccountDoc, input: CreateO
   if (!account.name) throw new ApiError(409, 'NAME_REQUIRED', 'Add your name before you order.');
   if (input.fulfilment === 'delivery' && !input.addressId)
     throw new ApiError(400, 'ADDRESS_REQUIRED', 'Choose a delivery address.');
-  const { business, address, price, surge, km, checkout, rate } = await gather(deps, account, input);
+  const { business, address, price, surge, km, checkout, rate, delivered } = await gather(
+    deps,
+    account,
+    input,
+  );
   if (input.paymentMethod === 'cash') await checkCash(checkout, account, price.total);
   const scheduledFor = input.scheduledFor ? new Date(input.scheduledFor) : undefined;
   checkTiming(business, scheduledFor);
@@ -217,6 +246,7 @@ export async function placeOrder(deps: Deps, account: AccountDoc, input: CreateO
     [{ $set: { value: { $add: [{ $ifNull: ['$value', 1000] }, 1] } } }],
     { upsert: true, returnDocument: 'after', updatePipeline: true },
   );
+  const budget = delivered?.subsidy ? await openBudget() : undefined;
   const orderId = new Types.ObjectId();
   const now = new Date();
   // One change per product, in a fixed order, so two baskets can't block each other.
@@ -260,6 +290,9 @@ export async function placeOrder(deps: Deps, account: AccountDoc, input: CreateO
             credit: price.credit,
             surge,
             distanceKm: km,
+            economics: delivered?.economics,
+            subsidy: budget && { reserved: delivered!.subsidy, budget: budget.key },
+            flags: delivered?.flags ?? [],
             review: business.review,
             slot: scheduledFor ? 'scheduled' : 'now',
             scheduledFor,
@@ -292,6 +325,7 @@ export async function placeOrder(deps: Deps, account: AccountDoc, input: CreateO
           },
           session,
         );
+      if (budget) await reserveSubsidy(budget, delivered!.subsidy, session);
       await reservePromotions(deps, price, orderId, account.phone, session);
       await moveCredit(account._id, -price.credit, 'order', `order:${orderId}`, session, orderId);
       return order!;
@@ -364,6 +398,7 @@ export async function closeOrder(
       { $inc: { spent: -amount, redemptions: -1 } },
       { session },
     );
+  await closeSubsidy(order, 0, session);
   await PromotionUse.deleteMany({ orderId: order._id }, { session });
   await moveCredit(order.customerId, order.credit, 'returned', `returned:${order._id}`, session, order._id);
   if (order.paymentStatus === 'paid' && order.total > 0)
@@ -388,6 +423,8 @@ export async function completeOrder(
     await Order.updateOne({ _id: order._id }, { $set: { paymentStatus: 'paid' } }, { session });
     order.paymentStatus = 'paid';
   }
+  // A KIOSK rider's trip is booked when it ends. Any other way of delivering costs KIOSK nothing.
+  if (order.deliveryMode !== 'kiosk_rider') await closeSubsidy(order, 0, session);
   await settleOrder(order, session);
   return order;
 }

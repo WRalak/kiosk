@@ -1,4 +1,4 @@
-import { adminSettings } from '@kiosk/shared';
+import { adminSettings, MARGIN_KEYS, type MarginConfigs } from '@kiosk/shared';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -12,9 +12,12 @@ export const metadata: Metadata = { title: 'Rates and rules' };
 
 export default async function Price({ params }: PageProps<'/settings/prices/[key]'>) {
   const { key } = await params;
-  const { configs } = await load('/settings', adminSettings);
+  const { configs, margins } = await load('/settings', adminSettings);
   const config = configs.find((c) => c.key === key);
   if (!config) notFound();
+  const now = Object.fromEntries(
+    MARGIN_KEYS.map((k) => [k, configs.find((c) => c.key === k)!.value]),
+  ) as unknown as MarginConfigs;
   return (
     <>
       <Head title={config.label} note={ABOUT[config.key]}>
@@ -26,6 +29,7 @@ export default async function Price({ params }: PageProps<'/settings/prices/[key
         key={config.history[0]?.id ?? 'launch'}
         name={config.key}
         value={config.value as Record<string, unknown>}
+        pricing={{ configs: now, zones: margins.zones, used: margins.subsidy.used }}
       />
       <div className="mt-7">
         <Section title="History">

@@ -9,6 +9,7 @@ import { pinoHttp } from 'pino-http';
 import type { Env } from './env';
 import { safeEqual } from './services/crypto';
 import { errorHandler, notFoundHandler, tooMany } from './http/errors';
+import { deviceOf } from './middleware/device';
 import { Api } from './http/route';
 import { adminRoutes } from './modules/admin';
 import { consoleMoneyRoutes } from './modules/console-money';
@@ -141,7 +142,9 @@ export function createApp(deps: Deps): Express {
   app.use(
     perMinute(300, (req) => {
       const token = req.get('authorization');
-      return token ? createHash('sha256').update(token).digest('base64url') : `ip:${byAddress(req)}`;
+      if (token) return createHash('sha256').update(token).digest('base64url');
+      // People browsing before they sign in are told apart by device, not by the address they share.
+      return deviceOf(req) ?? `ip:${byAddress(req)}`;
     }),
   );
   app.use(express.json({ limit: '100kb' }));

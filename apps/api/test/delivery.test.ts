@@ -100,7 +100,7 @@ describe('a delivery', () => {
     expect(offers).toMatchObject([
       {
         status: 'offered',
-        earnings: 150,
+        earnings: 110,
         cash: 725,
         pickup: { phone: null },
         drops: [{ phone: null, building: '' }],
@@ -113,7 +113,7 @@ describe('a delivery', () => {
     const wrong = String((Number(order.deliveryPin) + 1) % 10_000).padStart(4, '0');
     expect((await confirm(order.id, wrong)).body.error.code).toBe('WRONG_PIN');
     const done = await confirm(order.id, order.deliveryPin).expect(200);
-    expect(done.body).toMatchObject({ status: 'completed', earnings: 150 });
+    expect(done.body).toMatchObject({ status: 'completed', earnings: 110 });
     await confirm(order.id, order.deliveryPin).expect(404);
 
     // The PIN appears in nothing the rider or the business was sent.
@@ -126,11 +126,11 @@ describe('a delivery', () => {
       expect((await who.call('get', path).expect(200)).text.toLowerCase()).not.toContain('pin"');
 
     const me = (await kevin.call('get', '/v1/rider/me')).body;
-    expect(me).toMatchObject({ status: 'online', earnedToday: 150, cashInHand: 725 });
+    expect(me).toMatchObject({ status: 'online', earnedToday: 110, cashInHand: 725 });
     const money = (await kevin.call('get', '/v1/rider/earnings')).body;
-    expect(money).toMatchObject({ today: 150, deliveriesToday: 1, owed: 150, cashHeld: 725, available: 0 });
-    // Rider pay is its own cost, never a share of the 110 the customer paid.
-    expect(await balance('rider_cost')).toBe(150);
+    expect(money).toMatchObject({ today: 110, deliveriesToday: 1, owed: 110, cashHeld: 725, available: 0 });
+    // Rider pay is worked out from the distance, never as a share of the fee.
+    expect(await balance('rider_cost')).toBe(110);
     expect(await balance('delivery_revenue')).toBe(110);
   });
 
@@ -149,7 +149,7 @@ describe('a delivery', () => {
     await online();
     const { offers } = await jobs();
     expect(offers).toHaveLength(1);
-    expect(offers[0]).toMatchObject({ earnings: 280, drops: [{}, {}], cash: 1450 });
+    expect(offers[0]).toMatchObject({ earnings: 150, drops: [{}, {}], cash: 1450 });
     await accept(offers[0].id).expect(200);
     await kevin.call('post', `/v1/rider/jobs/${offers[0].id}/pickup`).expect(200);
     const statuses = async () =>
@@ -158,8 +158,8 @@ describe('a delivery', () => {
     await confirm(a.id, a.deliveryPin).expect(200);
     expect(await statuses()).toEqual(['delivered', 'on_the_way']);
     const end = await kevin.call('post', `/v1/rider/drops/${b.id}/fail`, { reason: 'no_answer' }).expect(200);
-    // One delivered at 150, one failed at 60.
-    expect(end.body).toMatchObject({ status: 'completed', earnings: 210 });
+    // One delivered at 110, one failed at 60.
+    expect(end.body).toMatchObject({ status: 'completed', earnings: 170 });
     expect((await Rider.findOne({ plate: 'KMFA 123B' }).orFail()).cashInHand).toBe(725);
   });
 

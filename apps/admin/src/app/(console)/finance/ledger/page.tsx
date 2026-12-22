@@ -8,11 +8,11 @@ import { Chip, Export, Head, Pager, Table } from '@/ui/parts';
 
 export const metadata: Metadata = { title: 'Ledger' };
 const TYPES =
-  'customer_payment sale commission delivery_fee service_fee promotion credit_used rider_earning refund payout cash_handed_in referral_reward loyalty_reward ad_payment subscription_payment processing_fee operating_expense transfer correction'.split(
+  'customer_payment sale commission delivery_fee service_fee promotion credit_used rider_earning delivery_subsidy refund payout cash_handed_in referral_reward loyalty_reward ad_payment subscription_payment processing_fee operating_expense transfer correction'.split(
     ' ',
   );
 const ACCOUNTS =
-  'mpesa bank rider_cash customer_deposits unmatched_receipts business_payable rider_payable payouts_in_transit refunds_payable customer_credit ads_prepaid order_clearing owner_funds commission_revenue delivery_revenue service_fee_revenue ad_revenue subscription_revenue rider_cost promotion_cost referral_cost loyalty_cost refund_loss payment_cost operating_expense'.split(
+  'mpesa bank rider_cash customer_deposits unmatched_receipts business_payable rider_payable payouts_in_transit refunds_payable customer_credit ads_prepaid order_clearing owner_funds commission_revenue delivery_revenue service_fee_revenue ad_revenue subscription_revenue rider_cost delivery_subsidy_cost promotion_cost referral_cost loyalty_cost refund_loss payment_cost operating_expense'.split(
     ' ',
   );
 const REVERSIBLE = [

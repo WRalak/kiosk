@@ -2,6 +2,9 @@
 
 **Your Neighbourhood. Everything Delivered.** A local commerce and delivery marketplace for Kenya, starting in Mombasa.
 
+> **Not production-ready.** It passes its automated tests, but no real phone, real M-Pesa money or real Mombasa delivery
+> has been through it. [LAUNCH_READINESS](docs/LAUNCH_READINESS.md) lists what must pass first.
+
 | Folder            | What it is                                                                                         |
 | ----------------- | -------------------------------------------------------------------------------------------------- |
 | `apps/mobile`     | One Expo app with customer, business and rider roles                                               |
@@ -10,15 +13,16 @@
 | `packages/shared` | Types, Zod schemas, prices and rates, design tokens, access tables                                 |
 | `design`          | Exported screens and prototypes, read only                                                         |
 
-| Document                                                                             | For                                        |
-| ------------------------------------------------------------------------------------ | ------------------------------------------ |
-| [FINANCE](docs/FINANCE.md)                                                           | How KIOSK earns, pays and counts money     |
-| [GO_LIVE_FINANCE](docs/GO_LIVE_FINANCE.md)                                           | **The checklist before taking real money** |
-| [DEPLOYMENT](docs/DEPLOYMENT.md)                                                     | Servers, every setting, first deployment   |
-| [RELEASE](docs/RELEASE.md), [STORE](docs/STORE.md), [APP_REVIEW](docs/APP_REVIEW.md) | Getting the app into the stores            |
-| [RUNBOOK](docs/RUNBOOK.md)                                                           | What to do when something goes wrong       |
-| [API](docs/API.md)                                                                   | Using the API                              |
-| [ARCHITECTURE](docs/ARCHITECTURE.md), [DECISIONS](docs/DECISIONS.md)                 | How it works, and why it works that way    |
+| Document                                                                             | For                                                                |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| [FINANCE](docs/FINANCE.md)                                                           | How KIOSK earns, pays and counts money                             |
+| [LAUNCH_READINESS](docs/LAUNCH_READINESS.md)                                         | **What must pass before launch. KIOSK isn't production-ready yet** |
+| [GO_LIVE_FINANCE](docs/GO_LIVE_FINANCE.md)                                           | **The checklist before taking real money**                         |
+| [DEPLOYMENT](docs/DEPLOYMENT.md)                                                     | Servers, every setting, first deployment                           |
+| [RELEASE](docs/RELEASE.md), [STORE](docs/STORE.md), [APP_REVIEW](docs/APP_REVIEW.md) | Getting the app into the stores                                    |
+| [RUNBOOK](docs/RUNBOOK.md)                                                           | What to do when something goes wrong                               |
+| [API](docs/API.md)                                                                   | Using the API                                                      |
+| [ARCHITECTURE](docs/ARCHITECTURE.md), [DECISIONS](docs/DECISIONS.md)                 | How it works, and why it works that way                            |
 
 ## Run the API locally
 

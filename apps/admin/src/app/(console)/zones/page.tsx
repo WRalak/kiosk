@@ -8,10 +8,15 @@ import { Chip, Head, Table } from '@/ui/parts';
 export const metadata: Metadata = { title: 'Delivery zones' };
 
 export default async function Zones() {
-  const { zones, feesUsed } = await load('/zones', adminZones);
+  const { zones, feesUsed, refused } = await load('/zones', adminZones);
   return (
     <>
       <Head title="Delivery zones" note="Estates KIOSK serves, with live rider supply" />
+      {refused.length > 0 && (
+        <p role="alert" className="card mb-5 border-red bg-red-tint font-semibold text-red">
+          {`KIOSK is refusing these deliveries because they lose money and no subsidy covers them: ${refused.join('; ')}. A Super Admin can change prices or the subsidy in Settings.`}
+        </p>
+      )}
       <Table
         cols={['Estate', '#Riders online', '#Orders, last hour', '#Avg. delivery', '#Zone fee', 'Status', '']}
         count={zones.length}

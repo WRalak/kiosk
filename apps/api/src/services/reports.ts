@@ -99,7 +99,9 @@ export async function profitabilityOf(f: ReportFilters, { from, to }: Range): Pr
   }
   const commission = net('commission_revenue');
   const deliveryFees = net('delivery_revenue');
-  const riderPayments = net('rider_cost');
+  const deliverySubsidies = net('delivery_subsidy_cost');
+  // Subsidies are moved out of rider cost when booked. Riders were still paid all of it.
+  const riderPayments = net('rider_cost') + deliverySubsidies;
   const deliveryMargin = deliveryFees - riderPayments;
   const serviceFees = net('service_fee_revenue');
   const advertising = net('ad_revenue');
@@ -110,8 +112,11 @@ export async function profitabilityOf(f: ReportFilters, { from, to }: Range): Pr
   const loyalty = net('loyalty_cost');
   const refundLosses = net('refund_loss');
   const operatingExpenses = net('operating_expense');
-  const grossRevenue = commission + deliveryMargin + serviceFees + advertising + subscriptions;
-  const netRevenue = grossRevenue - processing - promotions - referrals - loyalty - refundLosses;
+  // What KIOSK chose to lose on delivery is a promotional cost, so it doesn't reduce ordinary revenue.
+  const grossRevenue =
+    commission + deliveryMargin + deliverySubsidies + serviceFees + advertising + subscriptions;
+  const netRevenue =
+    grossRevenue - deliverySubsidies - processing - promotions - referrals - loyalty - refundLosses;
   return {
     gmv: goods?.gmv ?? 0,
     completedOrders: goods?.count ?? 0,
@@ -119,6 +124,7 @@ export async function profitabilityOf(f: ReportFilters, { from, to }: Range): Pr
     deliveryFees,
     riderPayments,
     deliveryMargin,
+    deliverySubsidies,
     serviceFees,
     advertising,
     subscriptions,
@@ -188,6 +194,11 @@ const BUILD: Record<ReportKey, (f: ReportFilters, r: Range) => Promise<Table>> =
         'Rider',
         'Items',
         'Delivery fee',
+        'Expected rider pay',
+        'Expected processing',
+        'Expected delivery running cost',
+        'Expected delivery margin',
+        'Delivery subsidy',
         'Service fee',
         'Discount',
         'Credit',
@@ -211,6 +222,11 @@ const BUILD: Record<ReportKey, (f: ReportFilters, r: Range) => Promise<Table>> =
           (rider && riderNames.get(String(rider.accountId))?.name) ?? '',
           o.subtotal,
           o.deliveryFee,
+          o.economics?.riderPay ?? null,
+          o.economics?.processing ?? null,
+          o.economics?.operating ?? null,
+          o.economics?.margin ?? null,
+          o.subsidy ? (o.subsidy.used ?? o.subsidy.reserved) : 0,
           o.serviceFee,
           o.discount,
           o.credit,
@@ -729,6 +745,7 @@ async function revenue(f: ReportFilters, r: Range, unit: 'day' | 'week' | 'month
       p.deliveryFees,
       p.riderPayments,
       p.deliveryMargin,
+      p.deliverySubsidies,
       p.serviceFees,
       p.advertising,
       p.subscriptions,
@@ -750,6 +767,7 @@ async function revenue(f: ReportFilters, r: Range, unit: 'day' | 'week' | 'month
       'Delivery fees',
       'Rider pay',
       'Delivery margin',
+      'Delivery subsidies',
       'Service fees',
       'Advertising',
       'Subscriptions',

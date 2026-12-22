@@ -42,6 +42,7 @@ import { orderArrived } from '../services/events';
 import { kenyaDay, REAL, toPayout } from '../services/finance';
 import { configAt } from '../services/config';
 import { balance, post, reverse, trialBalance } from '../services/ledger';
+import { marginNow } from '../services/margin';
 import { notify } from '../services/notify';
 import { checkPayment, matchPayment } from '../services/payments';
 import {
@@ -129,6 +130,7 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
         refundsWaiting,
         customerCredit,
         cashWithRiders: cash,
+        subsidy: (await marginNow()).subsidy,
         weeks: weeks.map(({ w, p }) => ({
           label: w.label,
           orders: p.completedOrders,

@@ -54,10 +54,11 @@ import { adminOf, checkSection, guards } from '../middleware/auth';
 import { Address, Promotion, Zone } from '../models/commerce';
 import { Job } from '../models/delivery';
 import { Campaign, CommissionRule, CreditMove, Payout, Referral, Subscription } from '../models/finance';
-import { Account, RoleGrant } from '../models/identity';
+import { Account, RoleGrant, SignInEvent } from '../models/identity';
 import { Business, Order, Product, ProductReport, Rider, type OrderDoc } from '../models/marketplace';
 import { Payment, Refund, Ticket } from '../models/payments';
 import { commissionFor, configAt, pickRate, saveConfig } from '../services/config';
+import { MARGIN_FLAGS, marginNow } from '../services/margin';
 import { orderChanged } from '../services/events';
 import { kenyaDay, REAL, sumOf } from '../services/finance';
 import { decideCampaign, stopCampaign } from '../services/growth';
@@ -160,6 +161,8 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         refunds,
         payouts,
         tickets,
+        margins,
+        signIns,
       ] = await Promise.all([
         gmv({ $gte: today }),
         gmv(lastWeek),
@@ -175,6 +178,8 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         Refund.find({ status: 'requested' }).select('amount'),
         Payout.countDocuments({ status: { $in: ['failed', 'unknown'] } }),
         Ticket.countDocuments({ status: 'open' }),
+        marginNow(),
+        SignInEvent.countDocuments({ kind: 'refused', at: { $gte: late } }),
       ]);
       const sum = (rows: { amount: number }[]) =>
         rows.reduce((n, r) => n + r.amount, 0).toLocaleString('en-KE');
@@ -222,6 +227,33 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
                 title: many(tickets, 'open support ticket'),
                 detail: 'Oldest first',
                 section: 'support' as const,
+              },
+            ]
+          : []),
+        ...(margins.refused.length
+          ? [
+              {
+                title: 'Some deliveries are being refused',
+                detail: `They cost more than they earn and no subsidy covers them: ${margins.refused.join('; ')}`,
+                section: 'zones' as const,
+              },
+            ]
+          : []),
+        ...(margins.subsidy.on && margins.subsidy.used >= margins.subsidy.budget * 0.8
+          ? [
+              {
+                title: 'Delivery subsidy nearly used up',
+                detail: `KSh ${margins.subsidy.used.toLocaleString('en-KE')} of ${margins.subsidy.budget.toLocaleString('en-KE')} for this ${margins.subsidy.period}`,
+                section: 'finance' as const,
+              },
+            ]
+          : []),
+        ...(signIns
+          ? [
+              {
+                title: many(signIns, 'suspicious sign-in refused', 'suspicious sign-ins refused'),
+                detail: 'In the last 24 hours. The audit log says why.',
+                section: 'compliance' as const,
               },
             ]
           : []),
@@ -301,7 +333,10 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         on_the_way: { status: { $in: ['rider_assigned', 'picked_up', 'on_the_way'] } },
         delivered: { status: 'delivered' },
         cancelled: { status: { $in: ['cancelled', 'rejected'] } },
-        problem: { $or: [{ 'flags.0': { $exists: true } }, { failReason: { $exists: true } }] },
+        problem: {
+          $or: [{ flags: { $elemMatch: { $nin: MARGIN_FLAGS } } }, { failReason: { $exists: true } }],
+        },
+        below_cost: { flags: 'rider_pay_over_fee' },
       };
       let search: object = {};
       if (query.q) {
@@ -363,6 +398,8 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         commissionPct: o.commissionPct,
         commission: o.commission,
         distanceKm: o.distanceKm ?? null,
+        economics: o.economics ?? null,
+        subsidy: o.subsidy ? { reserved: o.subsidy.reserved, used: o.subsidy.used ?? null } : null,
         deliveryMode: o.deliveryMode ?? null,
         closeReason: o.closeReason ?? null,
         failReason: o.failReason ?? null,
@@ -423,7 +460,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
   // ---- Zones ----
   const zones = { ...common, use: requireSection('zones') } as const;
   const zoneList = async (): Promise<z.input<typeof adminZones>> => {
-    const [list, riders, recent, times, { mode }] = await Promise.all([
+    const [list, riders, recent, times, { mode, zoneFees }, margins] = await Promise.all([
       Zone.find(),
       Rider.aggregate<{ _id: string; n: number }>([
         { $match: { status: { $ne: 'offline' } } },
@@ -443,8 +480,10 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         },
       ]),
       configAt('delivery'),
+      marginNow(),
     ]);
     return {
+      refused: margins.refused,
       feesUsed: mode === 'zone',
       zones: ESTATES.flatMap((estate) => {
         const zone = list.find((x) => x.estate === estate);
@@ -457,7 +496,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
                 ridersOnline: riders.find((r) => r._id === estate)?.n ?? 0,
                 ordersLastHour: recent.find((r) => r._id === estate)?.n ?? 0,
                 averageMinutes: minutes === undefined ? null : Math.round(minutes),
-                deliveryFee: zone.deliveryFee,
+                deliveryFee: zoneFees[estate] ?? zone.deliveryFee,
                 active: zone.active,
               },
             ]

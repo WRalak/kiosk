@@ -6,13 +6,20 @@ import {
   verifyOtpBody,
   verifyOtpResponse,
 } from '@kiosk/shared';
+import type { Request } from 'express';
 import type { Deps } from '../app';
 import type { Api } from '../http/route';
 import { auth, guards } from '../middleware/auth';
 import { Session } from '../models/identity';
 import { createSession, describeMe, findOrCreateAccount } from '../services/accounts';
 import { checkOtp, requestOtp } from '../services/otp';
-import { consume } from '../services/rate-limit';
+import { deviceOf } from '../middleware/device';
+
+const callerOf = (req: Request, phone: string) => ({
+  phone,
+  ip: req.ip ?? 'unknown',
+  device: deviceOf(req),
+});
 
 export function authRoutes(api: Api, deps: Deps): void {
   const { signedIn } = guards(deps);
@@ -26,7 +33,7 @@ export function authRoutes(api: Api, deps: Deps): void {
     body: requestOtpBody,
     response: requestOtpResponse,
     handler: async ({ body }, req) => {
-      await requestOtp(deps, body.phone, req.ip ?? 'unknown');
+      await requestOtp(deps, callerOf(req, body.phone));
       return { phone: body.phone, resendAfter: OTP_RESEND_SECONDS };
     },
   });
@@ -40,8 +47,7 @@ export function authRoutes(api: Api, deps: Deps): void {
     body: verifyOtpBody,
     response: verifyOtpResponse,
     handler: async ({ body }, req) => {
-      await consume(`verify-ip:${req.ip ?? 'unknown'}`, 300, 3600);
-      await checkOtp(deps, body.phone, body.code);
+      await checkOtp(deps, callerOf(req, body.phone), body.code);
       const { account, isNew } = await findOrCreateAccount(body.phone);
       const { token, expiresAt, activeRole } = await createSession(deps, account, body.device);
       return {

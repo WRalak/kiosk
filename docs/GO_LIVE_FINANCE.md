@@ -1,12 +1,13 @@
 # Financial go-live checklist
 
-Do these in order. Nothing here has been done yet: the code has never talked to Safaricom's live system, because that
+This is the money part of [LAUNCH_READINESS.md](LAUNCH_READINESS.md). Do these in order. Nothing here has been done yet: the code has never talked to Safaricom's live system, because that
 needs your credentials.
 
 ## 1. Decide
 
-- [ ] **Rider pay against delivery fees.** Launch values pay a rider 150 for a delivery that brings in 60 to 140. Raise
-      the fees, lower the pay, or accept the loss as a launch cost. Settings → Delivery pricing and Rider pay.
+- [ ] **Deliveries under 4 km lose money and are refused until you act.** Riders earn 75 and 90; customers pay 60 and 80. Set a subsidy budget in Settings → Delivery margin and subsidies, or change the fees or the pay.
+- [ ] Confirm the provisional rider pay: 75 to start, 20 a km past 8 km, and 40 + 10 a km + 2 an item for extra drops.
+- [ ] Enter what a delivery costs you to run, in Settings → Payment and delivery costs.
 - [ ] Commission by category, the service fee, and any special rate you have promised a business.
 - [ ] Whether cash on delivery is on, its largest order, and how much cash a rider may hold (5,000).
 - [ ] Referral reward (50 each), loyalty value, and the budgets of KIOSK's own codes.
@@ -23,7 +24,7 @@ needs your credentials.
 - [ ] An API operator (initiator) allowed to send B2C and B2B, and its encrypted password.
 - [ ] A float in the account that pays out. If it is a different shortcode from the Paybill, record each transfer in the
       console under Finance.
-- [ ] Your real tariff in Settings → Payment processing costs. Until then every M-Pesa charge shows as 0 and profit is
+- [ ] Your real tariff in Settings → Payment and delivery costs. Until then every M-Pesa charge shows as 0 and profit is
       too high.
 - [ ] The three callback addresses reachable from the internet over https:
       `/v1/payments/mpesa/callback`, `/result` and `/timeout`, each followed by the secret.

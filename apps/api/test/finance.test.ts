@@ -174,7 +174,8 @@ describe('settings', () => {
     await expect(save('serviceFee', { bands: [] })).rejects.toThrow();
     await expect(save('delivery', { surprise: 1 })).rejects.toThrow();
     await expect(save('checkout', {}, new Date(0))).rejects.toThrow('not in the past');
-    expect(await ConfigVersion.countDocuments()).toBe(1);
+    // This one and the seed's.
+    expect(await ConfigVersion.countDocuments()).toBe(2);
     await expect(ConfigVersion.updateMany({}, { value: {} })).rejects.toThrow();
   });
 });

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CATEGORY_KEYS, ESTATES } from './constants';
+import { CATEGORY_KEYS, ESTATES, type Estate } from './constants';
 import { money, timeOfDay } from './schemas/common';
 
 /**
@@ -38,12 +38,14 @@ export const deliveryConfig = z.strictObject({
   perKmBeyond: amount(20),
   maxKm: z.number().positive().max(100).default(20),
   minimumFee: amount(60),
+  /** The fee from each estate when pricing by zone. Any left out use the fee saved on the zone. */
+  zoneFees: z.partialRecord(z.enum(ESTATES), money).default({}),
   /** Extra charged for deliveries to these estates. */
   zoneExtra: z.partialRecord(z.enum(ESTATES), money).default({}),
   surge: z
     .strictObject({ on: flag(false), percent: percent.default(0), maxPercent: percent.default(50) })
     .prefault({}),
-  /** Item total from which delivery is free, paid for by KIOSK. 0 turns it off. */
+  /** Item total from which delivery is free. KIOSK pays, so it needs the subsidy budget. 0 turns it off. */
   freeOver: amount(0),
 });
 
@@ -62,12 +64,39 @@ export const serviceFeeConfig = z.strictObject({
 });
 
 export const riderPayConfig = z.strictObject({
-  firstDrop: amount(150),
-  extraDrop: amount(130),
+  /** The first delivery of a trip, by its distance from the shop. */
+  firstDrop: z
+    .strictObject({
+      /** Never less than this, whatever the bands say. */
+      minimum: amount(75),
+      bands: z
+        .array(z.strictObject({ upToKm: z.number().positive().max(100), pay: money }))
+        .min(1)
+        .refine((b) => b.every((x, i) => i === 0 || b[i - 1]!.upToKm < x.upToKm), 'Put distances in order')
+        .default([
+          { upToKm: 2, pay: 75 },
+          { upToKm: 4, pay: 90 },
+          { upToKm: 6, pay: 110 },
+          { upToKm: 8, pay: 130 },
+        ]),
+      /** Added for each kilometre, or part of one, past the last band. */
+      perKmBeyond: amount(20),
+    })
+    .prefault({}),
+  /** Each further delivery on the same trip, worked out on its own from the distance and size it adds. */
+  extraDrop: z
+    .strictObject({
+      base: amount(40),
+      /** Kilometres from the drop before it that the base covers, and what each further one adds. */
+      includedKm: z.number().min(0).max(100).default(0),
+      perKm: amount(10),
+      /** Items in the order that the base covers, and what each further one adds, up to a limit. */
+      includedItems: z.number().int().min(0).max(1000).default(10),
+      perExtraItem: amount(2),
+      maxForItems: amount(40),
+    })
+    .prefault({}),
   failedDrop: amount(60),
-  /** Kilometres included in the drop payment, and what each further one adds. */
-  includedKm: z.number().min(0).max(100).default(5),
-  perExtraKm: amount(0),
   zoneBonus: z.partialRecord(z.enum(ESTATES), money).default({}),
   peak: z
     .array(z.strictObject({ from: timeOfDay, to: timeOfDay, bonusPerDrop: money }))
@@ -138,6 +167,29 @@ export const costConfig = z.strictObject({
   /** What Safaricom charges to collect a payment, as a percentage. Set from your own tariff. */
   collectionPercent: percent.default(0),
   payoutFee: amount(0),
+  /** Deliveries a rider's payout usually covers, to share its charge between them. */
+  deliveriesPerPayout: z.number().int().min(1).max(1000).default(10),
+  /** What a delivery costs KIOSK to run besides rider pay: messages, maps, support, insurance. */
+  operatingPerDelivery: amount(0),
+  operatingPerKm: amount(0),
+});
+
+/**
+ * What a delivery must earn, and how much KIOSK chooses to lose. A delivery that earns less than the minimum
+ * is refused unless this budget covers the difference.
+ */
+export const deliveryMarginConfig = z.strictObject({
+  minimumMargin: amount(0),
+  subsidy: z
+    .strictObject({
+      on: flag(false),
+      budget: amount(0),
+      /** How often the budget starts again, by the calendar in Kenya. */
+      period: z.enum(['day', 'month']).default('month'),
+      maxPerOrder: amount(0),
+    })
+    .refine((x) => !x.on || (x.budget > 0 && x.maxPerOrder > 0), 'Set a budget and a most per order')
+    .prefault({}),
 });
 
 export const adConfig = z.strictObject({
@@ -192,6 +244,7 @@ export const CONFIG = {
   delivery: deliveryConfig,
   serviceFee: serviceFeeConfig,
   riderPay: riderPayConfig,
+  deliveryMargin: deliveryMarginConfig,
   checkout: checkoutConfig,
   referral: referralConfig,
   loyalty: loyaltyConfig,
@@ -210,13 +263,14 @@ export const CONFIG_LABELS: Record<ConfigKey, string> = {
   delivery: 'Delivery pricing',
   serviceFee: 'Customer service fee',
   riderPay: 'Rider pay',
+  deliveryMargin: 'Delivery margin and subsidies',
   checkout: 'Checkout and cash on delivery',
   referral: 'Referral rewards',
   loyalty: 'Loyalty points',
   promotions: 'Promotion limits',
   refunds: 'Refund policy',
   settlements: 'Settlement schedule',
-  costs: 'Payment processing costs',
+  costs: 'Payment and delivery costs',
   ads: 'Advertising',
   subscriptions: 'Business subscriptions',
   catalog: 'Categories',
@@ -254,10 +308,10 @@ export interface DeliveryPrice {
 /** Null when it is too far to deliver. */
 export function deliveryPrice(
   config: ConfigOf<'delivery'>,
-  trip: { km: number; to?: string | undefined; zoneFee: number },
+  trip: { km: number; from?: string | undefined; to?: string | undefined; zoneFee: number },
 ): DeliveryPrice | null {
   if (trip.km > config.maxKm) return null;
-  let base = trip.zoneFee;
+  let base = config.zoneFees[trip.from as Estate] ?? trip.zoneFee;
   if (config.mode === 'distance') {
     const last = config.bands.at(-1)!;
     base =
@@ -289,26 +343,59 @@ export interface RiderPayLine {
   amount: number;
 }
 
+export interface RiderDrop {
+  estate: string;
+  /** From the shop, or from the drop before it. */
+  km: number;
+  /** How many items are in the order. */
+  items: number;
+  failed?: boolean;
+  cancelled?: boolean;
+}
+
+/** The first delivery of a trip, by distance. */
+export function firstDropPay({ firstDrop }: ConfigOf<'riderPay'>, km: number): number {
+  const last = firstDrop.bands.at(-1)!;
+  const pay =
+    firstDrop.bands.find((b) => km <= b.upToKm)?.pay ??
+    last.pay + Math.ceil(km - last.upToKm) * firstDrop.perKmBeyond;
+  return Math.max(firstDrop.minimum, pay);
+}
+
 /** What a rider earns for a job. It never looks at what the customer paid for delivery. */
 export function riderPay(
   config: ConfigOf<'riderPay'>,
-  job: {
-    drops: { estate: string; failed?: boolean; cancelled?: boolean }[];
-    km: number;
-    at: Date;
-    waitMinutes?: number;
-  },
+  job: { drops: RiderDrop[]; at: Date; waitMinutes?: number },
 ): { total: number; lines: RiderPayLine[] } {
   const lines: RiderPayLine[] = [];
   const add = (label: string, value: number) => value > 0 && lines.push({ label, amount: value });
-  const done = job.drops.filter((d) => !d.failed && !d.cancelled);
+  const done: RiderDrop[] = [];
+  // The way to a door nobody opened still had to be ridden, so it counts towards the next delivery.
+  let ridden = 0;
+  for (const d of job.drops) {
+    if (d.cancelled) continue;
+    ridden = Math.round((ridden + d.km) * 10) / 10;
+    if (d.failed) continue;
+    done.push({ ...d, km: ridden });
+    ridden = 0;
+  }
   const failed = job.drops.filter((d) => d.failed).length;
   const cancelled = job.drops.filter((d) => d.cancelled).length;
-  if (done.length) add('First drop', config.firstDrop);
-  if (done.length > 1) add('Extra drops', config.extraDrop * (done.length - 1));
+  const [first, ...extra] = done;
+  if (first) add('First drop', firstDropPay(config, first.km));
+  const rule = config.extraDrop;
+  const sum = (of: (d: RiderDrop) => number) => extra.reduce((n, d) => n + of(d), 0);
+  add('Extra drops', rule.base * extra.length);
+  add(
+    'Extra drops: distance',
+    sum((d) => Math.ceil(Math.max(0, d.km - rule.includedKm)) * rule.perKm),
+  );
+  add(
+    'Extra drops: large orders',
+    sum((d) => Math.min(rule.maxForItems, Math.max(0, d.items - rule.includedItems) * rule.perExtraItem)),
+  );
   add('Failed deliveries', config.failedDrop * failed);
   add('Cancelled after you accepted', config.cancelled * cancelled);
-  if (done.length) add('Distance', Math.ceil(Math.max(0, job.km - config.includedKm)) * config.perExtraKm);
   add(
     'Area bonus',
     done.reduce((sum, d) => sum + (config.zoneBonus[d.estate as keyof typeof config.zoneBonus] ?? 0), 0),
@@ -317,4 +404,126 @@ export function riderPay(
   if (peak) add('Peak time', peak.bonusPerDrop * done.length);
   add('Waiting', Math.max(0, (job.waitMinutes ?? 0) - config.freeWaitMinutes) * config.perWaitMinute);
   return { total: lines.reduce((sum, l) => sum + l.amount, 0), lines };
+}
+
+export interface DeliveryEconomics {
+  /** What the customer is charged for delivery, before any promotion. */
+  fee: number;
+  riderPay: number;
+  processing: number;
+  operating: number;
+  /** Fee less the three costs. Negative means KIOSK loses money on the delivery. */
+  margin: number;
+  /** What a subsidy must add for the delivery to earn the minimum. 0 when it earns enough alone. */
+  shortfall: number;
+}
+
+/** What KIOSK makes on one delivery by its own riders. */
+export function deliveryEconomics(
+  config: { costs: ConfigOf<'costs'>; deliveryMargin: ConfigOf<'deliveryMargin'> },
+  trip: { fee: number; riderPay: number; km: number; mpesa: boolean },
+): DeliveryEconomics {
+  const { costs, deliveryMargin } = config;
+  // Rounded up, so a cost is never hidden by rounding.
+  const collection = trip.mpesa ? (trip.fee * costs.collectionPercent) / 100 : 0;
+  const processing = Math.ceil(
+    Math.round((collection + costs.payoutFee / costs.deliveriesPerPayout) * 1e6) / 1e6,
+  );
+  const operating = costs.operatingPerDelivery + Math.ceil(trip.km) * costs.operatingPerKm;
+  const margin = trip.fee - trip.riderPay - processing - operating;
+  return {
+    fee: trip.fee,
+    riderPay: trip.riderPay,
+    processing,
+    operating,
+    margin,
+    shortfall: Math.max(0, deliveryMargin.minimumMargin - margin),
+  };
+}
+
+/** Whether the budget, after what it has already paid this period, would cover a delivery this far short. */
+export const subsidyCovers = (
+  { subsidy }: ConfigOf<'deliveryMargin'>,
+  used: number,
+  shortfall: number,
+): boolean =>
+  shortfall === 0 || (subsidy.on && shortfall <= subsidy.maxPerOrder && used + shortfall <= subsidy.budget);
+
+/** The settings that together decide whether a delivery makes money. */
+export const MARGIN_KEYS = ['delivery', 'riderPay', 'costs', 'deliveryMargin'] as const;
+export type MarginConfigs = { [K in (typeof MARGIN_KEYS)[number]]: ConfigOf<K> };
+
+export interface MarginRow extends DeliveryEconomics {
+  label: string;
+  /** The distance in this row that earns least, which is the one shown. */
+  km: number;
+}
+
+/**
+ * What one delivery earns at every distance KIOSK serves, for a set of prices that may not be saved yet.
+ * Each row is its worst case: one order on the trip, paid by M-Pesa, with no surge.
+ */
+export function marginTable(
+  configs: MarginConfigs,
+  zones: { estate: string; fee: number }[] = [],
+): MarginRow[] {
+  const { delivery, riderPay: pay } = configs;
+  const edges = [...delivery.bands, ...pay.firstDrop.bands].map((b) => b.upToKm);
+  const stops = [...new Set(edges.filter((km) => km < delivery.maxKm)), delivery.maxKm].sort((a, b) => a - b);
+  const worst = (
+    label: string,
+    trip: { from?: string; to?: string; zoneFee?: number; free?: boolean; bonus?: number },
+  ) =>
+    stops.map((to, i): MarginRow => {
+      const start = i ? stops[i - 1]! : 0;
+      // Prices only step at a band or a whole kilometre past one, so these distances cover every case.
+      const at = new Set([to]);
+      for (const edge of edges) for (let km = edge + 1; km < to; km++) if (km > start) at.add(km);
+      for (let km = Math.floor(start) + 1; km < to; km++) at.add(km);
+      const rows = [...at].map((km): MarginRow => {
+        const fee = trip.free
+          ? 0
+          : deliveryPrice(
+              { ...delivery, surge: { ...delivery.surge, on: false } },
+              { km, from: trip.from, to: trip.to, zoneFee: trip.zoneFee ?? 0 },
+            )!.fee;
+        const bonus = pay.zoneBonus[trip.to as Estate] ?? 0;
+        const rider = firstDropPay(pay, km) + bonus + (trip.bonus ?? 0);
+        return { label: '', km, ...deliveryEconomics(configs, { fee, riderPay: rider, km, mpesa: true }) };
+      });
+      const least = rows.reduce((a, b) => (b.margin < a.margin ? b : a));
+      return { ...least, label: `${label}${start} to ${to} km` };
+    });
+  const least = (rows: MarginRow[]) => rows.reduce((a, b) => (b.margin < a.margin ? b : a));
+  const special = ESTATES.filter((e) => delivery.zoneExtra[e] || pay.zoneBonus[e]);
+  const peak = Math.max(0, ...pay.peak.map((p) => p.bonusPerDrop));
+  const base =
+    delivery.mode === 'distance'
+      ? worst('', {})
+      : zones.map((z) => least(worst(`From ${z.estate}, `, { from: z.estate, zoneFee: z.fee })));
+  // Zone prices already differ by estate, so the smallest one stands for the rest.
+  const lowest = zones.reduce<{ estate: string; fee: number } | undefined>(
+    (a, b) =>
+      !a ||
+      (delivery.zoneFees[b.estate as Estate] ?? b.fee) < (delivery.zoneFees[a.estate as Estate] ?? a.fee)
+        ? b
+        : a,
+    undefined,
+  );
+  return [
+    ...base,
+    ...special.map((to) =>
+      least(worst(`To ${to}, `, { to, from: lowest?.estate ?? '', zoneFee: lowest?.fee ?? 0 })),
+    ),
+    ...(peak
+      ? [
+          least(
+            worst('At peak times, ', { bonus: peak, from: lowest?.estate ?? '', zoneFee: lowest?.fee ?? 0 }),
+          ),
+        ]
+      : []),
+    ...(delivery.freeOver
+      ? [least(worst(`Free delivery over KSh ${delivery.freeOver}, `, { free: true }))]
+      : []),
+  ];
 }

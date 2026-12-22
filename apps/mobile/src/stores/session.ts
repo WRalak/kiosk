@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { session as wire } from '@/lib/api';
+import { deviceId } from '@/lib/device';
 import { tokenStore } from '@/lib/token';
 
 interface SessionState {
@@ -37,6 +38,7 @@ export const useSession = create<SessionState>()(
         // A failed read (a restored phone, say) means signing in again, not a crash.
         const token = await tokenStore.get().catch(() => null);
         wire.token = token;
+        wire.device = deviceId;
         set(token ? { ready: true, signedIn: true } : { ...signedOut, ready: true });
       },
       signIn: async (token, me) => {

@@ -4,6 +4,7 @@ import { ApiError, tooMany } from '../http/errors';
 import { OtpCode } from '../models/identity';
 import { newOtp, safeEqual } from './crypto';
 import { consume } from './rate-limit';
+import { beforeCheck, beforeCode, note, type Caller } from './sign-in-guard';
 
 const EXPIRY_MS = 5 * 60_000;
 const MAX_ATTEMPTS = 5;
@@ -14,10 +15,8 @@ function reviewLogin({ env }: Deps, phone: string) {
   return login && login.expiresAt > new Date() ? login : undefined;
 }
 
-export async function requestOtp(deps: Deps, phone: string, ip: string): Promise<void> {
-  // Many phones on one mobile network share an address.
-  await consume(`otp-ip:${ip}`, 100, HOUR);
-
+export async function requestOtp(deps: Deps, who: Caller): Promise<void> {
+  const { phone } = who;
   const now = new Date();
   const existing = await OtpCode.findOne({ phone });
   if (existing) {
@@ -25,6 +24,7 @@ export async function requestOtp(deps: Deps, phone: string, ip: string): Promise
     if (wait > 0) throw tooMany(wait, `Wait ${wait} seconds before asking for another code.`);
   }
   await consume(`otp-phone:${phone}`, 5, HOUR);
+  await beforeCode(deps, who);
 
   const review = reviewLogin(deps, phone);
   const code = review?.code ?? newOtp();
@@ -43,6 +43,7 @@ export async function requestOtp(deps: Deps, phone: string, ip: string): Promise
       throw tooMany(OTP_RESEND_SECONDS, 'We’ve just sent you a code. Check your messages.');
     throw err;
   }
+  await note(deps, who, 'sent');
   if (review) return;
 
   try {
@@ -55,20 +56,26 @@ export async function requestOtp(deps: Deps, phone: string, ip: string): Promise
 }
 
 /** Uses up the code, or throws. An attempt is counted before the code is compared. */
-export async function checkOtp(deps: Deps, phone: string, code: string): Promise<void> {
-  const wrong = () =>
-    new ApiError(400, 'WRONG_CODE', 'That code is wrong or has expired. Ask for a new one.');
+export async function checkOtp(deps: Deps, who: Caller, code: string): Promise<void> {
+  const { phone } = who;
+  await beforeCheck(deps, who);
+  const wrong = async () => {
+    await note(deps, who, 'wrong_code');
+    return new ApiError(400, 'WRONG_CODE', 'That code is wrong or has expired. Ask for a new one.');
+  };
   const record = await OtpCode.findOneAndUpdate(
     { phone, expiresAt: { $gt: new Date() }, attempts: { $lt: MAX_ATTEMPTS } },
     { $inc: { attempts: 1 } },
     { returnDocument: 'after' },
   );
-  if (!record) throw wrong();
+  if (!record) throw await wrong();
 
   const testCode = deps.env.KIOSK_ENV !== 'production' && code === TEST_OTP;
-  if (!testCode && !safeEqual(record.codeHash, deps.vault.hash('otp', `${phone}:${code}`))) throw wrong();
+  if (!testCode && !safeEqual(record.codeHash, deps.vault.hash('otp', `${phone}:${code}`)))
+    throw await wrong();
 
   // One winner if the same code arrives twice at once.
   const used = await OtpCode.deleteOne({ _id: record._id, codeHash: record.codeHash });
-  if (used.deletedCount !== 1) throw wrong();
+  if (used.deletedCount !== 1) throw await wrong();
+  await note(deps, who, 'verified');
 }

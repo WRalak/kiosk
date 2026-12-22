@@ -51,7 +51,7 @@ No tracking. All of these are linked to the person and used only for **App Funct
 manifest in `app.json`:
 
 Name · Phone number · Physical address · Precise location · Photos · Purchase history · Customer support · User ID ·
-Device ID (the notification address)
+Device ID (the notification address, and a random id the app makes to protect sign-in)
 
 Email is collected only if someone types it in their profile. Add **Email address** if you ask people for it.
 

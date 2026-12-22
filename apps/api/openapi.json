@@ -21367,6 +21367,73 @@
                         "null"
                       ]
                     },
+                    "economics": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "fee": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "riderPay": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "processing": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "operating": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "margin": {
+                          "type": "integer"
+                        },
+                        "shortfall": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "minimumMargin": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "fee",
+                        "riderPay",
+                        "processing",
+                        "operating",
+                        "margin",
+                        "shortfall",
+                        "minimumMargin"
+                      ]
+                    },
+                    "subsidy": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "reserved": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "used": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "reserved",
+                        "used"
+                      ]
+                    },
                     "deliveryMode": {
                       "type": [
                         "string",
@@ -21488,6 +21555,8 @@
                     "commissionPct",
                     "commission",
                     "distanceKm",
+                    "economics",
+                    "subsidy",
                     "deliveryMode",
                     "closeReason",
                     "failReason",
@@ -21829,11 +21898,18 @@
                     },
                     "feesUsed": {
                       "type": "boolean"
+                    },
+                    "refused": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
                     }
                   },
                   "required": [
                     "zones",
-                    "feesUsed"
+                    "feesUsed",
+                    "refused"
                   ]
                 }
               }
@@ -21992,11 +22068,18 @@
                     },
                     "feesUsed": {
                       "type": "boolean"
+                    },
+                    "refused": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
                     }
                   },
                   "required": [
                     "zones",
-                    "feesUsed"
+                    "feesUsed",
+                    "refused"
                   ]
                 }
               }
@@ -26742,6 +26825,9 @@
                         "deliveryMargin": {
                           "type": "integer"
                         },
+                        "deliverySubsidies": {
+                          "type": "integer"
+                        },
                         "serviceFees": {
                           "type": "integer"
                         },
@@ -26808,6 +26894,7 @@
                         "deliveryFees",
                         "riderPayments",
                         "deliveryMargin",
+                        "deliverySubsidies",
                         "serviceFees",
                         "advertising",
                         "subscriptions",
@@ -26846,6 +26933,9 @@
                         "deliveryMargin": {
                           "type": "integer"
                         },
+                        "deliverySubsidies": {
+                          "type": "integer"
+                        },
                         "serviceFees": {
                           "type": "integer"
                         },
@@ -26912,6 +27002,7 @@
                         "deliveryFees",
                         "riderPayments",
                         "deliveryMargin",
+                        "deliverySubsidies",
                         "serviceFees",
                         "advertising",
                         "subscriptions",
@@ -26945,6 +27036,40 @@
                     },
                     "cashWithRiders": {
                       "type": "integer"
+                    },
+                    "subsidy": {
+                      "type": "object",
+                      "properties": {
+                        "on": {
+                          "type": "boolean"
+                        },
+                        "budget": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "period": {
+                          "type": "string",
+                          "enum": [
+                            "day",
+                            "month"
+                          ]
+                        },
+                        "maxPerOrder": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "used": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "on",
+                        "budget",
+                        "period",
+                        "maxPerOrder",
+                        "used"
+                      ]
                     },
                     "weeks": {
                       "type": "array",
@@ -27027,6 +27152,7 @@
                     "refundsWaiting",
                     "customerCredit",
                     "cashWithRiders",
+                    "subsidy",
                     "weeks",
                     "balanced",
                     "accounts"
@@ -30984,6 +31110,7 @@
                               "delivery",
                               "serviceFee",
                               "riderPay",
+                              "deliveryMargin",
                               "checkout",
                               "referral",
                               "loyalty",
@@ -31155,11 +31282,139 @@
                         "byCategory",
                         "rules"
                       ]
+                    },
+                    "margins": {
+                      "type": "object",
+                      "properties": {
+                        "zones": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "estate": {
+                                "type": "string",
+                                "enum": [
+                                  "Bamburi",
+                                  "Nyali",
+                                  "Kisauni",
+                                  "Mtwapa",
+                                  "Likoni",
+                                  "Tudor",
+                                  "Changamwe",
+                                  "Mombasa CBD"
+                                ]
+                              },
+                              "fee": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            },
+                            "required": [
+                              "estate",
+                              "fee"
+                            ]
+                          }
+                        },
+                        "rows": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "fee": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "riderPay": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "processing": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "operating": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "margin": {
+                                "type": "integer"
+                              },
+                              "shortfall": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "km": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "fee",
+                              "riderPay",
+                              "processing",
+                              "operating",
+                              "margin",
+                              "shortfall",
+                              "label",
+                              "km"
+                            ]
+                          }
+                        },
+                        "refused": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "subsidy": {
+                          "type": "object",
+                          "properties": {
+                            "on": {
+                              "type": "boolean"
+                            },
+                            "budget": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "period": {
+                              "type": "string",
+                              "enum": [
+                                "day",
+                                "month"
+                              ]
+                            },
+                            "maxPerOrder": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "used": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          },
+                          "required": [
+                            "on",
+                            "budget",
+                            "period",
+                            "maxPerOrder",
+                            "used"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "zones",
+                        "rows",
+                        "refused",
+                        "subsidy"
+                      ]
                     }
                   },
                   "required": [
                     "configs",
-                    "commission"
+                    "commission",
+                    "margins"
                   ]
                 }
               }
@@ -31234,6 +31489,7 @@
                 "delivery",
                 "serviceFee",
                 "riderPay",
+                "deliveryMargin",
                 "checkout",
                 "referral",
                 "loyalty",
@@ -31267,6 +31523,9 @@
                   "note": {
                     "type": "string",
                     "maxLength": 200
+                  },
+                  "acceptLoss": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -31296,6 +31555,7 @@
                               "delivery",
                               "serviceFee",
                               "riderPay",
+                              "deliveryMargin",
                               "checkout",
                               "referral",
                               "loyalty",
@@ -31467,11 +31727,139 @@
                         "byCategory",
                         "rules"
                       ]
+                    },
+                    "margins": {
+                      "type": "object",
+                      "properties": {
+                        "zones": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "estate": {
+                                "type": "string",
+                                "enum": [
+                                  "Bamburi",
+                                  "Nyali",
+                                  "Kisauni",
+                                  "Mtwapa",
+                                  "Likoni",
+                                  "Tudor",
+                                  "Changamwe",
+                                  "Mombasa CBD"
+                                ]
+                              },
+                              "fee": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            },
+                            "required": [
+                              "estate",
+                              "fee"
+                            ]
+                          }
+                        },
+                        "rows": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "fee": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "riderPay": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "processing": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "operating": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "margin": {
+                                "type": "integer"
+                              },
+                              "shortfall": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "km": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "fee",
+                              "riderPay",
+                              "processing",
+                              "operating",
+                              "margin",
+                              "shortfall",
+                              "label",
+                              "km"
+                            ]
+                          }
+                        },
+                        "refused": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "subsidy": {
+                          "type": "object",
+                          "properties": {
+                            "on": {
+                              "type": "boolean"
+                            },
+                            "budget": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "period": {
+                              "type": "string",
+                              "enum": [
+                                "day",
+                                "month"
+                              ]
+                            },
+                            "maxPerOrder": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "used": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          },
+                          "required": [
+                            "on",
+                            "budget",
+                            "period",
+                            "maxPerOrder",
+                            "used"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "zones",
+                        "rows",
+                        "refused",
+                        "subsidy"
+                      ]
                     }
                   },
                   "required": [
                     "configs",
-                    "commission"
+                    "commission",
+                    "margins"
                   ]
                 }
               }
@@ -31620,6 +32008,7 @@
                               "delivery",
                               "serviceFee",
                               "riderPay",
+                              "deliveryMargin",
                               "checkout",
                               "referral",
                               "loyalty",
@@ -31791,11 +32180,139 @@
                         "byCategory",
                         "rules"
                       ]
+                    },
+                    "margins": {
+                      "type": "object",
+                      "properties": {
+                        "zones": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "estate": {
+                                "type": "string",
+                                "enum": [
+                                  "Bamburi",
+                                  "Nyali",
+                                  "Kisauni",
+                                  "Mtwapa",
+                                  "Likoni",
+                                  "Tudor",
+                                  "Changamwe",
+                                  "Mombasa CBD"
+                                ]
+                              },
+                              "fee": {
+                                "type": "integer",
+                                "minimum": 0
+                              }
+                            },
+                            "required": [
+                              "estate",
+                              "fee"
+                            ]
+                          }
+                        },
+                        "rows": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "fee": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "riderPay": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "processing": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "operating": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "margin": {
+                                "type": "integer"
+                              },
+                              "shortfall": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "km": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "fee",
+                              "riderPay",
+                              "processing",
+                              "operating",
+                              "margin",
+                              "shortfall",
+                              "label",
+                              "km"
+                            ]
+                          }
+                        },
+                        "refused": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "subsidy": {
+                          "type": "object",
+                          "properties": {
+                            "on": {
+                              "type": "boolean"
+                            },
+                            "budget": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "period": {
+                              "type": "string",
+                              "enum": [
+                                "day",
+                                "month"
+                              ]
+                            },
+                            "maxPerOrder": {
+                              "type": "integer",
+                              "minimum": 0
+                            },
+                            "used": {
+                              "type": "integer",
+                              "minimum": 0
+                            }
+                          },
+                          "required": [
+                            "on",
+                            "budget",
+                            "period",
+                            "maxPerOrder",
+                            "used"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "zones",
+                        "rows",
+                        "refused",
+                        "subsidy"
+                      ]
                     }
                   },
                   "required": [
                     "configs",
-                    "commission"
+                    "commission",
+                    "margins"
                   ]
                 }
               }

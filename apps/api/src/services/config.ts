@@ -10,13 +10,25 @@ import type { ClientSession, Types } from 'mongoose';
 import { ApiError } from '../http/errors';
 import { CommissionRule, ConfigVersion } from '../models/finance';
 
+/** Rider pay was once one amount per drop. Versions saved then are never edited, so they are read as bands. */
+function upgrade(key: ConfigKey, value: unknown): unknown {
+  const old = value as Record<string, unknown> | undefined;
+  if (key !== 'riderPay' || typeof old?.firstDrop !== 'number') return value ?? {};
+  const { firstDrop, extraDrop, includedKm = 5, perExtraKm = 0, ...rest } = old;
+  return {
+    ...rest,
+    firstDrop: { minimum: 0, bands: [{ upToKm: includedKm || 1, pay: firstDrop }], perKmBeyond: perExtraKm },
+    extraDrop: { base: extraDrop ?? 130, perKm: 0, perExtraItem: 0 },
+  };
+}
+
 /** The version in force at a moment, or the launch values if staff have never changed them. */
 export async function configAt<K extends ConfigKey>(key: K, at = new Date()): Promise<ConfigOf<K>> {
   const version = await ConfigVersion.findOne({ key, effectiveFrom: { $lte: at } }).sort({
     effectiveFrom: -1,
     _id: -1,
   });
-  return CONFIG[key].parse(version?.value ?? {}) as ConfigOf<K>;
+  return CONFIG[key].parse(upgrade(key, version?.value)) as ConfigOf<K>;
 }
 
 const notPast = (at: Date) => {

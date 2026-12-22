@@ -91,26 +91,47 @@ its filter makes sure two people acting at once can't both succeed.
 
 ## Additions to the brief's data model
 
-| Addition                                                                            | Why                                                                                      |
-| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `adminSessions`                                                                     | Staff sessions live in the API, so they can be revoked                                   |
-| `adminUsers.failedAttempts`, `lockedUntil`, `lastTotpStep`                          | The lockout, and using each authenticator code once                                      |
-| `rateLimits`                                                                        | Sign-in limits that hold across several API servers                                      |
-| `promotions` type `free_delivery`, `minSpend`, `estates`, `firstOrderOnly`, `spent` | KARIBU and FREEDEL, and enforcing budgets                                                |
-| `promotionUses`                                                                     | One first-order code per phone, kept as a keyed hash                                     |
-| `orders.promotions`, `commissionPct`, `commission`                                  | Who funds each discount, and commission fixed at the time of sale                        |
-| `orders.clientKey`, `closeReason`, `paymentStartedAt`, `ratedAt`, `refundRequests`  | Double taps, the reason shown to the customer, payment follow-up, reviews, refund limits |
-| `businesses.ratingCount`, `review`                                                  | "312 ratings", and keeping store reviewers apart                                         |
-| `payments.simulated`, `resultCode`, `lastCheckedAt`; `orderId` optional             | Test payments, failure messages, polling limits, unmatched money                         |
-| `favourites`, `counters`                                                            | Saved shops; order numbers, finished migrations and scheduled runs                       |
-| `businesses.cover`                                                                  | The storefront picture on shop cards                                                     |
-| `accounts.deletion.purgedAt`                                                        | Marks an account whose 30-day purge has run                                              |
+| Addition                                                                            | Why                                                                                                                            |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `adminSessions`                                                                     | Staff sessions live in the API, so they can be revoked                                                                         |
+| `adminUsers.failedAttempts`, `lockedUntil`, `lastTotpStep`                          | The lockout, and using each authenticator code once                                                                            |
+| `rateLimits`                                                                        | Sign-in limits that hold across several API servers                                                                            |
+| `signInEvents`                                                                      | Sign-in history for spotting abuse, stored as keyed hashes that delete themselves after 7 days, or 90 for a successful sign-in |
+| `orders.economics`, `subsidy`                                                       | What the delivery was expected to make, and what was set aside and used from the subsidy budget                                |
+| `promotions` type `free_delivery`, `minSpend`, `estates`, `firstOrderOnly`, `spent` | KARIBU and FREEDEL, and enforcing budgets                                                                                      |
+| `promotionUses`                                                                     | One first-order code per phone, kept as a keyed hash                                                                           |
+| `orders.promotions`, `commissionPct`, `commission`                                  | Who funds each discount, and commission fixed at the time of sale                                                              |
+| `orders.clientKey`, `closeReason`, `paymentStartedAt`, `ratedAt`, `refundRequests`  | Double taps, the reason shown to the customer, payment follow-up, reviews, refund limits                                       |
+| `businesses.ratingCount`, `review`                                                  | "312 ratings", and keeping store reviewers apart                                                                               |
+| `payments.simulated`, `resultCode`, `lastCheckedAt`; `orderId` optional             | Test payments, failure messages, polling limits, unmatched money                                                               |
+| `favourites`, `counters`                                                            | Saved shops; order numbers, finished migrations, scheduled runs and the subsidy budget used                                    |
+| `businesses.cover`                                                                  | The storefront picture on shop cards                                                                                           |
+| `accounts.deletion.purgedAt`                                                        | Marks an account whose 30-day purge has run                                                                                    |
 
 ## Keys
 
 One secret, `SESSION_PEPPER`, derives separate keys (HKDF) for session hashes, code hashes and authenticator-secret
 encryption. Changing it signs everyone out and makes stored authenticator secrets unreadable, so staff would need
 new ones.
+
+## Sign-in protection
+
+Limits stay at 5 codes an hour and 5 tries a code for each number, with 30 seconds between codes. On top of those,
+`services/sign-in-guard.ts` looks at the number, a random id the app makes for its device, and how earlier codes were
+used:
+
+| Signal                                                                                                                                   | What happens                                                        |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| 30 wrong codes for one number in a day                                                                                                   | Refused                                                             |
+| 25 wrong codes from one device in a day                                                                                                  | Refused                                                             |
+| An eleventh number from one device in a day                                                                                              | Refused                                                             |
+| Past 100 codes or 300 checks an hour from one address, **and** the device has never signed in, **and** under 30% of codes there get used | Refused                                                             |
+| A device that has signed in to this number in the last 90 days                                                                           | Always passes these checks, so an attacker can't lock the owner out |
+
+The first refusal from each source each day goes to the audit log, and the console's overview counts them. The device id
+can be faked, so it only adds to other signals. The website sends none. Someone with a **new** phone whose number is
+under attack may have to wait up to a day; the phone they used before still works. A ceiling of 3,000 requests a minute
+from one address remains across the whole API, only to survive a flood.
 
 ## Account deletion
 

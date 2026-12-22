@@ -2,7 +2,8 @@ import { TEST_OTP } from '@kiosk/shared';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
-import { Account, OtpCode, RoleGrant, Session } from '../src/models/identity';
+import { AuditLog } from '../src/models/admin';
+import { Account, OtpCode, RateLimit, RoleGrant, Session, SignInEvent } from '../src/models/identity';
 import { productionEnv, signIn, testApp, testDeps } from './helpers';
 
 const phone = '0712345678';
@@ -84,17 +85,6 @@ describe('signing in', () => {
     expect(deps.sent.length).toBeLessThanOrEqual(5);
   });
 
-  it('limits codes per IP address', async () => {
-    const app = testApp();
-    const statuses = [];
-    for (let i = 0; i < 101; i++)
-      statuses.push(
-        (await post(app, '/v1/auth/otp', { phone: `0700000${String(i).padStart(3, '0')}` })).status,
-      );
-    expect(statuses.slice(0, 100).every((s) => s === 200)).toBe(true);
-    expect(statuses[100]).toBe(429);
-  });
-
   it('creates one account when two first sign-ins race', async () => {
     const { findOrCreateAccount } = await import('../src/services/accounts');
     const results = await Promise.all([1, 2, 3].map(() => findOrCreateAccount(stored)));
@@ -117,6 +107,104 @@ describe('signing in', () => {
     const b = await signIn(app, phone);
     await Session.updateOne({}, { $set: { expiresAt: new Date(Date.now() - 1) } });
     await b.call('get', '/v1/me').expect(401);
+  });
+});
+
+describe('sign-in protection', () => {
+  const device = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  const number = (n: number) => `0700${String(n).padStart(6, '0')}`;
+  const send = (app: Parameters<typeof request>[0], path: string, body: object, id?: number) =>
+    request(app)
+      .post(`/v1/auth/${path}`)
+      .set(id === undefined ? {} : { 'X-Device-Id': device(id) })
+      .send(body);
+  const codes = (n: number, kind: 'sent' | 'verified' | 'wrong_code', extra: object = {}) =>
+    SignInEvent.insertMany(
+      Array.from({ length: n }, (_, i) => ({
+        kind,
+        phoneHash: `phone${i}`,
+        ipHash: 'elsewhere',
+        at: new Date(),
+        expiresAt: new Date(Date.now() + 86_400_000),
+        ...extra,
+      })),
+    );
+  /** Fills the address's hourly count without 100 real requests. */
+  const busy = async (deps: ReturnType<typeof testDeps>, app: Parameters<typeof request>[0]) => {
+    await send(app, 'otp', { phone: number(0) }, 0).expect(200);
+    await RateLimit.updateOne({ key: /^otp-ip/ }, { $set: { count: 500 } });
+    return (await SignInEvent.findOne().orFail()).ipHash;
+  };
+
+  it('lets a crowd behind one address keep signing in', async () => {
+    const deps = testDeps();
+    const app = createApp(deps);
+    const ipHash = await busy(deps, app);
+    await codes(200, 'sent', { ipHash });
+    await codes(150, 'verified', { ipHash });
+    // New number, new device, far past the address limit.
+    await send(app, 'otp', { phone: number(1) }, 1).expect(200);
+  });
+
+  it('refuses unknown devices on a busy address whose codes nobody uses', async () => {
+    const deps = testDeps();
+    const app = createApp(deps);
+    const ipHash = await busy(deps, app);
+    await codes(200, 'sent', { ipHash });
+    const before = deps.sent.length;
+    await send(app, 'otp', { phone: number(1) }, 1).expect(429);
+    await send(app, 'otp', { phone: number(2) }).expect(429);
+    expect(deps.sent).toHaveLength(before);
+    expect(await AuditLog.countDocuments({ actor: 'system:sign-in', outcome: 'denied' })).toBe(1);
+    // Someone who has signed in on their phone before isn't caught up in it.
+    const deviceHash = deps.vault.hash('sign-in', `device:${device(7)}`);
+    await codes(1, 'verified', { deviceHash });
+    await send(app, 'otp', { phone: number(3) }, 7).expect(200);
+  });
+
+  it('stops one device asking for codes for many numbers', async () => {
+    const app = testApp();
+    for (let i = 0; i < 10; i++) await send(app, 'otp', { phone: number(i) }, 1).expect(200);
+    await send(app, 'otp', { phone: number(10) }, 1).expect(429);
+    // The same address with another device is fine.
+    await send(app, 'otp', { phone: number(11) }, 2).expect(200);
+  });
+
+  it('stops one device guessing codes, whichever number it tries', async () => {
+    const deps = testDeps();
+    const app = createApp(deps);
+    const deviceHash = deps.vault.hash('sign-in', `device:${device(1)}`);
+    await codes(24, 'wrong_code', { deviceHash });
+    await send(app, 'otp', { phone }, 1).expect(200);
+    await send(app, 'verify', { phone, code: '000000' }, 1).expect(400);
+    await send(app, 'verify', { phone, code: TEST_OTP }, 1).expect(429);
+  });
+
+  it('protects a number under attack without locking its owner out', async () => {
+    const deps = testDeps();
+    const app = createApp(deps);
+    await send(app, 'otp', { phone }, 1).expect(200);
+    await send(app, 'verify', { phone, code: TEST_OTP }, 1).expect(200);
+    const phoneHash = deps.vault.hash('sign-in', `phone:${stored}`);
+    await codes(30, 'wrong_code', { phoneHash });
+    await send(app, 'otp', { phone }, 2).expect(429);
+    await send(app, 'otp', { phone }, 1).expect(200);
+    await send(app, 'verify', { phone, code: TEST_OTP }, 1).expect(200);
+  });
+
+  it('keeps no numbers, devices or addresses in the clear, and forgets a deleted account', async () => {
+    const app = testApp();
+    await send(app, 'otp', { phone }, 1).expect(200);
+    const { body } = await send(app, 'verify', { phone, code: TEST_OTP }, 1).expect(200);
+    const rows = await SignInEvent.find().lean();
+    expect(rows.map((r) => r.kind)).toEqual(['sent', 'verified']);
+    expect(JSON.stringify(rows)).not.toMatch(/254712345678|00000000-0000|127\.0\.0\.1/);
+    await request(app)
+      .delete('/v1/me')
+      .set('Authorization', `Bearer ${body.token}`)
+      .send({ confirmPhone: phone })
+      .expect(200);
+    expect(await SignInEvent.countDocuments()).toBe(0);
   });
 });
 

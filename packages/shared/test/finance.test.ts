@@ -2,14 +2,19 @@ import { describe, expect, it } from 'vitest';
 import {
   CONFIG,
   CONFIG_KEYS,
+  costConfig,
   deliveryConfig,
+  deliveryEconomics,
+  deliveryMarginConfig,
   deliveryPrice,
   distanceKm,
+  marginTable,
   percentOf,
   riderPay,
   riderPayConfig,
   serviceFee,
   serviceFeeConfig,
+  type MarginConfigs,
 } from '../src';
 
 describe('settings', () => {
@@ -95,30 +100,136 @@ describe('delivery price', () => {
 
 describe('rider pay', () => {
   const at = new Date('2026-12-22T15:30:00Z'); // 18:30 in Kenya
-  const drop = { estate: 'Bamburi' };
-  it('pays the first drop, extra drops and failed drops', () => {
-    const config = riderPayConfig.parse({});
-    expect(riderPay(config, { drops: [drop], km: 3, at }).total).toBe(150);
-    expect(riderPay(config, { drops: [drop, drop], km: 3, at }).total).toBe(280);
-    expect(riderPay(config, { drops: [drop, { ...drop, failed: true }], km: 3, at }).total).toBe(210);
-    expect(riderPay(config, { drops: [{ ...drop, failed: true }], km: 3, at }).total).toBe(60);
+  const drop = { estate: 'Bamburi', km: 1.5, items: 2 };
+  const config = riderPayConfig.parse({});
+  const pay = (drops: Parameters<typeof riderPay>[1]['drops'], rules = config) =>
+    riderPay(rules, { drops, at }).total;
+
+  it.each([
+    [0, 75],
+    [2, 75],
+    [2.1, 90],
+    [4, 90],
+    [4.1, 110],
+    [6, 110],
+    [8, 130],
+    [8.1, 150],
+    [10.5, 190],
+  ])('pays %s km at KSh %s for the first drop', (km, amount) => {
+    expect(pay([{ ...drop, km }])).toBe(amount);
   });
-  it('adds distance, area, peak and waiting, each on its own line', () => {
-    const config = riderPayConfig.parse({
-      firstDrop: 75,
-      includedKm: 3,
-      perExtraKm: 10,
+  it('never pays less than the minimum, whatever the bands say', () => {
+    const low = riderPayConfig.parse({ firstDrop: { minimum: 75, bands: [{ upToKm: 5, pay: 40 }] } });
+    expect(pay([drop], low)).toBe(75);
+  });
+  it('works out extra drops on their own, from distance and size', () => {
+    // 40 for the drop, 2 started km at 10, and 5 items past the 10 included at 2.
+    const lines = riderPay(config, { drops: [drop, { ...drop, items: 15 }], at }).lines;
+    expect(lines).toEqual([
+      { label: 'First drop', amount: 75 },
+      { label: 'Extra drops', amount: 40 },
+      { label: 'Extra drops: distance', amount: 20 },
+      { label: 'Extra drops: large orders', amount: 10 },
+    ]);
+    expect(pay([drop, { ...drop, items: 500 }])).toBe(75 + 40 + 20 + 40);
+  });
+  it('pays failed and cancelled drops their own way', () => {
+    expect(pay([{ ...drop, failed: true }])).toBe(60);
+    expect(pay([{ ...drop, cancelled: true }])).toBe(0);
+    // The road to the failed door counts towards the delivery after it: 1.5 + 1.5 km is the 2 to 4 km band.
+    expect(pay([{ ...drop, failed: true }, drop])).toBe(60 + 90);
+    expect(pay([{ ...drop, km: 0, cancelled: true }, drop])).toBe(75);
+  });
+  it('adds area, peak and waiting, each on its own line', () => {
+    const rules = riderPayConfig.parse({
       zoneBonus: { Bamburi: 20 },
       peak: [{ from: '17:00', to: '20:00', bonusPerDrop: 25 }],
       perWaitMinute: 2,
     });
-    const pay = riderPay(config, { drops: [drop], km: 4.2, at, waitMinutes: 15 });
-    expect(pay.lines.map((l) => l.amount)).toEqual([75, 20, 20, 25, 10]);
-    expect(pay.total).toBe(150);
-    expect(riderPay(config, { drops: [drop], km: 1, at: new Date('2026-12-22T09:00:00Z') }).total).toBe(95);
+    const at6pm = riderPay(rules, { drops: [drop], at, waitMinutes: 15 });
+    expect(at6pm.lines.map((l) => l.amount)).toEqual([75, 20, 25, 10]);
+    expect(riderPay(rules, { drops: [drop], at: new Date('2026-12-22T09:00:00Z') }).total).toBe(95);
   });
   it('covers a peak time that crosses midnight', () => {
-    const config = riderPayConfig.parse({ peak: [{ from: '22:00', to: '02:00', bonusPerDrop: 30 }] });
-    expect(riderPay(config, { drops: [drop], km: 1, at: new Date('2026-12-22T21:30:00Z') }).total).toBe(180);
+    const rules = riderPayConfig.parse({ peak: [{ from: '22:00', to: '02:00', bonusPerDrop: 30 }] });
+    expect(riderPay(rules, { drops: [drop], at: new Date('2026-12-22T21:30:00Z') }).total).toBe(105);
+  });
+});
+
+describe('delivery margin', () => {
+  const launch = (over: Partial<Record<keyof MarginConfigs, object>> = {}) =>
+    ({
+      delivery: deliveryConfig.parse(over.delivery ?? {}),
+      riderPay: riderPayConfig.parse(over.riderPay ?? {}),
+      costs: costConfig.parse(over.costs ?? {}),
+      deliveryMargin: deliveryMarginConfig.parse(over.deliveryMargin ?? {}),
+    }) satisfies MarginConfigs;
+  const made = (over?: Parameters<typeof launch>[0], zones?: { estate: string; fee: number }[]) =>
+    Object.fromEntries(marginTable(launch(over), zones).map((r) => [r.label, r.margin]));
+
+  it('takes rider pay, processing and running costs off the fee, rounding costs up', () => {
+    const c = launch({
+      costs: { collectionPercent: 0.55, payoutFee: 13, operatingPerDelivery: 5, operatingPerKm: 2 },
+      deliveryMargin: { minimumMargin: 10 },
+    });
+    const trip = { fee: 110, riderPay: 110, km: 4.2, mpesa: true };
+    // 0.605 to collect and 1.3 of the payout charge make 2; running it costs 5 + 5 km at 2.
+    expect(deliveryEconomics(c, trip)).toEqual({
+      fee: 110,
+      riderPay: 110,
+      processing: 2,
+      operating: 15,
+      margin: -17,
+      shortfall: 27,
+    });
+    expect(deliveryEconomics(c, { ...trip, fee: 200 }).shortfall).toBe(0);
+  });
+  it('shows that launch prices lose money under 4 km', () => {
+    expect(made()).toEqual({
+      '0 to 2 km': -15,
+      '2 to 4 km': -10,
+      '4 to 6 km': 0,
+      '6 to 8 km': 10,
+      '8 to 20 km': 10,
+    });
+  });
+  it('finds the worst distance when bands do not line up or the last ones diverge', () => {
+    expect(
+      made({ riderPay: { firstDrop: { bands: [{ upToKm: 3, pay: 60 }], perKmBeyond: 50 } } }),
+    ).toMatchObject({
+      '2 to 3 km': 5,
+      '3 to 4 km': 80 - 110,
+      '8 to 20 km': 140 + 12 * 20 - (60 + 17 * 50),
+    });
+  });
+  it('covers estates, peak times and free delivery', () => {
+    const rows = made({
+      delivery: { freeOver: 2000, zoneExtra: { Likoni: 30 } },
+      riderPay: { zoneBonus: { Mtwapa: 40 }, peak: [{ from: '17:00', to: '20:00', bonusPerDrop: 25 }] },
+    });
+    expect(rows['To Likoni, 0 to 2 km']).toBe(15);
+    expect(rows['To Mtwapa, 0 to 2 km']).toBe(-55);
+    expect(rows['At peak times, 0 to 2 km']).toBe(-40);
+    expect(Object.entries(rows).find(([k]) => k.startsWith('Free delivery'))![1]).toBe(-(130 + 12 * 20));
+  });
+  it('prices by estate when zones are on, using a changed zone fee first', () => {
+    const zones = [
+      { estate: 'Nyali', fee: 70 },
+      { estate: 'Bamburi', fee: 60 },
+    ];
+    const rows = marginTable(
+      launch({ delivery: { mode: 'zone', maxKm: 4, zoneFees: { Nyali: 120 } } }),
+      zones,
+    );
+    expect(rows.map((r) => [r.label, r.margin])).toEqual([
+      ['From Nyali, 2 to 4 km', 30],
+      ['From Bamburi, 2 to 4 km', -30],
+    ]);
+  });
+  it('needs a budget and a limit before a subsidy can be switched on', () => {
+    expect(deliveryMarginConfig.safeParse({ subsidy: { on: true } }).success).toBe(false);
+    expect(deliveryMarginConfig.safeParse({ subsidy: { on: true, budget: 1, maxPerOrder: 1 } }).success).toBe(
+      true,
+    );
   });
 });

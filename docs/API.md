@@ -43,6 +43,9 @@ Ids of the customer, business and rider come from the session. Bodies are strict
 | 409    | The situation changed: price, stock, or someone else acted first        |
 | 429    | Too many requests. 300 a minute per session; sign-in has its own limits |
 
+The app sends `X-Device-Id`, a random UUID it makes for itself, while nobody is signed in. It is optional, only helps spot
+abuse, and never proves who someone is.
+
 ## Placing an order
 
 `POST /v1/customer/orders/quote` returns every line of the total. `POST /v1/customer/orders` works it out again from the

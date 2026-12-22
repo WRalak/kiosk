@@ -147,6 +147,34 @@ const orderSchema = new Schema(
     /** The part of the delivery fee that is surge pricing. */
     surge: ksh({ default: 0 }),
     distanceKm: { type: Number, min: 0 },
+    /** What KIOSK expected to make on the delivery when it accepted the order. Missing when no KIOSK rider can. */
+    economics: {
+      type: new Schema(
+        {
+          fee: ksh(),
+          riderPay: ksh(),
+          processing: ksh(),
+          operating: ksh(),
+          margin: { type: Number, required: true, validate: Number.isSafeInteger },
+          shortfall: ksh(),
+          minimumMargin: ksh(),
+        },
+        { _id: false },
+      ),
+    },
+    /** Set only when the promotional budget covers part of the delivery. */
+    subsidy: {
+      type: new Schema(
+        {
+          reserved: ksh(),
+          /** What it needed once the trip ended; the rest goes back to the budget. */
+          used: { type: Number, min: 0 },
+          /** Which day's or month's budget it came from. */
+          budget: { type: String, required: true },
+        },
+        { _id: false },
+      ),
+    },
     serviceFee: ksh({ default: 0 }),
     /** KIOSK credit used, already taken off `total`. */
     credit: ksh({ default: 0 }),

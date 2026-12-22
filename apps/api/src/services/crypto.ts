@@ -12,6 +12,7 @@ type HashPurpose =
   | 'session'
   | 'admin-session'
   | 'otp'
+  | 'sign-in'
   | 'delivery-pin'
   | 'promo-phone'
   | 'live-ticket'

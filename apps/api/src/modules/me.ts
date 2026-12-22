@@ -20,6 +20,7 @@ import { deleteAccount, describeMe, openRole } from '../services/accounts';
 import { apply, decide } from '../services/applications';
 import { audit } from '../services/audit';
 import { isReviewer } from '../services/orders';
+import { forget } from '../services/sign-in-guard';
 
 export function meRoutes(api: Api, deps: Deps): void {
   const { signedIn } = guards(deps);
@@ -163,7 +164,9 @@ export function meRoutes(api: Api, deps: Deps): void {
       const { account } = auth(req);
       if (body.confirmPhone !== account.phone)
         throw new ApiError(400, 'PHONE_MISMATCH', 'That isn’t the phone number on this account.');
-      return { ok: true as const, purgeAfter: (await deleteAccount(account._id)).toISOString() };
+      const purgeAfter = await deleteAccount(account._id);
+      await forget(deps, account.phone);
+      return { ok: true as const, purgeAfter: purgeAfter.toISOString() };
     },
   });
 }

@@ -28,6 +28,7 @@ export default async function Orders({ searchParams }: PageProps<'/orders'>) {
           ['delivered', 'Delivered'],
           ['cancelled', 'Cancelled'],
           ['problem', 'Problem'],
+          ['below_cost', 'Rider pay over fee'],
         ]}
       />
       <OrdersTable rows={data.rows} />

@@ -12,8 +12,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { load } from '@/lib/api';
 import { ABOUT } from '@/lib/config';
-import { categoryLabel, date, roleLabel, SECTIONS, when } from '@/lib/format';
+import { categoryLabel, date, ksh, roleLabel, SECTIONS, when } from '@/lib/format';
 import { Act } from '@/ui/act';
+import { Margins } from '@/ui/margins';
 import { Chip, Head, Section, Table, Who } from '@/ui/parts';
 import { Rules } from '@/ui/rules';
 
@@ -23,6 +24,7 @@ const RULES = [
   'Only a Super Admin can change rates, rules and staff.',
   'Every change is kept with who made it and when it starts. Orders keep the rates they were placed with.',
   'Orders are marked paid only when Safaricom confirms the payment.',
+  'A delivery that loses money is refused unless the promotional subsidy covers it.',
   'Payouts are never sent without a person’s approval.',
   'A session ends after 8 hours. Five wrong attempts lock an account for 15 minutes.',
 ];
@@ -57,6 +59,27 @@ export default async function Settings() {
             );
           })}
         </div>
+      </Section>
+      <Section
+        title="What each delivery makes"
+        note="Customer’s fee less rider pay, processing and running costs, at the prices in force."
+        action={
+          <Link className="btn btn-small" href="/settings/prices/deliveryMargin">
+            Set the margin and subsidy
+          </Link>
+        }
+      >
+        {s.margins.refused.length > 0 && (
+          <p role="alert" className="card mb-4 border-red bg-red-tint font-semibold text-red">
+            {`KIOSK is refusing these deliveries because they lose money and no subsidy covers them: ${s.margins.refused.join('; ')}.`}
+          </p>
+        )}
+        <Margins rows={s.margins.rows} refused={s.margins.refused} />
+        <p className="mt-2 text-[13px] text-muted">
+          {s.margins.subsidy.on
+            ? `Subsidy used this ${s.margins.subsidy.period}: ${ksh(s.margins.subsidy.used)} of ${ksh(s.margins.subsidy.budget)}, at most ${ksh(s.margins.subsidy.maxPerOrder)} an order.`
+            : 'The promotional subsidy is off.'}
+        </p>
       </Section>
       <Section
         title="Commission"

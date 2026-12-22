@@ -1,17 +1,33 @@
-import { formatKsh } from '@kiosk/shared';
+import { formatKsh, okResponse } from '@kiosk/shared';
+import { useMutation } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Store } from 'lucide-react-native';
 import { useState } from 'react';
 import { ProductPicture, useAddToBasket } from '@/components/shop';
-import { Bone, Loaded, Notice } from '@/components/states';
-import { Button, Card, Choice, colors, Field, Row, Screen, Stepper, Text } from '@/components/ui';
+import { Bone, Loaded, message, Notice } from '@/components/states';
+import {
+  Button,
+  Card,
+  Choice,
+  colors,
+  ErrorText,
+  Field,
+  Row,
+  Screen,
+  Sheet,
+  Stepper,
+  Text,
+} from '@/components/ui';
 import { t } from '@/i18n';
+import { api } from '@/lib/api';
 import { makeLine, unitPrice } from '@/lib/basket';
 import { useProducts, useStore } from '@/lib/data';
+import { useSession } from '@/stores/session';
 
 export default function Product() {
   const { id, shop } = useLocalSearchParams<{ id: string; shop: string }>();
   const router = useRouter();
+  const signedIn = useSession((s) => s.signedIn);
   const store = useStore(shop);
   const products = useProducts(shop);
   const product = products.data?.products.find((p) => p.id === id);
@@ -119,11 +135,42 @@ export default function Product() {
                 onChangeText={setNote}
                 maxLength={200}
               />
+              {signedIn && <Report id={product.id} />}
             </>
           )
         }
       </Loaded>
       {dialog}
     </Screen>
+  );
+}
+
+const REASONS = ['wrong_price', 'wrong_photo', 'not_allowed', 'other'] as const;
+function Report({ id }: { id: string }) {
+  const [open, setOpen] = useState(false);
+  const send = useMutation({
+    mutationFn: (reason: (typeof REASONS)[number]) =>
+      api('POST', `/v1/catalog/products/${id}/report`, okResponse, { reason }),
+    onSuccess: () => setOpen(false),
+  });
+  if (send.isSuccess) return <Text v="small">{t('report.sent')}</Text>;
+  return (
+    <>
+      <Button small kind="quiet" label={t('report.open')} onPress={() => setOpen(true)} />
+      <Sheet open={open} onClose={() => setOpen(false)} title={t('report.title')}>
+        {REASONS.map((reason) => (
+          <Button
+            key={reason}
+            small
+            kind="quiet"
+            label={t(`report.${reason}`)}
+            busy={send.isPending && send.variables === reason}
+            disabled={send.isPending}
+            onPress={() => send.mutate(reason)}
+          />
+        ))}
+        {send.error && <ErrorText>{message(send.error)}</ErrorText>}
+      </Sheet>
+    </>
   );
 }

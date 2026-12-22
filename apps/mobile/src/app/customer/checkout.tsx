@@ -4,7 +4,7 @@ import { Redirect, useRouter } from 'expo-router';
 import { MapPin, Store } from 'lucide-react-native';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { TotalRow, useQuote } from '@/components/quote';
+import { Totals, useQuote } from '@/components/quote';
 import { message } from '@/components/states';
 import {
   Button,
@@ -43,7 +43,8 @@ export default function Checkout() {
   const canCollect = modes.includes('pickup');
   const [picked, setFulfilment] = useState<'delivery' | 'pickup'>('delivery');
   const fulfilment = store && !canDeliver ? 'pickup' : picked;
-  const quote = useQuote(fulfilment, address?.id);
+  const [useCredit, setUseCredit] = useState(true);
+  const quote = useQuote(fulfilment, address?.id, useCredit);
 
   const closed = store?.openNow === false;
   const [now] = useState(() => Date.now());
@@ -56,7 +57,9 @@ export default function Checkout() {
   const times = store && scheduled ? slots(chosenDay, store.opensAt, store.closesAt) : [];
   const time = times.find((d) => d.getTime() === slot) ?? times[0];
 
-  const [method, setMethod] = useState<'mpesa' | 'cash'>('mpesa');
+  const [chosen, setMethod] = useState<'mpesa' | 'cash'>('mpesa');
+  const cashAllowed = quote.data?.cashAllowed ?? true;
+  const method = cashAllowed ? chosen : 'mpesa';
   const [phone, setPhone] = useState(me ? formatPhone(me.phone) : '');
   const [editPhone, setEditPhone] = useState(false);
   const payer = normalisePhone(phone);
@@ -74,6 +77,7 @@ export default function Checkout() {
         ...(basket.code && { code: basket.code }),
         ...(basket.instructions.trim() && { instructions: basket.instructions.trim() }),
         ...(scheduled && time && { scheduledFor: time.toISOString() }),
+        useCredit,
         paymentMethod: method,
         confirmAdult: isAdult,
         expectedTotal: quote.data!.total,
@@ -246,13 +250,26 @@ export default function Checkout() {
             </Pressable>
           ))}
       </Choice>
-      <Choice
-        tint={colors.green}
-        label={t(pickup ? 'checkout.cashPickup' : 'checkout.cash')}
-        note={t(pickup ? 'checkout.cashPickupNote' : 'checkout.cashNote', { total })}
-        on={method === 'cash'}
-        onPress={() => setMethod('cash')}
-      />
+      {cashAllowed ? (
+        <Choice
+          tint={colors.green}
+          label={t(pickup ? 'checkout.cashPickup' : 'checkout.cash')}
+          note={t(pickup ? 'checkout.cashPickupNote' : 'checkout.cashNote', { total })}
+          on={method === 'cash'}
+          onPress={() => setMethod('cash')}
+        />
+      ) : (
+        <Text v="small">{t('checkout.noCash')}</Text>
+      )}
+      {(quote.data?.creditAvailable ?? 0) > 0 && (
+        <Choice
+          many
+          tint={colors.orange}
+          label={t('checkout.credit', { amount: formatKsh(quote.data!.creditAvailable) })}
+          on={useCredit}
+          onPress={() => setUseCredit(!useCredit)}
+        />
+      )}
       {adult && (
         <Choice
           many
@@ -263,9 +280,7 @@ export default function Checkout() {
         />
       )}
       {quote.error && <ErrorText>{message(quote.error)}</ErrorText>}
-      <Card>
-        <TotalRow total label={t('basket.total')} value={total} />
-      </Card>
+      {quote.data && <Totals quote={quote.data} />}
     </Screen>
   );
 }

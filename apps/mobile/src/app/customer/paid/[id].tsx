@@ -2,9 +2,9 @@ import { formatKsh, paymentStatusResponse } from '@kiosk/shared';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Check } from 'lucide-react-native';
 import { View } from 'react-native';
-import { TotalRow } from '@/components/quote';
+
 import { Bone, Loaded } from '@/components/states';
-import { Button, Card, colors, Screen, Text } from '@/components/ui';
+import { Button, Card, colors, Line, Screen, Text } from '@/components/ui';
 import { t } from '@/i18n';
 import { api } from '@/lib/api';
 import { useOrder, useStore } from '@/lib/data';
@@ -54,17 +54,17 @@ export default function Paid() {
       </Loaded>
       {order.data && (
         <Card>
-          <TotalRow label={t('paid.order')} value={`#${order.data.number}`} />
-          <TotalRow label={t('paid.business')} value={order.data.business.name} />
+          <Line label={t('paid.order')} value={`#${order.data.number}`} />
+          <Line label={t('paid.business')} value={order.data.business.name} />
           {order.data.scheduledFor ? (
-            <TotalRow
+            <Line
               label={t('paid.arrives')}
               value={`${dayName(order.data.scheduledFor)}, ${clock(order.data.scheduledFor)}`}
             />
           ) : (
             store &&
             order.data.address && (
-              <TotalRow label={t('paid.arrives')} value={t('common.minutes', store.minutes)} />
+              <Line label={t('paid.arrives')} value={t('common.minutes', store.minutes)} />
             )
           )}
         </Card>

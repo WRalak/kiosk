@@ -1,12 +1,22 @@
-import { formatKsh, type BusinessCard } from '@kiosk/shared';
+import {
+  adsResponse,
+  formatKsh,
+  okResponse,
+  type AdPlacement,
+  type BusinessCard,
+  type Category,
+} from '@kiosk/shared';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { Motorbike, Clock, Star, Store } from 'lucide-react-native';
 import { useState, type ReactElement } from 'react';
 import { Pressable, View } from 'react-native';
 import { t } from '@/i18n';
+import { api } from '@/lib/api';
 import { CATEGORY_ART, picture } from '@/lib/art';
 import { needsClearing, type Line, type Shop } from '@/lib/basket';
+import { nearParam, useChosenAddress } from '@/lib/data';
+import { useRoleQuery } from '@/lib/query';
 import { useBasket } from '@/stores/basket';
 import { Badge, colors, Confirm, Picture, Row, Text } from './ui';
 
@@ -57,12 +67,25 @@ export const place = (b: BusinessCard) =>
     .join(' · ');
 const fee = (amount: number) => (amount ? formatKsh(amount) : t('store.free'));
 
-export function ShopCard({ business, showOffer = true }: { business: BusinessCard; showOffer?: boolean }) {
+export function ShopCard({
+  business,
+  showOffer = true,
+  sponsored,
+  productId,
+}: {
+  business: BusinessCard;
+  showOffer?: boolean;
+  /** Called when a paid placement is opened. Paid placements always carry the label. */
+  sponsored?: () => void;
+  /** Opens one product of the shop instead of the shop. */
+  productId?: string | null;
+}) {
   const router = useRouter();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={[
+        sponsored && t('ad.label'),
         business.name,
         place(business),
         business.openNow ? t('store.open') : t('store.closed'),
@@ -70,12 +93,20 @@ export function ShopCard({ business, showOffer = true }: { business: BusinessCar
       ]
         .filter(Boolean)
         .join(', ')}
-      onPress={() => router.push(`/customer/store/${business.id}`)}
+      onPress={() => {
+        sponsored?.();
+        router.push(
+          productId
+            ? { pathname: '/customer/product/[id]', params: { id: productId, shop: business.id } }
+            : `/customer/store/${business.id}`,
+        );
+      }}
       style={{ gap: 8 }}
     >
       <View>
         <Cover business={business} height={150} />
         <View style={{ position: 'absolute', left: 10, right: 10, top: 10, flexDirection: 'row', gap: 6 }}>
+          {sponsored && <Badge tone="sand" label={t('ad.label')} />}
           {!business.openNow && <Badge tone="sand" label={t('store.closed')} />}
           {showOffer && business.offer && <Badge tone="dark" label={business.offer} />}
         </View>
@@ -106,6 +137,26 @@ export function ShopCard({ business, showOffer = true }: { business: BusinessCar
       </Row>
     </Pressable>
   );
+}
+
+/** Paid placements, if advertising is switched on. Nothing is shown, and no space is left, when it isn't. */
+export function Sponsored({ placement, category }: { placement: AdPlacement; category?: Category }) {
+  const { estate } = useChosenAddress();
+  const ads = useRoleQuery(['ads', placement, category, estate], () =>
+    api(
+      'GET',
+      `/v1/catalog/ads?placement=${placement}&${nearParam(estate)}${category ? `&category=${category}` : ''}`,
+      adsResponse,
+    ),
+  );
+  return (ads.data?.ads ?? []).map((ad) => (
+    <ShopCard
+      key={ad.id}
+      business={ad.business}
+      productId={ad.productId}
+      sponsored={() => void api('POST', `/v1/catalog/ads/${ad.id}/click`, okResponse).catch(() => {})}
+    />
+  ));
 }
 
 export const ProductPicture = ({

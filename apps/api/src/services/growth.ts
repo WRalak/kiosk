@@ -1,10 +1,11 @@
-import type { PLANS } from '@kiosk/shared';
+import type { Category, PLANS } from '@kiosk/shared';
 import { type AdPlacement } from '@kiosk/shared';
 import type { Types } from 'mongoose';
 import mongoose, { type ClientSession } from 'mongoose';
 import type { Deps } from '../app';
 import { ApiError } from '../http/errors';
 import { AdEvent, Campaign, Subscription } from '../models/finance';
+import { Business } from '../models/marketplace';
 import { configAt } from './config';
 import { balance, lockPayee, post } from './ledger';
 
@@ -114,10 +115,13 @@ export async function settleCampaigns(now = new Date()): Promise<void> {
 }
 
 /** Campaigns to show now, with a view counted for each. */
-export async function adsFor(deps: Deps, placement: AdPlacement, viewer: string) {
+export async function adsFor(deps: Deps, placement: AdPlacement, viewer: string, category?: Category) {
   if (!(await configAt('ads')).on) return [];
   const now = new Date();
+  // Only adverts the person will really be shown may count as seen.
+  const shown = await Business.find({ status: 'active', ...(category && { category }) }).distinct('_id');
   const live = await Campaign.find({
+    businessId: { $in: shown },
     placement,
     status: 'approved',
     startsAt: { $lte: now },

@@ -4,8 +4,9 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Check, Phone, Shield, Star } from 'lucide-react-native';
 import { useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
-import { TotalRow } from '@/components/quote';
+import { AmountRows } from '@/components/quote';
 import { Bone, Loaded, message } from '@/components/states';
+import { TrackMap } from '@/components/track';
 import {
   Badge,
   Bar,
@@ -17,6 +18,7 @@ import {
   ErrorText,
   font,
   IconButton,
+  Line,
   Picture,
   Row,
   Screen,
@@ -28,6 +30,7 @@ import { avatars } from '@/lib/art';
 import { reorder } from '@/lib/basket';
 import { useOrder, useProducts, useStore } from '@/lib/data';
 import { badge, isClosed, progress, timeline } from '@/lib/order';
+import { useTracking } from '@/lib/live';
 import { useRoleKey } from '@/lib/query';
 import { clock, dayName } from '@/lib/time';
 import { useBasket } from '@/stores/basket';
@@ -64,6 +67,7 @@ function OrderDetail({ order }: { order: CustomerOrder }) {
   const client = useQueryClient();
   const roleKey = useRoleKey();
   const store = useStore(order.business.id).data;
+  const live = useTracking(order.id, !isClosed(order.status) && order.deliveryMode === 'kiosk_rider');
   const [asking, setAsking] = useState(false);
   const cancel = useMutation({
     mutationFn: () => api('POST', `/v1/customer/orders/${order.id}/cancel`, customerOrder),
@@ -94,7 +98,9 @@ function OrderDetail({ order }: { order: CustomerOrder }) {
           <Text v="h1">
             {closed || !store || !order.address || order.scheduledFor
               ? t(label)
-              : t('common.minutes', store.minutes)}
+              : live?.etaMinutes
+                ? t('track.eta', { n: live.etaMinutes })
+                : t('common.minutes', store.minutes)}
           </Text>
         </View>
         <Badge label={t(label)} tone={tone} />
@@ -107,6 +113,9 @@ function OrderDetail({ order }: { order: CustomerOrder }) {
           </Text>
           <Button kind="green" label={t('track.payNow', { total: formatKsh(order.total) })} onPress={pay} />
         </Card>
+      )}
+      {live && live.stage !== 'none' && live.stage !== 'delivered' && (
+        <TrackMap tracking={live} viewer="customer" />
       )}
       {lost && (
         <Card tint={colors.sand}>
@@ -175,7 +184,7 @@ function OrderDetail({ order }: { order: CustomerOrder }) {
       <Card>
         <Text v="h3">{t('track.items')}</Text>
         {order.items.map((item, i) => (
-          <TotalRow
+          <Line
             key={i}
             label={`${item.qty} × ${[item.name, item.variant, ...item.addons.map((a) => a.label)]
               .filter(Boolean)
@@ -183,12 +192,9 @@ function OrderDetail({ order }: { order: CustomerOrder }) {
             value={formatKsh(item.qty * item.unitPrice)}
           />
         ))}
-        <TotalRow label={t('basket.delivery')} value={formatKsh(order.deliveryFee)} />
-        {order.discount > 0 && (
-          <TotalRow label={t('basket.discount')} value={`− ${formatKsh(order.discount)}`} />
-        )}
+        <AmountRows of={order} itemsLine={false} />
         <Divider />
-        <TotalRow
+        <Line
           total
           label={
             unpaid || lost
@@ -202,6 +208,14 @@ function OrderDetail({ order }: { order: CustomerOrder }) {
       </Card>
       {cancel.error && <ErrorText>{message(cancel.error)}</ErrorText>}
       {closed && <OrderAgain order={order} />}
+      {order.business.phone && (
+        <Button
+          kind="quiet"
+          icon={Phone}
+          label={t('track.callShop')}
+          onPress={() => void Linking.openURL(`tel:+${order.business.phone}`)}
+        />
+      )}
       <Row style={{ alignItems: 'stretch' }}>
         {order.canCancel && (
           <Button

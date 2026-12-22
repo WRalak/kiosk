@@ -45,7 +45,7 @@ if (!active) {
   const { businesses } = await call<{ businesses: { id: string; name: string }[] }>(
     amina,
     'GET',
-    '/v1/catalog/businesses?near=Nyali',
+    '/v1/catalog/businesses',
   );
   const shop = businesses.find((b) => b.name.startsWith('Swahili Bites'))!;
   const [{ products }, { addresses }] = await Promise.all([

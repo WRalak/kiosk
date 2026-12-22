@@ -704,4 +704,8 @@ export const lookupResponse = z.object({ options: z.array(z.object({ id: objectI
 export const reportProductBody = z.strictObject({
   reason: z.enum(['wrong_price', 'wrong_photo', 'not_allowed', 'other']),
 });
-export const categoriesResponse = z.object({ categories: z.array(z.enum(CATEGORY_KEYS)) });
+export const categoriesResponse = z.object({
+  categories: z.array(z.enum(CATEGORY_KEYS)),
+  /** KIOSK's own offer for a first order, if one is running. */
+  welcome: z.object({ code: z.string(), title: z.string() }).nullable(),
+});

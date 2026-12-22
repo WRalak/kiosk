@@ -29,7 +29,10 @@ export async function afterSignIn(): Promise<Href> {
     if (me?.activeRole !== 'customer') await switchRole('customer');
     return returnTo as Href;
   }
-  if (intent !== 'customer' && !me?.roles.some((r) => r.role === intent && r.status === 'approved'))
-    return '/roles';
+  if (intent !== 'customer') {
+    const grant = me?.roles.find((r) => r.role === intent);
+    if (grant?.status === 'approved') return switchRole(intent);
+    return grant?.status === 'pending' ? `/apply/status?role=${intent}` : `/apply/${intent}`;
+  }
   return homeFor(me);
 }

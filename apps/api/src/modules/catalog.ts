@@ -10,6 +10,7 @@ import {
   reviewsResponse,
   storefrontResponse,
   AD_PLACEMENTS,
+  CATEGORY_KEYS,
   adsResponse,
   nearQuery,
   okResponse,
@@ -23,6 +24,7 @@ import { notFound } from '../http/errors';
 import type { Api } from '../http/route';
 import { auth, guards, maybeAuth } from '../middleware/auth';
 import { Account } from '../models/identity';
+import { Promotion } from '../models/commerce';
 import { Business, Order, Product, ProductReport, type ProductDoc } from '../models/marketplace';
 import { configAt } from '../services/config';
 import { consume } from '../services/rate-limit';
@@ -151,10 +153,13 @@ export function catalogRoutes(api: Api, deps: Deps): void {
     use: [optionalSession],
     path: '/v1/catalog/ads',
     summary: 'Paid placements running now, always labelled Sponsored. Empty while advertising is off.',
-    query: nearQuery.extend({ placement: z.enum(AD_PLACEMENTS) }),
+    query: nearQuery.extend({
+      placement: z.enum(AD_PLACEMENTS),
+      category: z.enum(CATEGORY_KEYS).optional(),
+    }),
     response: adsResponse,
     handler: async ({ query }, req) => {
-      const live = await adsFor(deps, query.placement, viewerOf(req));
+      const live = await adsFor(deps, query.placement, viewerOf(req), query.category);
       const businesses = await Business.find({
         _id: { $in: live.map((c) => c.businessId) },
         status: 'active',
@@ -197,7 +202,25 @@ export function catalogRoutes(api: Api, deps: Deps): void {
     path: '/v1/catalog/categories',
     summary: 'Categories to show, in order',
     response: categoriesResponse,
-    handler: async () => ({ categories: shownCategories(await configAt('catalog')) }),
+    handler: async () => {
+      const now = new Date();
+      const [catalog, offers] = await Promise.all([
+        configAt('catalog'),
+        Promotion.find({
+          businessId: { $exists: false },
+          code: { $exists: true },
+          firstOrderOnly: true,
+          active: true,
+          startsAt: { $lte: now },
+          endsAt: { $gt: now },
+        }).sort({ createdAt: -1 }),
+      ]);
+      const offer = offers.find((p) => !p.budget || p.spent < p.budget);
+      return {
+        categories: shownCategories(catalog),
+        welcome: offer ? { code: offer.code!, title: offer.name } : null,
+      };
+    },
   });
   api.route({
     tag: 'Catalog',

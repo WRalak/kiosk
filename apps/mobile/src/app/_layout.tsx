@@ -16,6 +16,7 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { colors, Text } from '@/components/ui';
 import { t } from '@/i18n';
 import { api, session } from '@/lib/api';
+import { usePushTaps } from '@/lib/push';
 import { leave, queryClient } from '@/lib/query';
 import { useRole, useSession } from '@/stores/session';
 
@@ -49,6 +50,7 @@ function Keeper() {
   const { signedIn, setMe, remember } = useSession();
   const role = useRole();
   const path = usePathname();
+  usePushTaps();
   useEffect(() => {
     // Offline is fine here: the last known account is shown until the next start.
     if (signedIn) api('GET', '/v1/me', meResponse).then(setMe, () => {});

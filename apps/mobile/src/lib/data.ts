@@ -1,6 +1,7 @@
 import {
   addressesResponse,
   businessesResponse,
+  categoriesResponse,
   customerOrder,
   customerOrdersResponse,
   ESTATE_CENTRES,
@@ -42,6 +43,10 @@ export function useStore(id: string | undefined) {
     { enabled: Boolean(id) },
   );
 }
+export const useCategories = () =>
+  useRoleQuery(['categories'], () => api('GET', '/v1/catalog/categories', categoriesResponse), {
+    staleTime: 10 * 60_000,
+  });
 export const useProducts = (id: string | undefined) =>
   useRoleQuery(
     ['store', id, 'products'],

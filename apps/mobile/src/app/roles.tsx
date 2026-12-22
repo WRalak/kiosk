@@ -44,9 +44,7 @@ export default function Roles() {
             ? t('roles.reviewing')
             : grant?.status === 'rejected'
               ? grant.note
-              : !grant
-                ? t('roles.apply')
-                : null;
+              : null;
         return (
           <Card key={role}>
             <Row>
@@ -74,6 +72,23 @@ export default function Roles() {
               )}
             </Row>
             {note && <Text v="small">{note}</Text>}
+            {role !== 'customer' && grant?.status !== 'approved' && (
+              <Button
+                kind={role === 'rider' ? 'green' : 'yellow'}
+                label={t(
+                  grant?.status === 'pending'
+                    ? 'roles.seeStatus'
+                    : grant
+                      ? 'roles.applyAgain'
+                      : role === 'rider'
+                        ? 'roles.applyRider'
+                        : 'roles.applyBusiness',
+                )}
+                onPress={() =>
+                  router.push(grant?.status === 'pending' ? `/apply/status?role=${role}` : `/apply/${role}`)
+                }
+              />
+            )}
             {grant?.status === 'approved' && (
               <Button
                 label={

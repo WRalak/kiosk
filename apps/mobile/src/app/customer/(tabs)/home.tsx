@@ -1,17 +1,17 @@
-import { businessesResponse, CATEGORIES } from '@kiosk/shared';
+import { businessesResponse, CATEGORY_KEYS } from '@kiosk/shared';
 import { useIsFetching, useQueryClient } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
 import { MapPin, Search, Store } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSignIn } from '@/components/guest';
-import { ShopCard } from '@/components/shop';
+import { ShopCard, Sponsored } from '@/components/shop';
 import { Bones, Loaded, Notice } from '@/components/states';
 import { Button, Card, colors, font, Picture, Row, Screen, styles, Text } from '@/components/ui';
 import { t } from '@/i18n';
 import { CATEGORY_ART } from '@/lib/art';
 import { api } from '@/lib/api';
-import { nearParam, useChosenAddress } from '@/lib/data';
+import { nearParam, useCategories, useChosenAddress } from '@/lib/data';
 import { useRoleKey, useRoleQuery } from '@/lib/query';
 import { useSession } from '@/stores/session';
 
@@ -54,6 +54,8 @@ export default function Home() {
   const near = useRoleQuery(...shops('near', 'sort=nearest'));
   const popular = useRoleQuery(...shops('popular', 'sort=rating'));
   const offers = useRoleQuery(...shops('offers', 'offers=true'));
+  const front = useCategories().data;
+  const categories = front?.categories ?? CATEGORY_KEYS;
   const client = useQueryClient();
   const key = useRoleKey();
   const fetching = useIsFetching({ queryKey: key('businesses') });
@@ -103,24 +105,26 @@ export default function Home() {
         <Search size={20} color={colors.charcoal} />
         <Text style={{ fontFamily: font.medium, fontSize: 15 }}>{t('home.search')}</Text>
       </Pressable>
-      <Card tint={colors.orange} pad={16}>
-        <Row>
-          <View style={{ flex: 1 }}>
-            <Text v="h2" style={{ fontSize: 20, lineHeight: 23 }}>
-              {t('home.promoTitle')}
-            </Text>
-            <Text v="small" color={colors.charcoal}>
-              {t('home.promoBody')}
-            </Text>
-          </View>
-          <Picture
-            source={CATEGORY_ART.restaurants!}
-            size={84}
-            contain
-            style={{ backgroundColor: 'transparent' }}
-          />
-        </Row>
-      </Card>
+      {front?.welcome && (
+        <Card tint={colors.orange} pad={16}>
+          <Row>
+            <View style={{ flex: 1 }}>
+              <Text v="h2" style={{ fontSize: 20, lineHeight: 23 }}>
+                {front.welcome.title}
+              </Text>
+              <Text v="small" color={colors.charcoal}>
+                {t('home.promoBody', { code: front.welcome.code })}
+              </Text>
+            </View>
+            <Picture
+              source={CATEGORY_ART.restaurants!}
+              size={84}
+              contain
+              style={{ backgroundColor: 'transparent' }}
+            />
+          </Row>
+        </Card>
+      )}
       {!signedIn && (
         <Card tint={colors.orangeTint}>
           <Text v="small" color={colors.charcoal}>
@@ -132,7 +136,7 @@ export default function Home() {
       <View style={{ gap: 10 }}>
         {[0, 4].map((start) => (
           <Row key={start} gap={8} style={{ alignItems: 'stretch' }}>
-            {CATEGORIES.slice(start, start + 4).map(({ key: category }) => (
+            {categories.slice(start, start + 4).map((category) => (
               <Pressable
                 key={category}
                 accessibilityRole="button"
@@ -151,7 +155,7 @@ export default function Home() {
                 ]}
               >
                 <Picture
-                  source={CATEGORY_ART[category]!}
+                  source={CATEGORY_ART[category] ?? CATEGORY_ART.groceries}
                   size={48}
                   contain
                   style={{ backgroundColor: 'transparent' }}
@@ -169,6 +173,9 @@ export default function Home() {
           </Row>
         ))}
       </View>
+      <Sponsored placement="home_banner" />
+      <Sponsored placement="featured_store" />
+      <Sponsored placement="featured_product" />
       <Rail title={t('home.near')} href="/customer/explore?sort=nearest">
         <Loaded
           query={near}

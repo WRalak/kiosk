@@ -11,7 +11,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Search, ListFilter, X } from 'lucide-react-native';
 import { useDeferredValue, useEffect, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
-import { ProductPicture, ShopCard } from '@/components/shop';
+import { ProductPicture, ShopCard, Sponsored } from '@/components/shop';
 import { Bones, Loaded, Notice } from '@/components/states';
 import {
   Button,
@@ -203,6 +203,10 @@ export default function Explore() {
             const total = d.pages[0]!.total;
             return (
               <>
+                {filters.category && <Sponsored placement="category" category={filters.category} />}
+                {q.length >= 2 && (
+                  <Sponsored placement="search" {...(filters.category && { category: filters.category })} />
+                )}
                 <Text v="small">
                   {t(total === 1 ? 'explore.countOne' : 'explore.count', {
                     n: total,

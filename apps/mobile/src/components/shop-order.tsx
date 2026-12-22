@@ -1,0 +1,110 @@
+import { formatKsh, type businessOrderSummary, type OrderStatus } from '@kiosk/shared';
+import { useRouter } from 'expo-router';
+import { Lock } from 'lucide-react-native';
+import { Pressable, View } from 'react-native';
+import type { z } from 'zod';
+import { t, type Key } from '@/i18n';
+import { avatars } from '@/lib/art';
+import { clock, dayName, daysAgo } from '@/lib/time';
+import { useCan, useShop } from '@/lib/work';
+import { Notice } from './states';
+import { Badge, Card, colors, Picture, Row, Text, type Tone } from './ui';
+
+export type ShopOrder = z.output<typeof businessOrderSummary>;
+export type Stage = 'new' | 'preparing' | 'ready' | 'done';
+const STAGES: Record<OrderStatus, Stage> = {
+  pending: 'new',
+  accepted: 'preparing',
+  preparing: 'preparing',
+  ready: 'ready',
+  rider_assigned: 'ready',
+  picked_up: 'ready',
+  on_the_way: 'ready',
+  delivered: 'done',
+  cancelled: 'done',
+  rejected: 'done',
+};
+export const stageOf = (o: Pick<ShopOrder, 'status'>) => STAGES[o.status];
+export function shopBadge(status: OrderStatus): { label: Key; tone: Tone } {
+  if (status === 'pending') return { label: 'shopOrder.new', tone: 'yellow' };
+  if (status === 'delivered') return { label: 'status.delivered', tone: 'green' };
+  if (status === 'cancelled') return { label: 'status.cancelled', tone: 'sand' };
+  if (status === 'rejected') return { label: 'shopOrder.rejected', tone: 'red' };
+  return { label: `status.${status}`, tone: 'orange' };
+}
+export const paidLabel = (
+  o: Pick<ShopOrder, 'paymentMethod' | 'paymentStatus'>,
+): { label: Key; tone: Tone } =>
+  o.paymentStatus === 'refunded'
+    ? { label: 'status.refunded', tone: 'sand' }
+    : o.paymentStatus === 'paid'
+      ? { label: o.paymentMethod === 'mpesa' ? 'shopOrder.mpesaPaid' : 'track.paidCash', tone: 'green' }
+      : { label: o.paymentMethod === 'cash' ? 'shopOrder.cash' : 'status.unpaid', tone: 'sand' };
+
+export function ago(at: string): string {
+  const minutes = Math.max(0, Math.round((Date.now() - Date.parse(at)) / 60_000));
+  if (minutes < 60) return t('ago.minutes', { n: minutes });
+  return daysAgo(at) === 0 ? clock(at) : dayName(at);
+}
+
+export function ShopOrderCard({ order }: { order: ShopOrder }) {
+  const router = useRouter();
+  const isNew = order.status === 'pending';
+  const state = shopBadge(order.status);
+  const paid = paidLabel(order);
+  const items = order.items
+    .map((i) => `${i.qty}× ${[i.name, i.variant].filter(Boolean).join(' ')}`)
+    .join(', ');
+  const about = [
+    `#${order.number}`,
+    order.scheduledFor ? `${dayName(order.scheduledFor)} ${clock(order.scheduledFor)}` : ago(order.placedAt),
+    order.customer.estate ?? t('checkout.pickup'),
+  ].join(' · ');
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={[
+        order.customer.name,
+        about,
+        items,
+        formatKsh(order.total),
+        t(state.label),
+        t(paid.label),
+      ].join(', ')}
+      onPress={() => router.push(`/business/order/${order.id}`)}
+    >
+      <Card border={isNew ? colors.yellow : 'transparent'}>
+        <Row>
+          <Picture source={avatars.customer} size={36} round={18} />
+          <View style={{ flex: 1 }}>
+            <Text v="strong">{order.customer.name}</Text>
+            <Text v="tiny">{about}</Text>
+          </View>
+          <Badge label={t(state.label)} tone={state.tone} />
+        </Row>
+        <Text v="small" numberOfLines={2}>
+          {items}
+        </Text>
+        <Row>
+          <Text v="name" style={{ flex: 1 }}>
+            {formatKsh(order.total)}
+          </Text>
+          <Badge label={t(paid.label)} tone={paid.tone} />
+        </Row>
+      </Card>
+    </Pressable>
+  );
+}
+
+/** Staff see the tab but not what their role doesn't cover. The server refuses it as well. */
+export function NoAccess() {
+  const role = useShop().data?.staffRole;
+  return (
+    <Notice
+      icon={Lock}
+      title={t('shop.noAccess')}
+      body={role && t('shop.noAccessBody', { role: t(`staff.${role}`) })}
+    />
+  );
+}
+export { useCan };

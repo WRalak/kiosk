@@ -1,5 +1,6 @@
 import type { Category } from '@kiosk/shared';
 import type { ImageSource } from 'expo-image';
+import { API_URL } from './config';
 
 type Art = ImageSource | number;
 
@@ -48,5 +49,6 @@ export const CATEGORY_ART: Partial<Record<Category, Art>> = {
 export function picture(name: string | null | undefined): Art | null {
   if (!name) return null;
   if (name.startsWith('art:')) return ART[name.slice(4)] ?? null;
+  if (name.startsWith('/v1/photos/')) return { uri: API_URL + name };
   return name.startsWith('https://') ? { uri: name } : null;
 }

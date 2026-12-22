@@ -12,6 +12,7 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
+  Switch,
   Text as RNText,
   TextInput,
   View,
@@ -196,6 +197,7 @@ const kinds = {
   dark: { backgroundColor: colors.charcoal, color: colors.white, borderWidth: 0 },
   orange: { backgroundColor: colors.orange, color: colors.charcoal, borderWidth: 0 },
   green: { backgroundColor: colors.green, color: colors.white, borderWidth: 0 },
+  yellow: { backgroundColor: colors.yellow, color: colors.charcoal, borderWidth: 0 },
   red: { backgroundColor: colors.red, color: colors.white, borderWidth: 0 },
   outline: {
     backgroundColor: colors.white,
@@ -355,9 +357,9 @@ export function Chip({
   label: string;
   on?: boolean;
   onPress: () => void;
-  accent?: 'dark' | 'orange';
+  accent?: 'dark' | 'orange' | 'green';
 }) {
-  const fill = accent === 'dark' ? colors.charcoal : colors.orange;
+  const fill = { dark: colors.charcoal, orange: colors.orange, green: colors.green }[accent];
   return (
     <Pressable
       accessibilityRole="button"
@@ -371,7 +373,7 @@ export function Chip({
         style={{
           fontFamily: font.semibold,
           fontSize: 13,
-          color: on && accent === 'dark' ? colors.white : colors.charcoal,
+          color: on && accent !== 'orange' ? colors.white : colors.charcoal,
         }}
       >
         {label}
@@ -390,7 +392,9 @@ const tones = {
   red: [colors.redTint, colors.red],
   sand: [colors.sand, colors.charcoal],
   dark: [colors.charcoal, colors.white],
+  navy: [colors.navyTint, colors.navy],
 } as const;
+export type Tone = keyof typeof tones;
 export function Badge({ label, tone }: { label: string; tone: keyof typeof tones }) {
   const [backgroundColor, color] = tones[tone];
   return (
@@ -535,13 +539,15 @@ export function MenuRow({
   icon: LucideIcon;
   label: string;
   note?: string;
-  onPress: () => void;
+  /** Left out for a row that only shows something. */
+  onPress?: () => void;
   danger?: boolean;
   last?: boolean;
 }) {
   return (
     <Pressable
-      accessibilityRole="button"
+      accessibilityRole={onPress ? 'button' : undefined}
+      disabled={!onPress}
       onPress={onPress}
       style={({ pressed }) => [
         styles.menuRow,
@@ -562,7 +568,7 @@ export function MenuRow({
           </Text>
         )}
       </View>
-      <ChevronRight size={18} color={colors.charcoal} />
+      {onPress && <ChevronRight size={18} color={colors.charcoal} />}
     </Pressable>
   );
 }
@@ -601,6 +607,92 @@ export const Bar = ({ fraction }: { fraction: number }) => (
       }}
     />
   </View>
+);
+
+export const Toggle = ({
+  on,
+  label,
+  onChange,
+  disabled,
+}: {
+  on: boolean;
+  label: string;
+  onChange: (on: boolean) => void;
+  disabled?: boolean;
+}) => (
+  <Switch
+    accessibilityLabel={label}
+    value={on}
+    onValueChange={onChange}
+    disabled={disabled}
+    trackColor={{ true: colors.green, false: '#9CA3AF' }}
+    thumbColor={colors.white}
+    ios_backgroundColor="#9CA3AF"
+    {...(Platform.OS === 'web' && { activeThumbColor: colors.white })}
+  />
+);
+
+/** A label and an amount on one line. */
+export const Line = ({
+  label,
+  value,
+  total = false,
+  tone,
+}: {
+  label: string;
+  value: string;
+  total?: boolean;
+  tone?: string;
+}) => (
+  <Row>
+    <Text color={total ? colors.charcoal : undefined} style={{ flex: 1 }}>
+      {label}
+    </Text>
+    <Text color={tone ?? colors.charcoal} style={{ fontFamily: total ? font.bold : font.semibold }}>
+      {value}
+    </Text>
+  </Row>
+);
+
+/** A small box with one figure in it. */
+export const Stat = ({ label, value }: { label: string; value: string }) => (
+  <Card gap={4} pad={12} style={{ flex: 1 }}>
+    <Text v="tiny">{label}</Text>
+    <Text v="title" numberOfLines={1} adjustsFontSizeToFit>
+      {value}
+    </Text>
+  </Card>
+);
+
+export const Steps = ({ of, at, color }: { of: number; at: number; color: string }) => (
+  <Row gap={6} style={{ paddingVertical: 2 }}>
+    {Array.from({ length: of }, (_, i) => (
+      <View
+        key={i}
+        style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: i < at ? color : colors.line }}
+      />
+    ))}
+  </Row>
+);
+
+/** Tinted advice, with or without an icon. */
+export const Tip = ({
+  icon: Icon,
+  tint = colors.greenTint,
+  children,
+}: {
+  icon?: LucideIcon;
+  tint?: string;
+  children: ReactNode;
+}) => (
+  <Card tint={tint} pad={12}>
+    <Row gap={10} style={{ alignItems: 'flex-start' }}>
+      {Icon && <Icon size={18} color={colors.charcoal} style={{ marginTop: 1 }} />}
+      <Text v="small" color={colors.charcoal} style={{ flex: 1 }}>
+        {children}
+      </Text>
+    </Row>
+  </Card>
 );
 
 /** A panel from the bottom of the screen. */

@@ -3407,6 +3407,30 @@
             "required": true,
             "name": "placement",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "groceries",
+                "restaurants",
+                "pharmacy",
+                "gas",
+                "bakery",
+                "butchery",
+                "mama_mboga",
+                "drinks",
+                "electronics",
+                "fashion",
+                "beauty",
+                "hardware",
+                "pets",
+                "household"
+              ]
+            },
+            "required": false,
+            "name": "category",
+            "in": "query"
           }
         ],
         "responses": {
@@ -3743,10 +3767,29 @@
                           "household"
                         ]
                       }
+                    },
+                    "welcome": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "title"
+                      ]
                     }
                   },
                   "required": [
-                    "categories"
+                    "categories",
+                    "welcome"
                   ]
                 }
               }

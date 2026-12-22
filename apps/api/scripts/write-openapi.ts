@@ -1,5 +1,5 @@
 import { writeFileSync } from 'node:fs';
-import { buildApi } from '../src/app';
+import { buildApi, createDeps } from '../src/app';
 import { loadEnv } from '../src/env';
 import { createLogger } from '../src/logger';
 
@@ -11,5 +11,5 @@ const env = loadEnv({
   LOG_LEVEL: 'silent',
 });
 const file = new URL('../openapi.json', import.meta.url);
-writeFileSync(file, `${JSON.stringify(buildApi({ env, logger: createLogger(env) }).openapi(), null, 2)}\n`);
+writeFileSync(file, `${JSON.stringify(buildApi(createDeps(env, createLogger(env))).openapi(), null, 2)}\n`);
 console.log('Wrote apps/api/openapi.json');

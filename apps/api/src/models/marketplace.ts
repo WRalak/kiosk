@@ -1,0 +1,157 @@
+import {
+  BUSINESS_STATUSES,
+  CATEGORY_KEYS,
+  DELIVERY_MODES,
+  ESTATES,
+  ORDER_STATUSES,
+  PAYMENT_METHODS,
+  PAYMENT_STATUSES,
+  RIDER_STATUSES,
+  STAFF_ROLES,
+  VEHICLES,
+} from '@kiosk/shared';
+import { model, Schema } from 'mongoose';
+import { document, ksh, point } from './types';
+
+const ref = (name: string, required = true) => ({ type: Schema.Types.ObjectId, ref: name, required });
+
+const businessSchema = new Schema(
+  {
+    name: { type: String, required: true },
+    category: { type: String, enum: CATEGORY_KEYS, required: true },
+    estate: { type: String, enum: ESTATES, required: true },
+    landmark: { type: String, required: true },
+    location: { type: point },
+    opensAt: { type: String, required: true },
+    closesAt: { type: String, required: true },
+    open: { type: Boolean, required: true, default: false },
+    minOrder: ksh({ default: 0 }),
+    deliveryModes: { type: [{ type: String, enum: DELIVERY_MODES }], required: true },
+    till: { type: String, required: true },
+    kraPin: { type: String, required: true },
+    commissionPct: { type: Number, required: true, min: 0, max: 100 },
+    status: { type: String, enum: BUSINESS_STATUSES, required: true, default: 'pending' },
+    rating: { type: Number, min: 0, max: 5 },
+    documents: [document],
+  },
+  { timestamps: true },
+);
+businessSchema.index({ location: '2dsphere' });
+businessSchema.index({ status: 1, category: 1, estate: 1 });
+export const Business = model('Business', businessSchema);
+
+const staffSchema = new Schema(
+  {
+    businessId: ref('Business'),
+    accountId: ref('Account'),
+    staffRole: { type: String, enum: STAFF_ROLES, required: true },
+    active: { type: Boolean, required: true, default: true },
+  },
+  { timestamps: true, collection: 'staff' },
+);
+staffSchema.index({ businessId: 1, accountId: 1 }, { unique: true });
+export const Staff = model('Staff', staffSchema);
+
+const riderSchema = new Schema(
+  {
+    accountId: { ...ref('Account'), unique: true },
+    vehicle: { type: String, enum: VEHICLES, required: true },
+    plate: { type: String },
+    estate: { type: String, enum: ESTATES, required: true },
+    status: { type: String, enum: RIDER_STATUSES, required: true, default: 'offline' },
+    lastLocation: { type: point },
+    lastSeenAt: { type: Date },
+    rating: { type: Number, min: 0, max: 5 },
+    onTimePct: { type: Number, min: 0, max: 100 },
+    cashInHand: ksh({ default: 0 }),
+    documents: [document],
+  },
+  { timestamps: true },
+);
+riderSchema.index({ lastLocation: '2dsphere' });
+export const Rider = model('Rider', riderSchema);
+
+const priced = new Schema({ label: { type: String, required: true }, price: ksh() }, { _id: false });
+
+const productSchema = new Schema(
+  {
+    businessId: ref('Business'),
+    name: { type: String, required: true },
+    description: { type: String, default: '' },
+    section: { type: String, required: true },
+    price: ksh(),
+    wasPrice: ksh({ required: false }),
+    variants: [priced],
+    addons: [priced],
+    stock: { type: Number, required: true, min: 0, default: 0 },
+    lowStockAt: { type: Number, required: true, min: 0, default: 0 },
+    available: { type: Boolean, required: true, default: true },
+    images: [String],
+    flags: {
+      prescription: { type: Boolean, default: false },
+      ageRestricted: { type: Boolean, default: false },
+    },
+  },
+  { timestamps: true },
+);
+productSchema.index({ businessId: 1, section: 1, name: 1 });
+export const Product = model('Product', productSchema);
+
+const orderSchema = new Schema(
+  {
+    number: { type: String, required: true, unique: true },
+    customerId: ref('Account'),
+    businessId: ref('Business'),
+    items: [
+      new Schema(
+        {
+          productId: ref('Product'),
+          name: { type: String, required: true },
+          variant: { type: String },
+          addons: [priced],
+          note: { type: String },
+          qty: { type: Number, required: true, min: 1 },
+          unitPrice: ksh(),
+        },
+        { _id: false },
+      ),
+    ],
+    subtotal: ksh(),
+    deliveryFee: ksh(),
+    discount: ksh(),
+    total: ksh(),
+    slot: { type: String, enum: ['now', 'scheduled'], required: true, default: 'now' },
+    scheduledFor: { type: Date },
+    address: {
+      type: new Schema(
+        { label: String, estate: String, landmark: String, building: String, location: point },
+        { _id: false },
+      ),
+    },
+    instructions: { type: String },
+    paymentMethod: { type: String, enum: PAYMENT_METHODS, required: true },
+    paymentStatus: { type: String, enum: PAYMENT_STATUSES, required: true, default: 'unpaid' },
+    status: { type: String, enum: ORDER_STATUSES, required: true, default: 'pending' },
+    history: [
+      new Schema(
+        {
+          status: { type: String, enum: ORDER_STATUSES, required: true },
+          at: { type: Date, required: true },
+        },
+        { _id: false },
+      ),
+    ],
+    deliveryMode: { type: String, enum: DELIVERY_MODES },
+    riderId: ref('Rider', false),
+    /** Never selected by default; never leaves the API. */
+    deliveryPinHash: { type: String, select: false },
+    proofPhotoKey: { type: String },
+    failReason: { type: String },
+    rating: { type: Number, min: 1, max: 5 },
+  },
+  { timestamps: true },
+);
+orderSchema.index({ businessId: 1, createdAt: -1 });
+orderSchema.index({ customerId: 1, createdAt: -1 });
+orderSchema.index({ riderId: 1, createdAt: -1 });
+export const Order = model('Order', orderSchema);

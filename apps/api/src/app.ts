@@ -8,16 +8,34 @@ import { pinoHttp } from 'pino-http';
 import type { Env } from './env';
 import { errorHandler, notFoundHandler, tooMany } from './http/errors';
 import { Api } from './http/route';
+import { adminRoutes } from './modules/admin';
+import { authRoutes } from './modules/auth';
+import { businessRoutes } from './modules/business';
 import { healthRoutes } from './modules/health';
+import { meRoutes } from './modules/me';
+import { riderRoutes } from './modules/rider';
+import { Vault } from './services/crypto';
+import { createSms, type SmsSender } from './services/sms';
 
 export interface Deps {
   env: Env;
   logger: Logger;
+  vault: Vault;
+  sms: SmsSender;
 }
 
-export function buildApi(_deps: Deps): Api {
+export function createDeps(env: Env, logger: Logger): Deps {
+  return { env, logger, vault: new Vault(env.SESSION_PEPPER), sms: createSms(env, logger) };
+}
+
+export function buildApi(deps: Deps): Api {
   const api = new Api();
   healthRoutes(api);
+  authRoutes(api, deps);
+  meRoutes(api, deps);
+  businessRoutes(api, deps);
+  riderRoutes(api, deps);
+  adminRoutes(api, deps);
   return api;
 }
 

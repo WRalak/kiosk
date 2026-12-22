@@ -1,8 +1,9 @@
 import { createServer } from 'node:http';
-import { createApp } from './app';
+import { createApp, createDeps } from './app';
 import { connectDb, disconnectDb } from './db';
 import { loadEnv, type Env } from './env';
 import { createLogger } from './logger';
+import { schedulePurge } from './services/purge';
 
 let env: Env;
 try {
@@ -14,7 +15,8 @@ try {
 
 const logger = createLogger(env);
 await connectDb(env.MONGODB_URI);
-const server = createServer(createApp({ env, logger }));
+schedulePurge(logger);
+const server = createServer(createApp(createDeps(env, logger)));
 server.listen(env.PORT, () => logger.info({ port: env.PORT, env: env.KIOSK_ENV }, 'KIOSK API is up'));
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {

@@ -1,6 +1,14 @@
-import { createApp } from '../src/app';
+import { normalisePhone, TEST_OTP, type AdminRole, type Me, type StaffRole } from '@kiosk/shared';
+import type { Express } from 'express';
+import request from 'supertest';
+import { createApp, createDeps, type Deps } from '../src/app';
 import { loadEnv } from '../src/env';
 import { createLogger } from '../src/logger';
+import { AdminUser } from '../src/models/admin';
+import { OtpCode, RoleGrant } from '../src/models/identity';
+import { Order, Staff } from '../src/models/marketplace';
+import { hashPassword } from '../src/services/admin-auth';
+import { newTotpSecret, totpAt, totpStep } from '../src/services/crypto';
 
 export const baseEnv = {
   KIOSK_ENV: 'development',
@@ -29,7 +37,117 @@ export const productionEnv = {
   S3_SECRET_KEY: 'x',
 };
 
-export function testApp(overrides: Record<string, string> = {}) {
-  const env = loadEnv({ ...baseEnv, ...overrides });
-  return createApp({ env, logger: createLogger(env) });
+export interface TestDeps extends Deps {
+  sent: { phone: string; message: string }[];
+}
+
+export function testDeps(overrides: Record<string, string> = {}, base = baseEnv): TestDeps {
+  const env = loadEnv({ ...base, ...overrides });
+  const sent: TestDeps['sent'] = [];
+  return {
+    ...createDeps(env, createLogger(env)),
+    sent,
+    sms: { send: async (phone, message) => void sent.push({ phone, message }) },
+  };
+}
+
+export const testApp = (overrides: Record<string, string> = {}) => createApp(testDeps(overrides));
+
+export const businessForm = {
+  role: 'business',
+  name: 'Mama Wanjiku Kiosk',
+  category: 'groceries',
+  estate: 'Bamburi',
+  landmark: 'Opposite Bamburi Total',
+  opensAt: '07:00',
+  closesAt: '21:00',
+  deliveryModes: ['kiosk_rider'],
+  till: '5123456',
+  kraPin: 'A123456789B',
+};
+export const riderForm = { role: 'rider', vehicle: 'motorbike', plate: 'KMFA 123B', estate: 'Nyali' };
+
+/** Signs in through the real endpoints and gives the account a name. */
+export async function signIn(app: Express, phone: string, name = 'Amina Hassan') {
+  await OtpCode.deleteMany({ phone: normalisePhone(phone)! });
+  await request(app).post('/v1/auth/otp').send({ phone }).expect(200);
+  const res = await request(app).post('/v1/auth/verify').send({ phone, code: TEST_OTP }).expect(200);
+  const token = res.body.token as string;
+  const call = (method: 'get' | 'post' | 'patch' | 'delete', path: string, body?: object) => {
+    const req = request(app)[method](path).set('Authorization', `Bearer ${token}`);
+    return body ? req.send(body) : req;
+  };
+  if (!res.body.me.name) await call('patch', '/v1/me', { name }).expect(200);
+  return { token, call, me: res.body.me as Me, isNew: res.body.isNew as boolean };
+}
+export type Client = Awaited<ReturnType<typeof signIn>>;
+
+/** Applies, is approved, and opens the role. */
+export async function openRole(client: Client, form: typeof businessForm | typeof riderForm) {
+  await client.call('post', '/v1/me/applications', form).expect(201);
+  await client.call('post', `/v1/me/applications/${form.role}/test-approve`).expect(200);
+  const res = await client.call('post', '/v1/me/role', { role: form.role }).expect(200);
+  return res.body as Me;
+}
+
+/** Puts a second person on a business's staff, as the owner will be able to from phase 6. */
+export async function joinStaff(client: Client, businessId: string, staffRole: StaffRole) {
+  await Staff.create({ accountId: client.me.id, businessId, staffRole });
+  await RoleGrant.create({
+    accountId: client.me.id,
+    role: 'business',
+    status: 'approved',
+    businessId,
+    staffRole,
+  });
+  await client.call('post', '/v1/me/role', { role: 'business' }).expect(200);
+}
+
+let orderNumber = 1;
+export const createOrder = (businessId: string, customerId: string, extra: object = {}) =>
+  Order.create({
+    number: `K-${orderNumber++}`,
+    businessId,
+    customerId,
+    items: [],
+    subtotal: 100,
+    deliveryFee: 60,
+    discount: 0,
+    total: 160,
+    paymentMethod: 'cash',
+    ...extra,
+  });
+
+export async function createAdmin(deps: Deps, role: AdminRole) {
+  const secret = newTotpSecret();
+  const password = 'correct horse battery';
+  const email = `${role}@kiosk.co.ke`;
+  const user = await AdminUser.create({
+    email,
+    name: role,
+    role,
+    passwordHash: await hashPassword(password),
+    totpSecret: deps.vault.encrypt(secret),
+  });
+  const service = { 'X-Service-Token': deps.env.ADMIN_SERVICE_TOKEN };
+  const code = (offset = 0) => totpAt(secret, totpStep() + offset);
+  const attempt = (app: Express, body: object = {}) =>
+    request(app)
+      .post('/v1/admin/auth/sign-in')
+      .set(service)
+      .send({ email, password, code: code(), ...body });
+  return {
+    user,
+    code,
+    attempt,
+    signIn: async (app: Express) => {
+      const res = await attempt(app).expect(200);
+      const headers = { ...service, Authorization: `Bearer ${res.body.token}` };
+      return {
+        headers,
+        get: (path: string) => request(app).get(path).set(headers),
+        post: (path: string, body: object = {}) => request(app).post(path).set(headers).send(body),
+      };
+    },
+  };
 }

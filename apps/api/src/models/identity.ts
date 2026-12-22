@@ -1,0 +1,81 @@
+import { GRANT_STATUSES, ROLES, STAFF_ROLES } from '@kiosk/shared';
+import { model, Schema, type InferSchemaType, type Types } from 'mongoose';
+
+type Doc<S> = InferSchemaType<S> & { _id: Types.ObjectId };
+const ref = (name: string, required = true) => ({ type: Schema.Types.ObjectId, ref: name, required });
+
+const accountSchema = new Schema(
+  {
+    /** 254XXXXXXXXX. Replaced by a tombstone when the account is deleted, which frees the number. */
+    phone: { type: String, required: true, unique: true },
+    name: { type: String, default: '' },
+    email: { type: String },
+    activeRole: { type: String, enum: ROLES, required: true, default: 'customer' },
+    deletion: new Schema(
+      {
+        requestedAt: { type: Date, required: true },
+        purgeAfter: { type: Date, required: true },
+        purgedAt: { type: Date },
+      },
+      { _id: false },
+    ),
+  },
+  { timestamps: true },
+);
+accountSchema.index({ 'deletion.purgeAfter': 1 }, { sparse: true });
+export const Account = model('Account', accountSchema);
+export type AccountDoc = Doc<typeof accountSchema>;
+
+const roleGrantSchema = new Schema(
+  {
+    accountId: ref('Account'),
+    role: { type: String, enum: ROLES, required: true },
+    status: { type: String, enum: GRANT_STATUSES, required: true },
+    businessId: ref('Business', false),
+    staffRole: { type: String, enum: STAFF_ROLES },
+    riderId: ref('Rider', false),
+    note: { type: String },
+    decidedBy: ref('AdminUser', false),
+    decidedAt: { type: Date },
+  },
+  { timestamps: true, collection: 'roleGrants' },
+);
+roleGrantSchema.index({ accountId: 1, role: 1 }, { unique: true });
+roleGrantSchema.index({ role: 1, status: 1, updatedAt: 1 });
+export const RoleGrant = model('RoleGrant', roleGrantSchema);
+export type RoleGrantDoc = Doc<typeof roleGrantSchema>;
+
+const otpCodeSchema = new Schema(
+  {
+    phone: { type: String, required: true, unique: true },
+    codeHash: { type: String, required: true },
+    attempts: { type: Number, required: true, default: 0 },
+    expiresAt: { type: Date, required: true, expires: 0 },
+    lastSentAt: { type: Date, required: true },
+  },
+  { timestamps: true, collection: 'otpCodes' },
+);
+export const OtpCode = model('OtpCode', otpCodeSchema);
+
+const sessionSchema = new Schema(
+  {
+    tokenHash: { type: String, required: true, unique: true },
+    accountId: { ...ref('Account'), index: true },
+    activeRole: { type: String, enum: ROLES, required: true },
+    expiresAt: { type: Date, required: true, expires: 0 },
+    device: { type: String },
+  },
+  { timestamps: true },
+);
+export const Session = model('Session', sessionSchema);
+
+/** Counters shared by every API server, so limits hold however many are running. */
+const rateLimitSchema = new Schema(
+  {
+    key: { type: String, required: true, unique: true },
+    count: { type: Number, required: true },
+    expiresAt: { type: Date, required: true, expires: 0 },
+  },
+  { collection: 'rateLimits' },
+);
+export const RateLimit = model('RateLimit', rateLimitSchema);

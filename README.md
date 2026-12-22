@@ -2,13 +2,23 @@
 
 **Your Neighbourhood. Everything Delivered.** A local commerce and delivery marketplace for Kenya, starting in Mombasa.
 
-| Folder            | What it is                                                                                          | Status                                             |
-| ----------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| `apps/api`        | Express 5 + MongoDB API. The only place that decides roles, permissions, prices and payment status. | Phases 1–5 done                                    |
-| `packages/shared` | Types, Zod schemas, design tokens, Kenyan helpers, access tables                                    | Phases 1–5 done                                    |
-| `apps/mobile`     | One Expo app with customer, business and rider roles                                                | Customer done; business, rider and live map in 6–7 |
-| `apps/admin`      | Next.js console for KIOSK staff                                                                     | Phase 8                                            |
-| `design`          | Exported screens and prototypes, read only                                                          |                                                    |
+| Folder            | What it is                                                                                         |
+| ----------------- | -------------------------------------------------------------------------------------------------- |
+| `apps/mobile`     | One Expo app with customer, business and rider roles                                               |
+| `apps/admin`      | Next.js console for KIOSK staff, and the public pages (privacy, terms, support, delete account)    |
+| `apps/api`        | Express 5 + MongoDB API. The only place that decides roles, permissions, prices and payment status |
+| `packages/shared` | Types, Zod schemas, prices and rates, design tokens, access tables                                 |
+| `design`          | Exported screens and prototypes, read only                                                         |
+
+| Document                                                                             | For                                        |
+| ------------------------------------------------------------------------------------ | ------------------------------------------ |
+| [FINANCE](docs/FINANCE.md)                                                           | How KIOSK earns, pays and counts money     |
+| [GO_LIVE_FINANCE](docs/GO_LIVE_FINANCE.md)                                           | **The checklist before taking real money** |
+| [DEPLOYMENT](docs/DEPLOYMENT.md)                                                     | Servers, every setting, first deployment   |
+| [RELEASE](docs/RELEASE.md), [STORE](docs/STORE.md), [APP_REVIEW](docs/APP_REVIEW.md) | Getting the app into the stores            |
+| [RUNBOOK](docs/RUNBOOK.md)                                                           | What to do when something goes wrong       |
+| [API](docs/API.md)                                                                   | Using the API                              |
+| [ARCHITECTURE](docs/ARCHITECTURE.md), [DECISIONS](docs/DECISIONS.md)                 | How it works, and why it works that way    |
 
 ## Run the API locally
 
@@ -77,8 +87,30 @@ npm run dev:mobile
 ```
 
 Press `i` for the iOS Simulator, `a` for an Android emulator or `w` for a browser. On a real phone, set
-`EXPO_PUBLIC_API_URL` to your computer's address on the network. For the browser, add `http://localhost:8081` to
-`CORS_ORIGINS` in `apps/api/.env`.
+`EXPO_PUBLIC_API_URL` to your computer's address on the network.
+
+## Run the admin console
+
+```bash
+cp apps/admin/.env.example apps/admin/.env
+npm run dev:admin
+```
+
+Set `ADMIN_SESSION_SECRET`, and copy `ADMIN_SERVICE_TOKEN` from `apps/api/.env`.
+Open <http://localhost:3000> and sign in with a staff login that `npm run seed` printed;
+add its key to an authenticator app first. The public pages are at `/about`, `/privacy`, `/terms`, `/support-kiosk` and
+`/delete-account`.
+
+## Watch a delivery
+
+With the API running, sign in as Amina in one window and open the console in another, then:
+
+```bash
+npm run simulate:delivery
+```
+
+It places an order at Swahili Bites, moves Kevin from the shop to the customer through the real API, and labels every
+position "Live · simulated". Finish it as Kevin with the PIN that it prints. Production refuses simulated positions.
 
 ## Checks
 

@@ -1,0 +1,56 @@
+# API
+
+[`apps/api/openapi.json`](../apps/api/openapi.json) describes every route with its request, response and access. It is
+generated from the code, and CI fails if it is out of date. Open it in any OpenAPI viewer.
+
+## Signing in
+
+```
+POST /v1/auth/otp      { "phone": "0712345678" }
+POST /v1/auth/verify   { "phone": "0712345678", "code": "123456" }   → { "token": … }
+```
+
+Send `Authorization: Bearer <token>` afterwards. `POST /v1/me/role` chooses the active role and works only for one that
+KIOSK has approved. Tokens last 30 days, and signing out ends them.
+
+| Path                                                   | Who                                                                                            |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `/v1/catalog/*`                                        | Anyone                                                                                         |
+| `/v1/me/*`                                             | Any signed-in person                                                                           |
+| `/v1/customer/*`, `/v1/payments/*`                     | Customers, for their own orders                                                                |
+| `/v1/business/*`                                       | Staff of one business, within their staff role                                                 |
+| `/v1/rider/*`                                          | Approved riders, for their own jobs                                                            |
+| `/v1/admin/*`                                          | The console only: a service token **and** a staff session, then the role's sections and powers |
+| `/v1/payments/mpesa/{callback,result,timeout}/:secret` | Safaricom                                                                                      |
+
+Ids of the customer, business and rider come from the session. Bodies are strict, so sending `price`, `status`,
+`businessId` or any other unknown field is refused.
+
+## Errors
+
+```json
+{ "error": { "code": "BASKET_CHANGED", "message": "Choose a size for White Bread.", "requestId": "…" } }
+```
+
+`message` can be shown to people. `INVALID_REQUEST` adds `fields`; `RATE_LIMITED` adds `retryAfter` in seconds.
+
+| Status | Meaning                                                                 |
+| ------ | ----------------------------------------------------------------------- |
+| 400    | Something in the request is wrong                                       |
+| 401    | Not signed in, or the session has ended                                 |
+| 403    | Signed in, but not allowed                                              |
+| 404    | Doesn't exist, or isn't yours                                           |
+| 409    | The situation changed: price, stock, or someone else acted first        |
+| 429    | Too many requests. 300 a minute per session; sign-in has its own limits |
+
+## Placing an order
+
+`POST /v1/customer/orders/quote` returns every line of the total. `POST /v1/customer/orders` works it out again from the
+database. The `expectedTotal` it takes is only used to refuse the order if the price has changed. Send a new
+`clientKey` for each checkout and the same one when retrying: a repeat returns the first order.
+
+## Live updates
+
+Socket.IO on the same address. Connect with `auth: { token }`, then watch an order. The server checks that the order is
+yours, sends positions about every 5 seconds while a rider is on the way, and `GET /v1/tracking/:orderId` is the
+fallback.

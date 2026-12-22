@@ -7,6 +7,7 @@ import {
   approvePayoutsBody,
   approvePayoutsResponse,
   expenseBody,
+  formatPhone,
   hasPower,
   holdBody,
   ledgerQuery,
@@ -557,7 +558,7 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
           return {
             id: String(p._id),
             receipt: p.mpesaReceipt ?? null,
-            payer: [payer?.name, p.phone].filter(Boolean).join(' · ') || 'Unknown',
+            payer: [payer?.name, p.phone && formatPhone(p.phone)].filter(Boolean).join(' · ') || 'Unknown',
             amount: p.amount,
             order: order?.number ?? null,
             purpose: p.riderId

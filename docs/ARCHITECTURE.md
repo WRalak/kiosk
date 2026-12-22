@@ -1,5 +1,18 @@
 # Architecture notes
 
+```mermaid
+flowchart LR
+  App[Mobile app<br/>customer, business, rider] -->|HTTPS + Socket.IO| API[API<br/>Express]
+  Staff[Staff browser] -->|sealed cookie| Console[Console and public site<br/>Next.js]
+  Console -->|service token + staff session| API
+  Staff -.->|live positions| API
+  API --> DB[(MongoDB<br/>replica set)]
+  API --> Files[(Private S3 bucket)]
+  API <-->|STK, query, B2C, B2B| Daraja[Safaricom Daraja]
+  API --> SMS[Africa's Talking]
+  API --> Push[Expo push]
+```
+
 ## Requests
 
 `Api.route()` (`apps/api/src/http/route.ts`) defines each endpoint once. It validates the request, runs the
@@ -21,6 +34,29 @@ only from these records, never from the request.
 `/v1/admin/*` needs the console's service token **and** a staff session, which the API issues after password and
 authenticator checks. The staff identity is never a header the console asserts, so a leaked service token alone
 gives no access. Sections come from `ADMIN_ACCESS`; refusals are written to `auditLogs`.
+
+The console is a Next.js server. The browser holds only an encrypted, `httpOnly`, `SameSite=strict` cookie; the tokens
+inside it never reach page scripts. Each page and each action asks the API, so the API decides even if a page is wrong,
+and a refused page really answers 403.
+
+## Money
+
+- **Prices** come from versioned settings (`configVersions`, `commissionRules`) through the functions in
+  `packages/shared/src/finance.ts`. A new version has a start date; an order stores the amounts and the rule it used.
+- **The ledger** (`ledgerEntries`) holds balanced pairs and refuses edits and deletes. `settleOrder()` books a delivered
+  order in the same transaction that marks it delivered. Balances are sums over the ledger, never a stored number.
+- **Payouts** lock the payee, take the balance and any cash held, and move through prepared → sending → paid, failed or
+  unknown. Each try has its own request id, so clicks, batches and callbacks can repeat safely.
+- **Reports** read the ledger, so every figure can be traced to its entries.
+
+More in [FINANCE.md](FINANCE.md).
+
+## Delivery
+
+A `jobs` record groups up to several orders from one shop for one rider. Riders ask for jobs near them; accepting is one
+atomic update, so two riders can't take the same job. Positions go over Socket.IO, are deleted after 30 days, and reach only the
+order's customer, its business and staff. The delivery PIN is stored hashed, shown to the customer, and checked by the
+API.
 
 ## Orders
 
@@ -66,7 +102,7 @@ its filter makes sure two people acting at once can't both succeed.
 | `orders.clientKey`, `closeReason`, `paymentStartedAt`, `ratedAt`, `refundRequests`  | Double taps, the reason shown to the customer, payment follow-up, reviews, refund limits |
 | `businesses.ratingCount`, `review`                                                  | "312 ratings", and keeping store reviewers apart                                         |
 | `payments.simulated`, `resultCode`, `lastCheckedAt`; `orderId` optional             | Test payments, failure messages, polling limits, unmatched money                         |
-| `favourites`, `settings`, `counters`                                                | Saved shops, rider pay rules, order numbers                                              |
+| `favourites`, `counters`                                                            | Saved shops; order numbers, finished migrations and scheduled runs                       |
 | `businesses.cover`                                                                  | The storefront picture on shop cards                                                     |
 | `accounts.deletion.purgedAt`                                                        | Marks an account whose 30-day purge has run                                              |
 

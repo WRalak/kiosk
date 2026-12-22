@@ -20,6 +20,7 @@
     "db:down": "docker compose down",
     "dev:api": "npm run dev -w @kiosk/api",
     "dev:mobile": "npm run dev -w @kiosk/mobile",
+    "dev:admin": "npm run dev -w @kiosk/admin",
     "seed": "npm run seed -w @kiosk/api --",
     "openapi": "npm run openapi -w @kiosk/api",
     "migrate": "npm run migrate -w @kiosk/api --",
@@ -36,5 +37,11 @@
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.77.0",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "exceljs": {
+      "unzipper": "^0.12.5",
+      "uuid": "^11.1.1"
+    }
   }
 }

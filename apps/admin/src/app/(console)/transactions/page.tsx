@@ -86,7 +86,7 @@ export default async function Transactions({ searchParams }: PageProps<'/transac
                       label="Match"
                       kind="navy"
                       title={`Which order is ${ksh(t.amount)} for?`}
-                      fields={[{ name: 'order', label: 'Order number', max: 20, note: 'For example KS2041' }]}
+                      fields={[{ name: 'order', label: 'Order number', max: 20, note: 'For example K-1042' }]}
                       done="Matched"
                     />
                     <Act

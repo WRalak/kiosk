@@ -132,7 +132,12 @@ export function adminRoutes(api: Api, deps: Deps): void {
             status: g.status,
             submittedAt: g.updatedAt.toISOString(),
             applicant: { name: account?.name ?? '', phone: account?.phone ?? '' },
-            business: business?.toObject() ?? null,
+            business: business
+              ? {
+                  ...business.toObject(),
+                  till: `${business.tillKind === 'paybill' ? 'Paybill' : 'Till'} ${business.till}`,
+                }
+              : null,
             rider: rider
               ? { vehicle: rider.vehicle, plate: rider.plate ?? null, estate: rider.estate }
               : null,

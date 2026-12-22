@@ -1,0 +1,133 @@
+import type { z } from 'zod';
+import type { catalogProduct, customerOrder, quoteBody } from '@kiosk/shared';
+
+export type CatalogProduct = z.output<typeof catalogProduct>;
+
+export interface Line {
+  key: string;
+  productId: string;
+  name: string;
+  image: string | null;
+  variant?: string;
+  addons: string[];
+  note?: string;
+  qty: number;
+  /** For display until the server prices the basket. It is never sent. */
+  unitPrice: number;
+  ageRestricted: boolean;
+}
+export interface Shop {
+  id: string;
+  name: string;
+  cover: string | null;
+}
+export interface BasketState {
+  shop: Shop | null;
+  lines: Line[];
+  instructions: string;
+  code: string;
+  /** Identifies one checkout, so the same basket can't be ordered twice by accident. */
+  clientKey: string | null;
+}
+export const emptyBasket: BasketState = {
+  shop: null,
+  lines: [],
+  instructions: '',
+  code: '',
+  clientKey: null,
+};
+const MAX_QTY = 99;
+
+export const unitPrice = (product: CatalogProduct, variant: string | undefined, addons: string[]): number =>
+  (product.variants.find((v) => v.label === variant)?.price ?? product.price) +
+  product.addons.filter((a) => addons.includes(a.label)).reduce((sum, a) => sum + a.price, 0);
+
+export function makeLine(
+  product: CatalogProduct,
+  choice: { variant?: string; addons: string[]; note?: string; qty: number },
+): Line {
+  const addons = [...choice.addons].sort();
+  const note = choice.note?.trim() || undefined;
+  return {
+    key: [product.id, choice.variant ?? '', ...addons, note ?? ''].join('|'),
+    productId: product.id,
+    name: product.name,
+    image: product.images[0] ?? null,
+    variant: choice.variant,
+    addons,
+    note,
+    qty: choice.qty,
+    unitPrice: unitPrice(product, choice.variant, addons),
+    ageRestricted: product.ageRestricted,
+  };
+}
+
+/** One business per basket: the caller asks first, then clears it. */
+export const needsClearing = (basket: BasketState, shopId: string) =>
+  basket.lines.length > 0 && basket.shop?.id !== shopId;
+
+export function addLine(basket: BasketState, shop: Shop, line: Line): BasketState {
+  const current = needsClearing(basket, shop.id) || !basket.lines.length ? emptyBasket : basket;
+  const same = current.lines.some((l) => l.key === line.key);
+  return {
+    ...current,
+    shop,
+    clientKey: null,
+    lines: same
+      ? current.lines.map((l) =>
+          l.key === line.key ? { ...line, qty: Math.min(MAX_QTY, l.qty + line.qty) } : l,
+        )
+      : [...current.lines, line],
+  };
+}
+
+export function setQty(basket: BasketState, key: string, qty: number): BasketState {
+  const lines =
+    qty < 1
+      ? basket.lines.filter((l) => l.key !== key)
+      : basket.lines.map((l) => (l.key === key ? { ...l, qty: Math.min(MAX_QTY, qty) } : l));
+  return lines.length ? { ...basket, lines, clientKey: null } : emptyBasket;
+}
+
+export const itemCount = (basket: BasketState) => basket.lines.reduce((sum, l) => sum + l.qty, 0);
+export const itemsTotal = (basket: BasketState) =>
+  basket.lines.reduce((sum, l) => sum + l.qty * l.unitPrice, 0);
+
+/** Only choices leave the phone. The server works out every amount. */
+export const toItems = (basket: BasketState): z.input<typeof quoteBody>['items'] =>
+  basket.lines.map(({ productId, variant, addons, note, qty }) => ({
+    productId,
+    variant,
+    addons,
+    note,
+    qty,
+  }));
+
+/** Rebuilds a past order from what the business sells today, leaving out what has gone. */
+export function reorder(
+  order: z.output<typeof customerOrder>,
+  products: CatalogProduct[],
+  shop: Shop,
+): { basket: BasketState; missing: string[] } {
+  let basket = emptyBasket;
+  const missing: string[] = [];
+  for (const item of order.items) {
+    const product = products.find((p) => p.id === item.productId);
+    const variant = item.variant ?? undefined;
+    const known =
+      product?.inStock &&
+      !product.prescription &&
+      (product.variants.length ? product.variants.some((v) => v.label === variant) : !variant);
+    if (!known) {
+      missing.push(item.name);
+      continue;
+    }
+    const addons = item.addons.map((a) => a.label).filter((l) => product.addons.some((a) => a.label === l));
+    basket = addLine(
+      basket,
+      shop,
+      makeLine(product, { variant, addons, note: item.note ?? '', qty: item.qty }),
+    );
+  }
+  return { basket, missing };
+}

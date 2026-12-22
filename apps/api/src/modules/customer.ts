@@ -1,4 +1,5 @@
 import {
+  nearQuery,
   addressBody,
   addressesResponse,
   businessesResponse,
@@ -65,6 +66,7 @@ async function toCustomerOrder(deps: Deps, o: OrderDoc): Promise<z.input<typeof 
       id: String(business._id),
       name: business.name,
       category: business.category,
+      cover: business.cover ?? null,
       estate: business.estate,
       landmark: business.landmark,
     },
@@ -162,7 +164,7 @@ export function customerRoutes(api: Api, deps: Deps): void {
             itemCount: o.items.reduce((n, i) => n + i.qty, 0),
             firstItem: o.items[0]?.name ?? '',
             placedAt: o.createdAt.toISOString(),
-            business: { id: String(b._id), name: b.name, category: b.category },
+            business: { id: String(b._id), name: b.name, category: b.category, cover: b.cover ?? null },
           };
         }),
       };
@@ -315,14 +317,15 @@ export function customerRoutes(api: Api, deps: Deps): void {
     method: 'get',
     path: '/v1/customer/favourites',
     summary: 'Saved businesses',
+    query: nearQuery,
     response: businessesResponse,
-    handler: async (_input, req) => {
+    handler: async ({ query }, req) => {
       const saved = await Favourite.find({ accountId: auth(req).account._id });
       const businesses = await Business.find({
         _id: { $in: saved.map((f) => f.businessId) },
         status: 'active',
       });
-      const cards = await toCards(businesses, undefined);
+      const cards = await toCards(businesses, query.near);
       return { businesses: cards, total: cards.length, nextPage: null };
     },
   });

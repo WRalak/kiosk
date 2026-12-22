@@ -1,0 +1,23 @@
+import type { Estate } from '@kiosk/shared';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+
+/** Where this phone is ordering to: a saved address, or just an estate for guests. */
+interface PlaceState {
+  estate: Estate;
+  addressId: string | null;
+  choose(place: { estate: Estate; addressId?: string }): void;
+  forget(): void;
+}
+export const usePlace = create<PlaceState>()(
+  persist(
+    (set) => ({
+      estate: 'Bamburi',
+      addressId: null,
+      choose: ({ estate, addressId }) => set({ estate, addressId: addressId ?? null }),
+      forget: () => set({ addressId: null }),
+    }),
+    { name: 'kiosk.place', storage: createJSONStorage(() => AsyncStorage) },
+  ),
+);

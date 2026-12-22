@@ -1,0 +1,97 @@
+import { normalisePhone, OTP_RESEND_SECONDS, requestOtpResponse } from '@kiosk/shared';
+import { useMutation } from '@tanstack/react-query';
+import { useRouter } from 'expo-router';
+import { Lock } from 'lucide-react-native';
+import { useState } from 'react';
+import { TextInput, View } from 'react-native';
+import { message } from '@/components/states';
+import { Button, Card, colors, ErrorText, font, Row, Screen, Text } from '@/components/ui';
+import { t } from '@/i18n';
+import { api, ApiError } from '@/lib/api';
+
+export default function Phone() {
+  const router = useRouter();
+  const [input, setInput] = useState('');
+  const [invalid, setInvalid] = useState(false);
+  const send = useMutation({
+    mutationFn: (phone: string) => api('POST', '/v1/auth/otp', requestOtpResponse, { phone }),
+    onSuccess: (sent) =>
+      router.push({ pathname: '/auth/otp', params: { phone: sent.phone, wait: sent.resendAfter } }),
+  });
+  const submit = () => {
+    const phone = normalisePhone(input);
+    setInvalid(!phone);
+    if (phone)
+      send.mutate(phone, {
+        // A code sent moments ago still works, so go and enter it.
+        onError: (e) => {
+          if (e instanceof ApiError && e.status === 429 && (e.retryAfter ?? 99) <= OTP_RESEND_SECONDS)
+            router.push({ pathname: '/auth/otp', params: { phone, wait: e.retryAfter ?? 30 } });
+        },
+      });
+  };
+  return (
+    <Screen
+      title=""
+      footer={<Button label={t('phone.send')} onPress={submit} busy={send.isPending} disabled={!input} />}
+    >
+      <Text v="h1">{t('phone.title')}</Text>
+      <Text>{t('phone.intro')}</Text>
+      <View style={{ gap: 6 }}>
+        <Text v="label">{t('phone.label')}</Text>
+        <Row
+          style={{
+            minHeight: 56,
+            borderWidth: 2,
+            borderColor: invalid ? colors.red : colors.charcoal,
+            borderRadius: 16,
+            paddingHorizontal: 14,
+            backgroundColor: colors.white,
+          }}
+        >
+          <Text v="strong" style={{ fontSize: 16 }}>
+            +254
+          </Text>
+          <View style={{ width: 1, height: 24, backgroundColor: colors.line }} />
+          <TextInput
+            accessibilityLabel={t('phone.label')}
+            autoFocus
+            value={input}
+            onChangeText={(v) => {
+              setInput(v);
+              setInvalid(false);
+            }}
+            onSubmitEditing={submit}
+            keyboardType="phone-pad"
+            autoComplete="tel"
+            textContentType="telephoneNumber"
+            maxLength={17}
+            placeholder="712 345 678"
+            placeholderTextColor={colors.muted}
+            style={{
+              flex: 1,
+              minWidth: 0,
+              minHeight: 52,
+              // Browsers ignore the width unless the style is set too.
+              outlineStyle: 'solid',
+              outlineWidth: 0,
+              fontFamily: font.semibold,
+              fontSize: 18,
+              color: colors.charcoal,
+            }}
+          />
+        </Row>
+        {invalid && <ErrorText>{t('phone.invalid')}</ErrorText>}
+        {send.error && !send.isPending && <ErrorText>{message(send.error)}</ErrorText>}
+      </View>
+      <Card tint={colors.greenTint}>
+        <Row style={{ alignItems: 'flex-start' }}>
+          <Lock size={18} color={colors.greenDark} />
+          <Text v="small" style={{ flex: 1 }}>
+            {t('phone.privacy')}
+          </Text>
+        </Row>
+      </Card>
+    </Screen>
+  );
+}

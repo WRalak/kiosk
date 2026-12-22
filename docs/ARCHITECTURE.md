@@ -29,6 +29,20 @@ an order writes the order, stock, stock log and offer budgets in one transaction
 checkout, so a double tap returns the same order. `moveOrder()` is the only code that changes an order's status, and
 its filter makes sure two people acting at once can't both succeed.
 
+## Mobile app
+
+- One Expo Router app. `/customer`, `/business` and `/rider` are separate route trees, and each layout sends anyone
+  whose active role differs to their own home. This is only for convenience: the API checks the role on every request.
+- TanStack Query holds everything the server owns, including addresses and favourites. Every key starts with the
+  active role, and switching role clears the old role's entries. Zustand holds the session, the basket and the chosen
+  estate or address. The token is in `expo-secure-store`.
+- The basket sends product ids, options and quantities. Totals on screen come from the API's quote, and checkout sends
+  the total the customer saw only so the API can refuse if it has changed.
+- "Paid" is shown only when the payment status route says so.
+- `Loaded` in `src/components/states.tsx` gives each list its loading, empty, error and offline states.
+- Wording lives in `src/i18n/en.ts` under typed keys, ready for Kiswahili.
+- The web version exists for checking screens. It keeps the token in the browser, so it is not for release.
+
 ## M-Pesa
 
 1. `startStk` marks the order `processing`, then sends the prompt. One pending prompt per order, enforced by an index.
@@ -53,6 +67,7 @@ its filter makes sure two people acting at once can't both succeed.
 | `businesses.ratingCount`, `review`                                                  | "312 ratings", and keeping store reviewers apart                                         |
 | `payments.simulated`, `resultCode`, `lastCheckedAt`; `orderId` optional             | Test payments, failure messages, polling limits, unmatched money                         |
 | `favourites`, `settings`, `counters`                                                | Saved shops, rider pay rules, order numbers                                              |
+| `businesses.cover`                                                                  | The storefront picture on shop cards                                                     |
 | `accounts.deletion.purgedAt`                                                        | Marks an account whose 30-day purge has run                                              |
 
 ## Keys

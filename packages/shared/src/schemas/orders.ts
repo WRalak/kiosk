@@ -32,10 +32,14 @@ export const catalogQuery = z.strictObject({
   q: z.string().trim().max(60).optional(),
   open: z.enum(['true', 'false']).optional(),
   offers: z.enum(['true', 'false']).optional(),
+  /** Kilometres from `near`. */
+  within: z.coerce.number().min(1).max(20).optional(),
   sort: z.enum(['recommended', 'nearest', 'rating', 'fastest']).default('recommended'),
   page: z.coerce.number().int().min(1).max(100).default(1),
 });
 export type CatalogQuery = z.infer<typeof catalogQuery>;
+/** Lets a single shop, or saved shops, show the same distance and time as the search results. */
+export const nearQuery = catalogQuery.pick({ near: true });
 
 export const businessCard = z.object({
   id: objectId,
@@ -51,6 +55,7 @@ export const businessCard = z.object({
   minOrder: money,
   openNow: z.boolean(),
   offer: z.string().nullable(),
+  cover: z.string().nullable(),
 });
 export type BusinessCard = z.infer<typeof businessCard>;
 export const businessesResponse = z.object({
@@ -188,7 +193,12 @@ export const customerOrderSummary = z.object({
   itemCount: z.number().int(),
   firstItem: z.string(),
   placedAt: isoDate,
-  business: z.object({ id: objectId, name: z.string(), category: z.enum(CATEGORY_KEYS) }),
+  business: z.object({
+    id: objectId,
+    name: z.string(),
+    category: z.enum(CATEGORY_KEYS),
+    cover: z.string().nullable(),
+  }),
 });
 export const customerOrder = customerOrderSummary.extend({
   ...totals,
@@ -197,6 +207,7 @@ export const customerOrder = customerOrderSummary.extend({
     id: objectId,
     name: z.string(),
     category: z.enum(CATEGORY_KEYS),
+    cover: z.string().nullable(),
     estate: z.string(),
     landmark: z.string(),
   }),

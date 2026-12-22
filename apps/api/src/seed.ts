@@ -25,9 +25,24 @@ type Seed = [
 ];
 const size = (label: string, price: number) => ({ label, price });
 
+/** Products the designs have an illustration for. */
+const ART: Record<string, string> = {
+  'Jogoo Maize Flour 2kg': 'flour',
+  'Brookside Milk': 'milk',
+  Eggs: 'eggs',
+  'White Bread': 'bread',
+  'Chicken Pilau': 'pilau',
+  'Beef Biryani': 'biryani',
+  'Chapati (2 pcs)': 'chapati',
+  'Beef Samosa ×3': 'samosa',
+  'Fresh passion juice': 'juice',
+  'Gas refill': 'gas',
+};
+
 interface Shop {
   name: string;
   category: Category;
+  cover?: string;
   estate: Estate;
   landmark: string;
   hours: [string, string];
@@ -42,6 +57,7 @@ interface Shop {
 const SHOPS: Shop[] = [
   {
     name: 'Mama Wanjiku Kiosk',
+    cover: 'art:cover-mama-wanjiku',
     category: 'groceries',
     estate: 'Bamburi',
     landmark: 'Opposite Bamburi Total, next to the chemist',
@@ -71,6 +87,7 @@ const SHOPS: Shop[] = [
   },
   {
     name: 'Swahili Bites Restaurant',
+    cover: 'art:cover-swahili-bites',
     category: 'restaurants',
     estate: 'Nyali',
     landmark: 'Opposite City Mall',
@@ -98,12 +115,14 @@ const SHOPS: Shop[] = [
         30,
         { wasPrice: 600, description: 'Layered rice and slow-cooked beef.' },
       ],
+      ['Chapati (2 pcs)', 'Snacks', 60, 80],
       ['Beef Samosa ×3', 'Snacks', 150, 60, { description: 'Three crisp samosas with lime.' }],
       ['Fresh passion juice', 'Drinks', 120, 40],
     ],
   },
   {
     name: 'Family Pharmacy',
+    cover: 'art:cover-family-pharmacy',
     category: 'pharmacy',
     estate: 'Bamburi',
     landmark: 'Next to Bamburi Mtambo stage',
@@ -120,6 +139,7 @@ const SHOPS: Shop[] = [
   },
   {
     name: 'Pwani Gas Depot',
+    cover: 'art:cover-pwani-gas',
     category: 'gas',
     estate: 'Likoni',
     landmark: 'Near the ferry, Likoni side',
@@ -135,6 +155,7 @@ const SHOPS: Shop[] = [
   },
   {
     name: 'Tudor Bakery & Café',
+    cover: 'art:cover-tudor-bakery',
     category: 'bakery',
     estate: 'Tudor',
     landmark: 'Tudor Four, by the roundabout',
@@ -151,6 +172,7 @@ const SHOPS: Shop[] = [
   },
   {
     name: 'Coast Butchery',
+    cover: 'art:cover-coast-butchery',
     category: 'butchery',
     estate: 'Kisauni',
     landmark: 'Kisauni Road, next to Kengeleni market',
@@ -267,6 +289,7 @@ export async function seed(vault: Vault): Promise<AdminLogin[]> {
     const business = await Business.create({
       name: shop.name,
       category: shop.category,
+      cover: shop.cover,
       estate: shop.estate,
       landmark: shop.landmark,
       location: { type: 'Point', coordinates: [lng + (index % 3) * 0.002, lat + (index % 2) * 0.002] },
@@ -289,6 +312,7 @@ export async function seed(vault: Vault): Promise<AdminLogin[]> {
         section,
         price,
         stock,
+        ...(ART[name] && { images: [`art:${ART[name]}`] }),
         ...extra,
       })),
     );

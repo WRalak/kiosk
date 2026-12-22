@@ -9,6 +9,7 @@ Agreed with the owner on 22 December 2026:
 4. **Who pays for discounts:** KIOSK funds its own codes and takes commission on the full item price. Businesses
    fund theirs and commission is on the discounted price. Commission never applies to delivery fees.
 5. **Tips** are not in the first version.
+6. **Own-staff delivery:** when a business delivers with its own staff, the delivery fee goes to the business.
 
 Smaller rules chosen while building, taken from the designs where they show one. Change any of these freely:
 
@@ -19,7 +20,7 @@ Smaller rules chosen while building, taken from the designs where they show one.
 | Each item gets the best running business offer, or the order gets the best order-wide one, whichever saves more. One promo code can be added on top |                                                            |
 | Offers apply to the item price, not to extras. Percentages round down to a whole shilling                                                           |                                                            |
 | A first-order code works once per phone number, even if the account is deleted and made again                                                       |                                                            |
-| Businesses can't offer free delivery, because the fee is KIOSK's                                                                                    |                                                            |
+| Businesses can't offer free delivery, because KIOSK sets the fee                                                                                    |                                                            |
 | Stock is held when the order is placed and returned if it is cancelled or rejected                                                                  |                                                            |
 | Customers can cancel until the business accepts. The business can cancel, with a reason, until it is ready                                          |                                                            |
 | A business sees an M-Pesa order only once it is paid                                                                                                | "Paid" comes only from Safaricom                           |

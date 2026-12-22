@@ -2,13 +2,13 @@
 
 **Your Neighbourhood. Everything Delivered.** A local commerce and delivery marketplace for Kenya, starting in Mombasa.
 
-| Folder            | What it is                                                                                          | Status          |
-| ----------------- | --------------------------------------------------------------------------------------------------- | --------------- |
-| `apps/api`        | Express 5 + MongoDB API. The only place that decides roles, permissions, prices and payment status. | Phases 1–4 done |
-| `packages/shared` | Types, Zod schemas, design tokens, Kenyan helpers, access tables                                    | Phases 1–4 done |
-| `apps/mobile`     | One Expo app with customer, business and rider roles                                                | Phases 5–7      |
-| `apps/admin`      | Next.js console for KIOSK staff                                                                     | Phase 8         |
-| `design`          | Exported screens and prototypes, read only                                                          |                 |
+| Folder            | What it is                                                                                          | Status                                             |
+| ----------------- | --------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| `apps/api`        | Express 5 + MongoDB API. The only place that decides roles, permissions, prices and payment status. | Phases 1–5 done                                    |
+| `packages/shared` | Types, Zod schemas, design tokens, Kenyan helpers, access tables                                    | Phases 1–5 done                                    |
+| `apps/mobile`     | One Expo app with customer, business and rider roles                                                | Customer done; business, rider and live map in 6–7 |
+| `apps/admin`      | Next.js console for KIOSK staff                                                                     | Phase 8                                            |
+| `design`          | Exported screens and prototypes, read only                                                          |                                                    |
 
 ## Run the API locally
 
@@ -68,6 +68,17 @@ npm run admin:create -w @kiosk/api -- --email you@example.com --name "Your Name"
 Roles: `super_admin`, `operations`, `finance`, `support`, `verification`, `rider_ops`.
 
 Money and data rules are in [`docs/DECISIONS.md`](docs/DECISIONS.md).
+
+## Run the mobile app
+
+```bash
+cp apps/mobile/.env.example apps/mobile/.env
+npm run dev:mobile
+```
+
+Press `i` for the iOS Simulator, `a` for an Android emulator or `w` for a browser. On a real phone, set
+`EXPO_PUBLIC_API_URL` to your computer's address on the network. For the browser, add `http://localhost:8081` to
+`CORS_ORIGINS` in `apps/api/.env`.
 
 ## Checks
 

@@ -1996,6 +1996,16 @@
           },
           {
             "schema": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 20
+            },
+            "required": false,
+            "name": "within",
+            "in": "query"
+          },
+          {
+            "schema": {
               "type": "string",
               "enum": [
                 "recommended",
@@ -2122,6 +2132,12 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "cover": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -2137,7 +2153,8 @@
                           "deliveryFee",
                           "minOrder",
                           "openNow",
-                          "offer"
+                          "offer",
+                          "cover"
                         ]
                       }
                     },
@@ -2417,6 +2434,15 @@
             "required": true,
             "name": "id",
             "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^-?\\d+(\\.\\d+)?,-?\\d+(\\.\\d+)?$"
+            },
+            "required": false,
+            "name": "near",
+            "in": "query"
           }
         ],
         "responses": {
@@ -2516,6 +2542,12 @@
                         "null"
                       ]
                     },
+                    "cover": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "opensAt": {
                       "type": "string"
                     },
@@ -2560,6 +2592,7 @@
                     "minOrder",
                     "openNow",
                     "offer",
+                    "cover",
                     "opensAt",
                     "closesAt",
                     "deliveryModes",
@@ -3327,6 +3360,12 @@
                             "household"
                           ]
                         },
+                        "cover": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "estate": {
                           "type": "string"
                         },
@@ -3338,6 +3377,7 @@
                         "id",
                         "name",
                         "category",
+                        "cover",
                         "estate",
                         "landmark"
                       ]
@@ -3758,12 +3798,19 @@
                                   "pets",
                                   "household"
                                 ]
+                              },
+                              "cover": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               }
                             },
                             "required": [
                               "id",
                               "name",
-                              "category"
+                              "category",
+                              "cover"
                             ]
                           }
                         },
@@ -3942,6 +3989,12 @@
                             "household"
                           ]
                         },
+                        "cover": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "estate": {
                           "type": "string"
                         },
@@ -3953,6 +4006,7 @@
                         "id",
                         "name",
                         "category",
+                        "cover",
                         "estate",
                         "landmark"
                       ]
@@ -4367,6 +4421,12 @@
                             "household"
                           ]
                         },
+                        "cover": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "estate": {
                           "type": "string"
                         },
@@ -4378,6 +4438,7 @@
                         "id",
                         "name",
                         "category",
+                        "cover",
                         "estate",
                         "landmark"
                       ]
@@ -5384,6 +5445,17 @@
             "session": []
           }
         ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^-?\\d+(\\.\\d+)?,-?\\d+(\\.\\d+)?$"
+            },
+            "required": false,
+            "name": "near",
+            "in": "query"
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -5485,6 +5557,12 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "cover": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -5500,7 +5578,8 @@
                           "deliveryFee",
                           "minOrder",
                           "openNow",
-                          "offer"
+                          "offer",
+                          "cover"
                         ]
                       }
                     },

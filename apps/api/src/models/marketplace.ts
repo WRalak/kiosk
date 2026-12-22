@@ -31,6 +31,8 @@ const businessSchema = new Schema(
     kraPin: { type: String, required: true },
     commissionPct: { type: Number, required: true, min: 0, max: 100 },
     status: { type: String, enum: BUSINESS_STATUSES, required: true, default: 'pending' },
+    /** A photo URL, or `art:<name>` for an illustration that ships with the app. */
+    cover: { type: String },
     rating: { type: Number, min: 0, max: 5 },
     ratingCount: { type: Number, required: true, default: 0 },
     /** Owned by a store-review login: hidden from everyone else. */

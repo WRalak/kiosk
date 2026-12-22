@@ -64,6 +64,12 @@ describe('catalog', () => {
 
   it('filters by category, opening hours, offers and text, including what a business sells', async () => {
     expect((await list('category=gas')).businesses).toHaveLength(1);
+    const close = await list('near=39.717,-3.997&within=3');
+    const distances = close.businesses.map((b: { distanceKm: number }) => b.distanceKm);
+    expect(distances.length).toBeGreaterThan(0);
+    expect(Math.max(...distances)).toBeLessThanOrEqual(3);
+    expect(close.total).toBe(distances.length);
+    expect(close.total).toBeLessThan((await list('near=39.717,-3.997')).total);
     expect((await list('q=pilau')).businesses.map((b: { name: string }) => b.name)).toEqual([
       'Swahili Bites Restaurant',
     ]);

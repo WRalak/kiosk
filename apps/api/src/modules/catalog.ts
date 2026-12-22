@@ -1,4 +1,5 @@
 import {
+  nearQuery,
   businessesResponse,
   catalogQuery,
   objectId,
@@ -88,8 +89,9 @@ export function catalogRoutes(api: Api, deps: Deps): void {
     summary: 'A storefront',
     use: [optionalSession],
     params: id,
+    query: nearQuery,
     response: storefrontResponse,
-    handler: async ({ params }, req) => storefront(await find(params.id, req)),
+    handler: async ({ params, query }, req) => storefront(await find(params.id, req), query.near),
   });
 
   api.route({

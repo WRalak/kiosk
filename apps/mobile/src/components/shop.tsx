@@ -1,0 +1,168 @@
+import { formatKsh, type BusinessCard } from '@kiosk/shared';
+import { Image } from 'expo-image';
+import { useRouter } from 'expo-router';
+import { Motorbike, Clock, Star, Store } from 'lucide-react-native';
+import { useState, type ReactElement } from 'react';
+import { Pressable, View } from 'react-native';
+import { t } from '@/i18n';
+import { CATEGORY_ART, picture } from '@/lib/art';
+import { needsClearing, type Line, type Shop } from '@/lib/basket';
+import { useBasket } from '@/stores/basket';
+import { Badge, colors, Confirm, Picture, Row, Text } from './ui';
+
+/** A shop without a cover photo gets its category's picture, never another shop's sign. */
+export function Cover({
+  business,
+  height,
+  round = 18,
+}: {
+  business: Pick<BusinessCard, 'cover' | 'category'>;
+  height: number;
+  round?: number;
+}) {
+  const cover = picture(business.cover);
+  const source = cover ?? CATEGORY_ART[business.category];
+  return (
+    <View
+      style={{
+        height,
+        borderRadius: round,
+        overflow: 'hidden',
+        backgroundColor: colors.sand,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      {source ? (
+        <Image
+          source={source}
+          accessible={false}
+          contentFit={cover ? 'cover' : 'contain'}
+          style={{ width: '100%', height: cover ? '100%' : '75%' }}
+        />
+      ) : (
+        <Store size={48} color={colors.muted} />
+      )}
+    </View>
+  );
+}
+
+export const place = (b: BusinessCard) =>
+  [
+    t(`category.${b.category}`),
+    b.estate,
+    b.distanceKm === null ? null : `${Math.max(0.1, b.distanceKm).toFixed(1)} km`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+const fee = (amount: number) => (amount ? formatKsh(amount) : t('store.free'));
+
+export function ShopCard({ business, showOffer = true }: { business: BusinessCard; showOffer?: boolean }) {
+  const router = useRouter();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={[
+        business.name,
+        place(business),
+        business.openNow ? t('store.open') : t('store.closed'),
+        business.offer,
+      ]
+        .filter(Boolean)
+        .join(', ')}
+      onPress={() => router.push(`/customer/store/${business.id}`)}
+      style={{ gap: 8 }}
+    >
+      <View>
+        <Cover business={business} height={150} />
+        <View style={{ position: 'absolute', left: 10, right: 10, top: 10, flexDirection: 'row', gap: 6 }}>
+          {!business.openNow && <Badge tone="sand" label={t('store.closed')} />}
+          {showOffer && business.offer && <Badge tone="dark" label={business.offer} />}
+        </View>
+      </View>
+      <Row gap={8} style={{ alignItems: 'flex-start' }}>
+        <View style={{ flex: 1 }}>
+          <Text v="name">{business.name}</Text>
+          <Text v="small" style={{ marginTop: 1 }}>
+            {place(business)}
+          </Text>
+        </View>
+        <Row gap={4} style={{ minHeight: 21 }}>
+          <Star size={14} color={colors.orangeText} />
+          <Text v="small" bold color={colors.charcoal}>
+            {business.rating?.toFixed(1) ?? t('store.new')}
+          </Text>
+        </Row>
+      </Row>
+      <Row gap={12}>
+        <Row gap={4}>
+          <Clock size={14} color={colors.muted} />
+          <Text v="tiny">{t('common.minutes', business.minutes)}</Text>
+        </Row>
+        <Row gap={4}>
+          <Motorbike size={14} color={colors.muted} />
+          <Text v="tiny">{fee(business.deliveryFee)}</Text>
+        </Row>
+      </Row>
+    </Pressable>
+  );
+}
+
+export const ProductPicture = ({
+  image,
+  size,
+  plain = false,
+}: {
+  image: string | null;
+  size: number;
+  /** No tinted background. */
+  plain?: boolean;
+}) => {
+  const source = picture(image);
+  return source ? (
+    <Picture source={source} size={size} contain style={plain ? { backgroundColor: 'transparent' } : null} />
+  ) : (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: 12,
+        backgroundColor: colors.sand,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      <Store size={size / 3} color={colors.muted} />
+    </View>
+  );
+};
+
+/** Adds to the basket, asking first if it holds another business's items. Render `dialog` on the screen. */
+export function useAddToBasket(done?: () => void): {
+  add: (shop: Shop, line: Line) => void;
+  dialog: ReactElement | null;
+} {
+  const basket = useBasket();
+  const [waiting, setWaiting] = useState<{ shop: Shop; line: Line } | null>(null);
+  const put = (shop: Shop, line: Line) => {
+    basket.add(shop, line);
+    done?.();
+  };
+  return {
+    add: (shop, line) => (needsClearing(basket, shop.id) ? setWaiting({ shop, line }) : put(shop, line)),
+    dialog: waiting && (
+      <Confirm
+        open
+        danger={false}
+        title={t('product.clearTitle')}
+        body={t('product.clearBody', { shop: basket.shop?.name ?? '', next: waiting.shop.name })}
+        yes={t('product.clear')}
+        onClose={() => setWaiting(null)}
+        onYes={() => {
+          setWaiting(null);
+          put(waiting.shop, waiting.line);
+        }}
+      />
+    ),
+  };
+}

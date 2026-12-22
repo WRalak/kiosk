@@ -54,6 +54,7 @@ export async function toCards(
       minOrder: b.minOrder,
       openNow: b.open && isWithinHours(b.opensAt, b.closesAt, now),
       offer: offer ? offer.name : null,
+      cover: b.cover ?? null,
     };
   });
 }
@@ -66,7 +67,7 @@ export async function searchBusinesses(query: CatalogQuery, review: boolean) {
     filter.location = {
       $nearSphere: {
         $geometry: { type: 'Point', coordinates: [query.near.lng, query.near.lat] },
-        $maxDistance: RANGE_METRES,
+        $maxDistance: query.within ? query.within * 1000 : RANGE_METRES,
       },
     };
   if (query.q) {
@@ -95,10 +96,10 @@ export async function searchBusinesses(query: CatalogQuery, review: boolean) {
   };
 }
 
-export async function storefront(business: BusinessDoc) {
+export async function storefront(business: BusinessDoc, near?: CatalogQuery['near']) {
   const now = new Date();
   const [[card], promos, sections] = await Promise.all([
-    toCards([business], undefined),
+    toCards([business], near),
     Promotion.find({
       businessId: business._id,
       active: true,

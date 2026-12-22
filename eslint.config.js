@@ -1,4 +1,5 @@
 import js from '@eslint/js';
+import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
@@ -13,6 +14,13 @@ export default tseslint.config(
       '@typescript-eslint/consistent-type-imports': 'error',
       'no-console': 'error',
     },
+  },
+  { files: ['apps/mobile/**/*.{ts,tsx}'], ...reactHooks.configs.flat.recommended },
+  { files: ['**/*.cjs'], languageOptions: { sourceType: 'commonjs' } },
+  {
+    // Metro finds images through require().
+    files: ['apps/mobile/src/lib/art.ts'],
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
   { files: ['**/scripts/**'], rules: { 'no-console': 'off' } },
 );

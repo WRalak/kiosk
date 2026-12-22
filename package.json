@@ -19,6 +19,7 @@
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",
     "dev:api": "npm run dev -w @kiosk/api",
+    "dev:mobile": "npm run dev -w @kiosk/mobile",
     "seed": "npm run seed -w @kiosk/api --",
     "openapi": "npm run openapi -w @kiosk/api"
   },
@@ -26,6 +27,7 @@
     "@eslint/js": "^10.0.1",
     "@types/node": "^22.20.8",
     "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.1",
     "prettier": "^3.10.3",
     "typescript": "^6.0.3",

@@ -1,0 +1,707 @@
+import { z } from 'zod';
+import {
+  ADMIN_ROLES,
+  ADMIN_SECTIONS,
+  BUSINESS_STATUSES,
+  CATEGORY_KEYS,
+  DELIVERY_MODES,
+  DOCUMENT_TYPES,
+  ESTATES,
+  ORDER_STATUSES,
+  PAYMENT_METHODS,
+  PAYMENT_STATUSES,
+  PROMOTION_TYPES,
+  RIDER_STATUSES,
+  VEHICLES,
+} from '../constants';
+import { AD_PLACEMENTS, CONFIG_KEYS, PLANS, percent } from '../finance';
+import { isoDate, money, objectId } from './common';
+import { tracking } from './live';
+import { payoutView } from './money';
+
+/** Requests and responses for the staff console. */
+
+export const pageQuery = z.strictObject({
+  q: z.string().trim().max(80).default(''),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+  view: z.string().max(30).default('all'),
+});
+const paged = <T extends z.ZodType>(row: T) =>
+  z.object({
+    rows: z.array(row),
+    total: z.number().int(),
+    page: z.number().int(),
+    pageSize: z.number().int(),
+  });
+const reason = z.string().trim().min(3, 'Say why').max(300);
+const signed = z.number().int();
+/** Made once by the form, so a double click can't record something twice. */
+const requestKey = z.uuid();
+
+export const adminOverview = z.object({
+  ordersToday: z.number().int(),
+  ordersLastWeek: z.number().int(),
+  gmvToday: money,
+  gmvLastWeek: money,
+  ridersOnline: z.number().int(),
+  ridersBusy: z.number().int(),
+  approvalsWaiting: z.number().int(),
+  approvalsLate: z.number().int(),
+  byHour: z.array(z.object({ hour: z.number().int(), orders: z.number().int() })),
+  attention: z.array(z.object({ title: z.string(), detail: z.string(), section: z.enum(ADMIN_SECTIONS) })),
+});
+export type AdminOverview = z.infer<typeof adminOverview>;
+
+export const adminOrderRow = z.object({
+  id: objectId,
+  number: z.string(),
+  placedAt: isoDate,
+  customer: z.string(),
+  estate: z.string(),
+  business: z.string(),
+  rider: z.string(),
+  total: money,
+  paymentMethod: z.enum(PAYMENT_METHODS),
+  paymentStatus: z.enum(PAYMENT_STATUSES),
+  status: z.enum(ORDER_STATUSES),
+  flags: z.array(z.string()),
+});
+export const adminOrders = paged(adminOrderRow);
+export const adminOrder = adminOrderRow.extend({
+  customerPhone: z.string().nullable(),
+  items: z.array(z.object({ name: z.string(), qty: z.number().int(), unitPrice: money })),
+  subtotal: money,
+  deliveryFee: money,
+  serviceFee: money,
+  discount: money,
+  credit: money,
+  commissionPct: z.number(),
+  commission: money,
+  distanceKm: z.number().nullable(),
+  deliveryMode: z.enum(DELIVERY_MODES).nullable(),
+  closeReason: z.string().nullable(),
+  failReason: z.string().nullable(),
+  history: z.array(z.object({ status: z.enum(ORDER_STATUSES), at: isoDate })),
+  payments: z.array(
+    z.object({
+      id: objectId,
+      receipt: z.string().nullable(),
+      amount: money,
+      status: z.string(),
+      at: isoDate,
+    }),
+  ),
+  proofPhoto: z.boolean(),
+  canCancel: z.boolean(),
+});
+export const adminLiveDelivery = z.object({
+  jobId: objectId,
+  riderId: objectId,
+  order: z.string(),
+  rider: z.string(),
+  route: z.string(),
+  tracking,
+});
+export const adminLive = z.object({ deliveries: z.array(adminLiveDelivery) });
+export type AdminLiveDelivery = z.infer<typeof adminLiveDelivery>;
+export const reasonBody = z.strictObject({ reason });
+export const linkResponse = z.object({ url: z.string() });
+
+export const adminZones = z.object({
+  zones: z.array(
+    z.object({
+      id: objectId,
+      estate: z.enum(ESTATES),
+      ridersOnline: z.number().int(),
+      ordersLastHour: z.number().int(),
+      averageMinutes: z.number().int().nullable(),
+      deliveryFee: money,
+      active: z.boolean(),
+    }),
+  ),
+  /** False while delivery is priced by distance, when zone fees aren't used. */
+  feesUsed: z.boolean(),
+});
+export const zoneBody = z.strictObject({ active: z.boolean() });
+
+const businessRow = z.object({
+  id: objectId,
+  name: z.string(),
+  owner: z.string(),
+  category: z.enum(CATEGORY_KEYS),
+  estate: z.enum(ESTATES),
+  rating: z.number().nullable(),
+  orders30: z.number().int(),
+  commissionPct: z.number(),
+  status: z.enum(BUSINESS_STATUSES),
+});
+export const adminBusinesses = paged(businessRow).extend({ active: z.number().int() });
+export const commissionRule = z.object({
+  id: objectId,
+  who: z.string(),
+  pct: z.number(),
+  kind: z.enum(['standard', 'promotional']),
+  effectiveFrom: isoDate,
+  effectiveTo: isoDate.nullable(),
+  note: z.string().nullable(),
+  by: z.string(),
+  state: z.enum(['in_force', 'scheduled', 'past']),
+});
+const documentRow = z.object({
+  type: z.enum(DOCUMENT_TYPES),
+  verified: z.boolean(),
+  expiresAt: isoDate.nullable(),
+});
+export const adminBusiness = businessRow.extend({
+  landmark: z.string(),
+  hours: z.string(),
+  phone: z.string().nullable(),
+  ownerPhone: z.string(),
+  till: z.string(),
+  kraPin: z.string(),
+  documents: z.array(documentRow),
+  rules: z.array(commissionRule),
+  /** Null for roles that can't open Finance. */
+  owed: signed.nullable(),
+  payoutHold: z.boolean(),
+  plan: z.enum(PLANS),
+});
+export const businessStatusBody = z.strictObject({ status: z.enum(['active', 'suspended']), reason });
+export const tillBody = z.strictObject({
+  tillKind: z.enum(['till', 'paybill']),
+  till: z.string().regex(/^\d{5,7}$/, 'A Till or Paybill has 5 to 7 digits'),
+  reason,
+});
+export const documentLinkBody = z.strictObject({ type: z.enum(DOCUMENT_TYPES) });
+export const documentExpiryBody = z.strictObject({ type: z.enum(DOCUMENT_TYPES), expiresOn: z.iso.date() });
+
+const riderRow = z.object({
+  id: objectId,
+  name: z.string(),
+  phone: z.string(),
+  vehicle: z.enum(VEHICLES),
+  plate: z.string().nullable(),
+  estate: z.enum(ESTATES),
+  status: z.enum(RIDER_STATUSES),
+  suspended: z.boolean(),
+  rating: z.number().nullable(),
+  earnedToday: money,
+  cashInHand: money,
+  documents: z.enum(['verified', 'waiting', 'missing', 'due', 'expired']),
+});
+export const adminRiders = paged(riderRow).extend({
+  verified: z.number().int(),
+  online: z.number().int(),
+  applications: z.number().int(),
+});
+export const adminRider = riderRow.extend({
+  documentList: z.array(documentRow),
+  owed: signed.nullable(),
+  payoutHold: z.boolean(),
+  drops: z.number().int(),
+  onTimePct: z.number().nullable(),
+  recent: z.array(
+    z.object({ id: objectId, at: isoDate, drops: z.number().int(), earnings: money, status: z.string() }),
+  ),
+});
+export const suspendBody = z.strictObject({ suspended: z.boolean(), reason });
+export const cashReceivedBody = z.strictObject({
+  key: requestKey,
+  amount: money.min(1).max(1_000_000),
+  note: z.string().trim().max(200).default(''),
+});
+
+const customerRow = z.object({
+  id: objectId,
+  name: z.string(),
+  phone: z.string(),
+  estate: z.string(),
+  orders: z.number().int(),
+  spent: money,
+  joinedAt: isoDate,
+  flag: z.string().nullable(),
+});
+export const adminCustomers = paged(customerRow);
+export const adminCustomer = customerRow.extend({
+  credit: money,
+  points: z.number().int(),
+  creditMoves: z.array(z.object({ at: isoDate, kind: z.string(), change: signed })),
+  recent: z.array(adminOrderRow),
+});
+export const creditBody = z.strictObject({ key: requestKey, amount: money.min(1).max(5000), reason });
+
+export const adminCategories = z.object({
+  categories: z.array(
+    z.object({
+      key: z.enum(CATEGORY_KEYS),
+      label: z.string(),
+      businesses: z.number().int(),
+      shown: z.boolean(),
+    }),
+  ),
+});
+export const categoriesBody = z.strictObject({
+  order: z.array(z.enum(CATEGORY_KEYS)).max(50),
+  hidden: z.array(z.enum(CATEGORY_KEYS)).max(50),
+});
+
+const productRow = z.object({
+  id: objectId,
+  name: z.string(),
+  business: z.string(),
+  price: money,
+  reason: z.string(),
+  reports: z.number().int(),
+  prescription: z.boolean(),
+  ageRestricted: z.boolean(),
+  blocked: z.boolean(),
+});
+export const adminProducts = paged(productRow);
+export const productActionBody = z.strictObject({
+  action: z.enum(['hide', 'show', 'prescription', 'age', 'dismiss']),
+});
+
+const promotionRow = z.object({
+  id: objectId,
+  code: z.string().nullable(),
+  name: z.string(),
+  who: z.string(),
+  redemptions: z.number().int(),
+  spent: money,
+  budget: money.nullable(),
+  startsAt: isoDate,
+  endsAt: isoDate,
+  state: z.enum(['running', 'nearly_spent', 'spent', 'scheduled', 'ended', 'paused']),
+});
+export const adminPromotions = z.object({
+  promotions: z.array(promotionRow),
+  campaigns: z.array(
+    z.object({
+      id: objectId,
+      business: z.string(),
+      placement: z.enum(AD_PLACEMENTS),
+      title: z.string(),
+      startsAt: isoDate,
+      endsAt: isoDate,
+      budget: money,
+      status: z.string(),
+      impressions: z.number().int(),
+      clicks: z.number().int(),
+    }),
+  ),
+  referrals: z.object({
+    waiting: z.number().int(),
+    rewarded: z.number().int(),
+    spent: money,
+    held: z.array(
+      z.object({ id: objectId, referrer: z.string(), friend: z.string(), reason: z.string(), at: isoDate }),
+    ),
+  }),
+});
+export const newPromotionBody = z
+  .strictObject({
+    code: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^[A-Z0-9]{3,16}$/, 'Use 3 to 16 letters and numbers'),
+    name: z.string().trim().min(3).max(80),
+    type: z.enum(PROMOTION_TYPES).extract(['percent', 'fixed', 'free_delivery']),
+    value: money.max(100_000).default(0),
+    minSpend: money.max(1_000_000).default(0),
+    maxDiscount: money.min(1).max(100_000).nullable().default(null),
+    estates: z.array(z.enum(ESTATES)).max(ESTATES.length).default([]),
+    firstOrderOnly: z.boolean().default(false),
+    perCustomer: z.number().int().min(1).max(1000).nullable().default(null),
+    maxUses: z.number().int().min(1).max(10_000_000).nullable().default(null),
+    budget: money.min(1).max(100_000_000),
+    startsAt: isoDate,
+    endsAt: isoDate,
+  })
+  .refine((p) => p.type === 'free_delivery' || p.value >= 1, {
+    path: ['value'],
+    message: 'Enter the discount',
+  })
+  .refine((p) => p.type !== 'percent' || p.value <= 100, { path: ['value'], message: '100% is the most' })
+  .refine((p) => p.endsAt > p.startsAt, { path: ['endsAt'], message: 'End it after it starts' });
+export const campaignDecisionBody = z.strictObject({
+  action: z.enum(['approve', 'refuse', 'stop']),
+  note: z.string().trim().max(200).optional(),
+});
+export const referralDecisionBody = z.strictObject({ approve: z.boolean() });
+
+// ---- Money ----
+
+export const reportFilters = z.strictObject({
+  from: isoDate.optional(),
+  to: isoDate.optional(),
+  businessId: objectId.optional(),
+  category: z.enum(CATEGORY_KEYS).optional(),
+  riderId: objectId.optional(),
+  customerId: objectId.optional(),
+  estate: z.enum(ESTATES).optional(),
+  paymentMethod: z.enum(PAYMENT_METHODS).optional(),
+  status: z.enum(ORDER_STATUSES).optional(),
+});
+export type ReportFilters = z.infer<typeof reportFilters>;
+
+/** Every figure comes from the ledger, except GMV and order counts, which come from delivered orders. */
+export const profitability = z.object({
+  gmv: money,
+  completedOrders: z.number().int(),
+  commission: signed,
+  deliveryFees: signed,
+  riderPayments: signed,
+  deliveryMargin: signed,
+  serviceFees: signed,
+  advertising: signed,
+  subscriptions: signed,
+  /** Commission + delivery margin + service fees + advertising + subscriptions. */
+  grossRevenue: signed,
+  processing: signed,
+  promotions: signed,
+  referrals: signed,
+  loyalty: signed,
+  refundLosses: signed,
+  /** Gross revenue less processing, promotions, rewards and refund losses. */
+  netRevenue: signed,
+  expenses: z.array(z.object({ category: z.string(), amount: signed })),
+  operatingExpenses: signed,
+  /** Net revenue less operating expenses. An estimate: it leaves out tax and anything not recorded. */
+  operatingProfit: signed,
+  /** Paid back to customers, whoever carried the cost. */
+  refunds: money,
+});
+export type Profitability = z.infer<typeof profitability>;
+export const adminFinance = z.object({
+  from: isoDate,
+  to: isoDate,
+  summary: profitability,
+  previous: profitability,
+  owedToBusinesses: signed,
+  owedToRiders: signed,
+  payoutsOnTheirWay: signed,
+  refundsWaiting: signed,
+  customerCredit: signed,
+  cashWithRiders: signed,
+  weeks: z.array(
+    z.object({
+      label: z.string(),
+      orders: z.number().int(),
+      gmv: money,
+      commission: signed,
+      deliveryMargin: signed,
+      serviceFees: signed,
+      refunds: money,
+      net: signed,
+    }),
+  ),
+  balanced: z.boolean(),
+  accounts: z.array(z.object({ account: z.string(), kind: z.string(), balance: signed })),
+});
+export const ledgerQuery = pageQuery.omit({ view: true }).extend({
+  type: z.string().max(40).default('all'),
+  account: z.string().max(40).default('all'),
+});
+export const adminLedger = paged(
+  z.object({
+    id: objectId,
+    at: isoDate,
+    type: z.string(),
+    debit: z.string(),
+    credit: z.string(),
+    amount: money,
+    reference: z.string(),
+    actor: z.string(),
+    orderId: objectId.nullable(),
+    reversed: z.boolean(),
+    simulated: z.boolean(),
+  }),
+);
+export const EXPENSE_CATEGORIES = ['hosting', 'sms', 'support', 'marketing', 'salaries', 'other'] as const;
+export const expenseBody = z.strictObject({
+  key: requestKey,
+  category: z.enum(EXPENSE_CATEGORIES),
+  amount: money.min(1).max(100_000_000),
+  paidOn: z.iso.date(),
+  paidFrom: z.enum(['bank', 'mpesa', 'owner_funds']),
+  reference: z.string().trim().min(2).max(120),
+});
+export const transferBody = z
+  .strictObject({
+    key: requestKey,
+    from: z.enum(['bank', 'mpesa', 'owner_funds']),
+    to: z.enum(['bank', 'mpesa', 'owner_funds']),
+    amount: money.min(1).max(1_000_000_000),
+    reference: z.string().trim().min(2).max(120),
+  })
+  .refine((t) => t.from !== t.to, { path: ['to'], message: 'Choose two different accounts' });
+
+const payoutRow = payoutView.extend({
+  payee: z.string(),
+  payeeType: z.enum(['business', 'rider', 'customer']),
+  preparedBy: z.string(),
+  approvedBy: z.string().nullable(),
+  failure: z.string().nullable(),
+  attempts: z.number().int(),
+  simulated: z.boolean(),
+});
+export const adminPayouts = paged(payoutRow).extend({
+  waiting: z.object({ count: z.number().int(), amount: money }),
+  attention: z.number().int(),
+  holds: z.array(z.object({ payeeType: z.enum(['business', 'rider']), payeeId: objectId, name: z.string() })),
+});
+export const preparePayoutsBody = z.strictObject({ payeeType: z.enum(['business', 'rider']) });
+export const preparedResponse = z.object({ prepared: z.number().int(), amount: money });
+export const approvePayoutsBody = z.strictObject({ ids: z.array(objectId).min(1).max(50) });
+export const approvePayoutsResponse = z.object({
+  results: z.array(z.object({ id: objectId, status: z.string(), message: z.string().nullable() })),
+});
+export const resolvePayoutBody = z.discriminatedUnion('outcome', [
+  z.strictObject({
+    outcome: z.literal('paid'),
+    receipt: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^[A-Z0-9]{8,14}$/, 'Enter the M-Pesa receipt'),
+  }),
+  z.strictObject({ outcome: z.literal('failed'), reason }),
+]);
+export const holdBody = z.strictObject({
+  payeeType: z.enum(['business', 'rider']),
+  payeeId: objectId,
+  hold: z.boolean(),
+  reason,
+});
+
+const count = z.object({ count: z.number().int(), amount: money });
+export const adminTransactions = paged(
+  z.object({
+    id: objectId,
+    receipt: z.string().nullable(),
+    payer: z.string(),
+    amount: money,
+    order: z.string().nullable(),
+    purpose: z.enum(['order', 'rider_cash', 'unmatched']),
+    at: isoDate,
+    status: z.enum(['pending', 'confirmed', 'failed', 'expired', 'unmatched', 'returned']),
+    simulated: z.boolean(),
+  }),
+).extend({ confirmedToday: count, pending: count, unmatched: count, failedToday: count });
+export const matchBody = z.strictObject({ order: z.string().trim().toUpperCase().min(3).max(20) });
+
+export const adminRefunds = paged(
+  z.object({
+    id: objectId,
+    customer: z.string(),
+    order: z.string(),
+    orderId: objectId,
+    business: z.string(),
+    amount: money,
+    asked: money,
+    reason: z.string(),
+    kind: z.enum(['complaint', 'cancelled', 'overpayment']),
+    businessView: z.enum(['agrees', 'disagrees']).nullable(),
+    status: z.enum(['requested', 'approved', 'declined', 'paid']),
+    borneBy: z.enum(['business', 'kiosk']).nullable(),
+    at: isoDate,
+  }),
+).extend({ waiting: count, canDecide: z.boolean() });
+export const refundDecisionBody = z.discriminatedUnion('decision', [
+  z.strictObject({
+    decision: z.literal('approve'),
+    borneBy: z.enum(['business', 'kiosk']),
+    amount: money.min(1).optional(),
+  }),
+  z.strictObject({ decision: z.literal('decline'), note: reason }),
+]);
+
+// ---- Trust and support ----
+
+export const adminTickets = paged(
+  z.object({
+    id: objectId,
+    from: z.string(),
+    phone: z.string(),
+    role: z.string(),
+    message: z.string(),
+    order: z.string().nullable(),
+    orderId: objectId.nullable(),
+    owner: z.string().nullable(),
+    reply: z.string().nullable(),
+    status: z.enum(['open', 'resolved']),
+    outcome: z.string().nullable(),
+    at: isoDate,
+  }),
+).extend({ open: z.number().int(), resolvedToday: z.number().int() });
+export const ticketBody = z.discriminatedUnion('action', [
+  z.strictObject({ action: z.literal('take') }),
+  z.strictObject({ action: z.literal('reply'), text: z.string().trim().min(2).max(400) }),
+  z.strictObject({ action: z.literal('dispute') }),
+  z.strictObject({ action: z.literal('resolve'), text: reason }),
+]);
+
+export const adminAudit = paged(
+  z.object({
+    id: objectId,
+    at: isoDate,
+    actor: z.string(),
+    role: z.string().nullable(),
+    action: z.string(),
+    target: z.string(),
+    outcome: z.enum(['ok', 'denied', 'failed']),
+  }),
+);
+export const adminExpiring = z.object({
+  documents: z.array(
+    z.object({
+      ownerId: objectId,
+      kind: z.enum(['business', 'rider']),
+      name: z.string(),
+      type: z.enum(DOCUMENT_TYPES),
+      expiresAt: isoDate,
+    }),
+  ),
+});
+export const reminderBody = z.strictObject({
+  kind: z.enum(['business', 'rider']),
+  ownerId: objectId,
+  type: z.enum(DOCUMENT_TYPES),
+});
+
+// ---- Reports and settings ----
+
+export const REPORTS = {
+  orders: { label: 'Orders', detail: 'Every order with its amounts, payment and status.', section: 'orders' },
+  orders_by_estate: {
+    label: 'Orders by estate',
+    detail: 'Orders, GMV and delivery times per estate, by day.',
+    section: 'reports',
+  },
+  businesses: {
+    label: 'Business performance',
+    detail: 'Acceptance, preparation time, ratings and cancellations.',
+    section: 'businesses',
+  },
+  riders: {
+    label: 'Rider performance',
+    detail: 'Deliveries, on-time rate, ratings and cash held.',
+    section: 'riders',
+  },
+  revenue_daily: { label: 'Daily revenue', detail: 'Revenue and margin, by day.', section: 'finance' },
+  revenue_weekly: { label: 'Weekly revenue', detail: 'Revenue and margin, by week.', section: 'finance' },
+  revenue_monthly: { label: 'Monthly revenue', detail: 'Revenue and margin, by month.', section: 'finance' },
+  commission: {
+    label: 'KRA commission report',
+    detail: 'Commission invoiced per business for tax.',
+    section: 'finance',
+  },
+  settlements: { label: 'Settlements', detail: 'Every payout to a business or rider.', section: 'payouts' },
+  rider_earnings: {
+    label: 'Rider earnings',
+    detail: 'Pay, bonuses and payouts per rider.',
+    section: 'payouts',
+  },
+  mpesa: {
+    label: 'M-Pesa statement',
+    detail: 'Every Daraja receipt with its order, for reconciliation.',
+    section: 'transactions',
+  },
+  refunds: { label: 'Refunds', detail: 'Reasons, amounts and who paid for each.', section: 'refunds' },
+  promotions: {
+    label: 'Promotion spend',
+    detail: 'What each code cost and who used it.',
+    section: 'promotions',
+  },
+  referrals: { label: 'Referral spend', detail: 'Rewards paid for each invitation.', section: 'promotions' },
+  expenses: { label: 'Operating costs', detail: 'Recorded expenses and M-Pesa charges.', section: 'finance' },
+  ledger: { label: 'Ledger for accounts', detail: 'Every double entry in the period.', section: 'finance' },
+  audit: { label: 'Audit log', detail: 'Every staff action and refusal.', section: 'compliance' },
+} as const satisfies Record<
+  string,
+  { label: string; detail: string; section: (typeof ADMIN_SECTIONS)[number] }
+>;
+export type ReportKey = keyof typeof REPORTS;
+export const REPORT_KEYS = Object.keys(REPORTS) as [ReportKey, ...ReportKey[]];
+export const reportQuery = reportFilters.extend({ format: z.enum(['csv', 'xlsx']).default('csv') });
+export const reportFile = z.object({ filename: z.string(), contentType: z.string(), base64: z.string() });
+
+export const adminSettings = z.object({
+  configs: z.array(
+    z.object({
+      key: z.enum(CONFIG_KEYS),
+      label: z.string(),
+      value: z.unknown(),
+      history: z.array(
+        z.object({
+          id: objectId,
+          value: z.unknown(),
+          effectiveFrom: isoDate,
+          by: z.string(),
+          note: z.string().nullable(),
+          state: z.enum(['in_force', 'scheduled', 'past']),
+        }),
+      ),
+    }),
+  ),
+  commission: z.object({
+    byCategory: z.array(z.object({ category: z.enum(CATEGORY_KEYS), pct: z.number() })),
+    rules: z.array(commissionRule),
+  }),
+});
+export const configBody = z.strictObject({
+  value: z.record(z.string(), z.unknown()),
+  /** Left out, the change starts now. */
+  effectiveFrom: isoDate.optional(),
+  note: z.string().trim().max(200).optional(),
+});
+export const commissionBody = z.strictObject({
+  category: z.enum(CATEGORY_KEYS).optional(),
+  businessId: objectId.optional(),
+  pct: percent,
+  kind: z.enum(['standard', 'promotional']),
+  effectiveFrom: isoDate.optional(),
+  effectiveTo: isoDate.optional(),
+  note: z.string().trim().max(200).optional(),
+});
+export const planForBody = z.strictObject({ plan: z.enum(PLANS), price: money.optional() });
+
+const staffMember = z.object({
+  id: objectId,
+  name: z.string(),
+  email: z.string(),
+  role: z.enum(ADMIN_ROLES),
+  active: z.boolean(),
+  lastActive: isoDate.nullable(),
+  you: z.boolean(),
+});
+export const adminStaff = z.object({ staff: z.array(staffMember) });
+export const inviteBody = z.strictObject({
+  name: z.string().trim().min(2).max(80),
+  email: z.email().max(254).toLowerCase(),
+  role: z.enum(ADMIN_ROLES),
+});
+/** Shown once to the person who made the account. */
+export const newLogin = z.object({
+  email: z.string(),
+  password: z.string(),
+  totpUrl: z.string(),
+  totpKey: z.string(),
+});
+export const staffBody = z.strictObject({ role: z.enum(ADMIN_ROLES), active: z.boolean() });
+export const passwordBody = z.strictObject({
+  current: z.string().min(1).max(200),
+  next: z.string().min(12, 'Use at least 12 characters').max(200),
+});
+export const ticketResponse = z.object({ url: z.string(), ticket: z.string() });
+
+export const lookupQuery = z.strictObject({
+  kind: z.enum(['business', 'rider', 'customer']),
+  q: z.string().trim().max(80).default(''),
+});
+export const lookupResponse = z.object({ options: z.array(z.object({ id: objectId, label: z.string() })) });
+export const reportProductBody = z.strictObject({
+  reason: z.enum(['wrong_price', 'wrong_photo', 'not_allowed', 'other']),
+});
+export const categoriesResponse = z.object({ categories: z.array(z.enum(CATEGORY_KEYS)) });

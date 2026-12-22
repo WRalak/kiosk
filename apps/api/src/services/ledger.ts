@@ -17,6 +17,8 @@ export interface Posting {
   reverses?: Types.ObjectId | undefined;
   simulated?: boolean | undefined;
   meta?: object | undefined;
+  /** Only for costs paid before they were recorded. */
+  at?: Date;
 }
 
 /**
@@ -25,7 +27,7 @@ export interface Posting {
  */
 export async function post(postings: Posting[], actor: string, session: ClientSession): Promise<void> {
   const at = new Date();
-  const rows = postings.filter((p) => p.amount !== 0).map((p) => ({ ...p, at, actor }));
+  const rows = postings.filter((p) => p.amount !== 0).map((p) => ({ at, ...p, actor }));
   if (rows.length) await LedgerEntry.create(rows, { session, ordered: true });
 }
 

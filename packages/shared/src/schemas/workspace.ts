@@ -222,7 +222,8 @@ export const riderStatusBody = z.strictObject({
   status: z.enum(['online', 'offline']),
   location: coordinates.optional(),
 });
-export const riderLocationBody = coordinates;
+/** `simulated` marks positions from the delivery simulator. Production refuses it. */
+export const riderLocationBody = coordinates.extend({ simulated: z.literal(true).optional() });
 
 const spot = z.object({ lng: z.number(), lat: z.number() });
 export const riderJob = z.object({

@@ -9,3 +9,4 @@ export * from './schemas/admin';
 export * from './finance';
 export * from './schemas/live';
 export * from './schemas/money';
+export * from './schemas/console';

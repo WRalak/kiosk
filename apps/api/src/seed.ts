@@ -297,6 +297,7 @@ export async function seed(vault: Vault): Promise<AdminLogin[]> {
       open: true,
       minOrder: shop.minOrder,
       deliveryModes: ['kiosk_rider', 'own_staff', 'pickup'],
+      phone: shop.owner[0].replace('2547220', '2547110'),
       till: shop.till,
       kraPin: `A00${1000000 + index}K`,
       status: 'active',

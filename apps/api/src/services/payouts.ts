@@ -11,12 +11,20 @@ import { PayRefused } from './mpesa';
 import { moveRiderCash } from './settle';
 
 type Payee = 'business' | 'rider';
+/** Money that arrived without an order. Only staff can say what it was for. */
+export const UNMATCHED = {
+  status: 'confirmed' as const,
+  orderId: { $exists: false },
+  riderId: { $exists: false },
+  returned: { $ne: true },
+};
+
 const REAL = { simulated: { $ne: true } };
 
 const owner = (p: PayoutDoc) => ({
   ...(p.payeeType === 'business' && { businessId: p.payeeId }),
   ...(p.payeeType === 'rider' && { riderId: p.payeeId }),
-  ...(p.payeeType === 'customer' && { accountId: p.payeeId }),
+  ...(p.payeeType === 'customer' && p.refundId ? { accountId: p.payeeId } : {}),
 });
 const owedFrom = {
   business: 'business_payable',
@@ -123,12 +131,16 @@ export async function prepareBatch(payeeType: Payee, actor: string): Promise<Pay
   const { minimumPayout } = await configAt('settlements');
   const made: (PayoutDoc | null)[] = [];
   if (payeeType === 'business')
-    for await (const b of Business.find({ status: { $ne: 'pending' }, review: false }).cursor())
+    for await (const b of Business.find({
+      status: { $ne: 'pending' },
+      review: false,
+      payoutHold: false,
+    }).cursor())
       made.push(
         await prepareOne('business', b._id, { channel: b.tillKind, to: b.till }, minimumPayout, actor),
       );
   else
-    for await (const r of Rider.find().cursor()) {
+    for await (const r of Rider.find({ payoutHold: false }).cursor()) {
       const account = await Account.findById(r.accountId);
       if (account && !account.deletion)
         made.push(
@@ -141,6 +153,8 @@ export async function prepareBatch(payeeType: Payee, actor: string): Promise<Pay
 /** A rider asking for their pay now. It still waits for a person to approve it. */
 export async function requestPayout(riderId: Types.ObjectId, phone: string): Promise<PayoutDoc> {
   const { minimumPayout } = await configAt('settlements');
+  if (await Rider.exists({ _id: riderId, payoutHold: true }))
+    throw new ApiError(409, 'ON_HOLD', 'Your payouts are on hold. Call KIOSK support.');
   const payout = await prepareOne(
     'rider',
     riderId,
@@ -183,9 +197,59 @@ export async function refundPayout(
         net: refund.amount,
         channel: 'b2c',
         destination: phone,
-        preparedBy: actor,
+        preparedBy: 'system:refunds',
         // Test money goes back as test money.
         simulated: order.review || Boolean(paid?.simulated) || !deps.mpesa,
+      },
+    ],
+    { session },
+  );
+  await reserve(payout!, actor, session);
+  return payout!;
+}
+
+/** Sends money that matched no order back to the phone it came from. */
+export async function returnPayment(
+  deps: Deps,
+  paymentId: string,
+  actor: string,
+  session: ClientSession,
+): Promise<PayoutDoc> {
+  const payment = await Payment.findOneAndUpdate(
+    { _id: paymentId, ...UNMATCHED },
+    { $set: { returned: true } },
+    { session },
+  );
+  if (!payment) throw new ApiError(409, 'NOT_UNMATCHED', 'This payment has already been dealt with.');
+  if (!/^254\d{9}$/.test(payment.phone ?? ''))
+    throw new ApiError(409, 'NO_PHONE', 'Safaricom hid this number. Return it from the M-Pesa portal.');
+  await post(
+    [
+      {
+        key: `return:${payment._id}`,
+        type: 'refund',
+        debit: 'unmatched_receipts',
+        credit: 'refunds_payable',
+        amount: payment.amount,
+        reference: payment.mpesaReceipt ?? payment.checkoutRequestId,
+      },
+    ],
+    actor,
+    session,
+  );
+  const [payout] = await Payout.create(
+    [
+      {
+        payeeType: 'customer',
+        payeeId: payment._id,
+        paymentId: payment._id,
+        periodTo: new Date(),
+        gross: payment.amount,
+        net: payment.amount,
+        channel: 'b2c',
+        destination: payment.phone!,
+        preparedBy: 'system:returns',
+        simulated: payment.simulated,
       },
     ],
     { session },

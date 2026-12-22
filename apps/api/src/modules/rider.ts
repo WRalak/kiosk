@@ -177,7 +177,9 @@ export function riderRoutes(api: Api, deps: Deps): void {
     body: riderLocationBody,
     response: okResponse,
     handler: async ({ body }, req) => {
-      await moveRider(deps, auth(req).riderId!, body);
+      if (body.simulated && deps.env.KIOSK_ENV === 'production')
+        throw new ApiError(403, 'NOT_IN_PRODUCTION', 'Simulated positions aren’t allowed here.');
+      await moveRider(deps, auth(req).riderId!, body, body.simulated);
       return { ok: true as const };
     },
   });

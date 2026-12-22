@@ -179,6 +179,15 @@ export const subscriptionConfig = z.strictObject({
   enterprise: plan('Enterprise', null, ['Everything in Business Pro', 'Agreed terms']),
 });
 
+export const catalogConfig = z.strictObject({
+  /** Categories in the order customers see them; any left out follow in the usual order. */
+  order: z.array(z.enum(CATEGORY_KEYS)).max(50).default([]),
+  hidden: z.array(z.enum(CATEGORY_KEYS)).max(50).default([]),
+});
+/** The categories customers see, in order. */
+export const shownCategories = (c: z.output<typeof catalogConfig>) =>
+  [...new Set([...c.order, ...CATEGORY_KEYS])].filter((k) => !c.hidden.includes(k));
+
 export const CONFIG = {
   delivery: deliveryConfig,
   serviceFee: serviceFeeConfig,
@@ -192,6 +201,7 @@ export const CONFIG = {
   costs: costConfig,
   ads: adConfig,
   subscriptions: subscriptionConfig,
+  catalog: catalogConfig,
 } as const;
 export type ConfigKey = keyof typeof CONFIG;
 export type ConfigOf<K extends ConfigKey> = z.output<(typeof CONFIG)[K]>;
@@ -209,6 +219,7 @@ export const CONFIG_LABELS: Record<ConfigKey, string> = {
   costs: 'Payment processing costs',
   ads: 'Advertising',
   subscriptions: 'Business subscriptions',
+  catalog: 'Categories',
 };
 
 /** Launch commission by category; anything not listed is 5%. */

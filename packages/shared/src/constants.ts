@@ -147,6 +147,24 @@ export const ADMIN_ACCESS: Record<AdminRole, readonly AdminSection[]> = {
   rider_ops: ['overview', 'orders', 'riders', 'zones', 'compliance', 'reports'],
 };
 
+/** Actions on money need more than opening the page. The API checks these; the console only hides buttons. */
+export const ADMIN_POWERS = {
+  /** Commission, fees, pay, limits and every other rate. */
+  prices: ['super_admin'],
+  payouts: ['super_admin', 'finance'],
+  refunds: ['super_admin', 'finance', 'operations'],
+  ledger: ['super_admin', 'finance'],
+  /** Counting in cash that a rider brings to the office. */
+  cash: ['super_admin', 'finance', 'rider_ops'],
+  /** Changing where a business is paid. */
+  tills: ['super_admin', 'verification'],
+  suspend: ['super_admin', 'operations', 'verification', 'rider_ops'],
+  staff: ['super_admin'],
+} as const satisfies Record<string, readonly AdminRole[]>;
+export type AdminPower = keyof typeof ADMIN_POWERS;
+export const hasPower = (role: AdminRole, power: AdminPower) =>
+  (ADMIN_POWERS[power] as readonly AdminRole[]).includes(role);
+
 export const KIOSK_ENVS = ['development', 'staging', 'production'] as const;
 export type KioskEnv = (typeof KIOSK_ENVS)[number];
 

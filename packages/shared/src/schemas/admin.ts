@@ -1,5 +1,13 @@
 import { z } from 'zod';
-import { ADMIN_ROLES, ADMIN_SECTIONS, CATEGORY_KEYS, ESTATES, GRANT_STATUSES, VEHICLES } from '../constants';
+import {
+  ADMIN_ROLES,
+  ADMIN_SECTIONS,
+  CATEGORY_KEYS,
+  DOCUMENT_TYPES,
+  ESTATES,
+  GRANT_STATUSES,
+  VEHICLES,
+} from '../constants';
 import { isoDate, objectId } from './common';
 
 export const adminSignInBody = z.strictObject({
@@ -26,6 +34,11 @@ export const adminApplication = z.object({
   status: z.enum(GRANT_STATUSES),
   submittedAt: isoDate,
   applicant: z.object({ name: z.string(), phone: z.string() }),
+  /** The business or rider the documents belong to. */
+  subjectId: objectId,
+  documents: z.array(z.enum(DOCUMENT_TYPES)),
+  missing: z.array(z.enum(DOCUMENT_TYPES)),
+  note: z.string().nullable(),
   business: z
     .object({
       name: z.string(),

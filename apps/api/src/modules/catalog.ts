@@ -1,4 +1,7 @@
 import {
+  categoriesResponse,
+  reportProductBody,
+  shownCategories,
   businessesResponse,
   catalogQuery,
   objectId,
@@ -18,9 +21,11 @@ import { z } from 'zod';
 import type { Deps } from '../app';
 import { notFound } from '../http/errors';
 import type { Api } from '../http/route';
-import { guards, maybeAuth } from '../middleware/auth';
+import { auth, guards, maybeAuth } from '../middleware/auth';
 import { Account } from '../models/identity';
-import { Business, Order, Product, type ProductDoc } from '../models/marketplace';
+import { Business, Order, Product, ProductReport, type ProductDoc } from '../models/marketplace';
+import { configAt } from '../services/config';
+import { consume } from '../services/rate-limit';
 import { adsFor, countAd } from '../services/growth';
 import { matches, photo, searchBusinesses, storefront, toCards } from '../services/catalog';
 import { isReviewer } from '../services/orders';
@@ -44,7 +49,7 @@ const toProduct = (p: ProductDoc, businessName: string): z.input<typeof catalogP
 
 /** Open to guests. A session only matters for store reviewers, who see their own test businesses. */
 export function catalogRoutes(api: Api, deps: Deps): void {
-  const { optionalSession } = guards(deps);
+  const { optionalSession, signedIn } = guards(deps);
   const common = { tag: 'Catalog', security: 'public', method: 'get' } as const;
   const id = z.object({ id: objectId });
   const review = (req: Request) => {
@@ -182,6 +187,38 @@ export function catalogRoutes(api: Api, deps: Deps): void {
     response: okResponse,
     handler: async ({ params }, req) => {
       await countAd(deps, new Types.ObjectId(params.id), 'clicks', viewerOf(req));
+      return { ok: true as const };
+    },
+  });
+
+  api.route({
+    ...common,
+    method: 'get',
+    path: '/v1/catalog/categories',
+    summary: 'Categories to show, in order',
+    response: categoriesResponse,
+    handler: async () => ({ categories: shownCategories(await configAt('catalog')) }),
+  });
+  api.route({
+    tag: 'Catalog',
+    security: 'session',
+    use: [signedIn],
+    method: 'post',
+    path: '/v1/catalog/products/:id/report',
+    summary: 'Tell KIOSK something is wrong with a listing',
+    params: z.object({ id: objectId }),
+    body: reportProductBody,
+    response: okResponse,
+    handler: async ({ params, body }, req) => {
+      const { account } = auth(req);
+      await consume(`report:${account._id}`, 20, 86_400);
+      if (!(await Product.exists({ _id: params.id }))) throw notFound('Product not found.');
+      const saved = await ProductReport.updateOne(
+        { productId: params.id, accountId: account._id },
+        { $set: body },
+        { upsert: true },
+      );
+      if (saved.upsertedCount) await Product.updateOne({ _id: params.id }, { $inc: { reports: 1 } });
       return { ok: true as const };
     },
   });

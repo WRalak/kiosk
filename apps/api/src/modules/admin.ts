@@ -9,6 +9,8 @@ import {
   decisionResponse,
   objectId,
   okResponse,
+  REQUIRED_DOCUMENTS,
+  type DocumentType,
 } from '@kiosk/shared';
 import { z } from 'zod';
 import type { Deps } from '../app';
@@ -102,8 +104,15 @@ export function adminRoutes(api: Api, deps: Deps): void {
           const account = accounts.find((a) => a._id.equals(g.accountId));
           const business = businesses.find((b) => b._id.equals(g.businessId));
           const rider = riders.find((r) => r._id.equals(g.riderId));
+          const sent = (business ?? rider)?.documents.map((d) => d.type as DocumentType) ?? [];
+          const needed: readonly DocumentType[] =
+            REQUIRED_DOCUMENTS[business ? 'business' : rider?.vehicle === 'bicycle' ? 'bicycle' : 'rider'];
           return {
             id: String(g._id),
+            subjectId: String(g.businessId ?? g.riderId),
+            documents: sent,
+            missing: needed.filter((t) => !sent.includes(t)),
+            note: g.note ?? null,
             role: query.role,
             status: g.status,
             submittedAt: g.updatedAt.toISOString(),

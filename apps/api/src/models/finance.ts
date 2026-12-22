@@ -101,6 +101,7 @@ export const LEDGER_TYPES = [
   'subscription_payment',
   'processing_fee',
   'operating_expense',
+  'transfer',
   'correction',
 ] as const;
 export type LedgerType = (typeof LEDGER_TYPES)[number];
@@ -151,6 +152,8 @@ const payoutSchema = new Schema(
     payeeType: { type: String, enum: ['business', 'rider', 'customer'], required: true },
     payeeId: { type: Schema.Types.ObjectId, required: true },
     refundId: ref('Refund', false),
+    /** Unmatched money going back to its sender. */
+    paymentId: ref('Payment', false),
     periodFrom: { type: Date },
     periodTo: { type: Date, required: true },
     gross: ksh(),
@@ -191,6 +194,10 @@ payoutSchema.index(
 payoutSchema.index(
   { refundId: 1 },
   { unique: true, partialFilterExpression: { refundId: { $exists: true } } },
+);
+payoutSchema.index(
+  { paymentId: 1 },
+  { unique: true, partialFilterExpression: { paymentId: { $exists: true } } },
 );
 payoutSchema.index(
   { mpesaRef: 1 },

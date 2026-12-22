@@ -9,6 +9,9 @@ import type { Env } from './env';
 import { errorHandler, notFoundHandler, tooMany } from './http/errors';
 import { Api } from './http/route';
 import { adminRoutes } from './modules/admin';
+import { consoleMoneyRoutes } from './modules/console-money';
+import { consoleOpsRoutes } from './modules/console-ops';
+import { consoleSettingsRoutes } from './modules/console-settings';
 import { salesRoutes } from './modules/sales';
 import { shopRoutes } from './modules/shop';
 import { fileRoutes } from './modules/files';
@@ -75,6 +78,9 @@ export function buildApi(deps: Deps): Api {
   rewardRoutes(api, deps);
   trackingRoutes(api, deps);
   adminRoutes(api, deps);
+  consoleOpsRoutes(api, deps);
+  consoleMoneyRoutes(api, deps);
+  consoleSettingsRoutes(api, deps);
   return api;
 }
 

@@ -10,6 +10,7 @@ import { PushRefused, simulator, type Mpesa } from './mpesa';
 import { configAt } from './config';
 import { orderArrived } from './events';
 import { lockPayee, post } from './ledger';
+import { UNMATCHED } from './payouts';
 import { moveRiderCash } from './settle';
 import { checkCash, closeOrder, isReviewer } from './orders';
 import { consume } from './rate-limit';
@@ -490,4 +491,54 @@ export function scheduleSweeper(deps: Deps): NodeJS.Timeout {
       .catch((err: unknown) => deps.logger.error({ err }, 'Payment sweep failed'))
       .finally(() => (running = false));
   }, 30_000).unref();
+}
+
+/** Staff link money that arrived by itself to the order it was meant for. The amounts must agree exactly. */
+export async function matchPayment(
+  paymentId: string,
+  number: string,
+  actor: string,
+  session: ClientSession,
+): Promise<{ order: OrderDoc; payment: PaymentDoc }> {
+  const found = await Order.findOne({ number }).session(session);
+  if (!found) throw new ApiError(404, 'NOT_FOUND', 'There’s no order with that number.');
+  const payment = await Payment.findOneAndUpdate(
+    { _id: paymentId, ...UNMATCHED, amount: found.total },
+    { $set: { orderId: found._id } },
+    { session, returnDocument: 'after' },
+  );
+  if (!payment)
+    throw new ApiError(
+      409,
+      'NO_MATCH',
+      `The payment must be unmatched and exactly KSh ${found.total}. Otherwise send it back.`,
+    );
+  const order = await Order.findOneAndUpdate(
+    {
+      _id: found._id,
+      status: { $nin: CLOSED_ORDER_STATUSES },
+      paymentStatus: { $in: ['unpaid', 'failed', 'processing'] },
+    },
+    { $set: { paymentStatus: 'paid', paymentMethod: 'mpesa' } },
+    { session, returnDocument: 'after' },
+  );
+  if (!order)
+    throw new ApiError(409, 'ORDER_CLOSED', 'That order is already paid or closed. Send the money back.');
+  await post(
+    [
+      {
+        key: `match:${payment._id}`,
+        type: 'customer_payment',
+        debit: 'unmatched_receipts',
+        credit: 'customer_deposits',
+        amount: payment.amount,
+        orderId: order._id,
+        accountId: order.customerId,
+        reference: payment.mpesaReceipt ?? payment.checkoutRequestId,
+      },
+    ],
+    actor,
+    session,
+  );
+  return { order, payment };
 }

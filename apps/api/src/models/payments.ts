@@ -25,6 +25,8 @@ const paymentSchema = new Schema(
     rawCallback: { type: Schema.Types.Mixed },
     verifiedAt: { type: Date },
     lastCheckedAt: { type: Date },
+    /** Staff sent it back to whoever paid it. */
+    returned: { type: Boolean },
     /** No money moves. Development, staging and store reviewers only. */
     simulated: { type: Boolean, required: true, default: false },
     simulatedOutcome: { type: String, enum: ['paid', 'wrong_pin'] },
@@ -73,6 +75,7 @@ const refundSchema = new Schema(
     businessPart: ksh({ default: 0 }),
     commissionBack: ksh({ default: 0 }),
     decidedBy: ref('AdminUser', false),
+    note: { type: String },
   },
   { timestamps: true },
 );
@@ -87,6 +90,8 @@ const ticketSchema = new Schema(
     role: { type: String, enum: ['customer', 'business', 'rider'], required: true, default: 'customer' },
     status: { type: String, enum: ['open', 'resolved'], required: true, default: 'open' },
     outcome: { type: String },
+    owner: { type: String },
+    reply: { type: String },
     resolvedBy: { type: String },
   },
   { timestamps: true },

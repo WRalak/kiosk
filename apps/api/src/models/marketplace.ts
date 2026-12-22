@@ -40,6 +40,8 @@ const businessSchema = new Schema(
     /** Owned by a store-review login: hidden from everyone else. */
     review: { type: Boolean, required: true, default: false },
     documents: [document],
+    /** Staff have paused payouts, for example during a dispute. */
+    payoutHold: { type: Boolean, required: true, default: false },
   },
   { timestamps: true },
 );
@@ -76,6 +78,7 @@ const riderSchema = new Schema(
     drops: { type: Number, required: true, default: 0 },
     lateDrops: { type: Number, required: true, default: 0 },
     documents: [document],
+    payoutHold: { type: Boolean, required: true, default: false },
   },
   { timestamps: true },
 );
@@ -99,6 +102,8 @@ const productSchema = new Schema(
     available: { type: Boolean, required: true, default: true },
     /** Hidden by KIOSK staff; the business can't show it again. */
     blocked: { type: Boolean, required: true, default: false },
+    /** How many people have reported it since staff last looked. */
+    reports: { type: Number, required: true, default: 0 },
     images: [String],
     flags: {
       prescription: { type: Boolean, default: false },
@@ -110,6 +115,13 @@ const productSchema = new Schema(
 productSchema.index({ businessId: 1, section: 1, name: 1 });
 export const Product = model('Product', productSchema);
 export type ProductDoc = InstanceType<typeof Product>;
+
+const productReportSchema = new Schema(
+  { productId: ref('Product'), accountId: ref('Account'), reason: { type: String, required: true } },
+  { timestamps: true, collection: 'productReports' },
+);
+productReportSchema.index({ productId: 1, accountId: 1 }, { unique: true });
+export const ProductReport = model('ProductReport', productReportSchema);
 
 const orderSchema = new Schema(
   {

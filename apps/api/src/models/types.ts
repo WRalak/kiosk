@@ -22,6 +22,7 @@ export const document = new Schema(
     type: { type: String, required: true },
     fileKey: { type: String, required: true },
     verified: { type: Boolean, required: true, default: false },
+    expiresAt: { type: Date },
   },
   { _id: false },
 );

@@ -1,0 +1,15 @@
+import { writeFileSync } from 'node:fs';
+import { buildApi } from '../src/app';
+import { loadEnv } from '../src/env';
+import { createLogger } from '../src/logger';
+
+const env = loadEnv({
+  KIOSK_ENV: 'development',
+  MONGODB_URI: 'mongodb://localhost/unused',
+  SESSION_PEPPER: 'x'.repeat(32),
+  ADMIN_SERVICE_TOKEN: 'x'.repeat(32),
+  LOG_LEVEL: 'silent',
+});
+const file = new URL('../openapi.json', import.meta.url);
+writeFileSync(file, `${JSON.stringify(buildApi({ env, logger: createLogger(env) }).openapi(), null, 2)}\n`);
+console.log('Wrote apps/api/openapi.json');

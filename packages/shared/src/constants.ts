@@ -1,0 +1,162 @@
+export const ROLES = ['customer', 'business', 'rider'] as const;
+export type Role = (typeof ROLES)[number];
+
+export const GRANT_STATUSES = ['pending', 'approved', 'rejected'] as const;
+export type GrantStatus = (typeof GRANT_STATUSES)[number];
+
+export const STAFF_ROLES = ['owner', 'manager', 'cashier', 'order_manager', 'inventory_manager'] as const;
+export type StaffRole = (typeof STAFF_ROLES)[number];
+
+export const STAFF_PERMISSIONS = [
+  'orders',
+  'sales',
+  'products',
+  'inventory',
+  'promotions',
+  'profile',
+  'staff',
+] as const;
+export type StaffPermission = (typeof STAFF_PERMISSIONS)[number];
+
+export const STAFF_ACCESS: Record<StaffRole, readonly StaffPermission[]> = {
+  owner: STAFF_PERMISSIONS,
+  manager: STAFF_PERMISSIONS.filter((p) => p !== 'staff'),
+  cashier: ['orders', 'sales'],
+  order_manager: ['orders'],
+  inventory_manager: ['products', 'inventory'],
+};
+
+export const ESTATES = [
+  'Bamburi',
+  'Nyali',
+  'Kisauni',
+  'Mtwapa',
+  'Likoni',
+  'Tudor',
+  'Changamwe',
+  'Mombasa CBD',
+] as const;
+export type Estate = (typeof ESTATES)[number];
+
+/** In the order they appear on the customer home screen. */
+export const CATEGORIES = [
+  { key: 'groceries', label: 'Groceries' },
+  { key: 'restaurants', label: 'Restaurants' },
+  { key: 'pharmacy', label: 'Pharmacy' },
+  { key: 'gas', label: 'Gas' },
+  { key: 'bakery', label: 'Bakery' },
+  { key: 'butchery', label: 'Butchery' },
+  { key: 'mama_mboga', label: 'Mama mboga' },
+  { key: 'drinks', label: 'Drinks' },
+  { key: 'electronics', label: 'Electronics' },
+  { key: 'fashion', label: 'Fashion' },
+  { key: 'beauty', label: 'Beauty' },
+  { key: 'hardware', label: 'Hardware' },
+  { key: 'pets', label: 'Pets' },
+  { key: 'household', label: 'Household' },
+] as const;
+export type Category = (typeof CATEGORIES)[number]['key'];
+export const CATEGORY_KEYS = CATEGORIES.map((c) => c.key) as [Category, ...Category[]];
+
+/** Platform rule in the admin Settings design: 8%, restaurants 12%, gas 6%. */
+export function defaultCommissionPct(category: Category): number {
+  if (category === 'restaurants') return 12;
+  if (category === 'gas') return 6;
+  return 8;
+}
+
+export const DELIVERY_MODES = ['kiosk_rider', 'own_staff', 'pickup'] as const;
+export const VEHICLES = ['motorbike', 'bicycle', 'tuktuk'] as const;
+export const BUSINESS_STATUSES = ['pending', 'active', 'suspended'] as const;
+export const RIDER_STATUSES = ['offline', 'online', 'on_delivery'] as const;
+
+export const ORDER_STATUSES = [
+  'pending',
+  'accepted',
+  'preparing',
+  'ready',
+  'rider_assigned',
+  'picked_up',
+  'on_the_way',
+  'delivered',
+  'cancelled',
+  'rejected',
+] as const;
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
+export const CLOSED_ORDER_STATUSES = ['delivered', 'cancelled', 'rejected'] as const satisfies OrderStatus[];
+
+export const PAYMENT_METHODS = ['mpesa', 'cash'] as const;
+export const PAYMENT_STATUSES = ['unpaid', 'processing', 'paid', 'failed', 'refunded'] as const;
+
+export const ADMIN_ROLES = [
+  'super_admin',
+  'operations',
+  'finance',
+  'support',
+  'verification',
+  'rider_ops',
+] as const;
+export type AdminRole = (typeof ADMIN_ROLES)[number];
+
+export const ADMIN_ROLE_LABELS: Record<AdminRole, string> = {
+  super_admin: 'Super Admin',
+  operations: 'Operations Manager',
+  finance: 'Finance Manager',
+  support: 'Customer Support',
+  verification: 'Business Verification Officer',
+  rider_ops: 'Rider Operations Manager',
+};
+
+export const ADMIN_SECTIONS = [
+  'overview',
+  'orders',
+  'zones',
+  'businesses',
+  'approvals',
+  'riders',
+  'customers',
+  'categories',
+  'products',
+  'promotions',
+  'finance',
+  'payouts',
+  'transactions',
+  'refunds',
+  'disputes',
+  'support',
+  'compliance',
+  'reports',
+  'settings',
+] as const;
+export type AdminSection = (typeof ADMIN_SECTIONS)[number];
+
+/** Which sections each staff role may open. The API enforces this; the admin sidebar only mirrors it. */
+export const ADMIN_ACCESS: Record<AdminRole, readonly AdminSection[]> = {
+  super_admin: ADMIN_SECTIONS,
+  operations: [
+    'overview',
+    'orders',
+    'businesses',
+    'riders',
+    'customers',
+    'categories',
+    'products',
+    'zones',
+    'promotions',
+    'refunds',
+    'disputes',
+    'support',
+    'reports',
+  ],
+  finance: ['overview', 'orders', 'finance', 'payouts', 'transactions', 'refunds', 'disputes', 'reports'],
+  support: ['overview', 'orders', 'customers', 'refunds', 'disputes', 'support'],
+  verification: ['overview', 'businesses', 'approvals', 'compliance'],
+  rider_ops: ['overview', 'orders', 'riders', 'zones', 'compliance', 'reports'],
+};
+
+export const KIOSK_ENVS = ['development', 'staging', 'production'] as const;
+export type KioskEnv = (typeof KIOSK_ENVS)[number];
+
+/** Works only when KIOSK_ENV is not production. */
+export const TEST_OTP = '246810';
+export const OTP_RESEND_SECONDS = 30;

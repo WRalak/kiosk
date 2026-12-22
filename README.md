@@ -33,7 +33,7 @@ npm ci
 cp backend/.env.example backend/.env
 npm run db:up
 npm run seed
-npm run dev:backend
+npm run dev
 ```
 
 Before `npm run seed`, set `SESSION_PEPPER` and `ADMIN_SERVICE_TOKEN` in `backend/.env`. Generate each with

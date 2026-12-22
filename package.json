@@ -20,6 +20,7 @@
     "ci": "npm run typecheck && npm run lint && npm test && npm run build",
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",
+    "dev": "npm run dev:backend",
     "dev:backend": "npm run dev -w @kiosk/backend",
     "dev:mobile": "npm run dev -w @kiosk/mobile",
     "dev:admin": "npm run dev -w @kiosk/admin-web",

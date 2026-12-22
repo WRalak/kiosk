@@ -12,4 +12,4 @@ const env = loadEnv({
 });
 const file = new URL('../openapi.json', import.meta.url);
 writeFileSync(file, `${JSON.stringify(buildApi(createDeps(env, createLogger(env))).openapi(), null, 2)}\n`);
-console.log('Wrote apps/api/openapi.json');
+console.log('Wrote backend/openapi.json');

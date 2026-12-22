@@ -66,7 +66,7 @@ These stop the tests below from starting.
 | Apple Developer, Google Play and Expo accounts, to put a build on a phone                                         | Owner              |
 | Hosting, a domain, MongoDB as a replica set, S3 storage and an Africa's Talking sender name                       | Owner, engineering |
 | A Google Maps key for Android. Without one the app draws a simple map                                             | Owner              |
-| Your real support number. `0800 720 000` in `packages/shared/src/constants.ts` is a placeholder                   | Owner              |
+| Your real support number. `0800 720 000` in `shared/src/constants.ts` is a placeholder                            | Owner              |
 | Your M-Pesa tariff and running costs. They are 0, so every margin looks better than it is                         | Owner, accountant  |
 | A lawyer's review of the privacy policy and terms, and an accountant's answer on tax and holding customers' money | Owner              |
 
@@ -127,7 +127,7 @@ can be much longer. A 2 km line that is a 6 km ride pays the rider 75. This is t
 ## 5. Not checked, and not a blocker by itself
 
 - Two of Expo's 20 project checks need internet access the build machine didn't have. Run `npx expo-doctor` in
-  `apps/mobile` before the store build.
+  `mobile` before the store build.
 - Store screenshots must come from the real phones ([STORE.md](STORE.md)).
 - The API runs as one process, because live tracking keeps its connections in memory
   ([DEPLOYMENT.md](DEPLOYMENT.md)).

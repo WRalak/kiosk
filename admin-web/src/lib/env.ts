@@ -50,6 +50,6 @@ export function env(): Env {
       `Check the console's settings: ${result.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`,
     );
   if (result.data.KIOSK_ENV === 'production' && SUPPORT_PHONE === PLACEHOLDER_PHONE)
-    throw new Error('Put your real support number in SUPPORT_PHONE, in packages/shared/src/constants.ts.');
+    throw new Error('Put your real support number in SUPPORT_PHONE, in shared/src/constants.ts.');
   return (loaded = result.data);
 }

@@ -15,7 +15,7 @@ flowchart LR
 
 ## Requests
 
-`Api.route()` (`apps/api/src/http/route.ts`) defines each endpoint once. It validates the request, runs the
+`Api.route()` (`backend/src/http/route.ts`) defines each endpoint once. It validates the request, runs the
 handler, parses the response and generates the OpenAPI entry. Response parsing drops anything the schema doesn't
 list, so a hash or PIN can't leak by accident. Request bodies are strict: unknown fields such as `status` or
 `businessId` are refused.
@@ -42,7 +42,7 @@ and a refused page really answers 403.
 ## Money
 
 - **Prices** come from versioned settings (`configVersions`, `commissionRules`) through the functions in
-  `packages/shared/src/finance.ts`. A new version has a start date; an order stores the amounts and the rule it used.
+  `shared/src/finance.ts`. A new version has a start date; an order stores the amounts and the rule it used.
 - **The ledger** (`ledgerEntries`) holds balanced pairs and refuses edits and deletes. `settleOrder()` books a delivered
   order in the same transaction that marks it delivered. Balances are sums over the ledger, never a stored number.
 - **Payouts** lock the payee, take the balance and any cash held, and move through prepared → sending → paid, failed or

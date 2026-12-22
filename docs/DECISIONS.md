@@ -101,5 +101,5 @@ The decisions left these open. **Each is a starting value to confirm**, and all 
 | Shops give a separate phone number, shown only to customers who order there                         | The owner's own number is their login                     |
 | Staff reorder and hide categories. A new category or estate needs a code change                     | Both have fixed pictures, map positions and rules         |
 | Android without a Google Maps key, and the web version, draw a simple map                           | Google's map would crash                                  |
-| `0800 720 000` is the support number from the designs, in `packages/shared/src/constants.ts`        | **Placeholder. Replace it with your own**                 |
+| `0800 720 000` is the support number from the designs, in `shared/src/constants.ts`                 | **Placeholder. Replace it with your own**                 |
 | The privacy policy and terms are a first draft                                                      | **A lawyer should read them before launch**               |

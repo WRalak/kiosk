@@ -3,8 +3,10 @@
   "private": true,
   "type": "module",
   "workspaces": [
-    "packages/*",
-    "apps/*"
+    "shared",
+    "backend",
+    "admin-web",
+    "mobile"
   ],
   "engines": {
     "node": ">=22.18"
@@ -18,16 +20,16 @@
     "ci": "npm run typecheck && npm run lint && npm test && npm run build",
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",
-    "dev:api": "npm run dev -w @kiosk/api",
+    "dev:backend": "npm run dev -w @kiosk/backend",
     "dev:mobile": "npm run dev -w @kiosk/mobile",
-    "dev:admin": "npm run dev -w @kiosk/admin",
-    "seed": "npm run seed -w @kiosk/api --",
-    "openapi": "npm run openapi -w @kiosk/api",
-    "migrate": "npm run migrate -w @kiosk/api --",
-    "simulate:delivery": "npm run simulate:delivery -w @kiosk/api --",
-    "reconcile": "npm run reconcile -w @kiosk/api --",
-    "check:mpesa": "npm run check:mpesa -w @kiosk/api --",
-    "setup": "npm run setup -w @kiosk/api"
+    "dev:admin": "npm run dev -w @kiosk/admin-web",
+    "seed": "npm run seed -w @kiosk/backend --",
+    "openapi": "npm run openapi -w @kiosk/backend",
+    "migrate": "npm run migrate -w @kiosk/backend --",
+    "simulate:delivery": "npm run simulate:delivery -w @kiosk/backend --",
+    "reconcile": "npm run reconcile -w @kiosk/backend --",
+    "check:mpesa": "npm run check:mpesa -w @kiosk/backend --",
+    "setup": "npm run setup -w @kiosk/backend"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

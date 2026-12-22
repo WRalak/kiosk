@@ -14,7 +14,7 @@ REVIEW_LOGINS=[{"phone":"07XXXXXXXX","code":"XXXXXX","expiresAt":"2027-01-31T00:
 2. Restart the API and prepare the test shop:
 
 ```bash
-cd apps/api && node --env-file=.env dist/setup.js
+cd backend && node --env-file=.env dist/setup.js
 ```
 
 This gives the login all three roles and its own shop, **KIOSK Review Shop**. Customers never see that shop, reviewers

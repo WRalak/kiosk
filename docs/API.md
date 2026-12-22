@@ -1,6 +1,6 @@
 # API
 
-[`apps/api/openapi.json`](../apps/api/openapi.json) describes every route with its request, response and access. It is
+[`backend/openapi.json`](../backend/openapi.json) describes every route with its request, response and access. It is
 generated from the code, and CI fails if it is out of date. Open it in any OpenAPI viewer.
 
 ## Signing in

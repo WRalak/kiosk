@@ -1,5 +1,5 @@
 {
-  "name": "@kiosk/api",
+  "name": "@kiosk/backend",
   "version": "0.1.0",
   "private": true,
   "type": "module",

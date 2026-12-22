@@ -1,5 +1,5 @@
 {
-  "name": "@kiosk/admin",
+  "name": "@kiosk/admin-web",
   "version": "1.0.0",
   "private": true,
   "type": "module",

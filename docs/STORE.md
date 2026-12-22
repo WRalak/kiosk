@@ -39,7 +39,7 @@ domain.
 
 | File                                   | State                                                                                                                                                   |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| App icon, splash, notification icon    | Ready, in `apps/mobile/assets`                                                                                                                          |
+| App icon, splash, notification icon    | Ready, in `mobile/assets`                                                                                                                               |
 | Google Play feature graphic 1024 × 500 | Ready, `store/play-feature-1024x500.png`                                                                                                                |
 | Phone screenshots                      | **To do**, from the preview build on a real iPhone (6.9") and Android phone. Suggested: home, shop, checkout, live tracking, business orders, rider job |
 

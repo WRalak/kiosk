@@ -1,3 +1,3 @@
 import { defineConfig } from 'vitest/config';
 
-export default defineConfig({ test: { projects: ['packages/*', 'apps/api', 'apps/mobile', 'apps/admin'] } });
+export default defineConfig({ test: { projects: ['shared', 'backend', 'mobile', 'admin-web'] } });

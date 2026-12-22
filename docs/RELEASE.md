@@ -10,7 +10,7 @@ npm install -g eas-cli
 ```
 
 ```bash
-cd apps/mobile && eas login && eas init
+cd mobile && eas login && eas init
 ```
 
 `eas init` prints a project id. The config file is code, so it can't save the id itself: set `EAS_PROJECT_ID` for
@@ -25,12 +25,12 @@ For push notifications, add an FCM v1 key and an APNs key when EAS asks (`eas cr
 
 ## Each release
 
-1. `npm run ci` passes, and your real number is in `SUPPORT_PHONE` in `packages/shared/src/constants.ts`.
-2. Raise `version` in `apps/mobile/app.json`. EAS raises the build number.
+1. `npm run ci` passes, and your real number is in `SUPPORT_PHONE` in `shared/src/constants.ts`.
+2. Raise `version` in `mobile/app.json`. EAS raises the build number.
 3. Build and try it on real phones against staging:
 
 ```bash
-cd apps/mobile && npx expo-doctor && eas build --profile preview --platform all
+cd mobile && npx expo-doctor && eas build --profile preview --platform all
 ```
 
 4. Test on an iPhone and on a cheap Android phone: sign in, order, pay, follow a rider, switch role, slow network, no
@@ -39,11 +39,11 @@ cd apps/mobile && npx expo-doctor && eas build --profile preview --platform all
 6. Build. Android gives an `.aab` for Google Play, and iOS an `.ipa` for the App Store:
 
 ```bash
-cd apps/mobile && eas build --profile production --platform android
+cd mobile && eas build --profile production --platform android
 ```
 
 ```bash
-cd apps/mobile && eas build --profile production --platform ios
+cd mobile && eas build --profile production --platform ios
 ```
 
 EAS makes and keeps the signing keys the first time: an upload key for Google Play App Signing, and a distribution
@@ -51,7 +51,7 @@ certificate and profile for Apple. Download a copy of the Android key with `eas 
 Then send both:
 
 ```bash
-cd apps/mobile && eas submit --profile production --platform all
+cd mobile && eas submit --profile production --platform all
 ```
 
 7. Release in steps on Google Play (10%, 50%, 100%) and with phased release on the App Store.

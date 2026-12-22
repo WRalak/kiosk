@@ -13,7 +13,6 @@ design
 docs
 store
 deploy
-apps/mobile/src
-apps/mobile/assets
-apps/*/test
-packages/*/test
+mobile/src
+mobile/assets
+*/test

@@ -14,7 +14,7 @@ Three things run: the **API** (one Node process), the **console and public site*
 Copy each `.env.example`. Never commit a filled one. Both programs refuse to start, naming what is missing, if a
 production setting is absent.
 
-### API (`apps/api/.env`)
+### API (`backend/.env`)
 
 | Name                                                         | Production          | What it is                                                                                   |
 | ------------------------------------------------------------ | ------------------- | -------------------------------------------------------------------------------------------- |
@@ -55,7 +55,7 @@ Daraja portal. This asks for the password without saving it:
 read -rs P && printf %s "$P" | openssl pkeyutl -encrypt -certin -inkey ProductionCertificate.cer -pkeyopt rsa_padding_mode:pkcs1 | base64 | tr -d '\n'
 ```
 
-### Console (`apps/admin/.env`)
+### Console (`admin-web/.env`)
 
 | Name                   | Production      | What it is                                                   |
 | ---------------------- | --------------- | ------------------------------------------------------------ |

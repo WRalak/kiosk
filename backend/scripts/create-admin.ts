@@ -1,4 +1,4 @@
-/** npm run admin:create -w @kiosk/api -- --email a@kiosk.co.ke --name "Amina" --role super_admin */
+/** npm run admin:create -w @kiosk/backend -- --email a@kiosk.co.ke --name "Amina" --role super_admin */
 import { randomBytes } from 'node:crypto';
 import { parseArgs } from 'node:util';
 import { ADMIN_ROLES } from '@kiosk/shared';

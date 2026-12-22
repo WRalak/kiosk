@@ -10,9 +10,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         throw new Error(`${name} must be set to an https address for a production build.`);
     // Without it, nobody gets a notification.
     if (!process.env.EAS_PROJECT_ID) throw new Error('EAS_PROJECT_ID must be set for a production build.');
-    const shared = readFileSync(join(__dirname, '../../packages/shared/src/constants.ts'), 'utf8');
+    const shared = readFileSync(join(__dirname, '../shared/src/constants.ts'), 'utf8');
     if (shared.includes("SUPPORT_PHONE: string = '0800 720 000'"))
-      throw new Error('Put your real support number in SUPPORT_PHONE, in packages/shared/src/constants.ts.');
+      throw new Error('Put your real support number in SUPPORT_PHONE, in shared/src/constants.ts.');
   }
   // Without a key the Android app draws its own simple map instead: Google's map would crash.
   const maps = process.env.GOOGLE_MAPS_ANDROID_API_KEY;

@@ -15,11 +15,11 @@ export default tseslint.config(
       'no-console': 'error',
     },
   },
-  { files: ['apps/{mobile,admin}/**/*.{ts,tsx}'], ...reactHooks.configs.flat.recommended },
+  { files: ['{mobile,admin-web}/**/*.{ts,tsx}'], ...reactHooks.configs.flat.recommended },
   { files: ['**/*.cjs'], languageOptions: { sourceType: 'commonjs' } },
   {
     // Metro finds images through require().
-    files: ['apps/mobile/src/lib/art.ts'],
+    files: ['mobile/src/lib/art.ts'],
     rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
   { files: ['**/scripts/**'], rules: { 'no-console': 'off' } },

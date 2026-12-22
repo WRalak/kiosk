@@ -5,13 +5,13 @@
 > **Not production-ready.** It passes its automated tests, but no real phone, real M-Pesa money or real Mombasa delivery
 > has been through it. [LAUNCH_READINESS](docs/LAUNCH_READINESS.md) lists what must pass first.
 
-| Folder            | What it is                                                                                         |
-| ----------------- | -------------------------------------------------------------------------------------------------- |
-| `apps/mobile`     | One Expo app with customer, business and rider roles                                               |
-| `apps/admin`      | Next.js console for KIOSK staff, and the public pages (privacy, terms, support, delete account)    |
-| `apps/api`        | Express 5 + MongoDB API. The only place that decides roles, permissions, prices and payment status |
-| `packages/shared` | Types, Zod schemas, prices and rates, design tokens, access tables                                 |
-| `design`          | Exported screens and prototypes, read only                                                         |
+| Folder      | What it is                                                                                         |
+| ----------- | -------------------------------------------------------------------------------------------------- |
+| `mobile`    | One Expo app with customer, business and rider roles                                               |
+| `admin-web` | Next.js console for KIOSK staff, and the public pages (privacy, terms, support, delete account)    |
+| `backend`   | Express 5 + MongoDB API. The only place that decides roles, permissions, prices and payment status |
+| `shared`    | Types, Zod schemas, prices and rates, design tokens, access tables                                 |
+| `design`    | Exported screens and prototypes, read only                                                         |
 
 | Document                                                                             | For                                                                |
 | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
@@ -30,13 +30,13 @@ You need Node 22.18 or newer, npm, and Docker for MongoDB.
 
 ```bash
 npm ci
-cp apps/api/.env.example apps/api/.env
+cp backend/.env.example backend/.env
 npm run db:up
 npm run seed
-npm run dev:api
+npm run dev:backend
 ```
 
-Before `npm run seed`, set `SESSION_PEPPER` and `ADMIN_SERVICE_TOKEN` in `apps/api/.env`. Generate each with
+Before `npm run seed`, set `SESSION_PEPPER` and `ADMIN_SERVICE_TOKEN` in `backend/.env`. Generate each with
 `openssl rand -base64 48`. The API listens on <http://localhost:8787>; check it at `/health/ready`.
 
 MongoDB must run as a **replica set**, because orders and payments use transactions. `npm run db:up` starts a
@@ -76,7 +76,7 @@ curl -s localhost:8787/v1/auth/verify -H 'content-type: application/json' -d '{"
 The password and authenticator key are printed once and never stored in readable form.
 
 ```bash
-npm run admin:create -w @kiosk/api -- --email you@example.com --name "Your Name" --role super_admin
+npm run admin:create -w @kiosk/backend -- --email you@example.com --name "Your Name" --role super_admin
 ```
 
 Roles: `super_admin`, `operations`, `finance`, `support`, `verification`, `rider_ops`.
@@ -86,7 +86,7 @@ Money and data rules are in [`docs/DECISIONS.md`](docs/DECISIONS.md).
 ## Run the mobile app
 
 ```bash
-cp apps/mobile/.env.example apps/mobile/.env
+cp mobile/.env.example mobile/.env
 npm run dev:mobile
 ```
 
@@ -96,11 +96,11 @@ Press `i` for the iOS Simulator, `a` for an Android emulator or `w` for a browse
 ## Run the admin console
 
 ```bash
-cp apps/admin/.env.example apps/admin/.env
+cp admin-web/.env.example admin-web/.env
 npm run dev:admin
 ```
 
-Set `ADMIN_SESSION_SECRET`, and copy `ADMIN_SERVICE_TOKEN` from `apps/api/.env`.
+Set `ADMIN_SESSION_SECRET`, and copy `ADMIN_SERVICE_TOKEN` from `backend/.env`.
 Open <http://localhost:3000> and sign in with a staff login that `npm run seed` printed;
 add its key to an authenticator app first. The public pages are at `/about`, `/privacy`, `/terms`, `/support-kiosk` and
 `/delete-account`.
@@ -130,4 +130,4 @@ npm run ci
 This runs the type check, lint, tests and build. Tests start their own MongoDB replica set and download MongoDB on
 first use; set `MONGOMS_SYSTEM_BINARY` to use an installed `mongod` instead.
 
-After changing a route or schema, run `npm run openapi` and commit `apps/api/openapi.json`. CI fails if it is out of date.
+After changing a route or schema, run `npm run openapi` and commit `backend/openapi.json`. CI fails if it is out of date.

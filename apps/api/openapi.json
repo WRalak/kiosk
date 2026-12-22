@@ -41,6 +41,9 @@
                         "ok",
                         "unavailable"
                       ]
+                    },
+                    "version": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -120,10 +123,134 @@
                         "ok",
                         "unavailable"
                       ]
+                    },
+                    "version": {
+                      "type": "string"
                     }
                   },
                   "required": [
                     "status"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/crashes": {
+      "post": {
+        "summary": "The app or console reports that it broke. Numbers and addresses are removed before it is kept.",
+        "tags": [
+          "Health"
+        ],
+        "security": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "type": "string",
+                    "enum": [
+                      "app",
+                      "console"
+                    ]
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  },
+                  "stack": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
+                  "screen": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "version": {
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  "platform": {
+                    "type": "string",
+                    "maxLength": 40
+                  }
+                },
+                "required": [
+                  "source",
+                  "message"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
                   ]
                 }
               }
@@ -19748,6 +19875,7 @@
                               "support",
                               "compliance",
                               "reports",
+                              "health",
                               "settings"
                             ]
                           }
@@ -19967,6 +20095,7 @@
                           "support",
                           "compliance",
                           "reports",
+                          "health",
                           "settings"
                         ]
                       }
@@ -20067,6 +20196,7 @@
                 "support",
                 "compliance",
                 "reports",
+                "health",
                 "settings"
               ]
             },
@@ -20689,6 +20819,7 @@
                               "support",
                               "compliance",
                               "reports",
+                              "health",
                               "settings"
                             ]
                           }
@@ -29842,6 +29973,259 @@
                     "filename",
                     "contentType",
                     "base64"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/health": {
+      "get": {
+        "summary": "What is broken now, what broke lately, and whether repeating work is running",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "version": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "incidents": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "level": {
+                            "type": "string",
+                            "enum": [
+                              "critical",
+                              "warning"
+                            ]
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "detail": {
+                            "type": "string"
+                          },
+                          "section": {
+                            "type": "string",
+                            "enum": [
+                              "overview",
+                              "orders",
+                              "zones",
+                              "businesses",
+                              "approvals",
+                              "riders",
+                              "customers",
+                              "categories",
+                              "products",
+                              "promotions",
+                              "finance",
+                              "payouts",
+                              "transactions",
+                              "refunds",
+                              "disputes",
+                              "support",
+                              "compliance",
+                              "reports",
+                              "health",
+                              "settings"
+                            ]
+                          },
+                          "openedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "closedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "level",
+                          "title",
+                          "detail",
+                          "section",
+                          "openedAt",
+                          "closedAt"
+                        ]
+                      }
+                    },
+                    "work": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "lastRun": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "late": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "lastRun",
+                          "late"
+                        ]
+                      }
+                    },
+                    "faults": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "server",
+                              "job",
+                              "mpesa",
+                              "money",
+                              "sms",
+                              "push",
+                              "app",
+                              "console"
+                            ]
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "count": {
+                            "type": "integer"
+                          },
+                          "lastAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "requestId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "version": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "message",
+                          "count",
+                          "lastAt",
+                          "requestId",
+                          "version"
+                        ]
+                      }
+                    },
+                    "alerts": {
+                      "type": "object",
+                      "properties": {
+                        "webhook": {
+                          "type": "boolean"
+                        },
+                        "phones": {
+                          "type": "integer"
+                        },
+                        "heartbeat": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "webhook",
+                        "phones",
+                        "heartbeat"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "version",
+                    "incidents",
+                    "work",
+                    "faults",
+                    "alerts"
                   ]
                 }
               }

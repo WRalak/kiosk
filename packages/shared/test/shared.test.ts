@@ -40,10 +40,10 @@ describe('money', () => {
 describe('access tables', () => {
   it('matches the brief', () => {
     expect(CATEGORIES).toHaveLength(14);
-    expect(ADMIN_SECTIONS).toHaveLength(19);
+    expect(ADMIN_SECTIONS).toHaveLength(20);
     expect(Object.fromEntries(Object.entries(ADMIN_ACCESS).map(([r, s]) => [r, s.length]))).toEqual({
-      super_admin: 19,
-      operations: 13,
+      super_admin: 20,
+      operations: 14,
       finance: 8,
       support: 6,
       verification: 4,

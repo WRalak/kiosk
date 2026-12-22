@@ -8,7 +8,7 @@ import type { Logger } from 'pino';
 import { pinoHttp } from 'pino-http';
 import type { Env } from './env';
 import { safeEqual } from './services/crypto';
-import { errorHandler, notFoundHandler, tooMany } from './http/errors';
+import { createErrorHandler, notFoundHandler, tooMany } from './http/errors';
 import { deviceOf } from './middleware/device';
 import { Api } from './http/route';
 import { adminRoutes } from './modules/admin';
@@ -32,6 +32,7 @@ import { Vault } from './services/crypto';
 import { createMpesa, type Mpesa } from './services/mpesa';
 import { expoPush, type PushSender } from './services/notify';
 import { createStorage, type Storage } from './services/storage';
+import { createReport, type Report } from './services/faults';
 import { silent, type Live } from './services/tracking';
 import { createSms, type SmsSender } from './services/sms';
 
@@ -46,12 +47,20 @@ export interface Deps {
   push: PushSender;
   /** Sends to people following an order live. Replaced once the socket server is attached. */
   live: Live;
+  /** Logs a failure and counts it for the monitor. Never throws. */
+  report: Report;
+  /** For calls to alert services. */
+  http: typeof fetch;
   /** Runs work after the response has gone, and logs it if it fails. */
   background(work: Promise<unknown>, label: string): void;
+  /** Waits for that work before the process stops. */
+  idle(): Promise<unknown>;
 }
 
 export function createDeps(env: Env, logger: Logger): Deps {
   const vault = new Vault(env.SESSION_PEPPER);
+  const report = createReport(logger, env.RELEASE);
+  const working = new Set<Promise<unknown>>();
   return {
     env,
     logger,
@@ -61,13 +70,21 @@ export function createDeps(env: Env, logger: Logger): Deps {
     live: silent,
     sms: createSms(env, logger),
     mpesa: createMpesa(env),
-    background: (work, label) => void work.catch((err: unknown) => logger.error({ err }, `${label} failed`)),
+    report,
+    http: fetch,
+    background: (work, label) => {
+      const done = work
+        .catch((err: unknown) => report('job', err, { message: `${label} failed` }))
+        .finally(() => working.delete(done));
+      working.add(done);
+    },
+    idle: () => Promise.all(working),
   };
 }
 
 export function buildApi(deps: Deps): Api {
   const api = new Api();
-  healthRoutes(api);
+  healthRoutes(api, deps);
   authRoutes(api, deps);
   meRoutes(api, deps);
   catalogRoutes(api, deps);
@@ -152,6 +169,6 @@ export function createApp(deps: Deps): Express {
   const api = buildApi(deps);
   app.use(api.router);
   app.use(notFoundHandler);
-  app.use(errorHandler);
+  app.use(createErrorHandler(deps.report));
   return app;
 }

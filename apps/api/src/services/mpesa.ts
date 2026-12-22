@@ -78,6 +78,11 @@ export class Daraja implements Mpesa {
     return this.token.value;
   }
 
+  /** Only proves that the key and secret work. */
+  async login(): Promise<void> {
+    await this.accessToken();
+  }
+
   private stk(path: string, extra: object) {
     const { shortcode, passkey } = this.config;
     const Timestamp = timestamp();

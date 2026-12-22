@@ -51,6 +51,17 @@ and a refused page really answers 403.
 
 More in [FINANCE.md](FINANCE.md).
 
+## Knowing what is broken
+
+- `deps.report()` saves each unexpected error as a `faults` record for 14 days, with numbers, emails and tokens taken
+  out. The app and console send theirs to `/v1/crashes`.
+- `services/monitor.ts` looks every minute for paid orders without a sale in the ledger, payouts nobody has explained,
+  prompts that keep failing, SMS that don't leave, orders without a rider, unusual payments and work that has stopped.
+  Each problem opens one `incidents` record, tells people once, and closes itself when it is over.
+- `services/reconcile.ts` compares the ledger with every order, payment, refund and payout, each hour. It changes
+  nothing.
+- An outside service must watch the API itself (`HEARTBEAT_URL`): a stopped program can't say so.
+
 ## Delivery
 
 A `jobs` record groups up to several orders from one shop for one rider. Riders ask for jobs near them; accepting is one

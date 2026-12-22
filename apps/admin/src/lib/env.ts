@@ -1,5 +1,5 @@
 import 'server-only';
-import { KIOSK_ENVS } from '@kiosk/shared';
+import { KIOSK_ENVS, PLACEHOLDER_PHONE, SUPPORT_PHONE } from '@kiosk/shared';
 import { z } from 'zod';
 
 const secret = z.string().min(32, 'Use at least 32 random characters');
@@ -25,6 +25,12 @@ export const envSchema = z
         path: ['LIVE_URL'],
         message: 'Production needs the API’s public https address',
       });
+    if (e.ADMIN_SESSION_SECRET === e.ADMIN_SERVICE_TOKEN)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ADMIN_SESSION_SECRET'],
+        message: 'Must not be the same as ADMIN_SERVICE_TOKEN',
+      });
     if (!e.ADMIN_HOST)
       ctx.addIssue({
         code: 'custom',
@@ -43,5 +49,7 @@ export function env(): Env {
     throw new Error(
       `Check the console's settings: ${result.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`,
     );
+  if (result.data.KIOSK_ENV === 'production' && SUPPORT_PHONE === PLACEHOLDER_PHONE)
+    throw new Error('Put your real support number in SUPPORT_PHONE, in packages/shared/src/constants.ts.');
   return (loaded = result.data);
 }

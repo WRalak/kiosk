@@ -1,0 +1,101 @@
+# One server for one environment. Staging and production each get their own server, database, bucket,
+# M-Pesa app and secrets: nothing is shared.
+#
+#   docker compose --env-file deploy.env up -d
+#
+# deploy.env, api.env and console.env are made from the examples next to this file, on the server only.
+name: kiosk
+
+x-common: &common
+  restart: unless-stopped
+  security_opt: ['no-new-privileges:true']
+  cap_drop: [ALL]
+  logging:
+    driver: json-file
+    options: { max-size: 20m, max-file: '10' }
+
+services:
+  proxy:
+    <<: *common
+    image: ${CADDY_IMAGE:-public.ecr.aws/docker/library/caddy:2-alpine}
+    cap_add: [NET_BIND_SERVICE]
+    ports: ['80:80', '443:443', '443:443/udp']
+    environment:
+      API_HOST: ${API_HOST:?}
+      ADMIN_HOST: ${ADMIN_HOST:?}
+      SITE_HOST: ${SITE_HOST:?}
+      ACME_EMAIL: ${ACME_EMAIL:?}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - caddy:/config
+    depends_on:
+      api: { condition: service_healthy }
+      console: { condition: service_healthy }
+
+  api:
+    <<: *common
+    image: ${API_IMAGE:?}
+    env_file: [api.env]
+    environment: { PORT: '8787', TRUST_PROXY_HOPS: '1' }
+    # Live tracking keeps its connections in memory: one of these only.
+    deploy: { replicas: 1 }
+    stop_grace_period: 30s
+    depends_on:
+      mongo: { condition: service_healthy, required: false }
+
+  console:
+    <<: *common
+    image: ${CONSOLE_IMAGE:?}
+    env_file: [console.env]
+    environment:
+      API_URL: http://api:8787
+      LIVE_URL: https://${API_HOST:?}
+      ADMIN_HOST: ${ADMIN_HOST:?}
+      TRUST_PROXY_HOPS: '1'
+    depends_on:
+      api: { condition: service_healthy }
+
+  # Only with "--profile database", for staging or if you don't use a managed MongoDB.
+  mongo:
+    <<: *common
+    profiles: [database]
+    image: ${MONGO_IMAGE:-public.ecr.aws/docker/library/mongo:8}
+    cap_add: [CHOWN, SETGID, SETUID, DAC_OVERRIDE]
+    hostname: mongo
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: kiosk
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-}
+    entrypoint:
+      - bash
+      - -c
+      - |
+        [ -n "$$MONGO_INITDB_ROOT_PASSWORD" ] || { echo 'Set MONGO_PASSWORD in deploy.env'; exit 1; }
+        printf %s "$$MONGO_INITDB_ROOT_PASSWORD" | sha256sum | cut -c1-64 > /data/configdb/key
+        chmod 400 /data/configdb/key && chown mongodb:mongodb /data/configdb/key
+        exec docker-entrypoint.sh mongod --replSet rs0 --keyFile /data/configdb/key --bind_ip_all
+    volumes: ['mongo:/data/db', 'mongo-config:/data/configdb']
+    healthcheck:
+      # Starts the replica set the first time, then reports healthy once it can be written to.
+      test: >-
+        mongosh --quiet -u kiosk -p "$$MONGO_INITDB_ROOT_PASSWORD" --eval
+        "try { rs.status() } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongo:27017' }] }) };
+        quit(db.hello().isWritablePrimary ? 0 : 1)"
+      interval: 5s
+      timeout: 10s
+      retries: 30
+
+  # Run by backup.sh and restore.sh.
+  tools:
+    profiles: [tools]
+    image: ${MONGO_IMAGE:-public.ecr.aws/docker/library/mongo:8}
+    entrypoint: [bash, -c]
+    env_file: [api.env]
+    depends_on:
+      mongo: { condition: service_healthy, required: false }
+
+volumes:
+  certificates:
+  caddy:
+  mongo:
+  mongo-config:

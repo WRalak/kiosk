@@ -53,6 +53,8 @@ manifest in `app.json`:
 Name · Phone number · Physical address · Precise location · Photos · Purchase history · Customer support · User ID ·
 Device ID (the notification address, and a random id the app makes to protect sign-in)
 
+**Crash data** is collected too, **not** linked to the person, for App Functionality.
+
 Email is collected only if someone types it in their profile. Add **Email address** if you ask people for it.
 
 ## Google Play: Data safety
@@ -66,6 +68,7 @@ Email is collected only if someone types it in their profile. Add **Email addres
 | Photos, files (ID and permits)         | Yes       | No                                                      | Only to sell or ride | Checking people   |
 | Messages to support, reviews           | Yes       | Reviews are public                                      | No                   | App functionality |
 | Device ids                             | Yes       | No                                                      | No                   | Notifications     |
+| Crash logs, without the person         | Yes       | No                                                      | Yes                  | App functionality |
 
 Encrypted in transit: yes. People can ask for deletion: yes. M-Pesa, SMS and hosting companies act for KIOSK and are
 service providers, not sharing.

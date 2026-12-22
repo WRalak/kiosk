@@ -5,6 +5,7 @@ import { settleCampaigns, renewSubscriptions } from './growth';
 import { configAt } from './config';
 import { markStuck, prepareBatch } from './payouts';
 import { expirePoints } from './rewards';
+import { beat } from './monitor';
 
 const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 
@@ -52,7 +53,8 @@ export function scheduleMoney(deps: Deps): NodeJS.Timeout {
     if (running) return;
     running = true;
     runMoneyJobs(deps)
-      .catch((err: unknown) => deps.logger.error({ err }, 'Scheduled money work failed'))
+      .then(() => beat('money'))
+      .catch((err: unknown) => deps.report('job', err, { message: 'Scheduled money work failed' }))
       .finally(() => (running = false));
   }, 60_000).unref();
 }

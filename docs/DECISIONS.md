@@ -81,6 +81,17 @@ The decisions left these open. **Each is a starting value to confirm**, and all 
 | Orders from before the ledger aren't added to it                                                                | They were test orders                                        |
 | Paid plans stay off: the benefits listed for them aren't built                                                  | Nobody should pay for something that doesn't exist           |
 
+## Chosen while preparing for production
+
+| Decision                                                                                | Why                                                             |
+| --------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| MongoDB stays, although the readiness brief says PostgreSQL                             | It is what was specified first and what every rule is tested on |
+| No Redis                                                                                | Limits and locks live in MongoDB, and one API process is enough |
+| A new section, System health, for super admins and operations                           | They are the ones who can act on it                             |
+| Session tokens aren't refreshed: they are random, last 30 days and can be ended at once | A refresh step adds nothing when every request is looked up     |
+| A payment Safaricom confirms late is accepted even after KIOSK had marked it failed     | The customer's money has left. STK Query is still what decides  |
+| A payout reported as sent without a receipt counts as unknown                           | A person must look before anything is paid twice                |
+
 ## Other choices
 
 | Rule                                                                                                | Why                                                       |

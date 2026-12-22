@@ -18,6 +18,18 @@ describe('settings', () => {
     for (const key of ['DARAJA_PASSKEY', 'AT_API_KEY', 'S3_BUCKET', 'MONGODB_URI', 'SESSION_PEPPER'])
       expect(() => loadEnv({ ...productionEnv, [key]: '' }), key).toThrow(key);
     expect(() => loadEnv({ ...productionEnv, DARAJA_ENV: 'sandbox' })).toThrow('DARAJA_ENV');
+    const refused = {
+      S3_ENDPOINT: 'http://s3.test',
+      CORS_ORIGINS: 'http://localhost:3000',
+      ALERT_PHONES: '',
+    };
+    for (const [key, value] of Object.entries(refused))
+      expect(() => loadEnv({ ...productionEnv, [key]: value }), key).toThrow(
+        key === 'ALERT_PHONES' ? 'ALERT_' : key,
+      );
+    expect(() => loadEnv({ ...productionEnv, ADMIN_SERVICE_TOKEN: productionEnv.SESSION_PEPPER })).toThrow(
+      'same as SESSION_PEPPER',
+    );
   });
 
   it('refuses the public test code as a review login', () => {
@@ -67,7 +79,7 @@ describe('HTTP foundation', () => {
   it('redacts secrets in logs', () => {
     let out = '';
     const logger = createLogger({ LOG_LEVEL: 'info' }, { write: (line) => void (out += line) });
-    logger.info({ code: '111111', body: { pin: '4821', token: 'abc-token' } }, 'x');
-    expect(out).not.toMatch(/111111|4821|abc-token/);
+    logger.info({ code: 'the-code', body: { pin: 'the-pin', token: 'abc-token' } }, 'x');
+    expect(out).not.toMatch(/the-code|the-pin|abc-token/);
   });
 });

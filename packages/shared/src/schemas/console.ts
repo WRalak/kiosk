@@ -7,6 +7,8 @@ import {
   DELIVERY_MODES,
   DOCUMENT_TYPES,
   ESTATES,
+  FAULT_KINDS,
+  INCIDENT_LEVELS,
   ORDER_STATUSES,
   PAYMENT_METHODS,
   PAYMENT_STATUSES,
@@ -50,6 +52,34 @@ export const adminOverview = z.object({
   byHour: z.array(z.object({ hour: z.number().int(), orders: z.number().int() })),
   attention: z.array(z.object({ title: z.string(), detail: z.string(), section: z.enum(ADMIN_SECTIONS) })),
 });
+export const adminHealth = z.object({
+  version: z.string().nullable(),
+  incidents: z.array(
+    z.object({
+      id: objectId,
+      level: z.enum(INCIDENT_LEVELS),
+      title: z.string(),
+      detail: z.string(),
+      section: z.enum(ADMIN_SECTIONS),
+      openedAt: isoDate,
+      closedAt: isoDate.nullable(),
+    }),
+  ),
+  work: z.array(z.object({ name: z.string(), lastRun: isoDate.nullable(), late: z.boolean() })),
+  faults: z.array(
+    z.object({
+      kind: z.enum(FAULT_KINDS),
+      message: z.string(),
+      count: z.number().int(),
+      lastAt: isoDate,
+      requestId: z.string().nullable(),
+      version: z.string().nullable(),
+    }),
+  ),
+  /** Whether anyone is told when something breaks. */
+  alerts: z.object({ webhook: z.boolean(), phones: z.number().int(), heartbeat: z.boolean() }),
+});
+export type AdminHealth = z.infer<typeof adminHealth>;
 export type AdminOverview = z.infer<typeof adminOverview>;
 
 export const adminOrderRow = z.object({

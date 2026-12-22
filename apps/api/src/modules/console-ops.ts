@@ -1,4 +1,5 @@
 import type { adminOrderRow } from '@kiosk/shared';
+import { Incident } from '../models/ops';
 import {
   adminBusiness,
   adminBusinesses,
@@ -162,6 +163,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         payouts,
         tickets,
         margins,
+        incidents,
         signIns,
       ] = await Promise.all([
         gmv({ $gte: today }),
@@ -179,12 +181,21 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         Payout.countDocuments({ status: { $in: ['failed', 'unknown'] } }),
         Ticket.countDocuments({ status: 'open' }),
         marginNow(),
+        // Payouts and unmatched money already have lines of their own below.
+        Incident.find({
+          open: true,
+          key: { $nin: ['unmatched', 'payouts-business', 'payouts-rider', 'sign-ins'] },
+        }).sort({
+          level: 1,
+          openedAt: 1,
+        }),
         SignInEvent.countDocuments({ kind: 'refused', at: { $gte: late } }),
       ]);
       const sum = (rows: { amount: number }[]) =>
         rows.reduce((n, r) => n + r.amount, 0).toLocaleString('en-KE');
       const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
       const attention: z.input<typeof adminOverview>['attention'] = [
+        ...incidents.map((i) => ({ title: i.title, detail: i.detail, section: i.section })),
         ...(unmatched.length
           ? [
               {

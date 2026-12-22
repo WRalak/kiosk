@@ -86,10 +86,14 @@ beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-22T09:00:00Z') });
   mpesa = fakeMpesa();
   work = [];
+  const base = testDeps({ MPESA_CALLBACK_SECRET: SECRET });
   deps = {
-    ...testDeps({ MPESA_CALLBACK_SECRET: SECRET }),
+    ...base,
     mpesa,
-    background: (p) => void work.push(p),
+    background: (p, label) => {
+      work.push(p);
+      base.background(p, label);
+    },
   };
   app = createApp(deps);
   await seed(deps.vault);
@@ -185,6 +189,20 @@ describe('callbacks', () => {
     expect(await status(id)).toMatchObject({ paymentStatus: 'failed', receipt: null });
     await callback('ws_made_up');
     expect(await Payment.countDocuments()).toBe(1);
+  });
+
+  it('takes a payment Safaricom first called failed, once it confirms it', async () => {
+    const orderId = await place();
+    await stk(orderId).expect(200);
+    mpesa.answers.set('ws_CO_1', { state: 'failed', code: '1037' });
+    await callback('ws_CO_1', { code: 1037 });
+    expect((await status(orderId)).paymentStatus).toBe('failed');
+    // A forged success changes nothing while Safaricom still says no.
+    await callback('ws_CO_1');
+    expect((await status(orderId)).paymentStatus).toBe('failed');
+    mpesa.answers.set('ws_CO_1', { state: 'confirmed' });
+    await callback('ws_CO_1');
+    expect((await status(orderId)).paymentStatus).toBe('paid');
   });
 
   it('ignores a receipt whose amount is wrong or that was used before', async () => {

@@ -17,6 +17,7 @@ KIOSK has approved. Tokens last 30 days, and signing out ends them.
 | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
 | `/v1/catalog/*`                                        | Anyone                                                                                         |
 | `/v1/me/*`                                             | Any signed-in person                                                                           |
+| `POST /v1/crashes`                                     | Anyone: what broke in the app, 10 an hour per device. Numbers and addresses are removed        |
 | `/v1/customer/*`, `/v1/payments/*`                     | Customers, for their own orders                                                                |
 | `/v1/business/*`                                       | Staff of one business, within their staff role                                                 |
 | `/v1/rider/*`                                          | Approved riders, for their own jobs                                                            |

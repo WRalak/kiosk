@@ -137,6 +137,7 @@ export const SECTIONS: Record<AdminSection, { label: string; path: string }> = {
   support: { label: 'Support', path: '/support' },
   compliance: { label: 'Compliance', path: '/compliance' },
   reports: { label: 'Reports', path: '/reports' },
+  health: { label: 'System health', path: '/health' },
   settings: { label: 'Settings', path: '/settings' },
 };
 export const GROUPS: [string, AdminSection[]][] = [
@@ -144,7 +145,7 @@ export const GROUPS: [string, AdminSection[]][] = [
   ['Marketplace', ['businesses', 'approvals', 'riders', 'customers', 'categories', 'products', 'promotions']],
   ['Money', ['finance', 'payouts', 'transactions', 'refunds']],
   ['Trust and support', ['disputes', 'support', 'compliance']],
-  ['Insights', ['reports', 'settings']],
+  ['Insights', ['reports', 'health', 'settings']],
 ];
 /** Cleans what a page address may carry into the list's query. */
 export function listQuery(params: Record<string, string | string[] | undefined>, view = 'all') {

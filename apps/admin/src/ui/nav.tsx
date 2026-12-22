@@ -3,6 +3,7 @@
 import type { AdminSection } from '@kiosk/shared';
 import {
   BadgeCheck,
+  Activity,
   Banknote,
   ChartColumn,
   CircleDollarSign,
@@ -51,6 +52,7 @@ const ICONS: Record<AdminSection, LucideIcon> = {
   support: LifeBuoy,
   compliance: FileText,
   reports: ChartColumn,
+  health: Activity,
   settings: Settings,
 };
 

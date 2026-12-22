@@ -1,0 +1,35 @@
+# Certificates are fetched and renewed by Caddy. Point the three names at this server first.
+{
+	email {$ACME_EMAIL}
+	servers {
+		# Only addresses Caddy itself sees are believed, so limits and the audit log can't be fooled.
+		trusted_proxies_strict
+	}
+}
+
+(safe) {
+	encode zstd gzip
+	header -Server
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+	request_body {
+		max_size 1MB
+	}
+}
+
+{$API_HOST} {
+	import safe
+	# The console's server reaches these inside. Nobody outside ever needs to.
+	@staff path /v1/admin /v1/admin/*
+	respond @staff 404
+	reverse_proxy api:8787 {
+		# Kept waiting instead of refused while a new version starts.
+		lb_try_duration 20s
+	}
+}
+
+{$ADMIN_HOST}, {$SITE_HOST} {
+	import safe
+	reverse_proxy console:3000 {
+		lb_try_duration 20s
+	}
+}

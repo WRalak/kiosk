@@ -2,6 +2,9 @@
 
 Errors shown to people carry a `requestId`. Search the API log for it. Logs never hold codes, PINs or tokens.
 
+The console's **System health** page shows what is broken now. The same problems are sent to `ALERT_WEBHOOK_URL`, and
+critical ones by SMS to `ALERT_PHONES`. Each is told once, and again when it is over.
+
 | Problem                                   | Do this                                                                                                                                                                                                                                                   |
 | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Customer paid, order still says waiting   | Console → M-Pesa → find the payment → **Ask Safaricom**. It also checks by itself after 2 minutes. If there is no payment, the money went to another number or Till                                                                                       |
@@ -23,12 +26,55 @@ Errors shown to people carry a `requestId`. Search the API log for it. Logs neve
 | Someone asks for their data to be deleted | They do it in the app or at `/delete-account`. Personal data goes within 30 days; payment records stay for the legal period                                                                                                                               |
 | Suspected fraud                           | Suspend the account and hold its payouts, both from its page in the console. Then read the audit log in Compliance                                                                                                                                        |
 
-## Backups
+## The site is down
 
-Use daily snapshots with point-in-time recovery, and practise a restore before launch. After restoring an older copy,
-payments made since then exist at Safaricom but not here. Compare statements **before** approving any payout.
+1. Look at System health, or `https://api.your-domain/health/ready`. **503** means the API is up and the database isn't.
+2. On the server, see what is running and what it says:
 
-## Health
+```bash
+cd /srv/kiosk && docker compose --env-file deploy.env ps
+```
 
-`/health` says the process is up. `/health/ready` also checks the database: point the load balancer and an uptime
-monitor at it. Alert on errors in the log, on `Payment sweep failed` and on `Scheduled money work failed`.
+```bash
+cd /srv/kiosk && docker compose --env-file deploy.env logs --since 15m api console proxy
+```
+
+3. If it started with an update, go back one version:
+
+```bash
+cd /srv/kiosk && ./deploy.sh --back
+```
+
+Payments taken while the API is down aren't lost: it asks Safaricom about each one when it is back.
+
+## Getting data back
+
+`backup.sh` runs every 6 hours, so up to 6 hours can be lost. If you use a managed MongoDB, also turn on its
+point-in-time recovery and prefer that.
+
+Practise this each month. It opens the backup next to the live database, checks the ledger, and removes the copy:
+
+```bash
+cd /srv/kiosk && ./restore.sh backups/kiosk-<time>.archive.gz.gpg
+```
+
+For real:
+
+1. Stop the API, so nothing new is written: `docker compose --env-file deploy.env stop api`
+2. Restore and keep the copy. It prints the new database's name. The live database isn't touched:
+
+```bash
+cd /srv/kiosk && ./restore.sh backups/kiosk-<time>.archive.gz.gpg --keep
+```
+
+3. Put that name in `MONGODB_URI` in `api.env`, and start: `docker compose --env-file deploy.env up -d --wait`
+4. Payments made after the backup exist at Safaricom but not here. Compare the statement line by line **before**
+   approving any payout, and match or refund what is missing.
+
+## The ledger check
+
+It runs every hour. To run it by hand, for any number of days:
+
+```bash
+cd /srv/kiosk && docker compose --env-file deploy.env exec api node dist/reconcile.js --days 90
+```

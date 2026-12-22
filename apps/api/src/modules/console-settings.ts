@@ -2,6 +2,7 @@ import type { commissionRule } from '@kiosk/shared';
 import {
   adminAudit,
   adminExpiring,
+  adminHealth,
   adminSettings,
   adminStaff,
   adminTickets,
@@ -36,6 +37,8 @@ import { AdminSession, AdminUser, AuditLog } from '../models/admin';
 import { CommissionRule, ConfigVersion } from '../models/finance';
 import { Account, RoleGrant } from '../models/identity';
 import { Business, Order, Rider } from '../models/marketplace';
+import { Fault, Incident } from '../models/ops';
+import { Counter } from '../models/commerce';
 import { Ticket } from '../models/payments';
 import { hashPassword } from '../services/admin-auth';
 import { addCommissionRule, configAt, pickRate, saveConfig } from '../services/config';
@@ -43,6 +46,7 @@ import { newTotpSecret } from '../services/crypto';
 import { kenyaDay } from '../services/finance';
 import { losingRows, marginNow } from '../services/margin';
 import { choosePlan } from '../services/growth';
+import { BEATS, type Beat } from '../services/monitor';
 import { notify } from '../services/notify';
 import { consume } from '../services/rate-limit';
 import { makeTicket } from '../services/tracking';
@@ -90,6 +94,79 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
   for (const section of ['support', 'disputes'] as const) {
     const kind = section === 'support' ? 'support' : 'dispute';
     const tickets = { ...common, use: requireSection(section) } as const;
+    api.route({
+      method: 'get',
+      tag: 'Admin',
+      security: 'admin',
+      path: '/v1/admin/health',
+      summary: 'What is broken now, what broke lately, and whether repeating work is running',
+      use: requireSection('health'),
+      response: adminHealth,
+      handler: async () => {
+        const now = Date.now();
+        const [open, closed, beats, faults] = await Promise.all([
+          Incident.find({ open: true }).sort({ level: 1, openedAt: 1 }),
+          Incident.find({ open: false }).sort({ closedAt: -1 }).limit(20),
+          Counter.find({ _id: /^beat:/ }),
+          Fault.aggregate<{
+            _id: { kind: (typeof adminHealth)['_output']['faults'][number]['kind']; message: string };
+            count: number;
+            lastAt: Date;
+            requestId?: string;
+            version?: string;
+          }>([
+            { $match: { at: { $gte: new Date(now - 7 * 86_400_000) } } },
+            { $sort: { at: 1 } },
+            {
+              $group: {
+                _id: { kind: '$kind', message: '$message' },
+                count: { $sum: 1 },
+                lastAt: { $last: '$at' },
+                requestId: { $last: '$requestId' },
+                version: { $last: '$version' },
+              },
+            },
+            { $sort: { lastAt: -1 } },
+            { $limit: 50 },
+          ]),
+        ]);
+        return {
+          version: deps.env.RELEASE ?? null,
+          incidents: [...open, ...closed].map((i) => ({
+            id: String(i._id),
+            level: i.level,
+            title: i.title,
+            detail: i.detail,
+            section: i.section,
+            openedAt: i.openedAt.toISOString(),
+            closedAt: i.closedAt?.toISOString() ?? null,
+          })),
+          work: Object.entries(BEATS).map(([key, { label, every }]) => {
+            const last = beats.find((b) => b._id === `beat:${key as Beat}`)?.value;
+            return {
+              name: label,
+              lastRun: last ? new Date(last).toISOString() : null,
+              // Before its first run, it is late only once the API has been up long enough for one.
+              late: now - (last ?? now - process.uptime() * 1000) > every * 3 + 5 * 60_000,
+            };
+          }),
+          faults: faults.map((f) => ({
+            kind: f._id.kind,
+            message: f._id.message,
+            count: f.count,
+            lastAt: f.lastAt.toISOString(),
+            requestId: f.requestId ?? null,
+            version: f.version ?? null,
+          })),
+          alerts: {
+            webhook: Boolean(deps.env.ALERT_WEBHOOK_URL),
+            phones: deps.env.ALERT_PHONES.length,
+            heartbeat: Boolean(deps.env.HEARTBEAT_URL),
+          },
+        };
+      },
+    });
+
     api.route({
       ...tickets,
       method: 'get',

@@ -116,6 +116,11 @@ npm run simulate:delivery
 It places an order at Swahili Bites, moves Kevin from the shop to the customer through the real API, and labels every
 position "Live · simulated". Finish it as Kevin with the PIN that it prints. Production refuses simulated positions.
 
+## Put it on a server
+
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). What is and isn't ready is in
+[docs/LAUNCH_READINESS.md](docs/LAUNCH_READINESS.md).
+
 ## Checks
 
 ```bash

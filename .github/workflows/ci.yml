@@ -2,11 +2,11 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+  workflow_call:
 permissions:
   contents: read
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   check:
@@ -15,6 +15,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with: { persist-credentials: false }
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
@@ -26,3 +27,21 @@ jobs:
       - run: npm run build
       - name: OpenAPI file is up to date
         run: npm run openapi && git diff --exit-code apps/api/openapi.json
+      - name: No serious known hole in what the servers run
+        run: npm audit --omit=dev --audit-level=high -w @kiosk/api -w @kiosk/admin -w @kiosk/shared
+  secrets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: No settings file or key was ever committed
+        run: bash scripts/check-secrets.sh
+  images:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - run: docker build --target api .
+      - run: docker build --target console .

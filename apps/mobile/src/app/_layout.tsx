@@ -7,20 +7,24 @@ import { PlusJakartaSans_800ExtraBold } from '@expo-google-fonts/plus-jakarta-sa
 import { meResponse } from '@kiosk/shared';
 import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
-import { Stack, usePathname } from 'expo-router';
+import { type ErrorBoundaryProps, Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useSyncExternalStore } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CircleAlert } from 'lucide-react-native';
+import { Notice } from '@/components/states';
 import { colors, Text } from '@/components/ui';
 import { t } from '@/i18n';
 import { api, session } from '@/lib/api';
+import { reportCrash, watchForCrashes } from '@/lib/crash';
 import { usePushTaps } from '@/lib/push';
 import { leave, queryClient } from '@/lib/query';
 import { useRole, useSession } from '@/stores/session';
 
 void SplashScreen.preventAutoHideAsync();
+watchForCrashes();
 session.expired = () => {
   void leave().then(() => useSession.getState().set({ browsing: true }));
 };
@@ -59,6 +63,25 @@ function Keeper() {
     if (signedIn && path.split('/').length === 3 && path.startsWith(`/${role}/`)) remember(role, path);
   }, [signedIn, path, role, remember]);
   return null;
+}
+
+/** Shown instead of a blank screen when a screen breaks. The basket and sign-in are kept. */
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  const path = usePathname();
+  useEffect(() => {
+    void SplashScreen.hideAsync();
+    reportCrash(error, path);
+  }, [error, path]);
+  return (
+    <View style={{ flex: 1, justifyContent: 'center', padding: 24, backgroundColor: colors.cream }}>
+      <Notice
+        icon={CircleAlert}
+        title={t('crash.title')}
+        body={t('crash.body')}
+        action={{ label: t('common.retry'), go: () => void retry() }}
+      />
+    </View>
+  );
 }
 
 export default function RootLayout() {

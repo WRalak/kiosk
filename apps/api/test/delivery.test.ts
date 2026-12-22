@@ -65,7 +65,8 @@ const online = (who = kevin) => who.call('post', '/v1/rider/status', { status: '
 const jobs = async (who = kevin) => (await who.call('get', '/v1/rider/jobs').expect(200)).body;
 const accept = (id: string, who = kevin) => who.call('post', `/v1/rider/jobs/${id}/accept`);
 const upload = async (who: Client, purpose: string, contentType = 'image/jpeg') => {
-  const data = Buffer.from('not really a photo');
+  const start = contentType === 'application/pdf' ? Buffer.from('%PDF-1.7') : Buffer.from([0xff, 0xd8, 0xff]);
+  const data = Buffer.concat([start, Buffer.from('the rest of the file')]);
   const { body } = await who
     .call('post', '/v1/uploads', { purpose, contentType, size: data.length })
     .expect(201);
@@ -260,7 +261,9 @@ describe('files', () => {
       .call('post', '/v1/uploads', { purpose: 'proof', contentType: 'image/jpeg', size: 5 })
       .expect(404);
     await put(search).expect(200);
-    await photo(body.key).expect(200);
+    // It says photo, but it isn't one.
+    expect((await photo(body.key)).body.error.code).toBe('BAD_FILE');
+    await photo(await upload(kevin, 'proof')).expect(200);
     expect((await Order.findById(order.id).orFail()).flags).toEqual([
       'photo_proof',
       'cash_without_pin',

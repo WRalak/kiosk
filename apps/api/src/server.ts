@@ -4,6 +4,7 @@ import { connectDb, disconnectDb } from './db';
 import { loadEnv, type Env } from './env';
 import { createLogger } from './logger';
 import { scheduleSweeper } from './services/payments';
+import { scheduleMonitor } from './services/monitor';
 import { schedulePurge } from './services/purge';
 import { scheduleMoney } from './services/schedule';
 import { attachSockets } from './services/tracking';
@@ -23,15 +24,33 @@ schedulePurge(deps);
 if (!deps.mpesa) logger.warn('Daraja is not configured: payments are simulated');
 scheduleSweeper(deps);
 scheduleMoney(deps);
+scheduleMonitor(deps);
 const server = createServer(createApp(deps));
 const live = attachSockets(server, deps);
 server.listen(env.PORT, () => logger.info({ port: env.PORT, env: env.KIOSK_ENV }, 'KIOSK API is up'));
+
+for (const event of ['uncaughtException', 'unhandledRejection'] as const) {
+  process.once(event, (err: unknown) => {
+    // The state is unknown now, so stop. The host starts a fresh process.
+    logger.fatal({ err }, 'The API crashed');
+    void deps.report('server', err, { message: 'The API crashed' }).finally(() => process.exit(1));
+    setTimeout(() => process.exit(1), 3000).unref();
+  });
+}
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {
     logger.info({ signal }, 'Shutting down');
     void live.close();
-    server.close(() => void disconnectDb().then(() => process.exit(0)));
-    setTimeout(() => process.exit(1), 10_000).unref();
+    // Finish requests and the work they started, such as a payment check, before letting go of the database.
+    server.close(
+      () =>
+        void deps
+          .idle()
+          .then(disconnectDb)
+          .then(() => process.exit(0)),
+    );
+    server.closeIdleConnections();
+    setTimeout(() => process.exit(1), 25_000).unref();
   });
 }

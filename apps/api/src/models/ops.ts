@@ -1,0 +1,38 @@
+import { FAULT_KINDS, INCIDENT_LEVELS, ADMIN_SECTIONS } from '@kiosk/shared';
+import { model, Schema } from 'mongoose';
+
+/** Something that broke. Kept two weeks, with numbers that could be a phone or a code taken out. */
+const faultSchema = new Schema(
+  {
+    kind: { type: String, enum: FAULT_KINDS, required: true },
+    /** Groups repeats of one problem. */
+    message: { type: String, required: true },
+    detail: { type: String },
+    /** Search the log for it. */
+    requestId: { type: String },
+    version: { type: String },
+    at: { type: Date, required: true, default: () => new Date(), expires: 14 * 86_400 },
+  },
+  { versionKey: false },
+);
+faultSchema.index({ kind: 1, at: -1 });
+export const Fault = model('Fault', faultSchema);
+
+/** A problem that needs a person. Opened and closed by the monitor. */
+const incidentSchema = new Schema(
+  {
+    key: { type: String, required: true },
+    level: { type: String, enum: INCIDENT_LEVELS, required: true },
+    title: { type: String, required: true },
+    detail: { type: String, required: true },
+    section: { type: String, enum: ADMIN_SECTIONS, required: true },
+    open: { type: Boolean, required: true, default: true },
+    openedAt: { type: Date, required: true },
+    closedAt: { type: Date, expires: 90 * 86_400 },
+    toldAt: { type: Date },
+  },
+  { versionKey: false },
+);
+incidentSchema.index({ key: 1 }, { unique: true, partialFilterExpression: { open: true }, name: 'one_open' });
+incidentSchema.index({ openedAt: -1 });
+export const Incident = model('Incident', incidentSchema);

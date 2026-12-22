@@ -174,6 +174,6 @@ export async function decide(
   if (account && !account.deletion)
     await deps.sms
       .send(account.phone, message)
-      .catch((err: unknown) => deps.logger.error({ err }, 'Decision SMS failed'));
+      .catch((err: unknown) => deps.report('sms', err, { message: 'Decision SMS failed' }));
   return status;
 }

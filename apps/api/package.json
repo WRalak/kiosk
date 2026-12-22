@@ -13,6 +13,8 @@
     "admin:create": "tsx --env-file-if-exists=.env scripts/create-admin.ts",
     "migrate": "tsx --env-file-if-exists=.env scripts/migrate.ts",
     "simulate:delivery": "tsx --env-file-if-exists=.env scripts/simulate-delivery.ts",
+    "reconcile": "tsx --env-file-if-exists=.env scripts/reconcile.ts",
+    "check:mpesa": "tsx --env-file-if-exists=.env scripts/check-mpesa.ts",
     "setup": "tsx --env-file-if-exists=.env scripts/setup.ts"
   },
   "dependencies": {

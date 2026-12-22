@@ -36,11 +36,11 @@ export async function purgeDeletedAccounts(
 }
 
 export function schedulePurge(deps: Deps): NodeJS.Timeout {
-  const { logger } = deps;
+  const { logger, report } = deps;
   const run = () =>
     purgeDeletedAccounts(deps).then(
       (count) => count && logger.info({ count }, 'Purged deleted accounts'),
-      (err: unknown) => logger.error({ err }, 'Purge failed'),
+      (err: unknown) => report('job', err, { message: 'Purge failed' }),
     );
   void run();
   return setInterval(() => void run(), 3_600_000).unref();

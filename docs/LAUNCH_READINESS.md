@@ -1,11 +1,60 @@
 # Launch readiness
 
-**KIOSK is not production-ready.** The app, console, API and documents are built and pass their automated tests, with
-payments simulated. Nothing below has been done. It needs real phones, real money and real roads, so it can't be done
-by the test suite.
+**KIOSK is not production-ready.** The code is built and passes its automated tests, with payments simulated. 9 of the 15
+launch gates still need real accounts, phones, money or a server. Checked on 22 December 2026.
 
-Launch only when every box in this file is ticked. For each, write the date, who did it, and the evidence: a
-screenshot, an M-Pesa receipt or an order number.
+- **PASS**: done, and the evidence is in the table.
+- **FAIL**: tried, and it doesn't work.
+- **BLOCKED**: can't be tried without something from outside. It is not a pass.
+- **N/A**: KIOSK doesn't need it.
+
+## The 15 launch gates
+
+Launch only when all 15 say PASS.
+
+| #   | Gate                                   | State       | Evidence, or what is missing                                                                                                              |
+| --- | -------------------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | No unresolved critical vulnerabilities | PASS        | Every route tested without a session and with the wrong role; no known hole in server packages. No outside penetration test has been done |
+| 2   | Authentication works                   | **BLOCKED** | Passes in tests and a browser. No code has ever been sent by a real SMS                                                                   |
+| 3   | Customer checkout works                | PASS        | Tests, and a whole order in a browser from basket to delivery, with a simulated payment                                                   |
+| 4   | M-Pesa payments verified               | **BLOCKED** | Tested only against a stand-in for Safaricom. Neither sandbox nor live has been reached                                                   |
+| 5   | Ledger balances                        | PASS        | Tests, and the ledger check after a rush of simulated orders and after a restore. Repeat against the first real statement                 |
+| 6   | Merchant settlement calculations       | PASS        | Tests of commission, discounts, refunds and payouts                                                                                       |
+| 7   | Rider payment calculations             | PASS        | Tests of every band, extra drops and cash held. The distances themselves are straight lines: section 4                                    |
+| 8   | Refunds work                           | **BLOCKED** | Rules and ledger pass in tests. No money has been sent back                                                                               |
+| 9   | Admin permissions secure               | PASS        | All six roles against every section, in tests and in a browser. Refusals are recorded                                                     |
+| 10  | Backups and recovery verified          | **BLOCKED** | Backup, upload, restore and ledger check worked on a test server. No production backup exists to restore                                  |
+| 11  | Physical Android testing               | **BLOCKED** | Not done: section 1                                                                                                                       |
+| 12  | Physical iOS testing                   | **BLOCKED** | Not done: section 1                                                                                                                       |
+| 13  | Production monitoring operational      | **BLOCKED** | Built and tested. Nobody receives an alert until there is a server and `ALERT_` settings                                                  |
+| 14  | Privacy and legal documents            | **BLOCKED** | Privacy policy, terms and account deletion exist as drafts. A lawyer hasn't read them                                                     |
+| 15  | Production deployment verified         | **BLOCKED** | The images, HTTPS proxy, update and automatic rollback worked on a test server. There is no production server                             |
+
+## Everything else
+
+| Area           | Item                                                                        | State   | Note                                                                                       |
+| -------------- | --------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------ |
+| Security       | Prices, roles, payment status and pay decided by the server only            | PASS    | Tests                                                                                      |
+| Security       | Injection, other people's records, forged sessions, wrong file types        | PASS    | Tests                                                                                      |
+| Security       | CSRF and XSS                                                                | PASS    | Strict cookies, a content policy with nonces, no raw HTML                                  |
+| Security       | Secrets in Git                                                              | PASS    | Every commit searched. CI repeats it                                                       |
+| Security       | Known holes in the app's build tools                                        | FAIL    | 13 high reports inside Expo's own tools. Not in the app or servers. Update Expo when fixed |
+| Sign-in        | Expiry, resend, wrong tries, shared addresses, per-number limits            | PASS    | Tests                                                                                      |
+| Sign-in        | Token refresh                                                               | N/A     | Random 30-day sessions that the server can end                                             |
+| Money          | Loss-making deliveries shown, limited to KSh 30,000 a month and 20 an order | PASS    | Tests                                                                                      |
+| Money          | M-Pesa and running costs                                                    | BLOCKED | Still 0, so margins look better than they are                                              |
+| M-Pesa         | Repeated, late, missing, failed and expired answers                         | PASS    | Tests against a stand-in                                                                   |
+| Files          | Signed uploads and private reads                                            | PASS    | Against a test S3 server, not yet your bucket                                              |
+| Database       | MongoDB, with migrations                                                    | PASS    | The brief said PostgreSQL. MongoDB was specified first and stays                           |
+| Infrastructure | Redis                                                                       | N/A     | One API process, with limits kept in MongoDB                                               |
+| Infrastructure | Database down, API killed, bad version deployed                             | PASS    | Tried on a test server: clear errors, and it recovers by itself                            |
+| App            | Android and iOS code bundles                                                | PASS    | Both build. No signed AAB or IPA exists yet                                                |
+| App            | Recovery when a screen breaks                                               | PASS    | In a browser                                                                               |
+| Stores         | Text, icons, permission texts, privacy answers, reviewer notes              | PASS    | [STORE.md](STORE.md), [APP_REVIEW.md](APP_REVIEW.md)                                       |
+| Stores         | Screenshots, signing, submission, approval                                  | BLOCKED | Accounts and phones                                                                        |
+
+For each manual test below, write the date, who did it, and the evidence: a screenshot, an M-Pesa receipt or an order
+number.
 
 ## Blockers
 
@@ -49,7 +98,7 @@ On both phones, with one account that has all three roles:
 
 ## 3. Real money
 
-The steps are in [GO_LIVE_FINANCE.md](GO_LIVE_FINANCE.md), section 3.
+The steps are in [GO_LIVE_FINANCE.md](GO_LIVE_FINANCE.md), sections 3 and 4.
 
 - [ ] **STK push** from Safaricom's live system, for an order paid in full.
 - [ ] **Callbacks** arrive and are confirmed by STK Query. Paid within 2 minutes with callbacks blocked.

@@ -49,7 +49,7 @@ export async function requestOtp(deps: Deps, who: Caller): Promise<void> {
   try {
     await deps.sms.send(phone, `${code} is your KIOSK code. It expires in 5 minutes. Never share it.`);
   } catch (err) {
-    deps.logger.error({ err }, 'Sign-in SMS failed');
+    await deps.report('sms', err, { message: 'Sign-in SMS failed' });
     await OtpCode.deleteOne({ phone, codeHash: fresh.codeHash });
     throw new ApiError(502, 'SMS_FAILED', 'We couldn’t send the code. Try again in a moment.');
   }

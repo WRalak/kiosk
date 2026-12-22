@@ -13,6 +13,7 @@ import { lockPayee, post } from './ledger';
 import { UNMATCHED } from './payouts';
 import { moveRiderCash } from './settle';
 import { checkCash, closeOrder, isReviewer } from './orders';
+import { beat } from './monitor';
 import { consume } from './rate-limit';
 
 const MINUTE = 60_000;
@@ -131,8 +132,8 @@ export async function startCashIn(deps: Deps, account: AccountDoc, riderId: Type
   const simulated = isSimulated(deps, account.phone);
   const sent = await providerFor(deps, { simulated })
     .push({ phone: account.phone, amount, reference: 'CASH' })
-    .catch((err: unknown) => {
-      deps.logger.error({ err }, 'M-Pesa prompt failed');
+    .catch(async (err: unknown) => {
+      await deps.report('mpesa', err, { message: 'M-Pesa prompt failed' });
       throw new ApiError(502, 'MPESA_UNAVAILABLE', 'We couldn’t reach M-Pesa. Try again in a moment.');
     });
   return Payment.create({ riderId, phone: account.phone, amount, simulated, ...sent });
@@ -204,6 +205,7 @@ const callbackBody = z.object({
   Body: z.object({
     stkCallback: z.object({
       CheckoutRequestID: z.string().min(1).max(100),
+      ResultCode: z.union([z.string(), z.number()]).optional(),
       MerchantRequestID: z.string().max(100).optional(),
       CallbackMetadata: z
         .object({
@@ -232,10 +234,9 @@ async function attachReceipt(deps: Deps, paymentId: Types.ObjectId): Promise<voi
   const receipt = String(metadata(stkCallback, 'MpesaReceiptNumber') ?? '');
   if (!RECEIPT.test(receipt)) return;
   if (Number(metadata(stkCallback, 'Amount')) !== payment.amount) {
-    deps.logger.error(
-      { paymentId: String(paymentId) },
-      'Callback amount differs from the payment; receipt ignored',
-    );
+    await deps.report('money', `Payment ${paymentId}`, {
+      message: 'Callback amount differs from the payment; receipt ignored',
+    });
     return;
   }
   try {
@@ -245,7 +246,9 @@ async function attachReceipt(deps: Deps, paymentId: Types.ObjectId): Promise<voi
     );
   } catch (err) {
     if ((err as { code?: number }).code !== 11000) throw err;
-    deps.logger.error({ paymentId: String(paymentId) }, 'M-Pesa receipt already used by another payment');
+    await deps.report('money', `Payment ${paymentId}`, {
+      message: 'M-Pesa receipt already used by another payment',
+    });
   }
 }
 
@@ -288,7 +291,15 @@ export async function handleCallback(deps: Deps, raw: unknown): Promise<void> {
     { _id: payment._id, rawCallback: { $exists: false } },
     { $set: { rawCallback: parsed.data } },
   );
-  await checkPayment(deps, payment);
+  // Safaricom once said this failed and now says it was paid. Ask again instead of losing the money.
+  if (payment.status === 'failed' && String(stkCallback.ResultCode) === '0') {
+    if ((await providerFor(deps, payment).query(checkoutRequestId)).state === 'confirmed') {
+      await deps.report('money', `Payment ${payment._id}`, {
+        message: 'M-Pesa confirmed a payment it had reported as failed',
+      });
+      await confirm(deps, payment);
+    }
+  } else await checkPayment(deps, payment);
   await attachReceipt(deps, payment._id);
 }
 
@@ -347,7 +358,7 @@ export async function startStk(
       reference: order.number,
     });
   } catch (err) {
-    deps.logger.error({ err, orderId: String(orderId) }, 'M-Pesa prompt failed');
+    await deps.report('mpesa', err, { message: 'M-Pesa prompt failed' });
     // If Safaricom never answered, the prompt may still be on its way. The sweeper frees the order
     // after a couple of minutes, and a payment that does arrive is recorded as unmatched.
     if (err instanceof PushRefused)
@@ -442,7 +453,7 @@ export async function sweepPayments(deps: Deps): Promise<void> {
       if (checked.status === 'pending' && now - checked.createdAt.getTime() > EXPIRE_AFTER)
         await fail(checked, 'expired');
     } catch (err) {
-      deps.logger.error({ err, paymentId: String(payment._id) }, 'Payment check failed');
+      await deps.report('mpesa', err, { message: 'Payment check failed' });
     }
   }
 
@@ -488,7 +499,8 @@ export function scheduleSweeper(deps: Deps): NodeJS.Timeout {
     if (running) return;
     running = true;
     sweepPayments(deps)
-      .catch((err: unknown) => deps.logger.error({ err }, 'Payment sweep failed'))
+      .then(() => beat('payments'))
+      .catch((err: unknown) => deps.report('job', err, { message: 'Payment sweep failed' }))
       .finally(() => (running = false));
   }, 30_000).unref();
 }

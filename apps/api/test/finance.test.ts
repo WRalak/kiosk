@@ -30,7 +30,9 @@ import {
   prepareBatch,
   refundPayout,
   requestPayout,
+  settle,
 } from '../src/services/payouts';
+import { Fault } from '../src/models/ops';
 import { expirePoints } from '../src/services/rewards';
 import { runMoneyJobs } from '../src/services/schedule';
 import { approveRefund, split } from '../src/services/settle';
@@ -510,6 +512,18 @@ describe('payouts', () => {
     expect((await Payout.findById(payout!._id).orFail()).status).toBe('unknown');
     await expect(approveIt(payout!._id, live)).rejects.toThrow('already been sent');
     await expect(tx((s) => cancelPayout(payout!._id, 'ann', s))).rejects.toThrow();
+  });
+
+  it('never calls a payout paid without a receipt, and flags a success for one that isn’t being sent', async () => {
+    await deliver(await place());
+    const [payout] = await prepareBatch('business', 'ann');
+    await approveIt(payout!._id, live);
+    await result(1, { TransactionID: undefined });
+    expect((await Payout.findById(payout!._id).orFail()).status).toBe('unknown');
+    await settle(payout!._id, { ok: false, reason: 'Not on the statement' });
+    await result(1);
+    expect((await Payout.findById(payout!._id).orFail()).status).toBe('failed');
+    expect(await Fault.countDocuments({ kind: 'money' })).toBe(2);
   });
 
   it('marks a clear refusal as failed', async () => {

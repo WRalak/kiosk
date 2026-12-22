@@ -184,7 +184,12 @@ export async function refundPayout(
     Payment.findOne({ orderId: order._id, status: 'confirmed' }).sort({ createdAt: -1 }),
     Account.findById(order.customerId),
   ]);
-  const phone = paid?.phone ?? (account?.deletion ? undefined : account?.phone);
+  // Safaricom hides the number in some callbacks; money can't be sent to a hidden one.
+  const phone = /^254\d{9}$/.test(paid?.phone ?? '')
+    ? paid!.phone!
+    : account?.deletion
+      ? undefined
+      : account?.phone;
   if (!phone) throw new ApiError(409, 'NO_PHONE', 'There’s no phone number to send this refund to.');
   const [payout] = await Payout.create(
     [
@@ -301,7 +306,7 @@ export async function approve(
       });
       await Payout.updateOne({ _id: payout._id }, { $set: { conversationId } });
     } catch (err) {
-      deps.logger.error({ err, payoutId: String(payout._id) }, 'Payout request failed');
+      await deps.report('mpesa', err, { message: 'Payout request failed' });
       if (err instanceof PayRefused) await settle(payout._id, { ok: false, reason: err.message });
       // No answer: it may have gone through, so it must not simply be tried again.
       else
@@ -398,6 +403,13 @@ export async function handleResult(deps: Deps, raw: unknown): Promise<void> {
   });
   if (!payout) return void deps.logger.warn('Ignored a result for an unknown payout');
   if (payout.simulated) return;
+  if (String(result.ResultCode) === '0' && ['failed', 'cancelled', 'waiting'].includes(payout.status)) {
+    // It may already be on its way a second time, so nothing is changed here.
+    await deps.report('money', `Payout ${payout._id}`, {
+      message: 'Safaricom says it paid a payout that isn’t being sent. Check the statement',
+    });
+    return;
+  }
   if (String(result.ResultCode) !== '0')
     return settle(payout._id, { ok: false, reason: String(result.ResultDesc ?? 'Safaricom declined it') });
 
@@ -405,15 +417,24 @@ export async function handleResult(deps: Deps, raw: unknown): Promise<void> {
   const amount = (Array.isArray(parameters) ? parameters : []).find((p: { Key?: string }) =>
     ['TransactionAmount', 'Amount'].includes(p.Key ?? ''),
   ) as { Value?: unknown } | undefined;
-  if (amount && Number(amount.Value) !== payout.net) {
-    deps.logger.error({ payoutId: String(payout._id) }, 'Payout result has a different amount');
+  const receipt = result.TransactionID;
+  if (typeof receipt !== 'string' || !receipt || (amount && Number(amount.Value) !== payout.net)) {
+    if (payout.status === 'sending')
+      await deps.report('money', `Payout ${payout._id}`, {
+        message: 'Payout result has a different amount or no receipt',
+      });
     await Payout.updateOne(
       { _id: payout._id, status: 'sending' },
-      { $set: { status: 'unknown', failure: 'Safaricom reported a different amount. Check the statement.' } },
+      {
+        $set: {
+          status: 'unknown',
+          failure: 'Safaricom reported a different amount or no receipt. Check the statement.',
+        },
+      },
     );
     return;
   }
-  await settle(payout._id, { ok: true, receipt: String(result.TransactionID) });
+  await settle(payout._id, { ok: true, receipt });
 }
 
 /** Payouts Safaricom never reported back on need a person to look at the M-Pesa statement. */

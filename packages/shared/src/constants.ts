@@ -119,6 +119,7 @@ export const ADMIN_SECTIONS = [
   'support',
   'compliance',
   'reports',
+  'health',
   'settings',
 ] as const;
 export type AdminSection = (typeof ADMIN_SECTIONS)[number];
@@ -140,6 +141,7 @@ export const ADMIN_ACCESS: Record<AdminRole, readonly AdminSection[]> = {
     'disputes',
     'support',
     'reports',
+    'health',
   ],
   finance: ['overview', 'orders', 'finance', 'payouts', 'transactions', 'refunds', 'disputes', 'reports'],
   support: ['overview', 'orders', 'customers', 'refunds', 'disputes', 'support'],
@@ -165,6 +167,12 @@ export type AdminPower = keyof typeof ADMIN_POWERS;
 export const hasPower = (role: AdminRole, power: AdminPower) =>
   (ADMIN_POWERS[power] as readonly AdminRole[]).includes(role);
 
+/** What can break. The API counts these, and staff see them on the System health page. */
+export const FAULT_KINDS = ['server', 'job', 'mpesa', 'money', 'sms', 'push', 'app', 'console'] as const;
+export type FaultKind = (typeof FAULT_KINDS)[number];
+export const INCIDENT_LEVELS = ['critical', 'warning'] as const;
+export type IncidentLevel = (typeof INCIDENT_LEVELS)[number];
+
 export const KIOSK_ENVS = ['development', 'staging', 'production'] as const;
 export type KioskEnv = (typeof KIOSK_ENVS)[number];
 
@@ -172,7 +180,9 @@ export type KioskEnv = (typeof KIOSK_ENVS)[number];
 export const TEST_OTP = '246810';
 export const OTP_RESEND_SECONDS = 30;
 /** Shown in the app and on the public pages. */
-export const SUPPORT_PHONE = '0800 720 000';
+/** From the designs. A production build of the app and of the console stops while this is the number in use. */
+export const PLACEHOLDER_PHONE = '0800 720 000';
+export const SUPPORT_PHONE: string = '0800 720 000';
 
 export const PROMOTION_TYPES = ['percent', 'fixed', 'bogo', 'deal', 'free_delivery'] as const;
 export type PromotionType = (typeof PROMOTION_TYPES)[number];

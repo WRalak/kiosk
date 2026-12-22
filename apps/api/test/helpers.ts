@@ -37,6 +37,8 @@ export const productionEnv = {
   S3_BUCKET: 'x',
   S3_ACCESS_KEY: 'x',
   S3_SECRET_KEY: 'x',
+  CORS_ORIGINS: 'https://admin.example.test',
+  ALERT_PHONES: '0700000099',
 };
 
 export interface TestDeps extends Deps {

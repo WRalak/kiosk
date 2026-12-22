@@ -1,6 +1,8 @@
 import type { ErrorResponse } from '@kiosk/shared';
 import type { ErrorRequestHandler, Request, RequestHandler } from 'express';
 import type { z } from 'zod';
+import { isDbDown } from '../db';
+import type { Report } from '../services/faults';
 
 export class ApiError extends Error {
   constructor(
@@ -39,14 +41,24 @@ function fromHttpError(err: unknown): ApiError | null {
   return null;
 }
 
-export const errorHandler: ErrorRequestHandler = (err: unknown, req: Request, res, next) => {
-  if (res.headersSent) return next(err);
-  const known = err instanceof ApiError ? err : fromHttpError(err);
-  if (!known) req.log.error({ err }, 'Unhandled error');
-  const error = known ?? new ApiError(500, 'INTERNAL', 'Something went wrong. Try again.');
-  if (error.extra.retryAfter) res.set('Retry-After', String(error.extra.retryAfter));
-  const body: ErrorResponse = {
-    error: { code: error.code, message: error.message, requestId: String(req.id), ...error.extra },
+export const createErrorHandler =
+  (report: Report): ErrorRequestHandler =>
+  (err: unknown, req: Request, res, next) => {
+    if (res.headersSent) return next(err);
+    const down = isDbDown(err);
+    const known = down
+      ? new ApiError(503, 'UNAVAILABLE', 'KIOSK is having trouble. Try again in a minute.', {
+          retryAfter: 30,
+        })
+      : err instanceof ApiError
+        ? err
+        : fromHttpError(err);
+    if (down) req.log.error({ err }, 'The database can’t be reached');
+    if (!known) void report('server', err, { requestId: String(req.id) });
+    const error = known ?? new ApiError(500, 'INTERNAL', 'Something went wrong. Try again.');
+    if (error.extra.retryAfter) res.set('Retry-After', String(error.extra.retryAfter));
+    const body: ErrorResponse = {
+      error: { code: error.code, message: error.message, requestId: String(req.id), ...error.extra },
+    };
+    res.status(error.status).json(body);
   };
-  res.status(error.status).json(body);
-};

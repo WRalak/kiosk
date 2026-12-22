@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import mongoose from 'mongoose';
-import { afterAll, beforeAll, beforeEach, inject } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, inject } from 'vitest';
 import { connectDb, disconnectDb } from '../src/db';
+import { settled } from './helpers';
 
 beforeAll(async () => {
   const uri = new URL(inject('mongoUri'));
@@ -12,6 +13,9 @@ beforeAll(async () => {
 beforeEach(async () => {
   await Promise.all(Object.values(mongoose.models).map((model) => model.collection.deleteMany({})));
 });
+
+// Notices still being sent would otherwise look for records the next test has removed.
+afterEach(() => settled().then(() => undefined));
 
 afterAll(async () => {
   await mongoose.connection.dropDatabase();

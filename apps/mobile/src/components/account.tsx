@@ -167,7 +167,7 @@ export function AccountRest() {
           last={!signedIn}
           icon={FileText}
           label={t('account.policy')}
-          note={PRIVACY_URL.replace('https://', '')}
+          note={PRIVACY_URL.replace(/^https?:\/\//, '')}
           onPress={() => void Linking.openURL(PRIVACY_URL)}
         />
         {signedIn && (

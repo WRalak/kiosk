@@ -6,11 +6,14 @@ export default defineConfig({
     server: 'src/server.ts',
     setup: 'scripts/setup.ts',
     migrate: 'scripts/migrate.ts',
+    reconcile: 'scripts/reconcile.ts',
+    'check-mpesa': 'scripts/check-mpesa.ts',
     'create-admin': 'scripts/create-admin.ts',
   },
   format: 'esm',
   target: 'node22',
   clean: true,
+  sourcemap: true,
   // The shared package ships TypeScript source, so it is bundled in.
   noExternal: ['@kiosk/shared'],
 });

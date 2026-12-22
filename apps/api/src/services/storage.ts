@@ -1,5 +1,5 @@
 import { createReadStream } from 'node:fs';
-import { mkdir, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, open, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import {
   DeleteObjectCommand,
@@ -17,6 +17,7 @@ import type { Vault } from './crypto';
 import { safeEqual } from './crypto';
 
 export const MAX_UPLOAD = 8 * 1024 * 1024;
+const HEAD_BYTES = 16;
 const PUT_SECONDS = 600;
 const GET_SECONDS = 300;
 
@@ -26,6 +27,8 @@ export interface Storage {
   getUrl(key: string): Promise<string>;
   /** Null if it was never sent. */
   size(key: string): Promise<number | null>;
+  /** The first bytes, which say what the file really is. */
+  head(key: string): Promise<Buffer>;
   remove(key: string): Promise<void>;
 }
 
@@ -53,6 +56,12 @@ class S3Storage implements Storage {
       if ((err as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode === 404) return null;
       throw err;
     }
+  }
+  async head(Key: string) {
+    const { Body } = await this.client.send(
+      new GetObjectCommand({ Bucket: this.bucket, Key, Range: `bytes=0-${HEAD_BYTES - 1}` }),
+    );
+    return Buffer.from(await Body!.transformToByteArray());
   }
   async remove(Key: string) {
     await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key }));
@@ -88,6 +97,15 @@ export class DiskStorage implements Storage {
       (s) => s.size,
       () => null,
     );
+  head = async (key: string) => {
+    const file = await open(this.path(key));
+    try {
+      const { buffer, bytesRead } = await file.read(Buffer.alloc(HEAD_BYTES), 0, HEAD_BYTES, 0);
+      return buffer.subarray(0, bytesRead);
+    } finally {
+      await file.close();
+    }
+  };
   remove = (key: string) => rm(this.path(key), { force: true });
   read = (key: string) => createReadStream(this.path(key));
   async save(key: string, data: Buffer) {
@@ -113,6 +131,14 @@ export function createStorage(env: Env, vault: Vault): Storage {
 
 export const FILE_KEY = /^(document|product|proof)\/[0-9a-f]{24}\/[0-9a-f-]{36}\.(jpg|png|webp|pdf)$/;
 
+/** The label on an upload is only what the sender claims. These are the marks each kind of file starts with. */
+const LOOKS_LIKE: Record<string, (b: Buffer) => boolean> = {
+  'image/jpeg': (b) => b.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])),
+  'image/png': (b) => b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])),
+  'image/webp': (b) => b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP',
+  'application/pdf': (b) => b.toString('latin1', 0, 5) === '%PDF-',
+};
+
 /** Confirms the file really arrived and belongs to this person, then marks it used. */
 export async function attachFile(
   storage: Storage,
@@ -125,6 +151,8 @@ export async function attachFile(
   if (!upload) throw new ApiError(400, 'BAD_FILE', 'Send that photo again.');
   if ((await storage.size(key)) !== upload.size)
     throw new ApiError(409, 'NOT_UPLOADED', 'The photo didn’t finish sending. Try again.');
+  if (!LOOKS_LIKE[upload.contentType]?.(await storage.head(key)))
+    throw new ApiError(400, 'BAD_FILE', 'That file isn’t a photo or PDF we can read. Choose another.');
   await Upload.updateOne({ _id: upload._id }, { $set: { attached: true } }, session ? { session } : {});
   return key;
 }

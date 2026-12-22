@@ -7,6 +7,8 @@ export const en = {
   'common.continue': 'Continue',
   'common.loading': 'Loading',
   'common.retry': 'Try again',
+  'crash.title': 'This screen stopped working',
+  'crash.body': 'Your orders and basket are safe. We’ve been told about the problem.',
   'common.cancel': 'Cancel',
   'common.seeAll': 'See all',
   'common.error': 'Something went wrong',

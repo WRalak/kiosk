@@ -74,7 +74,7 @@ describe('settings for the console', () => {
   const base = {
     API_URL: 'http://localhost:8787/',
     ADMIN_SESSION_SECRET: SECRET,
-    ADMIN_SERVICE_TOKEN: SECRET,
+    ADMIN_SERVICE_TOKEN: 't'.repeat(40),
   };
   it('works locally with the basics', () => {
     expect(envSchema.parse({ ...base, KIOSK_ENV: 'development' }).API_URL).toBe('http://localhost:8787');

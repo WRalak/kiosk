@@ -30,7 +30,25 @@ needs your credentials.
 - [ ] The three callback addresses reachable from the internet over https:
       `/v1/payments/mpesa/callback`, `/result` and `/timeout`, each followed by the secret.
 
-## 3. Test with real money, in small amounts
+## 3. Try the connection
+
+First with Safaricom's **sandbox**, on staging. Take the sandbox key, secret, passkey, shortcode, initiator and
+credential from the Daraja portal, put them in `api.env` with `DARAJA_ENV=sandbox`, and restart. Then on the server:
+
+```bash
+cd /srv/kiosk && docker compose --env-file deploy.env exec api node dist/check-mpesa.js login
+```
+
+```bash
+cd /srv/kiosk && docker compose --env-file deploy.env exec api node dist/check-mpesa.js prompt --phone 07XXXXXXXX --amount 1
+```
+
+- [ ] Sandbox: signs in, sends a prompt, and STK Query gives an answer.
+- [ ] Sandbox: an order placed in a preview build is paid, cancelled and left to expire. Each ends in the right state.
+- [ ] Production settings: the same two commands. The second takes KSh 1 of **real money** and asks you to type YES.
+      It appears under M-Pesa → Unmatched: send it back from there.
+
+## 4. Test with real money, in small amounts
 
 Use staff phones and one real shop. Write down each M-Pesa receipt.
 
@@ -51,13 +69,13 @@ Use staff phones and one real shop. Write down each M-Pesa receipt.
 - [ ] The `mpesa` account equals the Safaricom balance, after recording the opening float and any charges.
 - [ ] Export the M-Pesa statement report and compare it line by line with Safaricom's.
 
-## 4. People and access
+## 5. People and access
 
 - [ ] Each person has their own login with the narrowest role. Nobody shares the super admin.
 - [ ] The authenticator keys and `SESSION_PEPPER` are backed up somewhere safe.
 - [ ] Test records are gone: production starts from an empty database.
 
-## 5. Leave off at launch
+## 6. Leave off at launch
 
 - [ ] **Advertising.** Tracking, approval and billing work. Turn it on when businesses ask for it.
 - [ ] **Subscriptions.** Billing works, but the benefits listed for Growth and Business Pro (advanced analytics,

@@ -43,7 +43,8 @@ export default function Privacy() {
         <li>
           <strong>Technical records.</strong> Your IP address, type of device and a random id the app makes
           for itself, to keep accounts safe. Sign-in history is deleted after 7 days, or 90 for a successful
-          sign-in.
+          sign-in. If the app breaks, it sends us what went wrong and the type of phone, without your name or
+          number, and we delete that after 14 days.
         </li>
       </ul>
       <h2>Why we use it</h2>

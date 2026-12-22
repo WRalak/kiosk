@@ -5,7 +5,8 @@ needs your credentials.
 
 ## 1. Decide
 
-- [ ] **Deliveries under 4 km lose money and are refused until you act.** Riders earn 75 and 90; customers pay 60 and 80. Set a subsidy budget in Settings → Delivery margin and subsidies, or change the fees or the pay.
+- [x] Deliveries under 4 km lose 10 to 15. The owner chose a subsidy of KSh 30,000 a month to cover them.
+- [ ] Confirm the subsidy limit of 20 an order once real costs are in. A bigger loss than that is refused.
 - [ ] Confirm the provisional rider pay: 75 to start, 20 a km past 8 km, and 40 + 10 a km + 2 an item for extra drops.
 - [ ] Enter what a delivery costs you to run, in Settings → Payment and delivery costs.
 - [ ] Commission by category, the service fee, and any special rate you have promised a business.

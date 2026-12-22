@@ -131,7 +131,7 @@ describe('accepting an order', () => {
   });
 
   it.each([
-    ['the subsidy is off', () => set('deliveryMargin', {})],
+    ['the subsidy is off', () => set('deliveryMargin', { subsidy: { on: false } })],
     ['one order needs more than allowed', () => subsidy({ maxPerOrder: 14 })],
     ['the budget is too small', () => subsidy({ budget: 14 })],
     ['costs push it past the limit', () => set('costs', { operatingPerDelivery: 40 })],
@@ -150,7 +150,7 @@ describe('accepting an order', () => {
 
   it('holds deliveries to the minimum margin', async () => {
     await liveAt(5);
-    await set('deliveryMargin', { minimumMargin: 5 });
+    await set('deliveryMargin', { minimumMargin: 5, subsidy: { on: false } });
     expect((await tryPlace()).body.error.code).toBe('DELIVERY_NOT_COVERED');
     await subsidy({}, 5);
     expect((await place()).doc.subsidy).toMatchObject({ reserved: 5 });
@@ -258,7 +258,7 @@ describe('changing prices', () => {
   });
 
   it('tells staff when deliveries are being refused', async () => {
-    await set('deliveryMargin', {});
+    await set('deliveryMargin', { subsidy: { on: false } });
     const { body } = await (await boss()).get('/v1/admin/overview').expect(200);
     const alert = body.attention.find((a: { title: string }) => a.title.includes('refused'));
     expect(alert.detail).toContain('0 to 2 km; 2 to 4 km');

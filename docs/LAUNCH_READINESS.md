@@ -13,7 +13,6 @@ These stop the tests below from starting.
 
 | Blocker                                                                                                           | Who                |
 | ----------------------------------------------------------------------------------------------------------------- | ------------------ |
-| **Deliveries under 4 km are refused** until you set a subsidy budget or change the fees or rider pay              | Owner              |
 | Safaricom live access: STK push, STK Query, B2C and B2B, an operator and a float                                  | Owner              |
 | Apple Developer, Google Play and Expo accounts, to put a build on a phone                                         | Owner              |
 | Hosting, a domain, MongoDB as a replica set, S3 storage and an Africa's Talking sender name                       | Owner, engineering |
@@ -73,7 +72,8 @@ can be much longer. A 2 km line that is a 6 km ride pays the rider 75. This is t
 - [ ] Work out what riders earn an hour after fuel, and ask them whether they'd keep riding for it.
 - [ ] If roads are much longer than the lines, decide before launch: change the bands, add amounts for estates across
       water in Settings, or have road distances built (it needs a paid maps service).
-- [ ] Enter the real costs in Settings, look at the margins again, and set the subsidy budget from them.
+- [ ] Enter the real costs in Settings, look at the margins again, and check that KSh 30,000 a month and 20 an order
+      still cover short deliveries.
 
 ## 5. Not checked, and not a blocker by itself
 

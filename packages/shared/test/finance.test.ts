@@ -14,6 +14,7 @@ import {
   riderPayConfig,
   serviceFee,
   serviceFeeConfig,
+  subsidyCovers,
   type MarginConfigs,
 } from '../src';
 
@@ -226,8 +227,21 @@ describe('delivery margin', () => {
       ['From Bamburi, 2 to 4 km', -30],
     ]);
   });
+  it('covers every launch price, from KSh 30,000 a month and 20 an order', () => {
+    const configs = launch();
+    expect(configs.deliveryMargin.subsidy).toEqual({
+      on: true,
+      budget: 30_000,
+      period: 'month',
+      maxPerOrder: 20,
+    });
+    expect(marginTable(configs).every((r) => subsidyCovers(configs.deliveryMargin, 0, r.shortfall))).toBe(
+      true,
+    );
+    expect(subsidyCovers(configs.deliveryMargin, 29_990, 15)).toBe(false);
+  });
   it('needs a budget and a limit before a subsidy can be switched on', () => {
-    expect(deliveryMarginConfig.safeParse({ subsidy: { on: true } }).success).toBe(false);
+    expect(deliveryMarginConfig.safeParse({ subsidy: { on: true, budget: 0 } }).success).toBe(false);
     expect(deliveryMarginConfig.safeParse({ subsidy: { on: true, budget: 1, maxPerOrder: 1 } }).success).toBe(
       true,
     );

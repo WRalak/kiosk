@@ -182,11 +182,11 @@ export const deliveryMarginConfig = z.strictObject({
   minimumMargin: amount(0),
   subsidy: z
     .strictObject({
-      on: flag(false),
-      budget: amount(0),
+      on: flag(true),
+      budget: amount(30_000),
       /** How often the budget starts again, by the calendar in Kenya. */
       period: z.enum(['day', 'month']).default('month'),
-      maxPerOrder: amount(0),
+      maxPerOrder: amount(20),
     })
     .refine((x) => !x.on || (x.budget > 0 && x.maxPerOrder > 0), 'Set a budget and a most per order')
     .prefault({}),

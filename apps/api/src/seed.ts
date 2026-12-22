@@ -8,7 +8,6 @@ import { Account, RoleGrant } from './models/identity';
 import { Business, Product, Rider, Staff } from './models/marketplace';
 import { hashPassword } from './services/admin-auth';
 import { newTotpSecret, type Vault } from './services/crypto';
-import { ConfigVersion } from './models/finance';
 import { setupZones } from './setup';
 
 type Seed = [
@@ -243,14 +242,6 @@ async function person(phone: string, name: string) {
 /** Fills an empty database. The caller checks the environment. */
 export async function seed(vault: Vault): Promise<AdminLogin[]> {
   await setupZones();
-  // Launch prices lose a little on short trips, so without a budget the demo couldn't deliver any.
-  await ConfigVersion.create({
-    key: 'deliveryMargin',
-    value: { subsidy: { on: true, budget: 20_000, period: 'month', maxPerOrder: 100 } },
-    effectiveFrom: new Date(),
-    by: 'system:seed',
-    note: 'Demo budget',
-  });
 
   const amina = await person('254712345678', 'Amina Hassan');
   await Address.create({

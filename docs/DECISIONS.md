@@ -50,6 +50,7 @@ Made by the owner after the monetisation brief:
 | Extra drops on a trip are worked out on their own, from distance and workload                                                 |
 | A delivery's economics are worked out before the order is accepted, and a loss is never accepted silently                     |
 | KIOSK may choose to cover losses from a promotional budget, booked apart from ordinary revenue                                |
+| The launch subsidy budget is KSh 30,000 a month                                                                               |
 | An address alone never blocks a sign-in. The limits stay at 5 codes an hour per number and 100 per address                    |
 | KIOSK isn't production-ready until every test in [LAUNCH_READINESS.md](LAUNCH_READINESS.md) passes                            |
 
@@ -59,7 +60,7 @@ The decisions left these open. **Each is a starting value to confirm**, and all 
 | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
 | Beyond 8 km a rider earns 20 more for each started km                                                           | The same as the customer pays, so the margin stays at 10              |
 | An extra drop pays 40, plus 10 for each started km from the drop before, plus 2 for each item past 10, up to 40 | Cheaper than a separate trip, and still more for a longer or big one  |
-| The minimum margin is 0 and the subsidy is **off**                                                              | Nobody has agreed a budget, so spending one would be a guess          |
+| The minimum margin is 0, and a subsidy covers at most 20 on one order                                           | Covers today's loss of 15, with 5 to spare for costs                  |
 | Processing and running costs are 0                                                                              | Real figures are needed. Invented ones would make false profit        |
 | A delivery that isn't covered is refused, and the customer is pointed to pickup                                 | The alternatives are a silent loss or charging more than the fee list |
 | A delivery for less than the rider earns is flagged even when a subsidy covers it                               | So it can be found: Orders → Rider pay over fee                       |

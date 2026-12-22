@@ -74,8 +74,9 @@ If the margin is below the minimum in Settings, the order needs a **promotional 
 refused at the basket and at checkout, and the customer is pointed to pickup. The console's overview and Delivery zones
 pages say which distances are being refused.
 
-> **The subsidy is off until you set a budget, so at launch prices KIOSK refuses every delivery under 4 km.** Set a
-> budget, raise those two fees, or lower rider pay before opening.
+> **Deliveries under 4 km depend on the subsidy.** The launch budget is KSh 30,000 a month and at most 20 an order,
+> enough for at least 2,000 of them at today's prices. When it runs out they are refused until the next month. If
+> processing and running costs push a loss past 20, those orders are refused too, so check the limit after entering them.
 
 ### The subsidy budget
 

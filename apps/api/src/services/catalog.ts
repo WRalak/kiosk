@@ -1,5 +1,12 @@
-import { isWithinHours, type BusinessCard, type CatalogQuery } from '@kiosk/shared';
+import {
+  deliveryPrice,
+  distanceKm,
+  isWithinHours,
+  type BusinessCard,
+  type CatalogQuery,
+} from '@kiosk/shared';
 import { Promotion, Zone } from '../models/commerce';
+import { configAt } from './config';
 import { Business, Product, type BusinessDoc } from '../models/marketplace';
 
 const PAGE = 20;
@@ -9,23 +16,17 @@ const RANGE_METRES = 20_000;
 
 export const matches = (text: string) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
 
-function distanceKm(from: { lng: number; lat: number }, business: BusinessDoc): number | null {
-  const to = business.location?.coordinates;
-  if (!to) return null;
-  const rad = Math.PI / 180;
-  const dLat = (to[1]! - from.lat) * rad;
-  const dLng = (to[0]! - from.lng) * rad;
-  const a =
-    Math.sin(dLat / 2) ** 2 + Math.cos(from.lat * rad) * Math.cos(to[1]! * rad) * Math.sin(dLng / 2) ** 2;
-  return Math.round(2 * 6371 * Math.asin(Math.sqrt(a)) * 10) / 10;
-}
+/** Illustrations travel as they are. Uploaded photos become a path on this API. */
+export const photo = (key: string | null | undefined) =>
+  !key ? null : key.startsWith('product/') ? `/v1/photos/${key}` : key;
 
 export async function toCards(
   businesses: BusinessDoc[],
   near: CatalogQuery['near'],
 ): Promise<BusinessCard[]> {
   const now = new Date();
-  const [zones, promos] = await Promise.all([
+  const [rules, zones, promos] = await Promise.all([
+    configAt('delivery'),
     Zone.find({ active: true }),
     Promotion.find({
       businessId: { $in: businesses.map((b) => b._id) },
@@ -37,7 +38,8 @@ export async function toCards(
   ]);
   const fees = new Map(zones.map((z) => [z.estate, z.deliveryFee]));
   return businesses.map((b) => {
-    const km = near ? distanceKm(near, b) : null;
+    const at = b.location?.coordinates;
+    const km = near && at ? distanceKm([near.lng, near.lat], at) : null;
     const from = 15 + Math.floor(km ?? 2) * 5;
     const offer = promos.find((p) => p.businessId?.equals(b._id));
     return {
@@ -50,11 +52,11 @@ export async function toCards(
       ratingCount: b.ratingCount,
       distanceKm: km,
       minutes: { from, to: from + 10 },
-      deliveryFee: fees.get(b.estate) ?? 0,
+      deliveryFee: deliveryPrice(rules, { km: km ?? 0, zoneFee: fees.get(b.estate) ?? 0 })?.fee ?? 0,
       minOrder: b.minOrder,
       openNow: b.open && isWithinHours(b.opensAt, b.closesAt, now),
       offer: offer ? offer.name : null,
-      cover: b.cover ?? null,
+      cover: photo(b.cover),
     };
   });
 }

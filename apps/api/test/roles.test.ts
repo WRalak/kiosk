@@ -31,7 +31,6 @@ describe('applying for a role', () => {
     );
     expect((await Business.findOne())!.toObject()).toMatchObject({
       status: 'pending',
-      commissionPct: 8,
       open: false,
     });
 
@@ -192,11 +191,11 @@ describe('deleting an account', () => {
     const rider = await signIn(app, '0712000001');
     await openRole(rider, riderForm);
     await remove(rider).expect(200);
-    expect(await purgeDeletedAccounts()).toBe(0);
+    expect(await purgeDeletedAccounts(testDeps())).toBe(0);
     const later = new Date(Date.now() + 31 * 86_400_000);
-    expect(await purgeDeletedAccounts(later)).toBe(1);
+    expect(await purgeDeletedAccounts(testDeps(), later)).toBe(1);
     expect((await Rider.findOne())!.plate).toBeUndefined();
-    expect(await purgeDeletedAccounts(later)).toBe(0);
+    expect(await purgeDeletedAccounts(testDeps(), later)).toBe(0);
   });
 });
 

@@ -111,9 +111,17 @@ describe('approvals', () => {
     });
 
     const path = `/v1/admin/applications/${application.id}/decision`;
+    // Nobody is approved on trust: the ID and permit have to be there.
+    const early = await session.post(path, { decision: 'approve' }).expect(409);
+    expect(early.body.error.code).toBe('DOCUMENTS_MISSING');
+    await Business.updateMany(
+      {},
+      { documents: ['national_id', 'business_permit'].map((type) => ({ type, fileKey: 'x' })) },
+    );
     const both = await Promise.all([1, 2].map(() => session.post(path, { decision: 'approve' })));
     expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
     expect((await Business.findOne())!.status).toBe('active');
+    expect((await Business.findOne())!.documents.every((d) => d.verified)).toBe(true);
     expect(deps.sent.filter((s) => s.message.includes('approved'))).toHaveLength(1);
     expect(
       await AuditLog.countDocuments({

@@ -28,8 +28,10 @@ const businessSchema = new Schema(
     minOrder: ksh({ default: 0 }),
     deliveryModes: { type: [{ type: String, enum: DELIVERY_MODES }], required: true },
     till: { type: String, required: true },
+    tillKind: { type: String, enum: ['till', 'paybill'], required: true, default: 'till' },
+    /** Shown to customers who have an order here. Never the owner's sign-in number unless they choose it. */
+    phone: { type: String },
     kraPin: { type: String, required: true },
-    commissionPct: { type: Number, required: true, min: 0, max: 100 },
     status: { type: String, enum: BUSINESS_STATUSES, required: true, default: 'pending' },
     /** A photo URL, or `art:<name>` for an illustration that ships with the app. */
     cover: { type: String },
@@ -70,6 +72,9 @@ const riderSchema = new Schema(
     rating: { type: Number, min: 0, max: 5 },
     onTimePct: { type: Number, min: 0, max: 100 },
     cashInHand: ksh({ default: 0 }),
+    suspended: { type: Boolean, required: true, default: false },
+    drops: { type: Number, required: true, default: 0 },
+    lateDrops: { type: Number, required: true, default: 0 },
     documents: [document],
   },
   { timestamps: true },
@@ -92,6 +97,8 @@ const productSchema = new Schema(
     stock: { type: Number, required: true, min: 0, default: 0 },
     lowStockAt: { type: Number, required: true, min: 0, default: 0 },
     available: { type: Boolean, required: true, default: true },
+    /** Hidden by KIOSK staff; the business can't show it again. */
+    blocked: { type: Boolean, required: true, default: false },
     images: [String],
     flags: {
       prescription: { type: Boolean, default: false },
@@ -125,6 +132,12 @@ const orderSchema = new Schema(
     ],
     subtotal: ksh(),
     deliveryFee: ksh(),
+    /** The part of the delivery fee that is surge pricing. */
+    surge: ksh({ default: 0 }),
+    distanceKm: { type: Number, min: 0 },
+    serviceFee: ksh({ default: 0 }),
+    /** KIOSK credit used, already taken off `total`. */
+    credit: ksh({ default: 0 }),
     /** What the customer saves: the sum of `promotions`. */
     discount: ksh(),
     promotions: [
@@ -141,6 +154,11 @@ const orderSchema = new Schema(
     /** Fixed when the order is placed, so a later rate change can't alter it. */
     commissionPct: { type: Number, required: true, default: 0 },
     commission: ksh({ default: 0 }),
+    commissionRuleId: ref('CommissionRule', false),
+    /** Placed by a store reviewer: kept out of the books. */
+    review: { type: Boolean, required: true, default: false },
+    /** Reasons staff may want to look at this order. */
+    flags: [String],
     total: ksh(),
     slot: { type: String, enum: ['now', 'scheduled'], required: true, default: 'now' },
     scheduledFor: { type: Date },
@@ -174,6 +192,7 @@ const orderSchema = new Schema(
     closeReason: { type: String },
     rating: { type: Number, min: 1, max: 5 },
     ratedAt: { type: Date },
+    deliveredAt: { type: Date },
     clientKey: { type: String },
     refundRequests: { type: Number, required: true, default: 0 },
   },
@@ -187,5 +206,6 @@ orderSchema.index(
 );
 orderSchema.index({ status: 1, paymentStatus: 1, createdAt: 1 });
 orderSchema.index({ riderId: 1, createdAt: -1 });
+orderSchema.index({ deliveredAt: -1 }, { sparse: true });
 export const Order = model('Order', orderSchema);
 export type OrderDoc = InstanceType<typeof Order>;

@@ -3,6 +3,7 @@ import mongoose, { type Types } from 'mongoose';
 import type { Deps } from '../app';
 import { ApiError, forbidden } from '../http/errors';
 import { Account, RoleGrant, Session, type AccountDoc } from '../models/identity';
+import { Payout } from '../models/finance';
 import { Address, Favourite } from '../models/commerce';
 import { Business, Order, Rider, Staff } from '../models/marketplace';
 import { newToken } from './crypto';
@@ -114,6 +115,7 @@ export async function describeMe(account: AccountDoc, activeRole: Role): Promise
     name: account.name,
     email: account.email ?? null,
     activeRole,
+    push: Boolean(account.pushToken),
     roles,
   };
 }
@@ -135,12 +137,21 @@ export async function deleteAccount(accountId: Types.ObjectId): Promise<Date> {
       ],
     }).session(session);
     if (open) throw new ApiError(409, 'ORDERS_OPEN', 'Orders in progress must finish or be cancelled first.');
+    if (rider?.cashInHand)
+      throw new ApiError(409, 'CASH_HELD', 'Hand in the delivery cash you’re holding first.');
+    if (
+      await Payout.exists({
+        payeeId: { $in: [...businessIds, ...(rider ? [rider._id] : [])] },
+        status: { $in: ['sending', 'unknown'] },
+      }).session(session)
+    )
+      throw new ApiError(409, 'PAYOUT_OPEN', 'Wait for the payout that’s on its way first.');
 
     const deleted = await Account.updateOne(
       { _id: accountId, deletion: { $exists: false } },
       {
         $set: { phone: `deleted:${accountId}`, name: '', deletion: { requestedAt: now, purgeAfter } },
-        $unset: { email: 1 },
+        $unset: { email: 1, pushToken: 1, referralCode: 1 },
       },
       { session },
     );

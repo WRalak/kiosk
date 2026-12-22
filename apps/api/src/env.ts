@@ -59,6 +59,11 @@ const schema = z
     DARAJA_PASSKEY: optional,
     DARAJA_CALLBACK_BASE_URL: optional,
     MPESA_CALLBACK_SECRET: optional,
+    /** For sending money: the API operator and its password, already encrypted with Safaricom's certificate. */
+    DARAJA_INITIATOR: optional,
+    DARAJA_SECURITY_CREDENTIAL: optional,
+    /** The shortcode money is sent from, if it isn't the Paybill that collects it. */
+    DARAJA_PAYOUT_SHORTCODE: optional,
     AT_API_KEY: optional,
     AT_USERNAME: optional,
     AT_SENDER_ID: optional,
@@ -66,6 +71,11 @@ const schema = z
     S3_BUCKET: optional,
     S3_ACCESS_KEY: optional,
     S3_SECRET_KEY: optional,
+    S3_REGION: z.string().default('auto'),
+    /** Where files go when there is no bucket. Development only. */
+    UPLOAD_DIR: z.string().default('.uploads'),
+    /** This API's own address, used in links to files on disk. Development only. */
+    PUBLIC_API_URL: optional,
     REVIEW_LOGINS: reviewLogins,
   })
   .superRefine((env, ctx) => {
@@ -79,6 +89,8 @@ const schema = z
       'DARAJA_PASSKEY',
       'DARAJA_CALLBACK_BASE_URL',
       'MPESA_CALLBACK_SECRET',
+      'DARAJA_INITIATOR',
+      'DARAJA_SECURITY_CREDENTIAL',
       'AT_API_KEY',
       'AT_USERNAME',
       'S3_ENDPOINT',

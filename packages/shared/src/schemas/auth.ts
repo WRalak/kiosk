@@ -3,6 +3,7 @@ import {
   BUSINESS_STATUSES,
   CATEGORY_KEYS,
   DELIVERY_MODES,
+  DOCUMENT_TYPES,
   ESTATES,
   GRANT_STATUSES,
   ROLES,
@@ -43,6 +44,8 @@ export const meResponse = z.object({
   name: z.string(),
   email: z.string().nullable(),
   activeRole: z.enum(ROLES),
+  /** Whether this account gets push notifications. */
+  push: z.boolean(),
   roles: z.array(grant),
 });
 export type Me = z.infer<typeof meResponse>;
@@ -72,6 +75,18 @@ export const switchRoleBody = z.strictObject({ role: z.enum(ROLES) });
 export const deleteAccountBody = z.strictObject({ confirmPhone: phoneInput });
 export const deleteAccountResponse = z.object({ ok: z.literal(true), purgeAfter: isoDate });
 
+const documents = z
+  .array(z.strictObject({ type: z.enum(DOCUMENT_TYPES), key: z.string().max(120) }))
+  .max(8)
+  .refine((d) => new Set(d.map((x) => x.type)).size === d.length, 'Send each document once')
+  .default([]);
+export const pushTokenBody = z.strictObject({
+  token: z
+    .string()
+    .regex(/^Expo(nent)?PushToken\[[\w-]{10,80}\]$/)
+    .nullable(),
+});
+
 /** Strict objects: a client that sends status, businessId or commission is refused, not ignored. */
 export const businessApplication = z
   .strictObject({
@@ -84,12 +99,16 @@ export const businessApplication = z
     opensAt: timeOfDay,
     closesAt: timeOfDay,
     deliveryModes: z.array(z.enum(DELIVERY_MODES)).min(1).max(DELIVERY_MODES.length),
+    /** For customers with an order; it can be a shop line. */
+    phone: phoneInput,
     till: z.string().regex(/^\d{5,7}$/, 'Enter a Till or Paybill number'),
+    tillKind: z.enum(['till', 'paybill']).default('till'),
     kraPin: z
       .string()
       .trim()
       .toUpperCase()
       .regex(/^[AP]\d{9}[A-Z]$/, 'A KRA PIN looks like A123456789B'),
+    documents,
   })
   .refine((b) => b.opensAt !== b.closesAt, { path: ['closesAt'], message: 'Choose different times' });
 
@@ -104,6 +123,7 @@ export const riderApplication = z
       .regex(/^[A-Z]{3,4} ?\d{3}[A-Z]$/, 'Enter a plate like KMFA 123B')
       .optional(),
     estate: z.enum(ESTATES),
+    documents,
   })
   .refine((r) => (r.vehicle === 'bicycle') === !r.plate, {
     path: ['plate'],

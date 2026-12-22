@@ -2,7 +2,12 @@ import { tooMany } from '../http/errors';
 import { RateLimit } from '../models/identity';
 
 /** Counts one use of `key` in a fixed window and refuses once the limit is passed. */
-export async function consume(key: string, limit: number, windowSeconds: number): Promise<void> {
+export async function consume(
+  key: string,
+  limit: number,
+  windowSeconds: number,
+  message?: string,
+): Promise<void> {
   const now = Date.now();
   const window = Math.floor(now / 1000 / windowSeconds);
   const expiresAt = new Date((window + 1) * windowSeconds * 1000);
@@ -14,5 +19,5 @@ export async function consume(key: string, limit: number, windowSeconds: number)
     if (err.code === 11000) return RateLimit.findOneAndUpdate(filter, update, options);
     throw err;
   });
-  if (hit!.count > limit) throw tooMany(Math.max(1, Math.ceil((expiresAt.getTime() - now) / 1000)));
+  if (hit!.count > limit) throw tooMany(Math.max(1, Math.ceil((expiresAt.getTime() - now) / 1000)), message);
 }

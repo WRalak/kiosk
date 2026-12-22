@@ -13,6 +13,9 @@ import { ApiError, forbidden, notFound } from '../http/errors';
 import type { Api } from '../http/route';
 import { auth, guards } from '../middleware/auth';
 import { Account, RoleGrant, Session } from '../models/identity';
+import { supportBody, okResponse, pushTokenBody } from '@kiosk/shared';
+import { Ticket } from '../models/payments';
+import { consume } from '../services/rate-limit';
 import { deleteAccount, describeMe, openRole } from '../services/accounts';
 import { apply, decide } from '../services/applications';
 import { audit } from '../services/audit';
@@ -58,6 +61,48 @@ export function meRoutes(api: Api, deps: Deps): void {
 
   api.route({
     ...common,
+    method: 'put',
+    path: '/v1/me/push',
+    summary: 'Turn push notifications on for this phone, or off',
+    body: pushTokenBody,
+    response: meResponse,
+    handler: async ({ body }, req) => {
+      const { account, activeRole } = auth(req);
+      // A phone passed to someone else must not keep getting the old owner's updates.
+      if (body.token) await Account.updateMany({ pushToken: body.token }, { $unset: { pushToken: 1 } });
+      const updated = await Account.findByIdAndUpdate(
+        account._id,
+        body.token ? { $set: { pushToken: body.token } } : { $unset: { pushToken: 1 } },
+        { returnDocument: 'after' },
+      ).orFail();
+      return describeMe(updated, activeRole);
+    },
+  });
+
+  api.route({
+    ...common,
+    method: 'post',
+    path: '/v1/me/support',
+    summary: 'Write to KIOSK support, or dispute a payout or an order',
+    status: 201,
+    body: supportBody,
+    response: okResponse,
+    handler: async ({ body }, req) => {
+      const { account, activeRole } = auth(req);
+      await consume(`support:${account._id}`, 10, 3600);
+      await Ticket.create({
+        accountId: account._id,
+        message: body.message,
+        role: activeRole,
+        kind: body.dispute ? 'dispute' : 'support',
+        ...(body.orderId && { orderId: body.orderId }),
+      });
+      return { ok: true as const };
+    },
+  });
+
+  api.route({
+    ...common,
     method: 'post',
     path: '/v1/me/role',
     summary: 'Switch to another approved role',
@@ -83,7 +128,7 @@ export function meRoutes(api: Api, deps: Deps): void {
     handler: async ({ body }, req) => {
       const { account, activeRole } = auth(req);
       if (!account.name) throw new ApiError(409, 'NAME_REQUIRED', 'Add your name before you apply.');
-      await apply(account._id, body, isReviewer(deps, account.phone));
+      await apply(account._id, body, isReviewer(deps, account.phone), deps.storage);
       return describeMe(account, activeRole);
     },
   });

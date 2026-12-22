@@ -1,0 +1,130 @@
+import { createReadStream } from 'node:fs';
+import { mkdir, rm, stat, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import type { ClientSession, Types } from 'mongoose';
+import type { Env } from '../env';
+import { ApiError } from '../http/errors';
+import { Upload } from '../models/delivery';
+import type { Vault } from './crypto';
+import { safeEqual } from './crypto';
+
+export const MAX_UPLOAD = 8 * 1024 * 1024;
+const PUT_SECONDS = 600;
+const GET_SECONDS = 300;
+
+export interface Storage {
+  /** Only a file of exactly this type and size is accepted. */
+  putUrl(key: string, contentType: string, size: number): Promise<string>;
+  getUrl(key: string): Promise<string>;
+  /** Null if it was never sent. */
+  size(key: string): Promise<number | null>;
+  remove(key: string): Promise<void>;
+}
+
+class S3Storage implements Storage {
+  constructor(
+    private readonly client: S3Client,
+    private readonly bucket: string,
+  ) {}
+  putUrl(Key: string, ContentType: string, ContentLength: number) {
+    return getSignedUrl(
+      this.client,
+      new PutObjectCommand({ Bucket: this.bucket, Key, ContentType, ContentLength }),
+      { expiresIn: PUT_SECONDS, signableHeaders: new Set(['content-type', 'content-length', 'host']) },
+    );
+  }
+  getUrl(Key: string) {
+    return getSignedUrl(this.client, new GetObjectCommand({ Bucket: this.bucket, Key }), {
+      expiresIn: GET_SECONDS,
+    });
+  }
+  async size(Key: string) {
+    try {
+      return (await this.client.send(new HeadObjectCommand({ Bucket: this.bucket, Key }))).ContentLength ?? 0;
+    } catch (err) {
+      if ((err as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode === 404) return null;
+      throw err;
+    }
+  }
+  async remove(Key: string) {
+    await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key }));
+  }
+}
+
+/** Development without a bucket: files on disk behind the same kind of short-lived signed link. */
+export class DiskStorage implements Storage {
+  constructor(
+    private readonly folder: string,
+    private readonly origin: string,
+    private readonly vault: Vault,
+  ) {}
+  private sign(action: 'get' | 'put', key: string, extra: string, seconds: number) {
+    const until = Date.now() + seconds * 1000;
+    const signature = this.vault.hash('file-link', [action, key, extra, until].join('|'));
+    return `${this.origin}/v1/files/${key}?${new URLSearchParams({ until: String(until), extra, signature })}`;
+  }
+  check(action: 'get' | 'put', key: string, query: Record<string, unknown>): boolean {
+    const { until, extra, signature } = query;
+    if (typeof until !== 'string' || typeof extra !== 'string' || typeof signature !== 'string') return false;
+    return (
+      Number(until) > Date.now() &&
+      safeEqual(signature, this.vault.hash('file-link', [action, key, extra, until].join('|')))
+    );
+  }
+  path = (key: string) => join(this.folder, key);
+  putUrl = async (key: string, type: string, size: number) =>
+    this.sign('put', key, `${type}:${size}`, PUT_SECONDS);
+  getUrl = async (key: string) => this.sign('get', key, '', GET_SECONDS);
+  size = async (key: string) =>
+    stat(this.path(key)).then(
+      (s) => s.size,
+      () => null,
+    );
+  remove = (key: string) => rm(this.path(key), { force: true });
+  read = (key: string) => createReadStream(this.path(key));
+  async save(key: string, data: Buffer) {
+    await mkdir(dirname(this.path(key)), { recursive: true });
+    await writeFile(this.path(key), data);
+  }
+}
+
+export function createStorage(env: Env, vault: Vault): Storage {
+  if (env.S3_ENDPOINT && env.S3_BUCKET && env.S3_ACCESS_KEY && env.S3_SECRET_KEY)
+    return new S3Storage(
+      new S3Client({
+        endpoint: env.S3_ENDPOINT,
+        region: env.S3_REGION,
+        forcePathStyle: true,
+        credentials: { accessKeyId: env.S3_ACCESS_KEY, secretAccessKey: env.S3_SECRET_KEY },
+        requestChecksumCalculation: 'WHEN_REQUIRED',
+      }),
+      env.S3_BUCKET,
+    );
+  return new DiskStorage(env.UPLOAD_DIR, env.PUBLIC_API_URL ?? `http://localhost:${env.PORT}`, vault);
+}
+
+export const FILE_KEY = /^(document|product|proof)\/[0-9a-f]{24}\/[0-9a-f-]{36}\.(jpg|png|webp|pdf)$/;
+
+/** Confirms the file really arrived and belongs to this person, then marks it used. */
+export async function attachFile(
+  storage: Storage,
+  key: string,
+  purpose: 'document' | 'product' | 'proof',
+  accountId: Types.ObjectId,
+  session?: ClientSession,
+): Promise<string> {
+  const upload = await Upload.findOne({ key, purpose, accountId });
+  if (!upload) throw new ApiError(400, 'BAD_FILE', 'Send that photo again.');
+  if ((await storage.size(key)) !== upload.size)
+    throw new ApiError(409, 'NOT_UPLOADED', 'The photo didn’t finish sending. Try again.');
+  await Upload.updateOne({ _id: upload._id }, { $set: { attached: true } }, session ? { session } : {});
+  return key;
+}

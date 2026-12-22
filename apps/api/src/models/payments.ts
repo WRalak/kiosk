@@ -7,6 +7,8 @@ const paymentSchema = new Schema(
   {
     /** Missing when money arrived that matches no order; staff match it in the admin console. */
     orderId: ref('Order', false),
+    /** Set when a rider is handing in cash by M-Pesa. */
+    riderId: ref('Rider', false),
     provider: { type: String, enum: ['mpesa'], required: true, default: 'mpesa' },
     phone: { type: String },
     amount: ksh(),
@@ -58,6 +60,18 @@ const refundSchema = new Schema(
       required: true,
       default: 'requested',
     },
+    /** Complaints are about delivered orders. The others return money for goods that were never delivered. */
+    kind: {
+      type: String,
+      enum: ['complaint', 'cancelled', 'overpayment'],
+      required: true,
+      default: 'complaint',
+    },
+    borneBy: { type: String, enum: ['business', 'kiosk'] },
+    /** What the business said about it. */
+    businessView: { type: String, enum: ['agrees', 'disagrees'] },
+    businessPart: ksh({ default: 0 }),
+    commissionBack: ksh({ default: 0 }),
     decidedBy: ref('AdminUser', false),
   },
   { timestamps: true },
@@ -69,7 +83,11 @@ const ticketSchema = new Schema(
     accountId: { ...ref('Account'), index: true },
     orderId: ref('Order', false),
     message: { type: String, required: true },
+    kind: { type: String, enum: ['support', 'dispute'], required: true, default: 'support' },
+    role: { type: String, enum: ['customer', 'business', 'rider'], required: true, default: 'customer' },
     status: { type: String, enum: ['open', 'resolved'], required: true, default: 'open' },
+    outcome: { type: String },
+    resolvedBy: { type: String },
   },
   { timestamps: true },
 );

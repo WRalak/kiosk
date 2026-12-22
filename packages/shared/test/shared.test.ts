@@ -3,7 +3,6 @@ import {
   ADMIN_ACCESS,
   ADMIN_SECTIONS,
   CATEGORIES,
-  defaultCommissionPct,
   formatKsh,
   formatPhone,
   normalisePhone,
@@ -36,11 +35,6 @@ describe('money', () => {
     expect(formatKsh(-6916)).toBe('− KSh 6,916');
   });
   it('refuses fractions', () => expect(() => formatKsh(1.5)).toThrow(RangeError));
-  it('uses the platform commission rates', () => {
-    expect(defaultCommissionPct('restaurants')).toBe(12);
-    expect(defaultCommissionPct('gas')).toBe(6);
-    expect(defaultCommissionPct('groceries')).toBe(8);
-  });
 });
 
 describe('access tables', () => {

@@ -1,5 +1,4 @@
 import {
-  nearQuery,
   businessesResponse,
   catalogQuery,
   objectId,
@@ -7,9 +6,14 @@ import {
   productsResponse,
   reviewsResponse,
   storefrontResponse,
+  AD_PLACEMENTS,
+  adsResponse,
+  nearQuery,
+  okResponse,
   type catalogProduct,
 } from '@kiosk/shared';
 import type { Request } from 'express';
+import { Types } from 'mongoose';
 import { z } from 'zod';
 import type { Deps } from '../app';
 import { notFound } from '../http/errors';
@@ -17,7 +21,8 @@ import type { Api } from '../http/route';
 import { guards, maybeAuth } from '../middleware/auth';
 import { Account } from '../models/identity';
 import { Business, Order, Product, type ProductDoc } from '../models/marketplace';
-import { matches, searchBusinesses, storefront } from '../services/catalog';
+import { adsFor, countAd } from '../services/growth';
+import { matches, photo, searchBusinesses, storefront, toCards } from '../services/catalog';
 import { isReviewer } from '../services/orders';
 
 const toProduct = (p: ProductDoc, businessName: string): z.input<typeof catalogProduct> => ({
@@ -34,7 +39,7 @@ const toProduct = (p: ProductDoc, businessName: string): z.input<typeof catalogP
   inStock: p.stock > 0,
   prescription: p.flags?.prescription ?? false,
   ageRestricted: p.flags?.ageRestricted ?? false,
-  images: p.images,
+  images: p.images.map((i) => photo(i)!),
 });
 
 /** Open to guests. A session only matters for store reviewers, who see their own test businesses. */
@@ -131,6 +136,53 @@ export function catalogRoutes(api: Api, deps: Deps): void {
           at: o.ratedAt!.toISOString(),
         })),
       };
+    },
+  });
+
+  const viewerOf = (req: Request) => String(maybeAuth(req)?.account._id ?? req.ip);
+  api.route({
+    ...common,
+    method: 'get',
+    use: [optionalSession],
+    path: '/v1/catalog/ads',
+    summary: 'Paid placements running now, always labelled Sponsored. Empty while advertising is off.',
+    query: nearQuery.extend({ placement: z.enum(AD_PLACEMENTS) }),
+    response: adsResponse,
+    handler: async ({ query }, req) => {
+      const live = await adsFor(deps, query.placement, viewerOf(req));
+      const businesses = await Business.find({
+        _id: { $in: live.map((c) => c.businessId) },
+        status: 'active',
+      });
+      const cards = await toCards(businesses, query.near);
+      return {
+        ads: live.flatMap((c) => {
+          const business = cards.find((b) => b.id === String(c.businessId));
+          return business
+            ? [
+                {
+                  id: String(c._id),
+                  title: c.title,
+                  business,
+                  productId: c.productId ? String(c.productId) : null,
+                },
+              ]
+            : [];
+        }),
+      };
+    },
+  });
+  api.route({
+    ...common,
+    method: 'post',
+    use: [optionalSession],
+    path: '/v1/catalog/ads/:id/click',
+    summary: 'Someone opened a paid placement',
+    params: z.object({ id: objectId }),
+    response: okResponse,
+    handler: async ({ params }, req) => {
+      await countAd(deps, new Types.ObjectId(params.id), 'clicks', viewerOf(req));
+      return { ok: true as const };
     },
   });
 }

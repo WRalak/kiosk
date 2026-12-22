@@ -27,7 +27,10 @@ import { Address, Favourite } from '../models/commerce';
 import { Account } from '../models/identity';
 import { Business, Order, Rider, type OrderDoc } from '../models/marketplace';
 import { Refund, Ticket } from '../models/payments';
-import { toCards } from '../services/catalog';
+import { photo, toCards } from '../services/catalog';
+import { configAt } from '../services/config';
+import { refundable } from '../services/settle';
+import { orderArrived, orderChanged } from '../services/events';
 import { closeOrder, deliveryPin, isClosed, placeOrder, quote } from '../services/orders';
 import { toItems, toOrderAddress } from './order-view';
 
@@ -55,6 +58,8 @@ async function toCustomerOrder(deps: Deps, o: OrderDoc): Promise<z.input<typeof 
     paymentMethod: o.paymentMethod,
     subtotal: o.subtotal,
     deliveryFee: o.deliveryFee,
+    serviceFee: o.serviceFee,
+    credit: o.credit,
     discount: o.discount,
     total: o.total,
     itemCount: o.items.reduce((n, i) => n + i.qty, 0),
@@ -66,9 +71,10 @@ async function toCustomerOrder(deps: Deps, o: OrderDoc): Promise<z.input<typeof 
       id: String(business._id),
       name: business.name,
       category: business.category,
-      cover: business.cover ?? null,
+      cover: photo(business.cover),
       estate: business.estate,
       landmark: business.landmark,
+      phone: business.phone ?? null,
     },
     address: toOrderAddress(o),
     instructions: o.instructions ?? null,
@@ -110,15 +116,22 @@ export function customerRoutes(api: Api, deps: Deps): void {
     body: quoteBody,
     response: quoteResponse,
     handler: async ({ body }, req) => {
-      const { business, price } = await quote(deps, auth(req).account, body);
+      const { business, price, surge, km, checkout, credit } = await quote(deps, auth(req).account, body);
       return {
         subtotal: price.subtotal,
         deliveryFee: price.deliveryFee,
+        serviceFee: price.serviceFee,
+        credit: price.credit,
         discount: price.discount,
         total: price.total,
+        surge,
+        distanceKm: km ?? null,
+        creditAvailable: credit,
+        cashAllowed:
+          checkout.cashOnDelivery && (!checkout.cashMaxOrder || price.total <= checkout.cashMaxOrder),
         code: body.code ?? null,
         codeDiscount: price.codeDiscount,
-        minOrder: business.minOrder,
+        minOrder: Math.max(business.minOrder, checkout.minimumOrder),
         items: price.lines.map((l) => ({
           productId: String(l.product._id),
           unitPrice: l.unitPrice,
@@ -136,7 +149,11 @@ export function customerRoutes(api: Api, deps: Deps): void {
     status: 201,
     body: createOrderBody,
     response: customerOrder,
-    handler: async ({ body }, req) => toCustomerOrder(deps, await placeOrder(deps, auth(req).account, body)),
+    handler: async ({ body }, req) => {
+      const order = await placeOrder(deps, auth(req).account, body);
+      if (order.paymentMethod === 'cash' || order.paymentStatus === 'paid') orderArrived(deps, order);
+      return toCustomerOrder(deps, order);
+    },
   });
 
   api.route({
@@ -164,7 +181,7 @@ export function customerRoutes(api: Api, deps: Deps): void {
             itemCount: o.items.reduce((n, i) => n + i.qty, 0),
             firstItem: o.items[0]?.name ?? '',
             placedAt: o.createdAt.toISOString(),
-            business: { id: String(b._id), name: b.name, category: b.category, cover: b.cover ?? null },
+            business: { id: String(b._id), name: b.name, category: b.category, cover: photo(b.cover) },
           };
         }),
       };
@@ -200,6 +217,7 @@ export function customerRoutes(api: Api, deps: Deps): void {
           session,
         ),
       );
+      orderChanged(deps, order._id);
       return toCustomerOrder(deps, order);
     },
   });
@@ -375,6 +393,12 @@ export function customerRoutes(api: Api, deps: Deps): void {
         return { ok: true as const };
       }
       const amount = body.amount;
+      const rules = await configAt('refunds');
+      if (order.status !== 'delivered')
+        throw new ApiError(409, 'NOT_DELIVERED', 'You can ask for money back once the order has arrived.');
+      const deliveredAt = order.deliveredAt ?? order.updatedAt;
+      if (Date.now() - deliveredAt.getTime() > rules.windowDays * 86_400_000)
+        throw new ApiError(409, 'TOO_LATE', `Refunds can be asked for within ${rules.windowDays} days.`);
       await mongoose.connection.transaction(async (session) => {
         // Counting on the order makes two requests at once take turns, so together they can't pass the total.
         const paid = await Order.updateOne(
@@ -383,10 +407,7 @@ export function customerRoutes(api: Api, deps: Deps): void {
           { session },
         );
         if (!paid.matchedCount) throw new ApiError(409, 'NOT_PAID', 'This order hasn’t been paid.');
-        const earlier = await Refund.find({ orderId: order._id, status: { $ne: 'declined' } }).session(
-          session,
-        );
-        const left = order.total - earlier.reduce((sum, r) => sum + r.amount, 0);
+        const left = await refundable(order, rules.serviceFeeRefundable, session);
         if (amount > left)
           throw new ApiError(
             409,

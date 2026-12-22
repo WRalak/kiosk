@@ -1,4 +1,4 @@
-import type { Basket, Estate } from '@kiosk/shared';
+import { percentOf, type Basket, type Estate } from '@kiosk/shared';
 import { ApiError } from '../http/errors';
 import type { BusinessDoc, ProductDoc } from '../models/marketplace';
 import type { PromotionDoc } from '../models/commerce';
@@ -25,6 +25,9 @@ export interface Price {
   lines: PricedLine[];
   subtotal: number;
   deliveryFee: number;
+  serviceFee: number;
+  /** KIOSK credit used on this order. */
+  credit: number;
   discount: number;
   total: number;
   promotions: AppliedPromotion[];
@@ -91,6 +94,8 @@ function orderSaving(promo: PromotionDoc, amount: number): number {
   return 0;
 }
 
+const capped = (promo: PromotionDoc, amount: number) => Math.min(amount, promo.maxDiscount ?? Infinity);
+
 const running = (p: PromotionDoc, now: Date) => p.active && p.startsAt <= now && p.endsAt > now;
 
 /** The business's automatic offers: the best one per line, or the best order-wide one if that saves more. */
@@ -104,12 +109,13 @@ function automaticOffers(lines: PricedLine[], subtotal: number, promos: Promotio
     }
     if (best) byPromo.set(best.promo, (byPromo.get(best.promo) ?? 0) + best.amount);
   }
+  for (const [promo, amount] of byPromo) byPromo.set(promo, capped(promo, amount));
   const lineTotal = [...byPromo.values()].reduce((a, b) => a + b, 0);
 
   let wide: { promo: PromotionDoc; amount: number } | undefined;
   for (const promo of promos) {
     if (promo.productIds.length) continue;
-    const amount = orderSaving(promo, subtotal);
+    const amount = capped(promo, orderSaving(promo, subtotal));
     if (amount > (wide?.amount ?? 0)) wide = { promo, amount };
   }
   if (wide && wide.amount > lineTotal)
@@ -126,6 +132,12 @@ export interface PriceInput {
   code?: PromotionDoc | null | undefined;
   codeEntered: boolean;
   deliveryFee: number;
+  serviceFee: number;
+  /** The customer's KIOSK credit, if they chose to use it. */
+  creditAvailable: number;
+  commissionPct: number;
+  /** Times this customer has already used the code. */
+  codeUses: number;
   /** Where it is going; undefined for pickup or before an address is chosen. */
   estate?: Estate | undefined;
   isFirstOrder: boolean;
@@ -134,7 +146,7 @@ export interface PriceInput {
 
 /** Every amount on an order, in whole shillings, from database values only. */
 export function priceOrder(input: PriceInput): Price {
-  const { business, now } = input;
+  const { business, now, deliveryFee, serviceFee } = input;
   const lines = priceLines(input.items, input.products);
   const subtotal = lines.reduce((sum, l) => sum + l.unitPrice * l.qty, 0);
   const eligible = (p: PromotionDoc) =>
@@ -149,6 +161,9 @@ export function priceOrder(input: PriceInput): Price {
     if (!code || !running(code, now) || (code.businessId && !code.businessId.equals(business._id)))
       throw refuse('That code isn’t valid or has ended.');
     if (code.firstOrderOnly && !input.isFirstOrder) throw refuse('That code is for your first order only.');
+    if (code.maxUses != null && code.redemptions >= code.maxUses) throw refuse('That code has been used up.');
+    if (code.perCustomer != null && input.codeUses >= code.perCustomer)
+      throw refuse('You’ve already used that code.');
     if (afterOffers < code.minSpend)
       throw refuse(`Spend KSh ${code.minSpend.toLocaleString('en-KE')} or more to use that code.`);
     if (code.estates.length && (!input.estate || !code.estates.includes(input.estate)))
@@ -160,6 +175,7 @@ export function priceOrder(input: PriceInput): Price {
         lines.reduce((sum, l) => sum + lineSaving(code, l), 0),
       );
     else codeDiscount = orderSaving(code, afterOffers);
+    codeDiscount = capped(code, codeDiscount);
     if (codeDiscount === 0) throw refuse('That code doesn’t take anything off this order.');
     if (code.budget != null && code.spent + codeDiscount > code.budget)
       throw refuse('That code has been used up.');
@@ -171,16 +187,20 @@ export function priceOrder(input: PriceInput): Price {
   }
 
   const discount = promotions.reduce((sum, p) => sum + p.amount, 0);
+  const beforeCredit = subtotal + deliveryFee + serviceFee - discount;
+  const credit = Math.min(input.creditAvailable, beforeCredit);
   const byBusiness = promotions.reduce((sum, p) => sum + (p.funder === 'business' ? p.amount : 0), 0);
   return {
     lines,
     subtotal,
-    deliveryFee: input.deliveryFee,
+    deliveryFee,
+    serviceFee,
+    credit,
     discount,
-    total: subtotal + input.deliveryFee - discount,
+    total: beforeCredit - credit,
     promotions,
     codeDiscount,
     // KIOSK's own discounts don't reduce its commission; delivery is never included.
-    commission: Math.round(((subtotal - byBusiness) * business.commissionPct) / 100),
+    commission: percentOf(subtotal - byBusiness, input.commissionPct),
   };
 }

@@ -1,9 +1,9 @@
-import { ADMIN_ROLES, ADMIN_ROLE_LABELS, defaultCommissionPct, ESTATE_CENTRES, ESTATES } from '@kiosk/shared';
+import { ADMIN_ROLES, ADMIN_ROLE_LABELS, ESTATE_CENTRES, ESTATES } from '@kiosk/shared';
 import type { Category, Estate, StaffRole } from '@kiosk/shared';
 import { randomBytes } from 'node:crypto';
 import mongoose from 'mongoose';
 import { AdminUser } from './models/admin';
-import { Address, Promotion, Settings, Zone } from './models/commerce';
+import { Address, Promotion, Zone } from './models/commerce';
 import { Account, RoleGrant } from './models/identity';
 import { Business, Product, Rider, Staff } from './models/marketplace';
 import { hashPassword } from './services/admin-auth';
@@ -251,7 +251,6 @@ async function person(phone: string, name: string) {
 
 /** Fills an empty database. The caller checks the environment. */
 export async function seed(vault: Vault): Promise<AdminLogin[]> {
-  await Settings.create({ _id: 'platform' });
   await Zone.create(
     ESTATES.map((estate) => {
       // Rough squares around each estate, until staff draw the real zones.
@@ -300,7 +299,6 @@ export async function seed(vault: Vault): Promise<AdminLogin[]> {
       deliveryModes: ['kiosk_rider', 'own_staff', 'pickup'],
       till: shop.till,
       kraPin: `A00${1000000 + index}K`,
-      commissionPct: defaultCommissionPct(shop.category),
       status: 'active',
       rating: shop.rating[0],
       ratingCount: shop.rating[1],

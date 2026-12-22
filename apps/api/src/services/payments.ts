@@ -1,13 +1,17 @@
-import { CLOSED_ORDER_STATUSES, MPESA_WAIT_SECONDS } from '@kiosk/shared';
-import mongoose, { type Types } from 'mongoose';
+import { CLOSED_ORDER_STATUSES, MPESA_WAIT_SECONDS, percentOf } from '@kiosk/shared';
+import mongoose, { type ClientSession, type Types } from 'mongoose';
 import { z } from 'zod';
 import type { Deps } from '../app';
 import { ApiError } from '../http/errors';
 import type { AccountDoc } from '../models/identity';
-import { Order, type OrderDoc } from '../models/marketplace';
+import { Order, Rider, type OrderDoc } from '../models/marketplace';
 import { Payment, Refund, type PaymentDoc } from '../models/payments';
 import { PushRefused, simulator, type Mpesa } from './mpesa';
-import { closeOrder, isReviewer } from './orders';
+import { configAt } from './config';
+import { orderArrived } from './events';
+import { lockPayee, post } from './ledger';
+import { moveRiderCash } from './settle';
+import { checkCash, closeOrder, isReviewer } from './orders';
 import { consume } from './rate-limit';
 
 const MINUTE = 60_000;
@@ -54,7 +58,87 @@ export async function checkPayment(deps: Deps, payment: PaymentDoc): Promise<Pay
   return Payment.findById(payment._id).orFail();
 }
 
+/** Money is in the KIOSK Paybill. It belongs to the customer until the order is delivered. */
+async function bookReceipt(payment: PaymentDoc, session: ClientSession): Promise<void> {
+  const order = payment.orderId && (await Order.findById(payment.orderId).session(session));
+  const { collectionPercent } = await configAt('costs');
+  const base = {
+    reference: payment.mpesaReceipt ?? payment.checkoutRequestId,
+    orderId: order?._id,
+    accountId: order?.customerId,
+    simulated: order?.review ?? false,
+  };
+  await post(
+    [
+      {
+        ...base,
+        key: `payment:${payment._id}`,
+        type: 'customer_payment',
+        debit: 'mpesa',
+        credit: order ? 'customer_deposits' : 'unmatched_receipts',
+        amount: payment.amount,
+      },
+      {
+        ...base,
+        key: `payment-cost:${payment._id}`,
+        type: 'processing_fee',
+        debit: 'payment_cost',
+        credit: 'mpesa',
+        amount: percentOf(payment.amount, collectionPercent),
+      },
+    ],
+    'system:payments',
+    session,
+  );
+}
+
+/** Cash a rider sent from their own M-Pesa. Anything over what they held is owed back to them. */
+async function bookCashIn(payment: PaymentDoc, session: ClientSession): Promise<void> {
+  const riderId = payment.riderId!;
+  await lockPayee(riderId, session);
+  const { cashInHand } = await Rider.findById(riderId).session(session).orFail();
+  const cash = Math.min(cashInHand, payment.amount);
+  if (cash) await moveRiderCash(riderId, -cash, session);
+  const base = {
+    type: 'cash_handed_in' as const,
+    debit: 'mpesa' as const,
+    riderId,
+    reference: payment.checkoutRequestId,
+  };
+  await post(
+    [
+      { ...base, key: `cash-in:${payment._id}`, credit: 'rider_cash', amount: cash },
+      {
+        ...base,
+        key: `cash-in-extra:${payment._id}`,
+        credit: 'rider_payable',
+        amount: payment.amount - cash,
+      },
+    ],
+    'system:payments',
+    session,
+  );
+}
+
+export async function startCashIn(deps: Deps, account: AccountDoc, riderId: Types.ObjectId, amount: number) {
+  await consume(`stk:${account._id}`, 10, 600);
+  const rider = await Rider.findById(riderId).orFail();
+  if (amount > rider.cashInHand)
+    throw new ApiError(409, 'TOO_MUCH', `You’re holding KSh ${rider.cashInHand}.`);
+  if (await Payment.exists({ riderId, status: 'pending', createdAt: { $gt: new Date(Date.now() - MINUTE) } }))
+    throw new ApiError(409, 'PROMPT_SENT', 'There’s already a prompt on your phone.');
+  const simulated = isSimulated(deps, account.phone);
+  const sent = await providerFor(deps, { simulated })
+    .push({ phone: account.phone, amount, reference: 'CASH' })
+    .catch((err: unknown) => {
+      deps.logger.error({ err }, 'M-Pesa prompt failed');
+      throw new ApiError(502, 'MPESA_UNAVAILABLE', 'We couldn’t reach M-Pesa. Try again in a moment.');
+    });
+  return Payment.create({ riderId, phone: account.phone, amount, simulated, ...sent });
+}
+
 async function confirm(deps: Deps, { _id }: PaymentDoc): Promise<void> {
+  let arrived: Types.ObjectId | undefined;
   await mongoose.connection.transaction(async (session) => {
     const payment = await Payment.findOneAndUpdate(
       { _id, status: { $ne: 'confirmed' } },
@@ -62,7 +146,10 @@ async function confirm(deps: Deps, { _id }: PaymentDoc): Promise<void> {
       { returnDocument: 'after', session },
     );
     // Already confirmed by a callback, a poll or the sweeper. Money without an order waits for staff.
-    if (!payment?.orderId) return;
+    if (!payment) return;
+    if (payment.riderId) return bookCashIn(payment, session);
+    await bookReceipt(payment, session);
+    if (!payment.orderId) return;
     const paid = await Order.updateOne(
       {
         _id: payment.orderId,
@@ -72,13 +159,17 @@ async function confirm(deps: Deps, { _id }: PaymentDoc): Promise<void> {
       { $set: { paymentStatus: 'paid', paymentMethod: 'mpesa' } },
       { session },
     );
-    if (paid.modifiedCount === 1) return;
+    if (paid.modifiedCount === 1) {
+      arrived = payment.orderId;
+      return;
+    }
     await Refund.create(
       [
         {
           orderId: payment.orderId,
           amount: payment.amount,
           reason: 'M-Pesa payment arrived after the order was paid or closed',
+          kind: 'overpayment',
         },
       ],
       { session },
@@ -86,6 +177,7 @@ async function confirm(deps: Deps, { _id }: PaymentDoc): Promise<void> {
     deps.logger.warn({ orderId: String(payment.orderId) }, 'Late or duplicate payment: refund opened');
   });
   await attachReceipt(deps, _id);
+  if (arrived) orderArrived(deps, await Order.findById(arrived).orFail());
 }
 
 async function fail({ _id }: PaymentDoc, status: 'failed' | 'expired', resultCode?: string): Promise<void> {
@@ -268,6 +360,8 @@ export async function startStk(
 }
 
 export async function payWithCash(deps: Deps, account: AccountDoc, orderId: Types.ObjectId): Promise<void> {
+  const order = await Order.findOne({ _id: orderId, customerId: account._id });
+  if (order) await checkCash(await configAt('checkout'), account, order.total);
   await clearPending(deps, orderId, true);
   const changed = await Order.updateOne(
     {
@@ -280,6 +374,7 @@ export async function payWithCash(deps: Deps, account: AccountDoc, orderId: Type
   );
   if (!changed.matchedCount)
     throw new ApiError(409, 'CANT_SWITCH', 'This order can’t be changed to cash right now.');
+  if (changed.modifiedCount) orderArrived(deps, await Order.findById(orderId).orFail());
 }
 
 /** What the payment screen polls. It asks Safaricom too, in case the callback never comes. */
@@ -319,9 +414,9 @@ export async function paymentStatus(deps: Deps, order: OrderDoc) {
   };
 }
 
-export async function simulateOutcome(deps: Deps, orderId: Types.ObjectId, outcome: 'paid' | 'wrong_pin') {
+export async function simulateOutcome(deps: Deps, which: object, outcome: 'paid' | 'wrong_pin') {
   const payment = await Payment.findOneAndUpdate(
-    { orderId, status: 'pending', simulated: true, simulatedOutcome: { $exists: false } },
+    { ...which, status: 'pending', simulated: true, simulatedOutcome: { $exists: false } },
     { $set: { simulatedOutcome: outcome } },
     { returnDocument: 'after' },
   );

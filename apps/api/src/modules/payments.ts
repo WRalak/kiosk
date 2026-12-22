@@ -7,6 +7,7 @@ import type { Api } from '../http/route';
 import { auth, guards } from '../middleware/auth';
 import { Order } from '../models/marketplace';
 import { safeEqual } from '../services/crypto';
+import { handleResult, markStuck } from '../services/payouts';
 import { handleCallback, paymentStatus, payWithCash, simulateOutcome, startStk } from '../services/payments';
 
 export function paymentRoutes(api: Api, deps: Deps): void {
@@ -70,7 +71,7 @@ export function paymentRoutes(api: Api, deps: Deps): void {
     response: paymentStatusResponse,
     handler: async ({ params: p, body }, req) => {
       const order = await own(p.orderId, req);
-      await simulateOutcome(deps, order._id, body.outcome);
+      await simulateOutcome(deps, { orderId: order._id }, body.outcome);
       return paymentStatus(deps, order);
     },
   });
@@ -89,6 +90,40 @@ export function paymentRoutes(api: Api, deps: Deps): void {
       if (!secret || !safeEqual(p.secret, secret)) throw notFound();
       deps.background(handleCallback(deps, body), 'M-Pesa callback');
       return { ResultCode: 0 as const, ResultDesc: 'Accepted' };
+    },
+  });
+
+  const daraja = {
+    method: 'post',
+    tag: 'Payments',
+    security: 'public',
+    params: z.object({ secret: z.string() }),
+    body: z.unknown(),
+    response: z.object({ ResultCode: z.literal(0), ResultDesc: z.string() }),
+  } as const;
+  const accepted = { ResultCode: 0 as const, ResultDesc: 'Accepted' };
+  const fromSafaricom = (sent: string) => {
+    const secret = deps.env.MPESA_CALLBACK_SECRET;
+    if (!secret || !safeEqual(sent, secret)) throw notFound();
+  };
+  api.route({
+    ...daraja,
+    path: '/v1/payments/mpesa/result/:secret',
+    summary: 'Daraja reports what happened to a payout here',
+    handler: async ({ params: p, body }) => {
+      fromSafaricom(p.secret);
+      deps.background(handleResult(deps, body), 'M-Pesa payout result');
+      return accepted;
+    },
+  });
+  api.route({
+    ...daraja,
+    path: '/v1/payments/mpesa/timeout/:secret',
+    summary: 'Daraja says a payout waited too long in its queue. A person checks it.',
+    handler: async ({ params: p }) => {
+      fromSafaricom(p.secret);
+      deps.background(markStuck(), 'M-Pesa payout timeout');
+      return accepted;
     },
   });
 }

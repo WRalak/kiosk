@@ -10,6 +10,10 @@ const accountSchema = new Schema(
     phone: { type: String, required: true, unique: true },
     name: { type: String, default: '' },
     email: { type: String },
+    /** KIOSK credit in shillings, for orders only. `creditMoves` explains every change. */
+    credit: { type: Number, required: true, default: 0, min: 0, validate: Number.isSafeInteger },
+    referralCode: { type: String },
+    pushToken: { type: String },
     activeRole: { type: String, enum: ROLES, required: true, default: 'customer' },
     deletion: new Schema(
       {
@@ -21,6 +25,10 @@ const accountSchema = new Schema(
     ),
   },
   { timestamps: true },
+);
+accountSchema.index(
+  { referralCode: 1 },
+  { unique: true, partialFilterExpression: { referralCode: { $exists: true } } },
 );
 accountSchema.index({ 'deletion.purgeAfter': 1 }, { sparse: true });
 export const Account = model('Account', accountSchema);

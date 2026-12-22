@@ -29,6 +29,8 @@ export const productionEnv = {
   DARAJA_PASSKEY: 'x',
   DARAJA_CALLBACK_BASE_URL: 'https://api.example.test',
   MPESA_CALLBACK_SECRET: 'x'.repeat(32),
+  DARAJA_INITIATOR: 'x',
+  DARAJA_SECURITY_CREDENTIAL: 'x',
   AT_API_KEY: 'x',
   AT_USERNAME: 'kiosk',
   S3_ENDPOINT: 'https://s3.example.test',
@@ -41,12 +43,18 @@ export interface TestDeps extends Deps {
   sent: { phone: string; message: string }[];
 }
 
+const later: Promise<unknown>[] = [];
+export const settled = () => Promise.all(later.splice(0));
+
 export function testDeps(overrides: Record<string, string> = {}, base = baseEnv): TestDeps {
   const env = loadEnv({ ...base, ...overrides });
   const sent: TestDeps['sent'] = [];
   return {
     ...createDeps(env, createLogger(env)),
     sent,
+    push: async () => 'sent',
+    // Kept, so a test can wait for work done after the response.
+    background: (work) => void later.push(work.catch(() => undefined)),
     sms: { send: async (phone, message) => void sent.push({ phone, message }) },
   };
 }
@@ -62,6 +70,7 @@ export const businessForm = {
   opensAt: '07:00',
   closesAt: '21:00',
   deliveryModes: ['kiosk_rider'],
+  phone: '0722000009',
   till: '5123456',
   kraPin: 'A123456789B',
 };
@@ -73,7 +82,7 @@ export async function signIn(app: Express, phone: string, name = 'Amina Hassan')
   await request(app).post('/v1/auth/otp').send({ phone }).expect(200);
   const res = await request(app).post('/v1/auth/verify').send({ phone, code: TEST_OTP }).expect(200);
   const token = res.body.token as string;
-  const call = (method: 'get' | 'post' | 'patch' | 'delete', path: string, body?: object) => {
+  const call = (method: 'get' | 'post' | 'patch' | 'put' | 'delete', path: string, body?: object) => {
     const req = request(app)[method](path).set('Authorization', `Bearer ${token}`);
     return body ? req.send(body) : req;
   };

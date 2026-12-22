@@ -94,9 +94,15 @@ describe('catalog', () => {
 });
 
 describe('pricing', () => {
-  it('matches the design: order K-2051 comes to KSh 950', async () => {
+  it('matches the design: order K-2051 with launch fees', async () => {
     const res = await quote({ code: 'karibu' }).expect(200);
-    expect(res.body).toMatchObject({ subtotal: 930, deliveryFee: 70, discount: 50, total: 950 });
+    expect(res.body).toMatchObject({
+      subtotal: 930,
+      deliveryFee: 110,
+      serviceFee: 15,
+      discount: 50,
+      total: 1005,
+    });
   });
 
   it('ignores prices, totals and status sent by the client', async () => {
@@ -112,15 +118,16 @@ describe('pricing', () => {
     }).expect(201);
     expect(res.body).toMatchObject({
       subtotal: 630,
-      deliveryFee: 70,
+      deliveryFee: 110,
+      serviceFee: 15,
       discount: 0,
-      total: 700,
+      total: 755,
       paymentStatus: 'unpaid',
       status: 'pending',
     });
     const saved = (await Order.findOne())!;
     expect(String(saved.customerId)).toBe(amina.me.id);
-    expect(saved).toMatchObject({ total: 700, commissionPct: 12, commission: 76 });
+    expect(saved).toMatchObject({ total: 755, commissionPct: 10, commission: 63 });
   });
 
   it('refuses to charge a total the customer didn’t see', async () => {
@@ -148,10 +155,10 @@ describe('pricing', () => {
       endsAt: new Date('2030-01-01'),
     });
     const res = await place({ code: 'KARIBU' }).expect(201);
-    // 930 − 150 offer − 50 code + 70 delivery
-    expect(res.body).toMatchObject({ subtotal: 930, discount: 200, total: 800 });
+    // 930 − 150 offer − 50 code + 110 delivery + 15 service
+    expect(res.body).toMatchObject({ subtotal: 930, discount: 200, total: 855 });
     const order = (await Order.findOne())!;
-    expect(order.commission).toBe(Math.round((930 - 150) * 0.12));
+    expect(order.commission).toBe(Math.round((930 - 150) * 0.1));
     expect((await Promotion.findById(offer._id))!).toMatchObject({ spent: 150, redemptions: 1 });
   });
 
@@ -176,7 +183,7 @@ describe('pricing', () => {
     const small = await quote({ code: 'FREEDEL' }).expect(400);
     expect(small.body.error.message).toContain('1,500');
     const big = await quote({ code: 'FREEDEL', items: [pilau({ qty: 3 })] }).expect(200);
-    expect(big.body).toMatchObject({ subtotal: 1890, deliveryFee: 70, discount: 70, total: 1890 });
+    expect(big.body).toMatchObject({ subtotal: 1890, deliveryFee: 110, discount: 110, total: 1910 });
     await Address.updateOne({}, { $set: { estate: 'Likoni' } });
     await quote({ code: 'FREEDEL', items: [pilau({ qty: 3 })] }).expect(400);
   });
@@ -308,7 +315,7 @@ describe('the life of an order', () => {
     await move(id, { status: 'rejected', reason: 'Kitchen closed early' }).expect(200);
     expect((await Product.findById(ids['Beef Samosa ×3']))!.stock).toBe(60);
     expect(await PromotionUse.countDocuments()).toBe(0);
-    expect(await Refund.find()).toMatchObject([{ amount: 950, status: 'requested' }]);
+    expect(await Refund.find()).toMatchObject([{ amount: 1005, status: 'requested' }]);
     const seen = await amina.call('get', `/v1/customer/orders/${id}`);
     expect(seen.body).toMatchObject({ reason: 'Kitchen closed early', deliveryPin: null });
     await quote({ code: 'KARIBU' }).expect(200);
@@ -326,12 +333,15 @@ describe('the life of an order', () => {
   it('adds cash to what the rider owes, once', async () => {
     const { id } = (await place()).body;
     const riderId = (await Rider.findOne())!._id;
-    await Order.updateOne({ _id: id }, { $set: { riderId, status: 'on_the_way' } });
+    await Order.updateOne(
+      { _id: id },
+      { $set: { riderId, status: 'on_the_way', deliveryMode: 'kiosk_rider' } },
+    );
     const finish = () =>
       mongoose.connection.transaction((s) => completeOrder({ _id: id }, ['on_the_way'], s));
     await finish();
     await expect(finish()).rejects.toThrow();
-    expect((await Rider.findById(riderId))!.cashInHand).toBe(1000);
+    expect((await Rider.findById(riderId))!.cashInHand).toBe(1055);
   });
 
   it('caps refund requests at what was paid', async () => {
@@ -351,7 +361,7 @@ describe('the life of an order', () => {
     await Order.updateOne({ _id: id }, { $set: { status: 'delivered' } });
     await amina.call('delete', '/v1/me', { confirmPhone: '0712345678' }).expect(200);
     expect(await Address.countDocuments()).toBe(0);
-    await purgeDeletedAccounts(new Date(Date.now() + 31 * 86_400_000));
+    await purgeDeletedAccounts(deps, new Date(Date.now() + 31 * 86_400_000));
     const seen = await hassan.call('get', `/v1/business/orders/${id}`).expect(200);
     expect(seen.body).toMatchObject({ customer: { phone: null }, address: { building: '' } });
   });

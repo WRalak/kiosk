@@ -137,6 +137,8 @@ const basket = z.object({
   fulfilment: z.enum(['delivery', 'pickup']),
   addressId: objectId.optional(),
   code: z.string().trim().toUpperCase().max(20).optional(),
+  /** Spend KIOSK credit from invitations and points on this order. */
+  useCredit: z.boolean().default(false),
 });
 export const quoteBody = basket;
 export type Basket = z.infer<typeof basket>;
@@ -173,7 +175,9 @@ export const orderAddress = z.object({
 const totals = {
   subtotal: money,
   deliveryFee: money,
+  serviceFee: money,
   discount: money,
+  credit: money,
   total: money,
 };
 export const quoteResponse = z.object({
@@ -181,6 +185,10 @@ export const quoteResponse = z.object({
   code: z.string().nullable(),
   codeDiscount: money,
   minOrder: money,
+  surge: money,
+  distanceKm: z.number().nullable(),
+  creditAvailable: money,
+  cashAllowed: z.boolean(),
   items: z.array(z.object({ productId: objectId, unitPrice: money, lineTotal: money })),
 });
 
@@ -210,6 +218,7 @@ export const customerOrder = customerOrderSummary.extend({
     cover: z.string().nullable(),
     estate: z.string(),
     landmark: z.string(),
+    phone: z.string().nullable(),
   }),
   address: orderAddress.nullable(),
   instructions: z.string().nullable(),

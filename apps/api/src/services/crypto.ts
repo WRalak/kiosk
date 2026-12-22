@@ -8,7 +8,16 @@ import {
   timingSafeEqual,
 } from 'node:crypto';
 
-type HashPurpose = 'session' | 'admin-session' | 'otp' | 'delivery-pin' | 'promo-phone';
+type HashPurpose =
+  | 'session'
+  | 'admin-session'
+  | 'otp'
+  | 'delivery-pin'
+  | 'promo-phone'
+  | 'live-ticket'
+  | 'file-link'
+  | 'referral-phone'
+  | 'ad-viewer';
 
 /** Every keyed operation in the API, each with its own key derived from SESSION_PEPPER. */
 export class Vault {

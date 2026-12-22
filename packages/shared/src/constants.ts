@@ -58,13 +58,6 @@ export const CATEGORIES = [
 export type Category = (typeof CATEGORIES)[number]['key'];
 export const CATEGORY_KEYS = CATEGORIES.map((c) => c.key) as [Category, ...Category[]];
 
-/** Platform rule in the admin Settings design: 8%, restaurants 12%, gas 6%. */
-export function defaultCommissionPct(category: Category): number {
-  if (category === 'restaurants') return 12;
-  if (category === 'gas') return 6;
-  return 8;
-}
-
 export const DELIVERY_MODES = ['kiosk_rider', 'own_staff', 'pickup'] as const;
 export const VEHICLES = ['motorbike', 'bicycle', 'tuktuk'] as const;
 export const BUSINESS_STATUSES = ['pending', 'active', 'suspended'] as const;
@@ -191,3 +184,27 @@ export const BUSINESS_ORDER_MOVES = {
   delivered: ['ready', 'on_the_way'],
 } as const satisfies Partial<Record<OrderStatus, readonly OrderStatus[]>>;
 export type BusinessOrderMove = keyof typeof BUSINESS_ORDER_MOVES;
+
+export const FAIL_REASONS = [
+  { key: 'no_answer', label: 'Customer not answering' },
+  { key: 'bad_address', label: 'Wrong or unclear address' },
+  { key: 'refused', label: 'Customer refused the order' },
+  { key: 'no_cash', label: 'Customer can’t pay cash' },
+  { key: 'unsafe', label: 'Unsafe to deliver' },
+] as const;
+export const FAIL_REASON_KEYS = FAIL_REASONS.map((r) => r.key) as unknown as [string, ...string[]];
+
+export const DOCUMENT_TYPES = [
+  'national_id',
+  'business_permit',
+  'shop_front',
+  'driving_licence',
+  'insurance',
+] as const;
+export type DocumentType = (typeof DOCUMENT_TYPES)[number];
+/** What an applicant must send before staff can approve them. */
+export const REQUIRED_DOCUMENTS = {
+  business: ['national_id', 'business_permit'],
+  rider: ['national_id', 'driving_licence', 'insurance'],
+  bicycle: ['national_id'],
+} as const satisfies Record<string, readonly DocumentType[]>;

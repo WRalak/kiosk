@@ -6,7 +6,7 @@ import { Address } from '../src/models/commerce';
 import { Business, Order, Product } from '../src/models/marketplace';
 import { Payment, Refund } from '../src/models/payments';
 import { seed } from '../src/seed';
-import { Daraja, PushRefused, type StkResult } from '../src/services/mpesa';
+import { Daraja, PushRefused, type PayRequest, type StkResult } from '../src/services/mpesa';
 import { sweepPayments } from '../src/services/payments';
 import { productionEnv, signIn, testDeps, type Client } from './helpers';
 
@@ -24,6 +24,7 @@ function fakeMpesa() {
       answers.set(checkoutRequestId, { state: 'pending' });
       return { checkoutRequestId, merchantRequestId: `m${n}` };
     }),
+    pay: vi.fn(async (_request: PayRequest) => ({ conversationId: `AG_${++n}` })),
     query: vi.fn(async (id: string): Promise<StkResult> => answers.get(id) ?? { state: 'pending' }),
   };
 }
@@ -56,7 +57,7 @@ const status = async (orderId: string) =>
   (await amina.call('get', `/v1/payments/${orderId}/status`).expect(200)).body;
 const callback = async (
   id: string,
-  { receipt = 'TLK4H7XQ2M', amount = 590, code = 0, secret = SECRET } = {},
+  { receipt = 'TLK4H7XQ2M', amount = 645, code = 0, secret = SECRET } = {},
 ) => {
   const res = await request(app)
     .post(`/v1/payments/mpesa/callback/${secret}`)
@@ -102,8 +103,8 @@ describe('paying by M-Pesa', () => {
     const started = await stk(id, { amount: 1 });
     expect(started.status).toBe(400);
     const sent = await stk(id, { phone: '0110 123 456' }).expect(200);
-    expect(sent.body).toMatchObject({ paymentStatus: 'processing', amount: 590, simulated: false });
-    expect(mpesa.push).toHaveBeenCalledWith({ phone: '254110123456', amount: 590, reference: 'K-1001' });
+    expect(sent.body).toMatchObject({ paymentStatus: 'processing', amount: 645, simulated: false });
+    expect(mpesa.push).toHaveBeenCalledWith({ phone: '254110123456', amount: 645, reference: 'K-1001' });
 
     mpesa.answers.set('ws_CO_1', { state: 'confirmed' });
     expect((await callback('ws_CO_1')).body).toEqual({ ResultCode: 0, ResultDesc: 'Accepted' });
@@ -221,7 +222,7 @@ describe('callbacks', () => {
     await callback('ws_lost');
     const saved = await Payment.find();
     expect(saved).toHaveLength(1);
-    expect(saved[0]).toMatchObject({ status: 'confirmed', amount: 590, mpesaReceipt: 'TLK4H7XQ2M' });
+    expect(saved[0]).toMatchObject({ status: 'confirmed', amount: 645, mpesaReceipt: 'TLK4H7XQ2M' });
     expect(saved[0]!.orderId).toBeUndefined();
   });
 });
@@ -247,7 +248,7 @@ describe('waiting, expiry and late money', () => {
     await callback('ws_CO_1', { receipt: 'AAAAAAAAAA' });
     await callback('ws_CO_2', { receipt: 'BBBBBBBBBB' });
     expect((await status(id)).paymentStatus).toBe('paid');
-    expect(await Refund.find()).toMatchObject([{ amount: 590, status: 'requested' }]);
+    expect(await Refund.find()).toMatchObject([{ amount: 645, status: 'requested' }]);
   });
 
   it('opens a refund if the money arrives after the order was cancelled', async () => {

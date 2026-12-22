@@ -1,7 +1,12 @@
 import {
   CLOSED_ORDER_STATUSES,
+  deliveryPrice,
+  distanceKm,
+  ESTATE_CENTRES,
+  serviceFee,
   isWithinHours,
   type Basket,
+  type ConfigOf,
   type CreateOrder,
   type Estate,
   type OrderStatus,
@@ -11,9 +16,12 @@ import type { Deps } from '../app';
 import { ApiError, notFound } from '../http/errors';
 import { Address, Counter, Promotion, PromotionUse, Zone } from '../models/commerce';
 import type { AccountDoc } from '../models/identity';
-import { Business, Order, Product, Rider, type BusinessDoc, type OrderDoc } from '../models/marketplace';
+import { Business, Order, Product, type BusinessDoc, type OrderDoc } from '../models/marketplace';
 import { Refund } from '../models/payments';
-import { priceOrder, type Price } from './pricing';
+import { commissionFor, configAt } from './config';
+import { priceLines, priceOrder, type Price } from './pricing';
+import { moveCredit } from './rewards';
+import { settleOrder } from './settle';
 import { moveStock } from './stock';
 
 const NOT_COUNTED = ['cancelled', 'rejected'] as const;
@@ -55,7 +63,22 @@ async function gather(deps: Deps, account: AccountDoc, basket: Basket) {
   if (!delivery && !business.deliveryModes.includes('pickup'))
     throw new ApiError(409, 'NO_PICKUP', `${business.name} doesn’t offer pickup.`);
 
+  const [fees, deliveryRules, checkout, rate, codeUses] = await Promise.all([
+    configAt('serviceFee'),
+    configAt('delivery'),
+    configAt('checkout'),
+    commissionFor(business),
+    code?.perCustomer
+      ? Order.countDocuments({
+          customerId: account._id,
+          'promotions.promotionId': code._id,
+          status: { $nin: NOT_COUNTED },
+        })
+      : 0,
+  ]);
   let deliveryFee = 0;
+  let surge = 0;
+  let km: number | undefined;
   if (delivery) {
     const zones = await Zone.find({
       estate: { $in: [business.estate, ...(address ? [address.estate] : [])] },
@@ -64,7 +87,18 @@ async function gather(deps: Deps, account: AccountDoc, basket: Basket) {
     const from = zones.find((z) => z.estate === business.estate);
     if (!from || (address && !zones.some((z) => z.estate === address.estate)))
       throw new ApiError(409, 'NO_DELIVERY', 'KIOSK doesn’t deliver there at the moment.');
-    deliveryFee = from.deliveryFee;
+    const start = business.location?.coordinates ?? ESTATE_CENTRES[business.estate];
+    // Without an address yet, show the price for a delivery close by.
+    km = address ? distanceKm(start, address.location?.coordinates ?? ESTATE_CENTRES[address.estate]) : 0;
+    const charge = deliveryPrice(deliveryRules, { km, to: address?.estate, zoneFee: from.deliveryFee });
+    if (!charge) throw new ApiError(409, 'TOO_FAR', `${business.name} is too far away to deliver there.`);
+    deliveryFee = charge.fee;
+    surge = charge.surge;
+  }
+  const itemTotal = priceLines(basket.items, products).reduce((sum, l) => sum + l.unitPrice * l.qty, 0);
+  if (deliveryFee && deliveryRules.freeOver && itemTotal >= deliveryRules.freeOver) {
+    deliveryFee = 0;
+    surge = 0;
   }
   const price = priceOrder({
     business,
@@ -74,16 +108,40 @@ async function gather(deps: Deps, account: AccountDoc, basket: Basket) {
     code,
     codeEntered: Boolean(basket.code),
     deliveryFee,
+    serviceFee: serviceFee(fees, itemTotal),
+    creditAvailable: basket.useCredit ? account.credit : 0,
+    commissionPct: rate.pct,
+    codeUses,
     estate: delivery ? (address?.estate as Estate | undefined) : undefined,
     isFirstOrder,
     now: new Date(),
   });
-  return { business, address, price };
+  return { business, address, price, surge, km, checkout, rate };
 }
 
 export async function quote(deps: Deps, account: AccountDoc, basket: Basket) {
-  const { business, price } = await gather(deps, account, basket);
-  return { business, price };
+  const { business, price, surge, km, checkout } = await gather(deps, account, basket);
+  return { business, price, surge, km, checkout, credit: account.credit };
+}
+
+export async function checkCash(
+  config: ConfigOf<'checkout'>,
+  account: AccountDoc,
+  total: number,
+): Promise<void> {
+  if (!config.cashOnDelivery)
+    throw new ApiError(409, 'NO_CASH', 'Cash on delivery isn’t available. Pay by M-Pesa.');
+  if (config.cashMaxOrder && total > config.cashMaxOrder)
+    throw new ApiError(409, 'NO_CASH', `Orders over KSh ${config.cashMaxOrder} are paid by M-Pesa.`);
+  if (config.cashBlockAfterFails) {
+    const failed = await Order.countDocuments({
+      customerId: account._id,
+      paymentMethod: 'cash',
+      failReason: { $in: ['no_answer', 'refused', 'no_cash'] },
+    });
+    if (failed >= config.cashBlockAfterFails)
+      throw new ApiError(409, 'NO_CASH', 'Earlier cash deliveries failed, so pay by M-Pesa this time.');
+  }
 }
 
 function checkTiming(business: BusinessDoc, scheduledFor: Date | undefined): void {
@@ -142,11 +200,13 @@ export async function placeOrder(deps: Deps, account: AccountDoc, input: CreateO
   if (!account.name) throw new ApiError(409, 'NAME_REQUIRED', 'Add your name before you order.');
   if (input.fulfilment === 'delivery' && !input.addressId)
     throw new ApiError(400, 'ADDRESS_REQUIRED', 'Choose a delivery address.');
-  const { business, address, price } = await gather(deps, account, input);
+  const { business, address, price, surge, km, checkout, rate } = await gather(deps, account, input);
+  if (input.paymentMethod === 'cash') await checkCash(checkout, account, price.total);
   const scheduledFor = input.scheduledFor ? new Date(input.scheduledFor) : undefined;
   checkTiming(business, scheduledFor);
-  if (price.subtotal < business.minOrder)
-    throw new ApiError(409, 'BELOW_MINIMUM', `The minimum order here is KSh ${business.minOrder}.`);
+  const minimum = Math.max(business.minOrder, checkout.minimumOrder);
+  if (price.subtotal < minimum)
+    throw new ApiError(409, 'BELOW_MINIMUM', `The minimum order here is KSh ${minimum}.`);
   if (price.lines.some((l) => l.product.flags?.ageRestricted) && !input.confirmAdult)
     throw new ApiError(409, 'ADULT_ONLY', 'Confirm you’re 18 or older to order this.');
   if (input.expectedTotal !== undefined && input.expectedTotal !== price.total)
@@ -193,8 +253,14 @@ export async function placeOrder(deps: Deps, account: AccountDoc, input: CreateO
               funder: p.funder,
             })),
             code: input.code,
-            commissionPct: business.commissionPct,
+            commissionPct: rate.pct,
+            commissionRuleId: rate.ruleId,
             commission: price.commission,
+            serviceFee: price.serviceFee,
+            credit: price.credit,
+            surge,
+            distanceKm: km,
+            review: business.review,
             slot: scheduledFor ? 'scheduled' : 'now',
             scheduledFor,
             address: address && {
@@ -227,6 +293,7 @@ export async function placeOrder(deps: Deps, account: AccountDoc, input: CreateO
           session,
         );
       await reservePromotions(deps, price, orderId, account.phone, session);
+      await moveCredit(account._id, -price.credit, 'order', `order:${orderId}`, session, orderId);
       return order!;
     });
   } catch (err) {
@@ -238,7 +305,9 @@ export async function placeOrder(deps: Deps, account: AccountDoc, input: CreateO
   }
 }
 
-type Set = Partial<Pick<OrderDoc, 'deliveryMode' | 'closeReason' | 'paymentStatus'>>;
+type Set = Partial<
+  Pick<OrderDoc, 'deliveryMode' | 'closeReason' | 'paymentStatus' | 'riderId' | 'failReason' | 'deliveredAt'>
+>;
 
 /**
  * The only way an order changes status. `scope` says whose order it is (404 if it isn't); `from` and
@@ -270,8 +339,9 @@ export async function closeOrder(
   by: Types.ObjectId,
   reason: string,
   session: ClientSession,
+  set: Set = {},
 ): Promise<OrderDoc> {
-  const order = await moveOrder(scope, from, to, session, { closeReason: reason });
+  const order = await moveOrder(scope, from, to, session, { ...set, closeReason: reason });
   const quantities = new Map<string, number>();
   for (const item of order.items)
     quantities.set(String(item.productId), (quantities.get(String(item.productId)) ?? 0) + item.qty);
@@ -295,27 +365,30 @@ export async function closeOrder(
       { session },
     );
   await PromotionUse.deleteMany({ orderId: order._id }, { session });
+  await moveCredit(order.customerId, order.credit, 'returned', `returned:${order._id}`, session, order._id);
   if (order.paymentStatus === 'paid' && order.total > 0)
-    await Refund.create([{ orderId: order._id, amount: order.total, reason: `Order ${to}: ${reason}` }], {
-      session,
-    });
+    await Refund.create(
+      [{ orderId: order._id, amount: order.total, reason: `Order ${to}: ${reason}`, kind: 'cancelled' }],
+      {
+        session,
+      },
+    );
   return order;
 }
 
-/** Marks it delivered. Cash becomes paid now; if a rider took it, they owe it to KIOSK. */
+/** Marks it delivered and shares out the money. Cash counts as paid from now. */
 export async function completeOrder(
   scope: object,
   from: readonly OrderStatus[],
   session: ClientSession,
   when: object = {},
 ): Promise<OrderDoc> {
-  const order = await moveOrder(scope, from, 'delivered', session, {}, when);
+  const order = await moveOrder(scope, from, 'delivered', session, { deliveredAt: new Date() }, when);
   if (order.paymentMethod === 'cash' && order.paymentStatus !== 'paid') {
     await Order.updateOne({ _id: order._id }, { $set: { paymentStatus: 'paid' } }, { session });
     order.paymentStatus = 'paid';
-    if (order.riderId)
-      await Rider.updateOne({ _id: order.riderId }, { $inc: { cashInHand: order.total } }, { session });
   }
+  await settleOrder(order, session);
   return order;
 }
 

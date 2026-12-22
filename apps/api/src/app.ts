@@ -9,6 +9,11 @@ import type { Env } from './env';
 import { errorHandler, notFoundHandler, tooMany } from './http/errors';
 import { Api } from './http/route';
 import { adminRoutes } from './modules/admin';
+import { salesRoutes } from './modules/sales';
+import { shopRoutes } from './modules/shop';
+import { fileRoutes } from './modules/files';
+import { rewardRoutes } from './modules/rewards';
+import { trackingRoutes } from './modules/tracking';
 import { authRoutes } from './modules/auth';
 import { businessRoutes } from './modules/business';
 import { catalogRoutes } from './modules/catalog';
@@ -19,6 +24,9 @@ import { paymentRoutes } from './modules/payments';
 import { riderRoutes } from './modules/rider';
 import { Vault } from './services/crypto';
 import { createMpesa, type Mpesa } from './services/mpesa';
+import { expoPush, type PushSender } from './services/notify';
+import { createStorage, type Storage } from './services/storage';
+import { silent, type Live } from './services/tracking';
 import { createSms, type SmsSender } from './services/sms';
 
 export interface Deps {
@@ -28,15 +36,23 @@ export interface Deps {
   sms: SmsSender;
   /** Null when Daraja isn't configured; payments are then simulated. Never null in production. */
   mpesa: Mpesa | null;
+  storage: Storage;
+  push: PushSender;
+  /** Sends to people following an order live. Replaced once the socket server is attached. */
+  live: Live;
   /** Runs work after the response has gone, and logs it if it fails. */
   background(work: Promise<unknown>, label: string): void;
 }
 
 export function createDeps(env: Env, logger: Logger): Deps {
+  const vault = new Vault(env.SESSION_PEPPER);
   return {
     env,
     logger,
-    vault: new Vault(env.SESSION_PEPPER),
+    vault,
+    storage: createStorage(env, vault),
+    push: expoPush(),
+    live: silent,
     sms: createSms(env, logger),
     mpesa: createMpesa(env),
     background: (work, label) => void work.catch((err: unknown) => logger.error({ err }, `${label} failed`)),
@@ -52,7 +68,12 @@ export function buildApi(deps: Deps): Api {
   customerRoutes(api, deps);
   paymentRoutes(api, deps);
   businessRoutes(api, deps);
+  shopRoutes(api, deps);
+  salesRoutes(api, deps);
   riderRoutes(api, deps);
+  fileRoutes(api, deps);
+  rewardRoutes(api, deps);
+  trackingRoutes(api, deps);
   adminRoutes(api, deps);
   return api;
 }
@@ -76,7 +97,7 @@ export function createApp(deps: Deps): Express {
         req: (req: { id: unknown; method: string; url: string }) => ({
           id: req.id,
           method: req.method,
-          path: req.url.split('?')[0]!.replace(/(\/mpesa\/callback\/).*/, '$1[redacted]'),
+          path: req.url.split('?')[0]!.replace(/(\/mpesa\/(?:callback|result|timeout)\/).*/, '$1[redacted]'),
         }),
         res: (res: { statusCode: number }) => ({ statusCode: res.statusCode }),
       },
@@ -91,7 +112,9 @@ export function createApp(deps: Deps): Express {
       standardHeaders: 'draft-7',
       legacyHeaders: false,
       // Safaricom calls from few addresses; losing a callback would delay a payment.
-      skip: (req) => req.path.startsWith('/health') || req.path.startsWith('/v1/payments/mpesa/callback/'),
+      skip: (req) =>
+        req.path.startsWith('/health') ||
+        /^\/v1\/payments\/mpesa\/(callback|result|timeout)\//.test(req.path),
       handler: (_req, _res, next) => next(tooMany(60, 'Too many requests. Try again in a minute.')),
     }),
   );

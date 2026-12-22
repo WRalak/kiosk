@@ -5,12 +5,13 @@ import {
   businessOrder,
   businessOrdersResponse,
   businessOrderStatusBody,
-  businessProductsResponse,
   businessResponse,
   objectId,
   openBody,
   stockHistoryResponse,
+  STAFF_ACCESS,
   type businessOrderSummary,
+  type StaffRole,
 } from '@kiosk/shared';
 import mongoose, { Types } from 'mongoose';
 import { z } from 'zod';
@@ -20,8 +21,19 @@ import type { Api } from '../http/route';
 import { auth, guards, staffOf } from '../middleware/auth';
 import { StockMove } from '../models/commerce';
 import { Account, type AccountDoc } from '../models/identity';
-import { Business, Order, Product, Staff, type OrderDoc } from '../models/marketplace';
-import { closeOrder, completeOrder, moveOrder } from '../services/orders';
+import {
+  Business,
+  Order,
+  Product,
+  Rider,
+  Staff,
+  type BusinessDoc,
+  type OrderDoc,
+} from '../models/marketplace';
+import { photo } from '../services/catalog';
+import { orderChanged } from '../services/events';
+import { dispatch } from '../services/jobs';
+import { closeOrder, completeOrder, isClosed, moveOrder } from '../services/orders';
 import { moveStock } from '../services/stock';
 import { toItems, toOrderAddress } from './order-view';
 
@@ -39,7 +51,11 @@ const summary = (o: OrderDoc, customer: AccountDoc | undefined): z.input<typeof 
 });
 
 async function detail(o: OrderDoc): Promise<z.input<typeof businessOrder>> {
-  const customer = await Account.findById(o.customerId);
+  const [customer, rider] = await Promise.all([
+    Account.findById(o.customerId),
+    o.riderId && !isClosed(o.status) ? Rider.findById(o.riderId) : null,
+  ]);
+  const riderAccount = rider && (await Account.findById(rider.accountId));
   return {
     ...summary(o, customer ?? undefined),
     customer: {
@@ -55,16 +71,39 @@ async function detail(o: OrderDoc): Promise<z.input<typeof businessOrder>> {
     deliveryMode: o.deliveryMode ?? null,
     history: o.history.map((h) => ({ status: h.status, at: h.at.toISOString() })),
     reason: o.closeReason ?? null,
+    rider:
+      rider && riderAccount
+        ? { name: riderAccount.name, phone: riderAccount.phone, plate: rider.plate ?? null }
+        : null,
   };
 }
 
 /** An M-Pesa order stays out of sight until Safaricom has confirmed the money. */
-const VISIBLE = {
+export const VISIBLE = {
   $or: [
     { paymentMethod: 'cash' as const },
     { paymentStatus: { $in: ['paid' as const, 'refunded' as const] } },
   ],
 };
+
+export const toBusiness = (b: BusinessDoc, staffRole: StaffRole): z.input<typeof businessResponse> => ({
+  id: String(b._id),
+  name: b.name,
+  category: b.category,
+  estate: b.estate,
+  landmark: b.landmark,
+  opensAt: b.opensAt,
+  closesAt: b.closesAt,
+  open: b.open,
+  status: b.status,
+  phone: b.phone ?? null,
+  till: `${b.tillKind === 'paybill' ? 'Paybill' : 'Till'} ${b.till}`,
+  minOrder: b.minOrder,
+  deliveryModes: b.deliveryModes,
+  cover: photo(b.cover),
+  staffRole,
+  permissions: [...STAFF_ACCESS[staffRole]],
+});
 
 /** Every query here is scoped to the staff member's own business, taken from the session. */
 export function businessRoutes(api: Api, deps: Deps): void {
@@ -79,8 +118,8 @@ export function businessRoutes(api: Api, deps: Deps): void {
     use: requireStaff(),
     response: businessResponse,
     handler: async (_input, req) => {
-      const b = await Business.findById(staffOf(req).businessId).orFail();
-      return { ...b.toObject(), id: String(b._id) };
+      const { businessId, staffRole } = staffOf(req);
+      return toBusiness(await Business.findById(businessId).orFail(), staffRole);
     },
   });
 
@@ -129,22 +168,6 @@ export function businessRoutes(api: Api, deps: Deps): void {
 
   api.route({
     ...common,
-    method: 'get',
-    path: '/v1/business/products',
-    summary: 'Products',
-    use: requireStaff('products'),
-    response: businessProductsResponse,
-    handler: async (_input, req) => {
-      const products = await Product.find({ businessId: staffOf(req).businessId }).sort({
-        section: 1,
-        name: 1,
-      });
-      return { products: products.map((p) => ({ ...p.toObject(), id: String(p._id) })) };
-    },
-  });
-
-  api.route({
-    ...common,
     method: 'post',
     path: '/v1/business/orders/:id/status',
     summary: 'Move an order on',
@@ -175,7 +198,11 @@ export function businessRoutes(api: Api, deps: Deps): void {
                 'WRONG_MODE',
                 pickup ? 'The customer paid for delivery.' : 'The customer is collecting this order.',
               );
-            return moveOrder(scope, from, 'ready', session, { deliveryMode: body.deliveryMode });
+            const ready = await moveOrder(scope, from, 'ready', session, {
+              deliveryMode: body.deliveryMode,
+            });
+            if (body.deliveryMode === 'kiosk_rider') await dispatch(ready, session);
+            return ready;
           }
           case 'on_the_way':
             return moveOrder(scope, from, 'on_the_way', session, {}, { deliveryMode: 'own_staff' });
@@ -195,6 +222,7 @@ export function businessRoutes(api: Api, deps: Deps): void {
             return moveOrder(scope, from, body.status, session);
         }
       });
+      orderChanged(deps, order._id);
       return detail(order);
     },
   });
@@ -214,7 +242,7 @@ export function businessRoutes(api: Api, deps: Deps): void {
         { returnDocument: 'after' },
       );
       if (!b) throw new ApiError(409, 'NOT_ACTIVE', 'This business can’t take orders at the moment.');
-      return { ...b.toObject(), id: String(b._id) };
+      return toBusiness(b, staffOf(req).staffRole);
     },
   });
 

@@ -22,6 +22,10 @@ const promotionSchema = new Schema(
     endsAt: { type: Date, required: true },
     active: { type: Boolean, required: true, default: true },
     budget: ksh({ required: false }),
+    /** The most one order can save. */
+    maxDiscount: ksh({ required: false }),
+    maxUses: { type: Number, min: 1 },
+    perCustomer: { type: Number, min: 1 },
     spent: ksh({ default: 0 }),
     redemptions: { type: Number, required: true, default: 0, min: 0 },
   },
@@ -97,18 +101,6 @@ const zoneSchema = new Schema(
 );
 zoneSchema.index({ polygon: '2dsphere' });
 export const Zone = model('Zone', zoneSchema);
-
-/** Platform rules staff can change. One document. */
-const settingsSchema = new Schema(
-  {
-    _id: { type: String, required: true },
-    riderFirstDrop: ksh({ default: 150 }),
-    riderExtraDrop: ksh({ default: 130 }),
-    riderFailedDrop: ksh({ default: 60 }),
-  },
-  { timestamps: true, collection: 'settings' },
-);
-export const Settings = model('Settings', settingsSchema);
 
 const counterSchema = new Schema({
   _id: { type: String, required: true },

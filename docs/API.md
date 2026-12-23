@@ -7,16 +7,22 @@ generated from the code, and CI fails if it is out of date. Open it in any OpenA
 
 ```
 POST /v1/auth/otp      { "phone": "0712345678" }
-POST /v1/auth/verify   { "phone": "0712345678", "code": "123456" }   → { "token": … }
+POST /v1/auth/verify   { "phone": "0712345678", "code": "123456" }   → { "token": …, "refreshToken": … }
+POST /v1/auth/refresh  { "refreshToken": … }                          → a new pair
 ```
 
 Send `Authorization: Bearer <token>` afterwards. `POST /v1/me/role` chooses the active role and works only for one that
-KIOSK has approved. Tokens last 30 days, and signing out ends them.
+KIOSK has approved.
+
+A `token` lasts 30 minutes and a session 30 days. On a 401, swap the refresh token for a new pair and save it before
+using it. The old one works again only until the new pair is used, in case the answer got lost. After that, using it
+ends the session. `POST /v1/auth/logout` ends this session and `POST /v1/auth/logout-others` every other one.
 
 | Path                                                   | Who                                                                                            |
 | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
 | `/v1/catalog/*`                                        | Anyone                                                                                         |
 | `/v1/me/*`                                             | Any signed-in person                                                                           |
+| `POST /v1/app-starts`                                  | Anyone: how the app opened and how its last run went. Counts only                              |
 | `POST /v1/crashes`                                     | Anyone: what broke in the app, 10 an hour per device. Numbers and addresses are removed        |
 | `/v1/customer/*`, `/v1/payments/*`                     | Customers, for their own orders                                                                |
 | `/v1/business/*`                                       | Staff of one business, within their staff role                                                 |
@@ -58,3 +64,8 @@ database. The `expectedTotal` it takes is only used to refuse the order if the p
 Socket.IO on the same address. Connect with `auth: { token }`, then watch an order. The server checks that the order is
 yours, sends positions about every 5 seconds while a rider is on the way, and `GET /v1/tracking/:orderId` is the
 fallback.
+
+## Photos
+
+`/v1/photos/product/:owner/:name?size=small` is at most 480 pixels, for lists; `large`, the default, is at most 1080. Both
+are WebP, made once and kept beside the original, which is never served. They can be cached for a week.

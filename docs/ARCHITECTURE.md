@@ -22,7 +22,7 @@ list, so a hash or PIN can't leak by accident. Request bodies are strict: unknow
 
 ## Who may do what
 
-1. `signedIn` looks the session up by token hash and loads the account.
+1. `signedIn` looks the session up by token hash, checks its 30 minutes aren't over, and loads the account.
 2. `requireRole` checks the session's active role matches the route, then re-reads the role grant.
 3. `requireStaff(permission)` re-reads the staff record and checks `STAFF_ACCESS`.
 
@@ -60,6 +60,8 @@ More in [FINANCE.md](FINANCE.md).
   Each problem opens one `incidents` record, tells people once, and closes itself when it is over.
 - `services/reconcile.ts` compares the ledger with every order, payment, refund and payout, each hour. It changes
   nothing.
+- Each time the app opens, it sends how long that took and whether its last run ended by itself. `appDays` adds them up by
+  day and version, with nothing about whose phone it was.
 - An outside service must watch the API itself (`HEARTBEAT_URL`): a stopped program can't say so.
 
 ## Delivery
@@ -82,12 +84,19 @@ its filter makes sure two people acting at once can't both succeed.
   whose active role differs to their own home. This is only for convenience: the API checks the role on every request.
 - TanStack Query holds everything the server owns, including addresses and favourites. Every key starts with the
   active role, and switching role clears the old role's entries. Zustand holds the session, the basket and the chosen
-  estate or address. The token is in `expo-secure-store`.
+  estate or address. Both sign-in keys are in `expo-secure-store`.
 - The basket sends product ids, options and quantities. Totals on screen come from the API's quote, and checkout sends
   the total the customer saw only so the API can refuse if it has changed.
 - "Paid" is shown only when the payment status route says so.
 - `Loaded` in `src/components/states.tsx` gives each list its loading, empty, error and offline states.
 - Wording lives in `src/i18n/en.ts` under typed keys, ready for Kiswahili.
+- Pages that refresh themselves use `usePolled`, which stops while another tab is showing. Lists use `ListScreen`, which
+  draws only what is near the screen.
+- `src/lib/saved.ts` keeps public shop pages and a rider's delivery in hand for a day, so they open without a connection.
+  Nothing else the server owns is written to the phone.
+- Orders, payments and money are never sent again by the app itself: the person taps again, and the same `clientKey`
+  returns the same order. Only "I've picked up the order" waits for a signal and goes by itself, because it moves no
+  money and the server takes it once.
 - The web version exists for checking screens. It keeps the token in the browser, so it is not for release.
 
 ## M-Pesa

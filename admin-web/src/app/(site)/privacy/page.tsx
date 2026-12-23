@@ -8,7 +8,7 @@ export default function Privacy() {
   return (
     <>
       <h1 className="mb-1 text-3xl">Privacy policy</h1>
-      <p className="text-muted">Last updated 22 December 2026</p>
+      <p className="text-muted">Last updated 23 December 2026</p>
       <p>
         This explains what KIOSK collects, why, and what you can do about it. KIOSK follows Kenya’s Data
         Protection Act, 2019. We don’t sell your data, and the app has no third-party advertising or tracking.
@@ -43,7 +43,8 @@ export default function Privacy() {
           <strong>Technical records.</strong> Your IP address, type of device and a random id the app makes
           for itself, to keep accounts safe. Sign-in history is deleted after 7 days, or 90 for a successful
           sign-in. If the app breaks, it sends us what went wrong and the type of phone, without your name or
-          number, and we delete that after 14 days.
+          number, and we delete that after 14 days. Each time it opens, it also sends how long that took and
+          whether it last closed by itself. We count those together, without knowing whose phone it was.
         </li>
       </ul>
       <h2>Why we use it</h2>
@@ -55,8 +56,14 @@ export default function Privacy() {
       </ul>
       <h2>Who sees it</h2>
       <ul>
-        <li>The shop you order from sees your name, phone number, order and delivery address.</li>
-        <li>Your rider sees your name, phone number and address while they’re delivering to you.</li>
+        <li>
+          The shop you order from sees your name, phone number, order and delivery address. A week after the
+          order ends, it no longer sees your number, building or landmark.
+        </li>
+        <li>
+          Riders offered your delivery see only the estate and roughly where. The one who takes it sees your
+          name, phone number and address until it’s delivered.
+        </li>
         <li>
           While you have an order, you see the rider’s name, photo, phone number and position, and the shop’s
           phone number.

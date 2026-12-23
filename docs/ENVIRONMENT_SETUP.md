@@ -237,6 +237,8 @@ certificate's SHA-1. The key is visible inside the app, so this restriction is w
 
 ### Monitoring
 
+Crash and speed reports from phones need no setting and no outside service: they go to KIOSK's own API.
+
 KIOSK watches itself and keeps its own error list, on the console's **System health** page. Add:
 
 - `ALERT_WEBHOOK_URL`: in Slack, **Apps → Incoming Webhooks**; in Google Chat, a space's **Apps & integrations → Webhooks**.

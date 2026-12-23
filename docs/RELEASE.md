@@ -27,6 +27,12 @@ cd mobile && eas env:push --environment preview --path .env.staging
 Then set up Firebase for Android and the push key for iPhone:
 [ENVIRONMENT_SETUP.md](ENVIRONMENT_SETUP.md#notifications-expo-and-firebase).
 
+## Checking a build without phones
+
+The **Mobile** workflow runs on GitHub when the app changes. It compiles both release apps, checks what the Android one
+asks for and contains, then runs it on an emulator with 508 shops: opening, scrolling, no server, a slow one, little memory
+and a crash. Its pictures and numbers are attached to the run. It doesn't replace step 4 below.
+
 ## Each release
 
 1. `npm run ci` passes.

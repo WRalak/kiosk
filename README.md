@@ -13,16 +13,17 @@
 | `shared`    | Types, Zod schemas, prices and rates, design tokens, access tables                                 |
 | `design`    | Exported screens and prototypes, read only                                                         |
 
-| Document                                                                             | For                                                                |
-| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
-| [FINANCE](docs/FINANCE.md)                                                           | How KIOSK earns, pays and counts money                             |
-| [LAUNCH_READINESS](docs/LAUNCH_READINESS.md)                                         | **What must pass before launch. KIOSK isn't production-ready yet** |
-| [GO_LIVE_FINANCE](docs/GO_LIVE_FINANCE.md)                                           | **The checklist before taking real money**                         |
-| [DEPLOYMENT](docs/DEPLOYMENT.md)                                                     | Servers, every setting, first deployment                           |
-| [RELEASE](docs/RELEASE.md), [STORE](docs/STORE.md), [APP_REVIEW](docs/APP_REVIEW.md) | Getting the app into the stores                                    |
-| [RUNBOOK](docs/RUNBOOK.md)                                                           | What to do when something goes wrong                               |
-| [API](docs/API.md)                                                                   | Using the API                                                      |
-| [ARCHITECTURE](docs/ARCHITECTURE.md), [DECISIONS](docs/DECISIONS.md)                 | How it works, and why it works that way                            |
+| Document                                                                                     | For                                                                |
+| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| [FINANCE](docs/FINANCE.md)                                                                   | How KIOSK earns, pays and counts money                             |
+| [LAUNCH_READINESS](docs/LAUNCH_READINESS.md)                                                 | **What must pass before launch. KIOSK isn't production-ready yet** |
+| [GO_LIVE_FINANCE](docs/GO_LIVE_FINANCE.md)                                                   | **The checklist before taking real money**                         |
+| [DEPLOYMENT](docs/DEPLOYMENT.md)                                                             | Servers, every setting, first deployment                           |
+| [RELEASE](docs/RELEASE.md), [STORE](docs/STORE.md), [APP_REVIEW](docs/APP_REVIEW.md)         | Getting the app into the stores                                    |
+| [MOBILE_SECURITY](docs/MOBILE_SECURITY.md), [MOBILE_PERFORMANCE](docs/MOBILE_PERFORMANCE.md) | What was found in the app, what was fixed, and how fast it is      |
+| [RUNBOOK](docs/RUNBOOK.md)                                                                   | What to do when something goes wrong                               |
+| [API](docs/API.md)                                                                           | Using the API                                                      |
+| [ARCHITECTURE](docs/ARCHITECTURE.md), [DECISIONS](docs/DECISIONS.md)                         | How it works, and why it works that way                            |
 
 ## Run the API locally
 

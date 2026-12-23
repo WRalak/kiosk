@@ -1,7 +1,8 @@
 # Launch readiness
 
 **KIOSK is not production-ready.** The code is built and passes its automated tests, with payments simulated. 9 of the 15
-launch gates still need real accounts, phones, money or a server. Checked on 22 December 2026.
+launch gates still need real accounts, phones, money or a server. Checked on 23 December 2026.
+The app has its own reports: [MOBILE_SECURITY.md](MOBILE_SECURITY.md) and [MOBILE_PERFORMANCE.md](MOBILE_PERFORMANCE.md).
 
 - **PASS**: done, and the evidence is in the table.
 - **FAIL**: tried, and it doesn't work.
@@ -32,26 +33,26 @@ Launch only when all 15 say PASS.
 
 ## Everything else
 
-| Area           | Item                                                                        | State   | Note                                                                                       |
-| -------------- | --------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------ |
-| Security       | Prices, roles, payment status and pay decided by the server only            | PASS    | Tests                                                                                      |
-| Security       | Injection, other people's records, forged sessions, wrong file types        | PASS    | Tests                                                                                      |
-| Security       | CSRF and XSS                                                                | PASS    | Strict cookies, a content policy with nonces, no raw HTML                                  |
-| Security       | Secrets in Git                                                              | PASS    | Every commit searched. CI repeats it                                                       |
-| Security       | Known holes in the app's build tools                                        | FAIL    | 13 high reports inside Expo's own tools. Not in the app or servers. Update Expo when fixed |
-| Sign-in        | Expiry, resend, wrong tries, shared addresses, per-number limits            | PASS    | Tests                                                                                      |
-| Sign-in        | Token refresh                                                               | N/A     | Random 30-day sessions that the server can end                                             |
-| Money          | Loss-making deliveries shown, limited to KSh 30,000 a month and 20 an order | PASS    | Tests                                                                                      |
-| Money          | M-Pesa and running costs                                                    | BLOCKED | Still 0, so margins look better than they are                                              |
-| M-Pesa         | Repeated, late, missing, failed and expired answers                         | PASS    | Tests against a stand-in                                                                   |
-| Files          | Signed uploads and private reads                                            | PASS    | Against a test S3 server, not yet your bucket                                              |
-| Database       | MongoDB, with migrations                                                    | PASS    | The brief said PostgreSQL. MongoDB was specified first and stays                           |
-| Infrastructure | Redis                                                                       | N/A     | One API process, with limits kept in MongoDB                                               |
-| Infrastructure | Database down, API killed, bad version deployed                             | PASS    | Tried on a test server: clear errors, and it recovers by itself                            |
-| App            | Android and iOS code bundles                                                | PASS    | Both build. No signed AAB or IPA exists yet                                                |
-| App            | Recovery when a screen breaks                                               | PASS    | In a browser                                                                               |
-| Stores         | Text, icons, permission texts, privacy answers, reviewer notes              | PASS    | [STORE.md](STORE.md), [APP_REVIEW.md](APP_REVIEW.md)                                       |
-| Stores         | Screenshots, signing, submission, approval                                  | BLOCKED | Accounts and phones                                                                        |
+| Area           | Item                                                                        | State   | Note                                                                            |
+| -------------- | --------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------- |
+| Security       | Prices, roles, payment status and pay decided by the server only            | PASS    | Tests                                                                           |
+| Security       | Injection, other people's records, forged sessions, wrong file types        | PASS    | Tests                                                                           |
+| Security       | CSRF and XSS                                                                | PASS    | Strict cookies, a content policy with nonces, no raw HTML                       |
+| Security       | Secrets in Git                                                              | PASS    | Every commit searched. CI repeats it                                            |
+| Security       | Known holes in the app's build tools                                        | FAIL    | 2 high reports under Expo's tools. Not in the app or servers. Update when fixed |
+| Sign-in        | Expiry, resend, wrong tries, shared addresses, per-number limits            | PASS    | Tests                                                                           |
+| Sign-in        | Token refresh                                                               | PASS    | 30-minute keys, swapped, with replay ending the session                         |
+| Money          | Loss-making deliveries shown, limited to KSh 30,000 a month and 20 an order | PASS    | Tests                                                                           |
+| Money          | M-Pesa and running costs                                                    | BLOCKED | Still 0, so margins look better than they are                                   |
+| M-Pesa         | Repeated, late, missing, failed and expired answers                         | PASS    | Tests against a stand-in                                                        |
+| Files          | Signed uploads and private reads                                            | PASS    | Against a test S3 server, not yet your bucket                                   |
+| Database       | MongoDB, with migrations                                                    | PASS    | The brief said PostgreSQL. MongoDB was specified first and stays                |
+| Infrastructure | Redis                                                                       | N/A     | One API process, with limits kept in MongoDB                                    |
+| Infrastructure | Database down, API killed, bad version deployed                             | PASS    | Tried on a test server: clear errors, and it recovers by itself                 |
+| App            | Android and iOS code bundles                                                | PASS    | Both build. No signed AAB or IPA exists yet                                     |
+| App            | Recovery when a screen breaks                                               | PASS    | In a browser                                                                    |
+| Stores         | Text, icons, permission texts, privacy answers, reviewer notes              | PASS    | [STORE.md](STORE.md), [APP_REVIEW.md](APP_REVIEW.md)                            |
+| Stores         | Screenshots, signing, submission, approval                                  | BLOCKED | Accounts and phones                                                             |
 
 For each manual test below, write the date, who did it, and the evidence: a screenshot, an M-Pesa receipt or an order
 number.

@@ -12,6 +12,8 @@
     "node": ">=22.18"
   },
   "scripts": {
+    "postinstall": "node scripts/fonts.mjs --install",
+    "fonts": "node scripts/fonts.mjs",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",

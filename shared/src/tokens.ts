@@ -37,6 +37,6 @@ export const roleColors = {
   rider: { background: colors.green, text: colors.white },
 } as const;
 
-export const fonts = { heading: 'Plus Jakarta Sans', body: 'Inter' } as const;
+export const fonts = { heading: 'Satoshi', body: 'Satoshi' } as const;
 export const radius = { card: 20, control: 14, controlLarge: 16, pill: 999 } as const;
 export const sizes = { touch: 44, primaryButton: 52 } as const;

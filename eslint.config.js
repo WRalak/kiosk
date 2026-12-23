@@ -18,8 +18,8 @@ export default tseslint.config(
   { files: ['{mobile,admin-web}/**/*.{ts,tsx}'], ...reactHooks.configs.flat.recommended },
   { files: ['**/*.cjs'], languageOptions: { sourceType: 'commonjs' } },
   {
-    // Metro finds images through require().
-    files: ['mobile/src/lib/art.ts'],
+    // Metro finds images and fonts through require().
+    files: ['mobile/src/lib/art.ts', 'mobile/src/app/_layout.tsx'],
     rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
   { files: ['**/scripts/**'], rules: { 'no-console': 'off' } },

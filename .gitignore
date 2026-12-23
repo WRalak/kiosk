@@ -14,6 +14,8 @@ coverage/
 next-env.d.ts
 *.tsbuildinfo
 deploy/*.env
+# Its licence forbids sharing it in a repository. scripts/fonts.mjs downloads it.
+Satoshi-*
 google-services.json
 GoogleService-Info.plist
 *.p8

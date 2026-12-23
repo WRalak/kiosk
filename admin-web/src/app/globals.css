@@ -1,10 +1,16 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/inter';
-@import '@fontsource-variable/plus-jakarta-sans';
+
+@font-face {
+  font-family: 'Satoshi';
+  src: url('../fonts/Satoshi-Variable.woff2') format('woff2');
+  font-weight: 300 900;
+  font-style: normal;
+  font-display: swap;
+}
 
 @theme {
-  --font-sans: 'Inter Variable', system-ui, sans-serif;
-  --font-head: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+  --font-sans: 'Satoshi', system-ui, sans-serif;
+  --font-head: 'Satoshi', system-ui, sans-serif;
   --color-navy: #1b2a5c;
   --color-navy-mid: #263b80;
   --color-navy-tint: #e6eaf7;

@@ -27,14 +27,15 @@ import { t } from '@/i18n';
 
 export { colors };
 
-const HEAVY = 'PlusJakartaSans_800ExtraBold';
+const HEAVY = 'Satoshi-Black';
 export const font = {
   heavy: HEAVY,
-  heading: 'PlusJakartaSans_700Bold',
-  regular: 'Inter_400Regular',
-  medium: 'Inter_500Medium',
-  semibold: 'Inter_600SemiBold',
-  bold: 'Inter_700Bold',
+  heading: 'Satoshi-Bold',
+  regular: 'Satoshi-Regular',
+  medium: 'Satoshi-Medium',
+  // Satoshi has no semibold, so this is its bold.
+  semibold: 'Satoshi-Bold',
+  bold: 'Satoshi-Bold',
 } as const;
 
 const variants = {

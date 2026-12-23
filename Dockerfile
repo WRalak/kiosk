@@ -14,12 +14,14 @@ COPY mobile/package.json mobile/
 
 FROM source AS build
 ENV NEXT_TELEMETRY_DISABLED=1 STANDALONE=1 MONGOMS_DISABLE_POSTINSTALL=1
+# npm ci also downloads the font.
+COPY scripts/fonts.mjs scripts/
 RUN npm ci --no-audit --no-fund -w @kiosk/shared -w @kiosk/backend -w @kiosk/admin-web --include-workspace-root
 COPY . .
 RUN npm run build -w @kiosk/backend && npm run build -w @kiosk/admin-web
 
 FROM source AS api-packages
-RUN npm ci --no-audit --no-fund --omit=dev -w @kiosk/backend
+RUN npm ci --no-audit --no-fund --omit=dev --ignore-scripts -w @kiosk/backend
 
 FROM ${NODE_IMAGE} AS api
 ARG RELEASE=

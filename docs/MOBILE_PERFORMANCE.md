@@ -36,20 +36,20 @@ about the emulator than about the app. They can't show whether KIOSK is smooth: 
 
 ## Before and after
 
-| What                                       | Before                    | After         | Change                        |
-| ------------------------------------------ | ------------------------- | ------------- | ----------------------------- |
-| App code, Android (Hermes)                 | 5.81 MB                   | 3.94 MB       | −32%                          |
-| Pieces of code loaded                      | 3,907                     | 1,768         | −55%                          |
-| Opening a shop with 400 products           | 4.2 s                     | 1.7–2.0 s     | About half                    |
-| Things drawn on that page                  | 5,685                     | 745           | −87%                          |
-| Memory on that page                        | 41 MB                     | 14 MB         | −66%                          |
-| Scrolling it: time per frame, middle / 95% | 21 / 54 ms                | 21 / 50–56 ms | Same                          |
-| Opening the app                            | 3.3 s                     | 3.0 s         | About 10%, near the noise     |
-| Requests in 40 seconds, customer on Home   | 2                         | 0             |                               |
-| Requests in 40 seconds, rider on Earnings  | 4                         | 0             |                               |
-| Requests in 40 seconds, shop on Products   | 4                         | 2             | The rest watch for new orders |
-| A product photo in a list                  | As uploaded, often 2–4 MB | 10–48 KB      |                               |
-| A photo across the screen                  | As uploaded               | 100–165 KB    |                               |
+| What                                       | Before                  | After         | Change                        |
+| ------------------------------------------ | ----------------------- | ------------- | ----------------------------- |
+| App code, Android (Hermes)                 | 5.81 MB                 | 3.94 MB       | −32%                          |
+| Pieces of code loaded                      | 3,907                   | 1,768         | −55%                          |
+| Opening a shop with 400 products           | 4.2 s                   | 1.7–2.0 s     | About half                    |
+| Things drawn on that page                  | 5,685                   | 745           | −87%                          |
+| Memory on that page                        | 41 MB                   | 14 MB         | −66%                          |
+| Scrolling it: time per frame, middle / 95% | 21 / 54 ms              | 21 / 50–56 ms | Same                          |
+| Opening the app                            | 3.3 s                   | 3.0 s         | About 10%, near the noise     |
+| Requests in 40 seconds, customer on Home   | 2                       | 0             |                               |
+| Requests in 40 seconds, rider on Earnings  | 4                       | 0             |                               |
+| Requests in 40 seconds, shop on Products   | 4                       | 2             | The rest watch for new orders |
+| A product photo in a list                  | As uploaded: 1.5–3.3 MB | 10–48 KB      |                               |
+| A photo across the screen                  | As uploaded             | 100–165 KB    |                               |
 
 The first two rows are the finished code. Photos were made from three real photographs, joined into camera-sized files.
 The other rows are the app in a browser, slowed to a sixth of this computer's speed: memory there leaves out the

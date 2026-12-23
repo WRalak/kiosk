@@ -23,7 +23,7 @@ vi.mock('expo-secure-store', () => ({
 vi.mock('expo-crypto', () => ({ randomUUID: () => crypto.randomUUID() }));
 vi.mock('expo-constants', () => ({ default: { expoConfig: { version: '1.0.0' } } }));
 
-import { api, OfflineError, session, SlowError } from '../src/lib/api';
+import { api, OfflineError, reach, session, SlowError } from '../src/lib/api';
 import { emptyBasket, makeLine, type CatalogProduct } from '../src/lib/basket';
 import { forgetDrafts, readDraft } from '../src/lib/draft';
 import { pushTarget } from '../src/lib/push-target';
@@ -50,6 +50,31 @@ beforeEach(async () => {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
+});
+
+describe('a connection that goes nowhere', () => {
+  it('is noticed after two lost requests, and ends with the next answer', async () => {
+    const seen: boolean[] = [];
+    const stop = reach.watch(() => seen.push(reach.ok()));
+    const get = () => api('GET', '/v1/x', ok).catch(() => null);
+    vi.stubGlobal('fetch', async () => answer(200, { ok: true }));
+    await get();
+    vi.stubGlobal('fetch', async () => Promise.reject(new TypeError('Network request failed')));
+    await get();
+    expect(reach.ok()).toBe(true);
+    await get();
+    await get();
+    expect(reach.ok()).toBe(false);
+    // A refusal is still an answer from KIOSK. A gateway's error isn't.
+    vi.stubGlobal('fetch', async () => answer(502, null));
+    await get();
+    expect(reach.ok()).toBe(false);
+    vi.stubGlobal('fetch', async () => answer(404, null));
+    await get();
+    expect(reach.ok()).toBe(true);
+    expect(seen).toEqual([false, true]);
+    stop();
+  });
 });
 
 describe('sign-in keys on the phone', () => {

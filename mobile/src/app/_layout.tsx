@@ -1,5 +1,5 @@
 import { meResponse } from '@kiosk/shared';
-import { onlineManager, QueryClientProvider } from '@tanstack/react-query';
+import { focusManager, onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import { type ErrorBoundaryProps, Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -11,7 +11,7 @@ import { CircleAlert } from '@/components/icons';
 import { Notice } from '@/components/states';
 import { colors, Text } from '@/components/ui';
 import { t } from '@/i18n';
-import { api, session } from '@/lib/api';
+import { api, reach, session } from '@/lib/api';
 import { reportCrash, watchForCrashes } from '@/lib/crash';
 import { usePushTaps } from '@/lib/push';
 import { leave, queryClient } from '@/lib/query';
@@ -32,14 +32,25 @@ function OfflineBar() {
     () => onlineManager.isOnline(),
     () => true,
   );
-  if (online) return null;
+  const reached = useSyncExternalStore(reach.watch, reach.ok, reach.ok);
+  const lost = online && !reached;
+  useEffect(() => {
+    if (!lost) return;
+    // What failed is asked for again, so the bar goes and the page is right without anyone pulling to refresh.
+    const timer = setInterval(() => {
+      if (focusManager.isFocused())
+        void queryClient.refetchQueries({ type: 'active', predicate: (q) => q.state.status === 'error' });
+    }, 30_000);
+    return () => clearInterval(timer);
+  }, [lost]);
+  if (online && reached) return null;
   return (
     <View
       accessibilityRole="alert"
       style={{ backgroundColor: colors.charcoal, paddingTop: insets.top + 6, paddingBottom: 6 }}
     >
       <Text v="tiny" center color={colors.white}>
-        {t('common.offlineBar')}
+        {t(lost ? 'common.unreachableBar' : 'common.offlineBar')}
       </Text>
     </View>
   );

@@ -88,10 +88,10 @@ const memory = () => {
   const kb = /TOTAL PSS:\s+(\d+)|TOTAL\s+(\d+)/.exec(sh(`dumpsys meminfo ${APP}`));
   return Math.round(Number(kb?.[1] ?? kb?.[2]) / 1024);
 };
-async function scrolling(name) {
-  sh(`dumpsys gfxinfo ${APP} reset`);
+async function scrolling(name, app = APP) {
+  sh(`dumpsys gfxinfo ${app} reset`);
   for (let i = 0; i < 12; i++) sh('input swipe 300 1100 300 300 250');
-  const out = sh(`dumpsys gfxinfo ${APP}`);
+  const out = sh(`dumpsys gfxinfo ${app}`);
   const n = (label) => Number(new RegExp(`${label}: (\\d+)`).exec(out)?.[1]);
   results[name] = {
     frames: n('Total frames rendered'),
@@ -189,11 +189,20 @@ async function main() {
   open(`customer/store/${shop.id}`);
   check('opens a menu seen earlier with no server', Boolean(await see(/Bread 0-/)));
   check('keeps the basket', Boolean(await see(/View basket/)));
+  check('says that prices may be out of date', Boolean(await see(/reach KIOSK/, 20)));
   await picture('no-server');
   net.mode = 'slow';
   open('customer/explore');
   check('works on a slow connection', Boolean(await see(/businesses/, 40)));
   net.mode = 'ok';
+
+  check('stops saying it once KIOSK answers', !/reach KIOSK/.test(screen()));
+
+  // The same swipes in an app that comes with Android show how much of the time is this emulator's own drawing.
+  sh('am start -W -a android.settings.SETTINGS');
+  await wait(2500);
+  await scrolling('scrollAndroidSettings', 'com.android.settings');
+  launch();
 
   // A real crash, as the phone sees it.
   net.starts.length = 0;

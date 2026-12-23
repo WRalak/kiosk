@@ -22,6 +22,25 @@ const TIMEOUT = 20_000;
 /** How this run of the app is doing, sent with the next start. Counts only. */
 export const wire = { requests: 0, failures: 0 };
 
+let missed = 0;
+const watchers = new Set<() => void>();
+function heard(fromKiosk: boolean) {
+  const before = reach.ok();
+  missed = fromKiosk ? 0 : missed + 1;
+  if (reach.ok() !== before) watchers.forEach((tell) => tell());
+}
+/**
+ * Whether KIOSK answers. A phone can be connected and still not get through: Wi-Fi without internet, or a bundle
+ * that has run out. One lost request says nothing, two in a row do.
+ */
+export const reach = {
+  ok: () => missed < 2,
+  watch: (tell: () => void) => {
+    watchers.add(tell);
+    return () => void watchers.delete(tell);
+  },
+};
+
 export interface Keys {
   token: string;
   refreshToken: string;
@@ -71,10 +90,13 @@ async function send(method: Method, path: string, body?: object, { signal }: Opt
     });
     const json: unknown = await res.json().catch(() => null);
     if (res.status >= 500) wire.failures++;
+    // 502 to 504 come from the machine in front of KIOSK, when KIOSK itself doesn't answer.
+    heard(res.status < 502 || res.status > 504);
     return { res, json, token };
   } catch (err) {
     if (signal?.aborted) throw err;
     wire.failures++;
+    heard(false);
     throw slow ? new SlowError('Too slow') : new OfflineError('Offline');
   } finally {
     clearTimeout(timer);

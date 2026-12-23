@@ -15,6 +15,7 @@ export const en = {
   'common.offline': 'You’re offline',
   'common.offlineBody': 'Check your data or Wi-Fi. This page loads again when you’re connected.',
   'common.offlineBar': 'You’re offline. Prices and stock shown may be out of date.',
+  'common.unreachableBar': 'Can’t reach KIOSK. Prices and stock shown may be out of date.',
   'common.slowTitle': 'The connection is slow',
   'common.slow': 'KIOSK didn’t answer in time. Check your connection and try again.',
   'common.signIn': 'Sign in',

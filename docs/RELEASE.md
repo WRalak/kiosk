@@ -29,9 +29,11 @@ Then set up Firebase for Android and the push key for iPhone:
 
 ## Checking a build without phones
 
-The **Mobile** workflow runs on GitHub when the app changes. It compiles both release apps, checks what the Android one
+The **Mobile** workflow runs on GitHub when the app changes. It compiles the Android release app, checks what it
 asks for and contains, then runs it on an emulator with 508 shops: opening, scrolling, no server, a slow one, little memory
-and a crash. Its pictures and numbers are attached to the run. It doesn't replace step 4 below.
+and a crash. Its pictures and numbers are attached to the run. The iPhone app is compiled only when you ask, because GitHub's Mac
+machines are often busy: **Actions → Mobile → Run workflow**. It takes about 90 minutes,
+and needs a newer Xcode than 26.3: Expo's own code doesn't compile with that one. Neither replaces step 4 below.
 
 ## Each release
 

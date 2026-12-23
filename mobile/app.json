@@ -132,6 +132,7 @@
       "output": "single"
     },
     "plugins": [
+      "./plugins/android-release.cjs",
       ["expo-router", { "sitemap": false }],
       ["expo-secure-store", { "faceIDPermission": false }],
       "expo-font",

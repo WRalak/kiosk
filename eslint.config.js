@@ -19,7 +19,7 @@ export default tseslint.config(
   { files: ['**/*.cjs'], languageOptions: { sourceType: 'commonjs' } },
   {
     // Metro finds images and fonts through require().
-    files: ['mobile/src/lib/art.ts', 'mobile/src/app/_layout.tsx'],
+    files: ['mobile/src/lib/art.ts', 'mobile/src/app/_layout.tsx', 'mobile/plugins/*.cjs'],
     rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
   { files: ['**/scripts/**'], rules: { 'no-console': 'off' } },

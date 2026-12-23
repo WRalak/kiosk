@@ -99,7 +99,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with: { name: android-phone-check, path: phone-check, retention-days: 14 }
   ios:
-    # Apple-silicon machines are often not available to free accounts.
+    # Only when asked for: Actions → Mobile → Run workflow. Mac machines are often not free to use.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-15-intel
     timeout-minutes: 90
     steps:

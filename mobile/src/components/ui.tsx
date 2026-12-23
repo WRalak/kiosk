@@ -107,7 +107,8 @@ function Shell({ title, back, onBack, footer, children }: Frame & { children: Re
   return (
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: colors.cream, paddingTop: insets.top }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      // On Android too: the app draws behind the keyboard, which would otherwise cover the button at the bottom.
+      behavior="padding"
     >
       {title !== undefined && (
         <Row gap={8} style={{ paddingHorizontal: 16, paddingTop: 18, paddingBottom: 10 }}>
@@ -775,18 +776,20 @@ export function Sheet({
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable
-        accessibilityLabel={t('common.close')}
-        style={{ flex: 1, backgroundColor: 'rgba(32,33,36,0.5)' }}
-        onPress={onClose}
-      />
-      <ScrollView
-        style={styles.sheet}
-        contentContainerStyle={{ padding: 20, paddingBottom: 20 + insets.bottom, gap: 14 }}
-      >
-        <Text v="h2">{title}</Text>
-        {children}
-      </ScrollView>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+        <Pressable
+          accessibilityLabel={t('common.close')}
+          style={{ flex: 1, backgroundColor: 'rgba(32,33,36,0.5)' }}
+          onPress={onClose}
+        />
+        <ScrollView
+          style={styles.sheet}
+          contentContainerStyle={{ padding: 20, paddingBottom: 20 + insets.bottom, gap: 14 }}
+        >
+          <Text v="h2">{title}</Text>
+          {children}
+        </ScrollView>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

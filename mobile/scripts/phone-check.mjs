@@ -51,11 +51,14 @@ const screen = () => {
     return '';
   }
 };
-const picture = (name) =>
-  writeFileSync(
-    `${OUT}/${name}.png`,
-    execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 }),
-  );
+async function picture(name) {
+  const png = execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 });
+  writeFileSync(`${OUT}/${name}.png`, png);
+  if (!process.env.PICTURES_IN_LOG) return;
+  const { default: sharp } = await import('sharp');
+  const small = await sharp(png).resize({ width: 360 }).webp({ quality: 60 }).toBuffer();
+  console.log(`PICTURE ${name} ${small.toString('base64')}`);
+}
 async function see(text, seconds = 25) {
   const end = Date.now() + seconds * 1000;
   while (Date.now() < end) {
@@ -108,22 +111,25 @@ async function main() {
   // The first start after installing is always slower, so it is counted on its own.
   results.firstStartMs = launch();
   check('opens', Boolean(await see(/Discover and order/, 60)));
-  picture('welcome');
+  await picture('welcome');
 
   await tap(/I already have an account/);
   await see(/Phone number/);
   await tap(/class="android\.widget\.EditText"/);
   sh('input text 0712345678');
+  await wait(800);
+  await picture('keyboard');
   await tap(/Send code/);
   await see(/Enter the code/);
   await wait(500);
   sh('input text 246810');
-  check('signs in', Boolean(await see(/Deliver to/)));
+  check('signs in', Boolean(await see(/Deliver to/)), net.posts.join(' '));
+  await picture('signed-in');
   sh('input keyevent 4');
   open('customer/home');
   await see(/Near you/);
   await wait(3000);
-  picture('home');
+  await picture('home');
 
   net.starts.length = 0;
   const cold = [];
@@ -161,7 +167,7 @@ async function main() {
   const shop = (await found.json()).businesses.find((b) => b.name === 'Test Shop 0');
   open(`customer/store/${shop.id}`);
   await see(/Unga 0-0/);
-  picture('store');
+  await picture('store');
   await tap(/content-desc="Add Unga 0-0/);
   await see(/View basket/);
   await scrolling('scrollMenuOf400');
@@ -183,7 +189,7 @@ async function main() {
   open(`customer/store/${shop.id}`);
   check('opens a menu seen earlier with no server', Boolean(await see(/Unga 0-0/)));
   check('keeps the basket', Boolean(await see(/View basket/)));
-  picture('no-server');
+  await picture('no-server');
   net.mode = 'slow';
   open('customer/explore');
   check('works on a slow connection', Boolean(await see(/businesses/, 40)));
@@ -200,7 +206,7 @@ async function main() {
     'reports, at the next start, that it had closed by itself',
     net.starts.some((s) => s.broke),
   );
-  picture('after-crash');
+  await picture('after-crash');
 
   const crashes = adb('logcat', '-b', 'crash', '-d')
     .split('\n')
@@ -217,7 +223,7 @@ try {
 } catch (err) {
   failed.push(err.message);
   console.log('✗', err.message);
-  picture('stopped');
+  await picture('stopped');
   writeFileSync(`${OUT}/stopped.xml`, screen());
   console.log(adb('logcat', '-b', 'crash', '-d').slice(-4000));
 }

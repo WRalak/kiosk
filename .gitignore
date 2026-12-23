@@ -27,3 +27,4 @@ deploy/backups/
 phone-check/
 mobile/android/
 mobile/ios/
+*.apk

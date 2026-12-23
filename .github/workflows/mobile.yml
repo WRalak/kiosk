@@ -81,7 +81,13 @@ jobs:
           cd backend
           MONGODB_URI="$uri" PORT=8788 nohup npx tsx --env-file=.env src/server.ts > "$RUNNER_TEMP/api.log" 2>&1 &
           for _ in $(seq 30); do curl -sf localhost:8788/health && break; sleep 1; done
+      - id: built
+        uses: actions/cache/restore@v4
+        with:
+          path: test.apk
+          key: test-apk-${{ hashFiles('mobile/src/**', 'mobile/assets/**', 'mobile/plugins/**', 'mobile/*.*', 'shared/src/**', 'package-lock.json') }}
       - name: A release build allowed to reach this machine without https
+        if: steps.built.outputs.cache-hit != 'true'
         working-directory: mobile
         env:
           EXPO_PUBLIC_KIOSK_ENV: development
@@ -91,8 +97,13 @@ jobs:
           cd android
           sed -i 's/<application /<application android:usesCleartextTraffic="true" /' app/src/main/AndroidManifest.xml
           ./gradlew --no-daemon -q :app:assembleRelease -PreactNativeArchitectures=x86_64
-          adb install app/build/outputs/apk/release/app-release.apk
+          mv app/build/outputs/apk/release/app-release.apk ../../test.apk
+      - if: steps.built.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with: { path: test.apk, key: '${{ steps.built.outputs.cache-primary-key }}' }
+      - run: adb install test.apk
       - run: node mobile/scripts/phone-check.mjs
+        env: { PICTURES_IN_LOG: '1' }
       - if: ${{ !cancelled() }}
         run: for log in api emulator; do tail -n 20 "$RUNNER_TEMP/$log.log" || true; done
       - if: ${{ !cancelled() }}
@@ -101,7 +112,7 @@ jobs:
   ios:
     # Only when asked for: Actions → Mobile → Run workflow. Mac machines are often not free to use.
     if: github.event_name == 'workflow_dispatch'
-    runs-on: macos-15-intel
+    runs-on: macos-26-intel
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4

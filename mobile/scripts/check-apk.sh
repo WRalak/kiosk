@@ -12,7 +12,8 @@ bad=0
 no() { echo "✗ $1"; bad=1; }
 grep '^uses-permission' "$work/badging" | sort -u
 for p in ACCESS_BACKGROUND_LOCATION READ_CONTACTS RECORD_AUDIO SYSTEM_ALERT_WINDOW READ_EXTERNAL_STORAGE \
-  WRITE_EXTERNAL_STORAGE READ_MEDIA_IMAGES READ_MEDIA_VIDEO READ_PHONE_STATE; do
+  WRITE_EXTERNAL_STORAGE READ_MEDIA_IMAGES READ_MEDIA_VIDEO READ_PHONE_STATE \
+  FOREGROUND_SERVICE USE_BIOMETRIC USE_FINGERPRINT; do
   if grep -q "uses-permission.*android.permission.$p'" "$work/badging"; then no "asks for $p"; fi
 done
 if grep -q 'application-debuggable' "$work/badging"; then no 'can be debugged'; fi

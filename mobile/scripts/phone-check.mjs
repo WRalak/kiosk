@@ -166,9 +166,9 @@ async function main() {
   );
   const shop = (await found.json()).businesses.find((b) => b.name === 'Test Shop 0');
   open(`customer/store/${shop.id}`);
-  await see(/Unga 0-0/);
+  await see(/Bread 0-/);
   await picture('store');
-  await tap(/content-desc="Add Unga 0-0/);
+  await tap(/content-desc="Add Bread 0-/);
   await see(/View basket/);
   await scrolling('scrollMenuOf400');
   results.memoryMenuMb = memory();
@@ -187,7 +187,7 @@ async function main() {
   launch();
   await wait(5000);
   open(`customer/store/${shop.id}`);
-  check('opens a menu seen earlier with no server', Boolean(await see(/Unga 0-0/)));
+  check('opens a menu seen earlier with no server', Boolean(await see(/Bread 0-/)));
   check('keeps the basket', Boolean(await see(/View basket/)));
   await picture('no-server');
   net.mode = 'slow';

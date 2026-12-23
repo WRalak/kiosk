@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: mobile-${{ github.ref }}
+  group: mobile-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 env:
   CI: '1'

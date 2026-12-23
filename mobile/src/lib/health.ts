@@ -24,6 +24,8 @@ const note = (open: boolean) =>
 export async function watchHealth(): Promise<void> {
   if (__DEV__ || Platform.OS === 'web') return;
   const timing = performance as Timing;
+  // Two frames later, the screen that was just built has been drawn.
+  await new Promise<void>((shown) => requestAnimationFrame(() => requestAnimationFrame(() => shown())));
   const from = timing.rnStartupTiming?.startTime;
   const startMs = typeof from === 'number' ? Math.round(timing.now() - from) : null;
   const last = await AsyncStorage.getItem(KEY)

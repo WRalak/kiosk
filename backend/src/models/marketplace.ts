@@ -235,6 +235,8 @@ const orderSchema = new Schema(
     deliveredAt: { type: Date },
     clientKey: { type: String },
     refundRequests: { type: Number, required: true, default: 0 },
+    /** The steps the customer has already heard about, so nobody is told twice. */
+    told: { type: [String], default: [] },
   },
   { timestamps: true },
 );

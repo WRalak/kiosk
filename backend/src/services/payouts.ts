@@ -3,11 +3,12 @@ import type { Deps } from '../app';
 import { ApiError, notFound } from '../http/errors';
 import { Payout, type PayoutDoc } from '../models/finance';
 import { Account } from '../models/identity';
-import { Business, Order, Rider } from '../models/marketplace';
+import { Business, Order, Rider, Staff } from '../models/marketplace';
 import { Payment, Refund } from '../models/payments';
 import { configAt } from './config';
 import { balance, lockPayee, post, type Posting } from './ledger';
 import { PayRefused } from './mpesa';
+import { notify } from './notify';
 import { moveRiderCash } from './settle';
 
 type Payee = 'business' | 'rider';
@@ -294,7 +295,7 @@ export async function approve(
   if (!deps.mpesa || (payout.payeeType === 'customer' && payout.simulated)) {
     // Never in production, except for store reviewers: the API won't start there without Daraja.
     await Payout.updateOne({ _id: payout._id }, { $set: { simulated: true } });
-    await settle(payout._id, { ok: true, receipt: `SIM${String(payout._id).slice(-9).toUpperCase()}` });
+    await settle(deps, payout._id, { ok: true, receipt: `SIM${String(payout._id).slice(-9).toUpperCase()}` });
   } else {
     try {
       const { conversationId } = await deps.mpesa.pay({
@@ -307,7 +308,7 @@ export async function approve(
       await Payout.updateOne({ _id: payout._id }, { $set: { conversationId } });
     } catch (err) {
       await deps.report('mpesa', err, { message: 'Payout request failed' });
-      if (err instanceof PayRefused) await settle(payout._id, { ok: false, reason: err.message });
+      if (err instanceof PayRefused) await settle(deps, payout._id, { ok: false, reason: err.message });
       // No answer: it may have gone through, so it must not simply be tried again.
       else
         await Payout.updateOne(
@@ -322,9 +323,9 @@ export async function approve(
 type Outcome = { ok: true; receipt: string } | { ok: false; reason: string };
 
 /** Records what happened to a payout, once. */
-export async function settle(id: Types.ObjectId, outcome: Outcome, actor = 'system:payouts') {
+export async function settle(deps: Deps, id: Types.ObjectId, outcome: Outcome, actor = 'system:payouts') {
   const { payoutFee } = await configAt('costs');
-  await mongoose.connection.transaction(async (session) => {
+  const sent = await mongoose.connection.transaction(async (session) => {
     const payout = await Payout.findOneAndUpdate(
       { _id: id, status: { $in: ['sending', 'unknown'] } },
       {
@@ -362,7 +363,27 @@ export async function settle(id: Types.ObjectId, outcome: Outcome, actor = 'syst
     await post(rows, actor, session);
     if (payout.refundId)
       await Refund.updateOne({ _id: payout.refundId }, { $set: { status: 'paid' } }, { session });
+    return payout;
   });
+  if (sent) deps.background(tellPayee(deps, sent), 'Payout notice');
+}
+
+async function tellPayee(deps: Deps, payout: PayoutDoc): Promise<void> {
+  const { payeeType, payeeId, net } = payout;
+  const accountId =
+    payeeType === 'customer'
+      ? payeeId
+      : payeeType === 'rider'
+        ? (await Rider.findById(payeeId))?.accountId
+        : (await Staff.findOne({ businessId: payeeId, staffRole: 'owner', active: true }))?.accountId;
+  if (!accountId) return;
+  const [title, body, path] = {
+    customer: ['Refund sent', `KSh ${net} is on its way to your M-Pesa.`, '/customer/orders'],
+    rider: ['You’ve been paid', `KSh ${net} of your earnings has been sent.`, '/rider/earnings'],
+    business: ['Payout sent', `KSh ${net} from your sales has been sent.`, '/business/sales'],
+  }[payeeType] as [string, string, string];
+  // M-Pesa sends its own SMS.
+  await notify(deps, [accountId], { title, body, path }, { sms: false });
 }
 
 /** Calls off a payout that hasn't gone, and gives the money back to what the payee is owed. */
@@ -411,7 +432,10 @@ export async function handleResult(deps: Deps, raw: unknown): Promise<void> {
     return;
   }
   if (String(result.ResultCode) !== '0')
-    return settle(payout._id, { ok: false, reason: String(result.ResultDesc ?? 'Safaricom declined it') });
+    return settle(deps, payout._id, {
+      ok: false,
+      reason: String(result.ResultDesc ?? 'Safaricom declined it'),
+    });
 
   const parameters = (result.ResultParameters as { ResultParameter?: unknown } | undefined)?.ResultParameter;
   const amount = (Array.isArray(parameters) ? parameters : []).find((p: { Key?: string }) =>
@@ -434,7 +458,7 @@ export async function handleResult(deps: Deps, raw: unknown): Promise<void> {
     );
     return;
   }
-  await settle(payout._id, { ok: true, receipt });
+  await settle(deps, payout._id, { ok: true, receipt });
 }
 
 /** Payouts Safaricom never reported back on need a person to look at the M-Pesa statement. */

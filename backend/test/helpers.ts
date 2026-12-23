@@ -83,13 +83,25 @@ export async function signIn(app: Express, phone: string, name = 'Amina Hassan')
   await OtpCode.deleteMany({ phone: normalisePhone(phone)! });
   await request(app).post('/v1/auth/otp').send({ phone }).expect(200);
   const res = await request(app).post('/v1/auth/verify').send({ phone, code: TEST_OTP }).expect(200);
-  const token = res.body.token as string;
+  let { token, refreshToken } = res.body as { token: string; refreshToken: string };
   const call = (method: 'get' | 'post' | 'patch' | 'put' | 'delete', path: string, body?: object) => {
     const req = request(app)[method](path).set('Authorization', `Bearer ${token}`);
     return body ? req.send(body) : req;
   };
+  /** What the app does by itself when its key has run out, for tests that move the clock. */
+  const renew = async () => {
+    const next = await request(app).post('/v1/auth/refresh').send({ refreshToken }).expect(200);
+    ({ token, refreshToken } = next.body as { token: string; refreshToken: string });
+  };
   if (!res.body.me.name) await call('patch', '/v1/me', { name }).expect(200);
-  return { token, call, me: res.body.me as Me, isNew: res.body.isNew as boolean };
+  return {
+    token,
+    refreshToken,
+    renew,
+    call,
+    me: res.body.me as Me,
+    isNew: res.body.isNew as boolean,
+  };
 }
 export type Client = Awaited<ReturnType<typeof signIn>>;
 

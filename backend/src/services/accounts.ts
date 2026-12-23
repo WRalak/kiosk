@@ -1,12 +1,21 @@
-import { CLOSED_ORDER_STATUSES, ROLES, STAFF_ACCESS, type Me, type Role } from '@kiosk/shared';
-import mongoose, { type Types } from 'mongoose';
+import {
+  ACCESS_MINUTES,
+  CLOSED_ORDER_STATUSES,
+  ROLES,
+  STAFF_ACCESS,
+  type Me,
+  type Role,
+} from '@kiosk/shared';
+import mongoose, { type QueryFilter, type Types } from 'mongoose';
 import type { Deps } from '../app';
-import { ApiError, forbidden } from '../http/errors';
-import { Account, RoleGrant, Session, type AccountDoc } from '../models/identity';
+import { ApiError, forbidden, unauthenticated } from '../http/errors';
+import { Account, RoleGrant, Session, type AccountDoc, type SessionDoc } from '../models/identity';
 import { Payout } from '../models/finance';
 import { Address, Favourite } from '../models/commerce';
 import { Business, Order, Rider, Staff } from '../models/marketplace';
+import { audit } from './audit';
 import { newToken } from './crypto';
+import { sessionRoom } from './tracking';
 
 const DAY = 86_400_000;
 const SESSION_DAYS = 30;
@@ -68,16 +77,75 @@ export async function createSession(deps: Deps, account: AccountDoc, device?: st
     () => account.activeRole,
     () => 'customer' as const,
   );
-  const token = newToken();
+  const { keys, hashes } = newKeys(deps);
   const expiresAt = new Date(Date.now() + SESSION_DAYS * DAY);
   await Session.create({
-    tokenHash: deps.vault.hash('session', token),
+    ...hashes,
     accountId: account._id,
     activeRole,
     expiresAt,
     device,
   });
-  return { token, expiresAt, activeRole };
+  return { ...keys, expiresAt, activeRole };
+}
+
+function newKeys({ vault }: Deps) {
+  const keys = { token: newToken(), refreshToken: newToken() };
+  const hashes = {
+    tokenHash: vault.hash('session', keys.token),
+    refreshHash: vault.hash('refresh', keys.refreshToken),
+    accessExpiresAt: new Date(Date.now() + ACCESS_MINUTES * 60_000),
+  };
+  return { keys, hashes };
+}
+
+/**
+ * Swaps a refresh key for a new pair. The 30 days since signing in don't start again.
+ *
+ * On a weak network the answer can be lost, and the phone asks again with the same key. That is allowed until
+ * the new pair is used. After that, an old key can only be a copy, so whoever holds either is signed out.
+ */
+export async function refreshSession(deps: Deps, refreshToken: string) {
+  const old = deps.vault.hash('refresh', refreshToken);
+  const { keys, hashes } = newKeys(deps);
+  const live = { expiresAt: { $gt: new Date() } };
+  const swap = [
+    {
+      $set: {
+        ...hashes,
+        parentHash: old,
+        used: false,
+        spent: { $slice: [{ $concatArrays: ['$spent', ['$refreshHash']] }, -50] },
+      },
+    },
+  ];
+  const options = { updatePipeline: true };
+  const session =
+    (await Session.findOneAndUpdate({ refreshHash: old, ...live }, swap, options)) ??
+    (await Session.findOneAndUpdate({ parentHash: old, used: false, ...live }, swap, options));
+  if (session) return keys;
+  const copied = await Session.findOneAndDelete({ spent: old });
+  if (copied) {
+    deps.live.drop(sessionRoom(copied._id));
+    await audit({
+      actor: 'system:sign-in',
+      action: 'Signed a phone out: an old sign-in key was used again',
+      target: `account ${copied.accountId}`,
+      outcome: 'denied',
+    });
+  }
+  throw unauthenticated();
+}
+
+/** Ends sessions, their live connections, and notifications to those phones. */
+export async function endSessions(deps: Deps, filter: QueryFilter<SessionDoc>): Promise<number> {
+  const sessions = await Session.find(filter);
+  if (!sessions.length) return 0;
+  await Session.deleteMany({ _id: { $in: sessions.map((s) => s._id) } });
+  for (const s of sessions) deps.live.drop(sessionRoom(s._id));
+  const tokens = sessions.flatMap((s) => s.pushToken ?? []);
+  if (tokens.length) await Account.updateMany({ pushToken: { $in: tokens } }, { $unset: { pushToken: 1 } });
+  return sessions.length;
 }
 
 export async function describeMe(account: AccountDoc, activeRole: Role): Promise<Me> {

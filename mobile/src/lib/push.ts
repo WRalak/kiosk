@@ -22,7 +22,7 @@ Notifications.setNotificationHandler({
 /** Asks the phone for permission, then for this phone's address. Null if the person says no. */
 export async function askForPush(): Promise<string | null> {
   if (Platform.OS === 'android')
-    await Notifications.setNotificationChannelAsync('default', {
+    await Notifications.setNotificationChannelAsync('orders', {
       name: t('push.channel'),
       importance: Notifications.AndroidImportance.HIGH,
     });

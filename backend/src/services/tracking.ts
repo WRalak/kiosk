@@ -24,8 +24,10 @@ const THROTTLE = 4_000;
 
 export interface Live {
   emit(room: string, event: string, payload: unknown): void;
+  /** Ends every live connection in a room. */
+  drop(room: string): void;
 }
-export const silent: Live = { emit: () => undefined };
+export const silent: Live = { emit: () => undefined, drop: () => undefined };
 
 /** Where an order is, worked out from the rider's last position. */
 export async function trackingOf(order: OrderDoc): Promise<Tracking> {
@@ -95,6 +97,10 @@ export async function trackingOf(order: OrderDoc): Promise<Tracking> {
 }
 
 const orderRoom = (id: Types.ObjectId | string) => `order:${id}`;
+/** Riders have a room of their own for each order, so one who hands a job back stops hearing about it at once. */
+const riderRoom = (id: Types.ObjectId | string, riderId: Types.ObjectId) => `order:${id}:rider:${riderId}`;
+export const sessionRoom = (id: Types.ObjectId) => `session:${id}`;
+export const accountRoom = (id: Types.ObjectId) => `account:${id}`;
 const RIDERS = 'admin:riders';
 
 export async function broadcastOrder(deps: Deps, orderId: Types.ObjectId): Promise<void> {
@@ -102,6 +108,7 @@ export async function broadcastOrder(deps: Deps, orderId: Types.ObjectId): Promi
   if (!order) return;
   const tracking = await trackingOf(order);
   deps.live.emit(orderRoom(orderId), 'order:tracking', tracking);
+  if (order.riderId) deps.live.emit(riderRoom(orderId, order.riderId), 'order:tracking', tracking);
   deps.live.emit(RIDERS, 'admin:tracking', tracking);
 }
 
@@ -148,13 +155,20 @@ const token = z.object({ token: z.string().min(20).max(200), kind: z.enum(['app'
 async function person(deps: Deps, socket: Socket) {
   const auth = token.parse(socket.handshake.auth);
   if (auth.kind !== 'app') return null;
+  // The key is checked once, when connecting. It is swapped often, so after that the session itself is looked up.
+  const { sessionId } = socket.data as { sessionId?: Types.ObjectId };
+  const now = new Date();
   const session = await Session.findOne({
-    tokenHash: deps.vault.hash('session', auth.token),
-    expiresAt: { $gt: new Date() },
+    ...(sessionId
+      ? { _id: sessionId }
+      : { tokenHash: deps.vault.hash('session', auth.token), accessExpiresAt: { $gt: now } }),
+    expiresAt: { $gt: now },
   });
   const account = session && (await Account.findById(session.accountId));
   if (!session || !account || account.deletion) return null;
+  Object.assign(socket.data as object, { sessionId: session._id });
   return {
+    sessionId: session._id,
     accountId: account._id,
     role: session.activeRole,
     ...(await openRole(account._id, session.activeRole)),
@@ -204,11 +218,16 @@ export function attachSockets(server: HttpServer, deps: Deps): Server {
     maxHttpBufferSize: 10_000,
     serveClient: false,
   });
-  deps.live = { emit: (room, event, payload) => void io.to(room).emit(event, payload) };
+  deps.live = {
+    emit: (room, event, payload) => void io.to(room).emit(event, payload),
+    drop: (room) => io.in(room).disconnectSockets(true),
+  };
 
   io.use(async (socket, next) => {
     try {
-      if ((await person(deps, socket)) || (await staffMember(deps, socket))) return next();
+      const who = await person(deps, socket);
+      if (who) await socket.join([sessionRoom(who.sessionId), accountRoom(who.accountId)]);
+      if (who || (await staffMember(deps, socket))) return next();
     } catch {
       // Falls through to the same answer for every kind of bad sign-in.
     }
@@ -216,6 +235,16 @@ export function attachSockets(server: HttpServer, deps: Deps): Server {
   });
 
   io.on('connection', (socket) => {
+    const following = new Set<string>();
+    // Someone taken off a shop's staff, or who has switched role, stops hearing about its orders.
+    const recheck = setInterval(() => {
+      for (const id of following)
+        void mayFollow(deps, socket, id).then(
+          (ok) => ok || leave(id),
+          () => leave(id),
+        );
+    }, 60_000).unref();
+    socket.on('disconnect', () => clearInterval(recheck));
     const run = (work: () => Promise<boolean>) => (ack?: unknown) =>
       work().then(
         (ok) => typeof ack === 'function' && (ack as (r: object) => void)({ ok }),
@@ -228,13 +257,20 @@ export function attachSockets(server: HttpServer, deps: Deps): Server {
     socket.on('order:follow', (orderId: unknown, ack: unknown) =>
       run(async () => {
         if (typeof orderId !== 'string' || !(await mayFollow(deps, socket, orderId))) return false;
-        await socket.join(orderRoom(orderId));
         const order = await Order.findById(orderId).orFail();
+        const who = await person(deps, socket);
+        await socket.join(who?.role === 'rider' ? riderRoom(orderId, who.riderId!) : orderRoom(orderId));
+        following.add(orderId);
         socket.emit('order:tracking', await trackingOf(order));
         return true;
       })(ack),
     );
-    socket.on('order:leave', (orderId: unknown) => void socket.leave(orderRoom(String(orderId))));
+    const leave = (orderId: string) => {
+      following.delete(orderId);
+      for (const room of socket.rooms)
+        if (room === orderRoom(orderId) || room.startsWith(`${orderRoom(orderId)}:`)) void socket.leave(room);
+    };
+    socket.on('order:leave', (orderId: unknown) => leave(String(orderId)));
 
     socket.on('admin:follow', (ack: unknown) =>
       run(async () => {

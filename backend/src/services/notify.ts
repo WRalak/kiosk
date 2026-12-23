@@ -16,7 +16,15 @@ export const expoPush =
     const res = await http('https://exp.host/--/api/v2/push/send', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ to, title, body, sound: 'default', priority: 'high', data: { path } }),
+      body: JSON.stringify({
+        to,
+        title,
+        body,
+        sound: 'default',
+        priority: 'high',
+        channelId: 'orders',
+        data: { path },
+      }),
       signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) throw new Error(`Push answered ${res.status}`);

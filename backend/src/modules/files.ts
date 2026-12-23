@@ -6,6 +6,7 @@ import { ApiError, notFound } from '../http/errors';
 import type { Api } from '../http/route';
 import { auth, guards } from '../middleware/auth';
 import { Upload } from '../models/delivery';
+import { photoFor, photoSize } from '../services/photos';
 import { consume } from '../services/rate-limit';
 import { DiskStorage, FILE_KEY, MAX_UPLOAD } from '../services/storage';
 
@@ -41,12 +42,20 @@ export function fileRoutes(api: Api, deps: Deps): void {
     },
   });
 
-  // Product photos are public. Documents and proof photos are only ever linked to from the admin console.
+  // Product photos are public, but never the file as sent: that can hold where it was taken.
+  // Documents and proof photos are only ever linked to from the admin console.
   api.router.get('/v1/photos/product/:owner/:name', async (req, res) => {
     const key = `product/${req.params.owner}/${req.params.name}`;
-    if (!FILE_KEY.test(key) || !(await Upload.exists({ key, attached: true }))) throw notFound();
-    res.set('Cache-Control', 'public, max-age=240').set('Cross-Origin-Resource-Policy', 'cross-origin');
-    res.redirect(302, await deps.storage.getUrl(key));
+    const size = photoSize(req.query.size);
+    if (!FILE_KEY.test(key) || !size || !(await Upload.exists({ key, attached: true }))) throw notFound();
+    const photo = await photoFor(deps.storage, key, size);
+    if (!photo) throw notFound();
+    // A changed photo gets a new name, so phones and any CDN in front can keep this one.
+    res
+      .type('image/webp')
+      .set('Cache-Control', 'public, max-age=604800, immutable')
+      .set('Cross-Origin-Resource-Policy', 'cross-origin')
+      .send(photo);
   });
 
   const { storage } = deps;
@@ -68,7 +77,7 @@ export function fileRoutes(api: Api, deps: Deps): void {
     const data = z.instanceof(Buffer).parse(req.body);
     if (`${req.headers['content-type']}:${data.length}` !== req.query.extra)
       throw new ApiError(400, 'WRONG_FILE', 'That isn’t the file this link was made for.');
-    await storage.save(key, data);
+    await storage.put(key, data);
     res.status(200).end();
   });
 }

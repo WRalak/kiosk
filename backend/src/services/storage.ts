@@ -1,5 +1,5 @@
 import { createReadStream } from 'node:fs';
-import { mkdir, open, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, open, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import {
   DeleteObjectCommand,
@@ -30,6 +30,8 @@ export interface Storage {
   /** The first bytes, which say what the file really is. */
   head(key: string): Promise<Buffer>;
   remove(key: string): Promise<void>;
+  get(key: string): Promise<Buffer>;
+  put(key: string, data: Buffer, contentType: string): Promise<void>;
 }
 
 class S3Storage implements Storage {
@@ -65,6 +67,13 @@ class S3Storage implements Storage {
   }
   async remove(Key: string) {
     await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key }));
+  }
+  async get(Key: string) {
+    const { Body } = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key }));
+    return Buffer.from(await Body!.transformToByteArray());
+  }
+  async put(Key: string, Body: Buffer, ContentType: string) {
+    await this.client.send(new PutObjectCommand({ Bucket: this.bucket, Key, Body, ContentType }));
   }
 }
 
@@ -108,7 +117,8 @@ export class DiskStorage implements Storage {
   };
   remove = (key: string) => rm(this.path(key), { force: true });
   read = (key: string) => createReadStream(this.path(key));
-  async save(key: string, data: Buffer) {
+  get = (key: string) => readFile(this.path(key));
+  async put(key: string, data: Buffer) {
     await mkdir(dirname(this.path(key)), { recursive: true });
     await writeFile(this.path(key), data);
   }

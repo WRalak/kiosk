@@ -73,6 +73,12 @@ async function refuse(
   throw tooMany(3600, 'We couldn’t sign you in just now. Try again in an hour, or call KIOSK support.');
 }
 
+/** Whether this device has signed in to this number before. */
+export async function knows(deps: Deps, who: Caller): Promise<boolean> {
+  const { phoneHash, deviceHash } = hashes(deps, who);
+  return Boolean(deviceHash && (await SignInEvent.exists({ phoneHash, deviceHash, kind: 'verified' })));
+}
+
 /**
  * Looks at the number, the device and how earlier codes were used. A busy address only leads to a closer look:
  * nobody is refused for the address alone. Someone back on a device that has signed in to this number before is
@@ -81,7 +87,7 @@ async function refuse(
 async function inspect(deps: Deps, who: Caller, busy: { limit: number; key: string }): Promise<void> {
   const { phoneHash, deviceHash, ipHash } = hashes(deps, who);
   const { used } = await count(`${busy.key}:${who.ip}`, HOUR / 1000);
-  if (deviceHash && (await SignInEvent.exists({ phoneHash, deviceHash, kind: 'verified' }))) return;
+  if (await knows(deps, who)) return;
 
   if (
     (await SignInEvent.countDocuments({ phoneHash, kind: 'wrong_code', at: since(DAY) })) >= WRONG_PER_PHONE

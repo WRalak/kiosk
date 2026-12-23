@@ -21,6 +21,7 @@ import { apply, decide } from '../services/applications';
 import { audit } from '../services/audit';
 import { isReviewer } from '../services/orders';
 import { forget } from '../services/sign-in-guard';
+import { accountRoom } from '../services/tracking';
 
 export function meRoutes(api: Api, deps: Deps): void {
   const { signedIn } = guards(deps);
@@ -68,7 +69,11 @@ export function meRoutes(api: Api, deps: Deps): void {
     body: pushTokenBody,
     response: meResponse,
     handler: async ({ body }, req) => {
-      const { account, activeRole } = auth(req);
+      const { account, activeRole, sessionId } = auth(req);
+      await Session.updateOne(
+        { _id: sessionId },
+        body.token ? { $set: { pushToken: body.token } } : { $unset: { pushToken: 1 } },
+      );
       // A phone passed to someone else must not keep getting the old owner's updates.
       if (body.token) await Account.updateMany({ pushToken: body.token }, { $unset: { pushToken: 1 } });
       const updated = await Account.findByIdAndUpdate(
@@ -165,6 +170,7 @@ export function meRoutes(api: Api, deps: Deps): void {
       if (body.confirmPhone !== account.phone)
         throw new ApiError(400, 'PHONE_MISMATCH', 'That isn’t the phone number on this account.');
       const purgeAfter = await deleteAccount(account._id);
+      deps.live.drop(accountRoom(account._id));
       await forget(deps, account.phone);
       return { ok: true as const, purgeAfter: purgeAfter.toISOString() };
     },

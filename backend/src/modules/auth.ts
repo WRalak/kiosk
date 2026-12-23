@@ -1,5 +1,8 @@
 import {
+  logoutOthersResponse,
   okResponse,
+  refreshBody,
+  refreshResponse,
   OTP_RESEND_SECONDS,
   requestOtpBody,
   requestOtpResponse,
@@ -10,8 +13,15 @@ import type { Request } from 'express';
 import type { Deps } from '../app';
 import type { Api } from '../http/route';
 import { auth, guards } from '../middleware/auth';
-import { Session } from '../models/identity';
-import { createSession, describeMe, findOrCreateAccount } from '../services/accounts';
+import {
+  createSession,
+  describeMe,
+  endSessions,
+  findOrCreateAccount,
+  refreshSession,
+} from '../services/accounts';
+import { notify } from '../services/notify';
+import { knows } from '../services/sign-in-guard';
 import { checkOtp, requestOtp } from '../services/otp';
 import { deviceOf } from '../middleware/device';
 
@@ -20,6 +30,12 @@ const callerOf = (req: Request, phone: string) => ({
   ip: req.ip ?? 'unknown',
   device: deviceOf(req),
 });
+
+const NEW_PHONE = {
+  title: 'New sign-in to KIOSK',
+  body: 'Your account was opened on another phone. Not you? Tap to sign that phone out.',
+  path: '/privacy',
+};
 
 export function authRoutes(api: Api, deps: Deps): void {
   const { signedIn } = guards(deps);
@@ -47,11 +63,17 @@ export function authRoutes(api: Api, deps: Deps): void {
     body: verifyOtpBody,
     response: verifyOtpResponse,
     handler: async ({ body }, req) => {
-      await checkOtp(deps, callerOf(req, body.phone), body.code);
+      const caller = callerOf(req, body.phone);
+      const familiar = await knows(deps, caller);
+      await checkOtp(deps, caller, body.code);
       const { account, isNew } = await findOrCreateAccount(body.phone);
-      const { token, expiresAt, activeRole } = await createSession(deps, account, body.device);
+      // Only reaches the phone that already gets this person's notifications.
+      if (!isNew && !familiar && account.pushToken)
+        deps.background(notify(deps, [account._id], NEW_PHONE, { sms: false }), 'New phone notice');
+      const { token, refreshToken, expiresAt, activeRole } = await createSession(deps, account, body.device);
       return {
         token,
+        refreshToken,
         expiresAt: expiresAt.toISOString(),
         isNew,
         me: await describeMe(account, activeRole),
@@ -68,8 +90,34 @@ export function authRoutes(api: Api, deps: Deps): void {
     use: [signedIn],
     response: okResponse,
     handler: async (_input, req) => {
-      await Session.deleteOne({ _id: auth(req).sessionId });
+      await endSessions(deps, { _id: auth(req).sessionId });
       return { ok: true as const };
+    },
+  });
+
+  api.route({
+    method: 'post',
+    path: '/v1/auth/refresh',
+    summary: 'Swap a refresh key for new keys. Each works once; a copied one ends the session.',
+    tag: 'Auth',
+    security: 'public',
+    body: refreshBody,
+    response: refreshResponse,
+    handler: async ({ body }) => refreshSession(deps, body.refreshToken),
+  });
+
+  api.route({
+    method: 'post',
+    path: '/v1/auth/logout-others',
+    summary: 'Sign out of every other phone',
+    tag: 'Auth',
+    security: 'session',
+    use: [signedIn],
+    response: logoutOthersResponse,
+    handler: async (_input, req) => {
+      const { account, sessionId } = auth(req);
+      const signedOut = await endSessions(deps, { accountId: account._id, _id: { $ne: sessionId } });
+      return { ok: true as const, signedOut };
     },
   });
 }

@@ -8,7 +8,7 @@ import { Order, Rider, type OrderDoc } from '../models/marketplace';
 import { Payment, Refund, type PaymentDoc } from '../models/payments';
 import { PushRefused, simulator, type Mpesa } from './mpesa';
 import { configAt } from './config';
-import { orderArrived } from './events';
+import { orderArrived, paymentArrived } from './events';
 import { lockPayee, post } from './ledger';
 import { UNMATCHED } from './payouts';
 import { moveRiderCash } from './settle';
@@ -124,6 +124,8 @@ async function bookCashIn(payment: PaymentDoc, session: ClientSession): Promise<
 
 export async function startCashIn(deps: Deps, account: AccountDoc, riderId: Types.ObjectId, amount: number) {
   await consume(`stk:${account._id}`, 10, 600);
+  // Two taps together must not send two prompts.
+  await consume(`cash-in:${riderId}`, 1, 5, 'There’s already a prompt on your phone.');
   const rider = await Rider.findById(riderId).orFail();
   if (amount > rider.cashInHand)
     throw new ApiError(409, 'TOO_MUCH', `You’re holding KSh ${rider.cashInHand}.`);
@@ -179,7 +181,10 @@ async function confirm(deps: Deps, { _id }: PaymentDoc): Promise<void> {
     deps.logger.warn({ orderId: String(payment.orderId) }, 'Late or duplicate payment: refund opened');
   });
   await attachReceipt(deps, _id);
-  if (arrived) orderArrived(deps, await Order.findById(arrived).orFail());
+  if (!arrived) return;
+  const order = await Order.findById(arrived).orFail();
+  orderArrived(deps, order);
+  paymentArrived(deps, order);
 }
 
 async function fail({ _id }: PaymentDoc, status: 'failed' | 'expired', resultCode?: string): Promise<void> {

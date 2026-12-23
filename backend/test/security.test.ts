@@ -45,6 +45,7 @@ describe('every route', () => {
         "get /v1/catalog/categories",
         "get /v1/catalog/products",
         "post /v1/auth/otp",
+        "post /v1/auth/refresh",
         "post /v1/auth/verify",
         "post /v1/catalog/ads/{id}/click",
         "post /v1/crashes",

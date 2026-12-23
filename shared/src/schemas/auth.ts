@@ -50,8 +50,17 @@ export const meResponse = z.object({
 });
 export type Me = z.infer<typeof meResponse>;
 
-export const verifyOtpResponse = z.object({
+const keys = z.object({
+  /** Sent with every request. Works for minutes, not weeks. */
   token: z.string(),
+  /** Swapped for a new pair when `token` runs out. Each works once. */
+  refreshToken: z.string(),
+});
+export const refreshBody = z.strictObject({ refreshToken: z.string().regex(/^[\w-]{20,100}$/) });
+export const refreshResponse = keys;
+export const logoutOthersResponse = z.object({ ok: z.literal(true), signedOut: z.number().int() });
+
+export const verifyOtpResponse = keys.extend({
   expiresAt: isoDate,
   isNew: z.boolean(),
   me: meResponse,

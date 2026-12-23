@@ -448,6 +448,7 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
         throw new ApiError(409, 'NOT_UNKNOWN', 'Only a payout without an answer needs this.');
       await once(
         settle(
+          deps,
           payout._id,
           body.outcome === 'paid'
             ? { ok: true, receipt: body.receipt }

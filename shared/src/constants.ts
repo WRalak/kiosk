@@ -178,6 +178,12 @@ export type KioskEnv = (typeof KIOSK_ENVS)[number];
 
 /** Works only when KIOSK_ENV is not production. */
 export const TEST_OTP = '246810';
+/** The longest side, in pixels, of the two sizes product photos are served in. */
+export const PHOTO_WIDTHS = { small: 480, large: 1080 } as const;
+export type PhotoSize = keyof typeof PHOTO_WIDTHS;
+
+/** How long a phone's access key works before the app swaps it for a new one. */
+export const ACCESS_MINUTES = 30;
 export const OTP_RESEND_SECONDS = 30;
 /**
  * From the designs, and shown until SUPPORT_PHONE (console) and EXPO_PUBLIC_SUPPORT_PHONE (app) are set. Production

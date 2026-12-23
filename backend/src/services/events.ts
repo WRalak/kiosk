@@ -2,16 +2,23 @@ import type { Types } from 'mongoose';
 import { STAFF_ACCESS, STAFF_ROLES, type OrderStatus } from '@kiosk/shared';
 import type { Deps } from '../app';
 import { Job } from '../models/delivery';
-import { Rider, Order, Business, Staff, type OrderDoc } from '../models/marketplace';
+import { Rider, Order, Business, Staff, type BusinessDoc, type OrderDoc } from '../models/marketplace';
 import { ridersNear } from './jobs';
 import { notify } from './notify';
 import { broadcastOrder } from './tracking';
 
 const ORDER_STAFF = STAFF_ROLES.filter((r) => STAFF_ACCESS[r].includes('orders'));
 
-function forCustomer(o: OrderDoc, shop: string): { title: string; body: string; sms: boolean } | null {
+function forCustomer(
+  o: OrderDoc,
+  { name, category }: BusinessDoc,
+): { title: string; body: string; sms: boolean } | null {
+  // This shows on a locked phone, where what someone buys from a pharmacy is nobody else's business.
+  const shop = category === 'pharmacy' ? 'the shop' : name;
+  const start = shop[0]!.toUpperCase() + shop.slice(1);
   const texts: Partial<Record<OrderStatus, [string, string, boolean]>> = {
-    accepted: ['Order accepted', `${shop} accepted order ${o.number}.`, false],
+    accepted: ['Order accepted', `${start} accepted order ${o.number}.`, false],
+    preparing: ['Being prepared', `${start} is preparing order ${o.number}.`, false],
     ready:
       o.deliveryMode === 'pickup'
         ? ['Ready to collect', `Order ${o.number} is ready to collect at ${shop}.`, true]
@@ -19,6 +26,11 @@ function forCustomer(o: OrderDoc, shop: string): { title: string; body: string; 
     rider_assigned: [
       'Rider on the way to the shop',
       `A rider is heading to ${shop} for order ${o.number}.`,
+      false,
+    ],
+    picked_up: [
+      'Order collected',
+      `The rider has order ${o.number} and has another stop before yours.`,
       false,
     ],
     on_the_way: [
@@ -32,7 +44,7 @@ function forCustomer(o: OrderDoc, shop: string): { title: string; body: string; 
     cancelled: ['Order cancelled', `Order ${o.number} was cancelled. ${o.closeReason ?? ''}`.trim(), true],
     rejected: [
       'Order not accepted',
-      `${shop} couldn’t take order ${o.number}. ${o.closeReason ?? ''}`.trim(),
+      `${start} couldn’t take order ${o.number}. ${o.closeReason ?? ''}`.trim(),
       true,
     ],
   };
@@ -47,7 +59,12 @@ export function orderChanged(deps: Deps, orderId: Types.ObjectId): void {
     const order = await Order.findById(orderId);
     if (!order) return;
     const business = await Business.findById(order.businessId).orFail();
-    const text = forCustomer(order, business.name);
+    // One trip can carry several orders, and each change to it comes through here for all of them.
+    const { modifiedCount: fresh } = await Order.updateOne(
+      { _id: orderId, told: { $ne: order.status } },
+      { $addToSet: { told: order.status } },
+    );
+    const text = fresh ? forCustomer(order, business) : null;
     if (text)
       await notify(
         deps,
@@ -55,7 +72,7 @@ export function orderChanged(deps: Deps, orderId: Types.ObjectId): void {
         { title: text.title, body: text.body, path: `/customer/track/${orderId}` },
         { sms: text.sms },
       );
-    if (order.status === 'cancelled' && order.riderId) {
+    if (fresh && order.status === 'cancelled' && order.riderId) {
       const rider = await Rider.findById(order.riderId);
       if (rider && !order.failReason)
         await notify(
@@ -81,6 +98,23 @@ export function orderChanged(deps: Deps, orderId: Types.ObjectId): void {
     }
   };
   deps.background(work(), 'Order update');
+}
+
+/** M-Pesa sends its own SMS, so this is only for the app. */
+export function paymentArrived(deps: Deps, order: OrderDoc): void {
+  deps.background(
+    notify(
+      deps,
+      [order.customerId],
+      {
+        title: 'Payment received',
+        body: `KSh ${order.total} for order ${order.number} is confirmed.`,
+        path: `/customer/track/${order._id}`,
+      },
+      { sms: false },
+    ),
+    'Payment notice',
+  );
 }
 
 /** A business hears about an order once it can act on it: placed with cash, or paid by M-Pesa. */

@@ -171,6 +171,7 @@ describe('settings', () => {
     await save('serviceFee', { bands: [{ upTo: null, fee: 25 }] }, tomorrow);
     expect((await place()).serviceFee).toBe(15);
     vi.setSystemTime(tomorrow);
+    await amina.renew();
     await amina.call('get', '/v1/me').expect(200);
     expect((await place()).serviceFee).toBe(25);
     await expect(save('serviceFee', { bands: [] })).rejects.toThrow();
@@ -432,6 +433,7 @@ describe('refunds', () => {
   it('closes when the refund window has passed', async () => {
     const order = await deliver(await place());
     vi.setSystemTime(Date.now() + 8 * 86_400_000);
+    await amina.renew();
     expect((await ask(order, 50)).res.body.error.code).toBe('TOO_LATE');
   });
 });
@@ -520,7 +522,7 @@ describe('payouts', () => {
     await approveIt(payout!._id, live);
     await result(1, { TransactionID: undefined });
     expect((await Payout.findById(payout!._id).orFail()).status).toBe('unknown');
-    await settle(payout!._id, { ok: false, reason: 'Not on the statement' });
+    await settle(live, payout!._id, { ok: false, reason: 'Not on the statement' });
     await result(1);
     expect((await Payout.findById(payout!._id).orFail()).status).toBe('failed');
     expect(await Fault.countDocuments({ kind: 'money' })).toBe(2);
@@ -758,6 +760,7 @@ describe('advertising and plans', () => {
     }
     await amina.call('post', `/v1/catalog/ads/${id}/click`).expect(200);
     vi.setSystemTime(Date.now() + 86_400_000);
+    await owner.renew();
     const stopped = await owner.call('post', `/v1/business/campaigns/${id}/stop`).expect(200);
     expect(stopped.body.ads.campaigns[0]).toMatchObject({ status: 'stopped', impressions: 1, clicks: 1 });
     expect(await owed()).toBe(540 - 150);

@@ -45,7 +45,7 @@ import { checkPayment, simulateOutcome, startCashIn } from '../services/payments
 import { requestPayout } from '../services/payouts';
 import { moveRider } from '../services/tracking';
 
-/** A rider sees who and where, and only once the job is theirs. The PIN is never here. */
+/** A rider sees who and exactly where only while that drop is theirs to make. The PIN is never here. */
 async function toJobs(jobs: JobDoc[]): Promise<RiderJob[]> {
   const [businesses, orders] = await Promise.all([
     Business.find({ _id: { $in: jobs.map((j) => j.businessId) } }),
@@ -56,6 +56,11 @@ async function toJobs(jobs: JobDoc[]): Promise<RiderJob[]> {
     const business = businesses.find((b) => b._id.equals(j.businessId))!;
     const live = j.status === 'accepted' || j.status === 'picked_up';
     const at = (c: number[]) => ({ lng: c[0]!, lat: c[1]! });
+    /** To about a kilometre: enough to judge a trip by, not enough to find somebody's home. */
+    const around = (c: number[]) => ({
+      lng: Math.round(c[0]! * 100) / 100,
+      lat: Math.round(c[1]! * 100) / 100,
+    });
     return {
       id: String(j._id),
       status: j.status,
@@ -79,7 +84,7 @@ async function toJobs(jobs: JobDoc[]): Promise<RiderJob[]> {
           orderId: String(d.orderId),
           number: order.number,
           estate: d.estate,
-          landmark: theirs || j.status === 'offered' ? (order.address?.landmark ?? '') : '',
+          landmark: theirs ? (order.address?.landmark ?? '') : '',
           building: theirs ? (order.address?.building ?? '') : '',
           instructions: theirs ? (order.instructions ?? null) : null,
           customer: live ? customer?.name || 'Customer' : 'Customer',
@@ -88,7 +93,7 @@ async function toJobs(jobs: JobDoc[]): Promise<RiderJob[]> {
           collectCash: d.collectCash,
           status: d.status,
           failReason: d.failReason ?? null,
-          at: at(d.location.coordinates),
+          at: theirs ? at(d.location.coordinates) : around(d.location.coordinates),
         };
       }),
       startedAt: j.acceptedAt?.toISOString() ?? null,

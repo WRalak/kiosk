@@ -10,6 +10,7 @@ import {
 
 type HashPurpose =
   | 'session'
+  | 'refresh'
   | 'admin-session'
   | 'otp'
   | 'sign-in'

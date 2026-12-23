@@ -67,15 +67,29 @@ export const OtpCode = model('OtpCode', otpCodeSchema);
 
 const sessionSchema = new Schema(
   {
+    /** The access key now in use. It stops at `accessExpiresAt`; the session itself at `expiresAt`. */
     tokenHash: { type: String, required: true, unique: true },
+    accessExpiresAt: { type: Date, required: true },
+    refreshHash: { type: String, required: true },
+    /** The refresh key that made the current pair, still good until the pair is used: the answer may be lost. */
+    parentHash: { type: String },
+    used: { type: Boolean, required: true, default: false },
+    /** Refresh keys that must never be seen again. One coming back means somebody copied it. */
+    spent: { type: [String], default: [] },
     accountId: { ...ref('Account'), index: true },
     activeRole: { type: String, enum: ROLES, required: true },
     expiresAt: { type: Date, required: true, expires: 0 },
     device: { type: String },
+    /** The phone's address for notifications, so signing out here stops them here. */
+    pushToken: { type: String },
   },
   { timestamps: true },
 );
+sessionSchema.index({ refreshHash: 1 }, { unique: true, sparse: true });
+sessionSchema.index({ parentHash: 1 }, { sparse: true });
+sessionSchema.index({ spent: 1 });
 export const Session = model('Session', sessionSchema);
+export type SessionDoc = Doc<typeof sessionSchema>;
 
 /**
  * What happened when people signed in, kept to spot abuse. Numbers, devices and addresses are stored only as

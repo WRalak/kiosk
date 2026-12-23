@@ -58,10 +58,13 @@ export function guards({ env, vault }: Deps) {
   const signedIn: RequestHandler = async (req, _res, next) => {
     const session = await Session.findOne({
       tokenHash: vault.hash('session', bearer(req)),
+      accessExpiresAt: { $gt: new Date() },
       expiresAt: { $gt: new Date() },
     });
     const account = session && (await Account.findById(session.accountId));
     if (!account || account.deletion) throw unauthenticated();
+    // The phone has its new keys, so the ones before them are finished.
+    if (!session.used) await Session.updateOne({ _id: session._id }, { $set: { used: true } });
     contexts.set(req, { account, sessionId: session._id, activeRole: session.activeRole });
     next();
   };

@@ -50,21 +50,28 @@ const summary = (o: OrderDoc, customer: AccountDoc | undefined): z.input<typeof 
   items: toItems(o),
 });
 
+/** How long after an order a shop can still see the customer's number and address. */
+const CONTACT_DAYS = 7;
+
 async function detail(o: OrderDoc): Promise<z.input<typeof businessOrder>> {
   const [customer, rider] = await Promise.all([
     Account.findById(o.customerId),
     o.riderId && !isClosed(o.status) ? Rider.findById(o.riderId) : null,
   ]);
   const riderAccount = rider && (await Account.findById(rider.accountId));
+  // Long enough to sort out a problem. After that the shop has no more need of where somebody lives.
+  const closed = isClosed(o.status) && (o.history.at(-1)?.at ?? o.createdAt);
+  const reachable = !closed || Date.now() - closed.getTime() < CONTACT_DAYS * 86_400_000;
+  const address = toOrderAddress(o);
   return {
     ...summary(o, customer ?? undefined),
     customer: {
       name: customer?.name || 'Customer',
-      phone: customer && !customer.deletion ? customer.phone : null,
+      phone: reachable && customer && !customer.deletion ? customer.phone : null,
       estate: o.address?.estate ?? null,
     },
-    address: toOrderAddress(o),
-    instructions: o.instructions ?? null,
+    address: address && !reachable ? { ...address, landmark: '', building: '' } : address,
+    instructions: reachable ? (o.instructions ?? null) : null,
     subtotal: o.subtotal,
     discount: o.discount,
     deliveryFee: o.deliveryFee,

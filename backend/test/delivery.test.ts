@@ -5,6 +5,7 @@ import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Tracking } from '@kiosk/shared';
+import sharp from 'sharp';
 import request from 'supertest';
 import { io, type Socket } from 'socket.io-client';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -17,7 +18,7 @@ import { Refund } from '../src/models/payments';
 import { seed } from '../src/seed';
 import { balance } from '../src/services/ledger';
 import { attachSockets, makeTicket, moveRider } from '../src/services/tracking';
-import { createAdmin, joinStaff, signIn, testDeps, type Client, type TestDeps } from './helpers';
+import { createAdmin, joinStaff, settled, signIn, testDeps, type Client, type TestDeps } from './helpers';
 
 const folder = join(tmpdir(), `kiosk-test-${randomUUID()}`);
 let deps: TestDeps;
@@ -64,9 +65,9 @@ const ready = async (id: string) => {
 const online = (who = kevin) => who.call('post', '/v1/rider/status', { status: 'online' }).expect(200);
 const jobs = async (who = kevin) => (await who.call('get', '/v1/rider/jobs').expect(200)).body;
 const accept = (id: string, who = kevin) => who.call('post', `/v1/rider/jobs/${id}/accept`);
-const upload = async (who: Client, purpose: string, contentType = 'image/jpeg') => {
+const upload = async (who: Client, purpose: string, contentType = 'image/jpeg', real?: Buffer) => {
   const start = contentType === 'application/pdf' ? Buffer.from('%PDF-1.7') : Buffer.from([0xff, 0xd8, 0xff]);
-  const data = Buffer.concat([start, Buffer.from('the rest of the file')]);
+  const data = real ?? Buffer.concat([start, Buffer.from('the rest of the file')]);
   const { body } = await who
     .call('post', '/v1/uploads', { purpose, contentType, size: data.length })
     .expect(201);
@@ -162,6 +163,62 @@ describe('a delivery', () => {
     // One delivered at 110, one failed at 60.
     expect(end.body).toMatchObject({ status: 'completed', earnings: 170 });
     expect((await Rider.findOne({ plate: 'KMFA 123B' }).orFail()).cashInHand).toBe(725);
+  });
+
+  it('shows riders roughly where a drop is until it is theirs, and again once it is done', async () => {
+    const home = (await Address.findById(addressId).orFail()).location!.coordinates;
+    const order = await place();
+    await ready(order.id);
+    await online();
+    const offer = (await jobs()).offers[0];
+    const hidden = (drop: { at: { lng: number; lat: number } }) => {
+      expect(drop).toMatchObject({ landmark: '', building: '', phone: null, customer: expect.any(String) });
+      expect([drop.at.lng, drop.at.lat]).not.toEqual(home);
+      expect(drop.at.lng).toBe(Math.round(home[0]! * 100) / 100);
+    };
+    hidden(offer.drops[0]);
+    expect(offer.drops[0].customer).toBe('Customer');
+    const mine = (await accept(offer.id).expect(200)).body.drops[0];
+    expect([mine.at.lng, mine.at.lat]).toEqual(home);
+    expect(mine.phone).toBe('254712345678');
+    await kevin.call('post', `/v1/rider/jobs/${offer.id}/pickup`).expect(200);
+    await confirm(order.id, order.deliveryPin).expect(200);
+    hidden((await kevin.call('get', '/v1/rider/history').expect(200)).body.jobs[0].drops[0]);
+  });
+
+  it('lets the shop reach the customer for a week after the order, and no longer', async () => {
+    const order = await place();
+    const see = async () => (await hassan.call('get', `/v1/business/orders/${order.id}`).expect(200)).body;
+    expect((await see()).customer.phone).toBe('254712345678');
+    await move(order.id, { status: 'rejected', reason: 'Out of stock' }).expect(200);
+    expect((await see()).customer.phone).toBe('254712345678');
+    await Order.updateOne(
+      { _id: order.id },
+      { $set: { 'history.$[].at': new Date(Date.now() - 8 * 86_400_000) } },
+    );
+    const later = await see();
+    expect(later.customer).toMatchObject({ phone: null });
+    expect(later.address).toMatchObject({ landmark: '', building: '' });
+    expect(later.instructions).toBeNull();
+  });
+
+  it('tells each customer about each step once, however many orders share the trip', async () => {
+    await settled();
+    deps.sent.length = 0;
+    const [a, b] = [await place(), await place()];
+    await ready(a.id);
+    await ready(b.id);
+    await online();
+    const { offers } = await jobs();
+    await accept(offers[0].id).expect(200);
+    await kevin.call('post', `/v1/rider/jobs/${offers[0].id}/pickup`).expect(200);
+    await settled();
+    await confirm(a.id, a.deliveryPin).expect(200);
+    await settled();
+    await confirm(b.id, b.deliveryPin).expect(200);
+    await settled();
+    const onTheWay = deps.sent.filter((m) => m.message.includes('is on the way'));
+    expect(onTheWay.map((m) => /K-\d+/.exec(m.message)?.[0]).sort()).toEqual([a.number, b.number].sort());
   });
 
   it('gives a job to one rider only, and one job at a time', async () => {
@@ -276,7 +333,11 @@ describe('files', () => {
   });
 
   it('show product photos to everyone and documents to no one', async () => {
-    const key = await upload(hassan, 'product');
+    const taken = await sharp({ create: { width: 1600, height: 1200, channels: 3, background: '#c33' } })
+      .withExif({ IFD3: { GPSLatitudeRef: 'S', GPSLatitude: '4/1 1/1 1/1' } })
+      .jpeg()
+      .toBuffer();
+    const key = await upload(hassan, 'product', 'image/jpeg', taken);
     await request(app).get(`/v1/photos/${key}`).expect(404);
     const product = {
       name: 'Mandazi',
@@ -288,11 +349,20 @@ describe('files', () => {
     };
     const made = await hassan.call('post', '/v1/business/products', product).expect(201);
     expect(made.body).toMatchObject({ images: [`/v1/photos/${key}`], stock: 10 });
-    const shown = await request(app).get(`/v1/photos/${key}`).expect(302);
-    const { pathname, search } = new URL(shown.headers.location!);
-    await request(app)
-      .get(pathname + search)
-      .expect(200);
+    // Several people opening the shop at once make each copy only once, and never get the file as it was sent.
+    const shown = await Promise.all(
+      [1, 2, 3].map(() => request(app).get(`/v1/photos/${key}?size=small`).buffer(true)),
+    );
+    for (const res of shown) {
+      expect(res.status).toBe(200);
+      expect(res.headers['cache-control']).toContain('max-age=604800');
+      const meta = await sharp(res.body as Buffer).metadata();
+      expect(meta).toMatchObject({ format: 'webp', width: 480 });
+      expect(meta.exif).toBeUndefined();
+    }
+    const large = await request(app).get(`/v1/photos/${key}`).expect(200);
+    expect((await sharp(large.body as Buffer).metadata()).width).toBe(1080);
+    await request(app).get(`/v1/photos/${key}?size=9999`).expect(404);
     const id = await upload(hassan, 'document', 'application/pdf');
     await request(app).get(`/v1/photos/${id}`).expect(404);
   });
@@ -420,6 +490,29 @@ describe('live tracking', () => {
     const finished = next(customer);
     await confirm(order.id, order.deliveryPin).expect(200);
     expect(await finished).toMatchObject({ stage: 'delivered', rider: null });
+  });
+
+  it('cuts off a phone that signs out, and a rider who hands the job back', async () => {
+    const order = await place();
+    await ready(order.id);
+    await online();
+    const { offers } = await jobs();
+    await accept(offers[0].id).expect(200);
+    const watching = await connect({ token: amina.token });
+    const riding = await connect({ token: kevin.token });
+    expect(await ask(watching, 'order:follow', order.id)).toEqual({ ok: true });
+    expect(await ask(riding, 'order:follow', order.id)).toEqual({ ok: true });
+    await settled();
+    await kevin.call('post', `/v1/rider/jobs/${offers[0].id}/release`).expect(200);
+    let heard = 0;
+    riding.on('order:tracking', () => heard++);
+    const seen = next(watching);
+    await settled();
+    await seen;
+    expect(heard).toBe(0);
+    const gone = new Promise((done) => watching.on('disconnect', done));
+    await amina.call('post', '/v1/auth/logout').expect(200);
+    expect(await gone).toBe('io server disconnect');
   });
 
   it('never tracks a rider who is offline', async () => {

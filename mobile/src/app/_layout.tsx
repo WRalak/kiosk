@@ -49,6 +49,7 @@ function OfflineBar() {
       accessibilityRole="alert"
       style={{ backgroundColor: colors.charcoal, paddingTop: insets.top + 6, paddingBottom: 6 }}
     >
+      <StatusBar style="light" />
       <Text v="tiny" center color={colors.white}>
         {t(lost ? 'common.unreachableBar' : 'common.offlineBar')}
       </Text>

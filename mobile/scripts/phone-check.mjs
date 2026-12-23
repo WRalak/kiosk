@@ -161,10 +161,15 @@ async function main() {
   await see(/businesses/);
   await wait(2500);
   await scrolling('scrollShops');
-  const found = await fetch(
-    'http://127.0.0.1:8788/v1/catalog/businesses?near=39.7165,-4.0219&q=Test%20Shop%200',
-  );
-  const shop = (await found.json()).businesses.find((b) => b.name === 'Test Shop 0');
+  const find = async (words, wanted) => {
+    const res = await fetch(
+      `http://127.0.0.1:8788/v1/catalog/businesses?near=39.7165,-4.0219&q=${encodeURIComponent(words)}`,
+    );
+    return (await res.json()).businesses.find((b) => wanted.test(b.name));
+  };
+  const shop = await find('Test Shop 0', /^Test Shop 0$/);
+  const unseen = await find('Test Shop', /^Test Shop [1-9]/);
+  const number = unseen.name.split(' ')[2];
   open(`customer/store/${shop.id}`);
   await see(/Bread 0-/);
   await picture('store');
@@ -192,8 +197,8 @@ async function main() {
   check('says that prices may be out of date', Boolean(await see(/reach KIOSK/, 20)));
   await picture('no-server');
   net.mode = 'slow';
-  open('customer/explore');
-  check('works on a slow connection', Boolean(await see(/businesses/, 40)));
+  open(`customer/store/${unseen.id}`);
+  check('opens a new menu on a slow connection', Boolean(await see(new RegExp(`Add \\w+ ${number}-`), 40)));
   net.mode = 'ok';
 
   check('stops saying it once KIOSK answers', !/reach KIOSK/.test(screen()));

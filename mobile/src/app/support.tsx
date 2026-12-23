@@ -1,7 +1,7 @@
 import { okResponse } from '@kiosk/shared';
 import { useMutation } from '@tanstack/react-query';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
-import { CircleCheck } from 'lucide-react-native';
+import { CircleCheck } from '@/components/icons';
 import { useState } from 'react';
 import { message, Notice } from '@/components/states';
 import { Button, Choice, ErrorText, Field, Screen, Text } from '@/components/ui';

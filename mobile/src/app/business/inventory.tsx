@@ -8,14 +8,14 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { Pick } from '@/components/form';
 import { ProductPicture } from '@/components/shop';
-import { Bones, Loaded, message } from '@/components/states';
+import { Bones, message, NoRows, rowsOf } from '@/components/states';
 import {
   Button,
   Card,
   colors,
   ErrorText,
+  ListScreen,
   Row,
-  Screen,
   Segments,
   Sheet,
   Stepper,
@@ -36,8 +36,9 @@ export default function Inventory() {
     { enabled: tab === 'history' },
   );
   const [picked, setPicked] = useState<BusinessProduct | null>(null);
-  return (
-    <Screen title={t('inventory.title')}>
+  const frame = {
+    title: t('inventory.title'),
+    header: (
       <Segments
         value={tab}
         onChange={setTab}
@@ -46,74 +47,68 @@ export default function Inventory() {
           { key: 'history', label: t('tab.history') },
         ]}
       />
+    ),
+  };
+  const levels = rowsOf(products, (d) =>
+    [...d.products].sort((a, b) => a.stock - a.lowStockAt - (b.stock - b.lowStockAt)),
+  );
+  const bones = <Bones of="row" count={5} />;
+  return (
+    <>
       {tab === 'levels' ? (
-        <Loaded
-          query={products}
-          bones={<Bones of="row" count={5} />}
-          isEmpty={(d) => !d.products.length}
-          empty={<Text>{t('products.noneBody')}</Text>}
-        >
-          {(d) =>
-            [...d.products]
-              .sort((a, b) => a.stock - a.lowStockAt - (b.stock - b.lowStockAt))
-              .map((p) => (
-                <Card key={p.id} pad={12}>
-                  <Row>
-                    <ProductPicture image={p.images[0] ?? null} size={44} />
-                    <View style={{ flex: 1 }}>
-                      <Text v="strong">{p.name}</Text>
-                      <Text v="tiny" color={p.stock <= p.lowStockAt ? colors.orangeText : undefined}>
-                        {[
-                          t('products.stock', { n: p.stock }),
-                          p.stock <= 0
-                            ? t('inventory.out')
-                            : p.stock <= p.lowStockAt
-                              ? t('inventory.low')
-                              : null,
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </Text>
-                    </View>
-                    <Button small kind="quiet" label={t('inventory.adjust')} onPress={() => setPicked(p)} />
-                  </Row>
-                </Card>
-              ))
-          }
-        </Loaded>
+        <ListScreen
+          {...frame}
+          data={levels}
+          row={(p) => (
+            <Card pad={12}>
+              <Row>
+                <ProductPicture image={p.images[0] ?? null} size={44} />
+                <View style={{ flex: 1 }}>
+                  <Text v="strong">{p.name}</Text>
+                  <Text v="tiny" color={p.stock <= p.lowStockAt ? colors.orangeText : undefined}>
+                    {[
+                      t('products.stock', { n: p.stock }),
+                      p.stock <= 0 ? t('inventory.out') : p.stock <= p.lowStockAt ? t('inventory.low') : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </Text>
+                </View>
+                <Button small kind="quiet" label={t('inventory.adjust')} onPress={() => setPicked(p)} />
+              </Row>
+            </Card>
+          )}
+          empty={<NoRows query={products} bones={bones} none={<Text>{t('products.noneBody')}</Text>} />}
+        />
       ) : (
-        <Loaded
-          query={history}
-          bones={<Bones of="row" count={5} />}
-          isEmpty={(d) => !d.moves.length}
-          empty={<Text>{t('inventory.noHistory')}</Text>}
-        >
-          {(d) =>
-            d.moves.map((m) => (
-              <Card key={m.id} pad={12}>
-                <Row>
-                  <View style={{ flex: 1 }}>
-                    <Text v="strong">{m.product}</Text>
-                    <Text v="tiny">
-                      {[t(`stock.${m.reason}` as Key), m.by, `${dayName(m.at)} ${clock(m.at)}`]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </Text>
-                  </View>
-                  <View style={{ alignItems: 'flex-end' }}>
-                    <Text v="strong" color={m.change > 0 ? colors.greenDark : colors.red}>
-                      {m.change > 0 ? `+${m.change}` : `−${-m.change}`}
-                    </Text>
-                    <Text v="tiny">{t('inventory.balance', { n: m.balance })}</Text>
-                  </View>
-                </Row>
-              </Card>
-            ))
-          }
-        </Loaded>
+        <ListScreen
+          {...frame}
+          data={rowsOf(history, (d) => d.moves)}
+          row={(m) => (
+            <Card pad={12}>
+              <Row>
+                <View style={{ flex: 1 }}>
+                  <Text v="strong">{m.product}</Text>
+                  <Text v="tiny">
+                    {[t(`stock.${m.reason}` as Key), m.by, `${dayName(m.at)} ${clock(m.at)}`]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </Text>
+                </View>
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text v="strong" color={m.change > 0 ? colors.greenDark : colors.red}>
+                    {m.change > 0 ? `+${m.change}` : `−${-m.change}`}
+                  </Text>
+                  <Text v="tiny">{t('inventory.balance', { n: m.balance })}</Text>
+                </View>
+              </Row>
+            </Card>
+          )}
+          empty={<NoRows query={history} bones={bones} none={<Text>{t('inventory.noHistory')}</Text>} />}
+        />
       )}
       {picked && <Adjust product={picked} onClose={() => setPicked(null)} />}
-    </Screen>
+    </>
   );
 }
 

@@ -1,0 +1,226 @@
+/**
+ * node mobile/scripts/phone-check.mjs
+ *
+ * Runs a release build on whatever Android phone or emulator adb is connected to: how fast it opens, how it
+ * scrolls, its memory, and what happens with no server, a slow one, little memory and after being closed.
+ * The app must be built with EXPO_PUBLIC_API_URL=http://10.0.2.2:8787 (an emulator's name for this computer)
+ * and the API must be running on port 8788. Everything goes through a small go-between here, so the
+ * connection can be made slow or cut. Pictures and numbers go to phone-check/.
+ */
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { createServer, request } from 'node:http';
+import { setTimeout as wait } from 'node:timers/promises';
+
+const APP = 'co.ke.kiosk.app';
+const OUT = 'phone-check';
+mkdirSync(OUT, { recursive: true });
+const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 1 << 26 });
+const sh = (command) => adb('shell', command);
+
+const net = { mode: 'ok', starts: [], posts: [] };
+createServer((req, res) => {
+  const chunks = [];
+  req.on('data', (c) => chunks.push(c));
+  req.on('end', async () => {
+    const body = Buffer.concat(chunks);
+    if (req.url === '/v1/app-starts') net.starts.push(JSON.parse(body.toString()));
+    if (req.method === 'POST') net.posts.push(req.url);
+    if (net.mode === 'down') return req.socket.destroy();
+    if (net.mode === 'slow') await wait(1500);
+    const on = request({ port: 8788, path: req.url, method: req.method, headers: req.headers }, (from) => {
+      res.writeHead(from.statusCode, from.headers);
+      from.pipe(res);
+    });
+    on.on('error', () => req.socket.destroy());
+    on.end(body);
+  });
+}).listen(8787, '0.0.0.0');
+
+const results = {};
+const failed = [];
+const check = (name, good, detail = '') => {
+  console.log(`${good ? '✓' : '✗'} ${name}${detail ? `: ${detail}` : ''}`);
+  if (!good) failed.push(name);
+};
+const screen = () => {
+  try {
+    sh('uiautomator dump /sdcard/ui.xml');
+    return sh('cat /sdcard/ui.xml');
+  } catch {
+    return '';
+  }
+};
+const picture = (name) =>
+  writeFileSync(
+    `${OUT}/${name}.png`,
+    execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 }),
+  );
+async function see(text, seconds = 25) {
+  const end = Date.now() + seconds * 1000;
+  while (Date.now() < end) {
+    const now = screen();
+    if (text.test(now)) return now;
+    await wait(300);
+  }
+  return null;
+}
+async function tap(text) {
+  const xml = await see(text);
+  const node = xml?.match(/<node [^>]*>/g)?.findLast((n) => text.test(n));
+  const at = node
+    ?.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/)
+    ?.slice(1)
+    .map(Number);
+  if (!at) throw new Error(`Nothing to tap: ${text}`);
+  sh(`input tap ${(at[0] + at[2]) >> 1} ${(at[1] + at[3]) >> 1}`);
+}
+const open = (path) => sh(`am start -W -a android.intent.action.VIEW -d "kiosk://${path}" ${APP}`);
+const launch = () => {
+  const out = sh(`am start -W -n ${APP}/.MainActivity`);
+  return Number(/TotalTime: (\d+)/.exec(out)?.[1]);
+};
+const middle = (list) => [...list].sort((a, b) => a - b)[list.length >> 1];
+const memory = () => {
+  const kb = /TOTAL PSS:\s+(\d+)|TOTAL\s+(\d+)/.exec(sh(`dumpsys meminfo ${APP}`));
+  return Math.round(Number(kb?.[1] ?? kb?.[2]) / 1024);
+};
+async function scrolling(name) {
+  sh(`dumpsys gfxinfo ${APP} reset`);
+  for (let i = 0; i < 12; i++) sh('input swipe 300 1100 300 300 250');
+  const out = sh(`dumpsys gfxinfo ${APP}`);
+  const n = (label) => Number(new RegExp(`${label}: (\\d+)`).exec(out)?.[1]);
+  results[name] = {
+    frames: n('Total frames rendered'),
+    late: /Janky frames: (.*)/.exec(out)?.[1],
+    middleMs: n('50th percentile'),
+    p95Ms: n('95th percentile'),
+  };
+  console.log(name, JSON.stringify(results[name]));
+}
+
+async function main() {
+  const prop = (name) => sh(`getprop ${name}`).trim();
+  results.phone = `${prop('ro.product.model')}, Android ${prop('ro.build.version.release')}`;
+  console.log(results.phone, sh('cat /proc/meminfo').split('\n')[0]);
+  sh('logcat -c');
+  sh(`pm clear ${APP}`);
+  // The first start after installing is always slower, so it is counted on its own.
+  results.firstStartMs = launch();
+  check('opens', Boolean(await see(/Discover and order/, 60)));
+  picture('welcome');
+
+  await tap(/I already have an account/);
+  await see(/Phone number/);
+  await tap(/class="android\.widget\.EditText"/);
+  sh('input text 0712345678');
+  await tap(/Send code/);
+  await see(/Enter the code/);
+  await wait(500);
+  sh('input text 246810');
+  check('signs in', Boolean(await see(/Deliver to/)));
+  sh('input keyevent 4');
+  open('customer/home');
+  await see(/Near you/);
+  await wait(3000);
+  picture('home');
+
+  net.starts.length = 0;
+  const cold = [];
+  for (let i = 0; i < 6; i++) {
+    sh(`input keyevent 3`);
+    await wait(1200);
+    sh(`am force-stop ${APP}`);
+    await wait(1500);
+    cold.push(launch());
+    await wait(6000);
+  }
+  results.coldFirstFrameMs = cold;
+  results.coldReadyMs = net.starts.map((s) => s.startMs);
+  results.coldReadyMiddleMs = middle(results.coldReadyMs.filter((n) => n !== null));
+  check('stays signed in after being closed', Boolean(await see(/Deliver to|Near you/)));
+  check('did not think it had crashed', !net.starts.some((s) => s.broke));
+  const warm = [];
+  for (let i = 0; i < 5; i++) {
+    sh('input keyevent 3');
+    await wait(1200);
+    warm.push(launch());
+    await wait(800);
+  }
+  results.warmMs = warm;
+  results.memoryHomeMb = memory();
+  console.log(JSON.stringify(results));
+
+  open('customer/explore');
+  await see(/businesses/);
+  await wait(2500);
+  await scrolling('scrollShops');
+  const found = await fetch(
+    'http://127.0.0.1:8788/v1/catalog/businesses?near=39.7165,-4.0219&q=Test%20Shop%200',
+  );
+  const shop = (await found.json()).businesses.find((b) => b.name === 'Test Shop 0');
+  open(`customer/store/${shop.id}`);
+  await see(/Unga 0-0/);
+  picture('store');
+  await tap(/content-desc="Add Unga 0-0/);
+  await see(/View basket/);
+  await scrolling('scrollMenuOf400');
+  results.memoryMenuMb = memory();
+  await wait(3000);
+
+  sh(`am send-trim-memory ${APP} RUNNING_CRITICAL`);
+  await wait(1000);
+  check('carries on when memory runs low', sh(`pidof ${APP} || true`).trim() !== '');
+  sh('input keyevent 3');
+  await wait(1500);
+  sh(`am kill ${APP}`);
+  await wait(1000);
+  check('is really closed by the phone', sh(`pidof ${APP} || true`).trim() === '');
+
+  net.mode = 'down';
+  launch();
+  await wait(5000);
+  open(`customer/store/${shop.id}`);
+  check('opens a menu seen earlier with no server', Boolean(await see(/Unga 0-0/)));
+  check('keeps the basket', Boolean(await see(/View basket/)));
+  picture('no-server');
+  net.mode = 'slow';
+  open('customer/explore');
+  check('works on a slow connection', Boolean(await see(/businesses/, 40)));
+  net.mode = 'ok';
+
+  // A real crash, as the phone sees it.
+  net.starts.length = 0;
+  await wait(2500);
+  sh(`am crash ${APP}`);
+  await wait(2500);
+  launch();
+  await wait(7000);
+  check(
+    'reports, at the next start, that it had closed by itself',
+    net.starts.some((s) => s.broke),
+  );
+  picture('after-crash');
+
+  const crashes = adb('logcat', '-b', 'crash', '-d')
+    .split('\n')
+    .filter((l) => l.includes('FATAL'));
+  const own = crashes.length - 1;
+  check('never crashed by itself', own <= 0, own > 0 ? `${own} crashes` : '');
+  const log = adb('logcat', '-d');
+  check('writes no phone number or code to the phone’s log', !/0?712345678|246810/.test(log));
+  check('asked for a code once only', net.posts.filter((p) => p === '/v1/auth/otp').length === 1);
+}
+
+try {
+  await main();
+} catch (err) {
+  failed.push(err.message);
+  console.log('✗', err.message);
+  picture('stopped');
+  writeFileSync(`${OUT}/stopped.xml`, screen());
+  console.log(adb('logcat', '-b', 'crash', '-d').slice(-4000));
+}
+writeFileSync(`${OUT}/results.json`, JSON.stringify({ ...results, failed }, null, 2));
+console.log(JSON.stringify(results, null, 2));
+process.exit(failed.length ? 1 : 0);

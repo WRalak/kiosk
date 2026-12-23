@@ -3,7 +3,7 @@ import { address, coordinates, ESTATES, okResponse } from '@kiosk/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import * as Location from 'expo-location';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { MapPin, Navigation } from 'lucide-react-native';
+import { MapPin, Navigation } from '@/components/icons';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { View } from 'react-native';

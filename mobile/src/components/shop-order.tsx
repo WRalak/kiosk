@@ -1,6 +1,6 @@
 import { formatKsh, type businessOrderSummary, type OrderStatus } from '@kiosk/shared';
 import { useRouter } from 'expo-router';
-import { Lock } from 'lucide-react-native';
+import { Lock } from '@/components/icons';
 import { Pressable, View } from 'react-native';
 import type { z } from 'zod';
 import { t, type Key } from '@/i18n';

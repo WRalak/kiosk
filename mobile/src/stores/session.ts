@@ -2,7 +2,7 @@ import type { Me, Role } from '@kiosk/shared';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { session as wire } from '@/lib/api';
+import { session as wire, type Keys } from '@/lib/api';
 import { deviceId } from '@/lib/device';
 import { tokenStore } from '@/lib/token';
 
@@ -19,7 +19,7 @@ interface SessionState {
   browsing: boolean;
   lastScreen: Partial<Record<Role, string>>;
   load(): Promise<void>;
-  signIn(token: string, me: Me): Promise<void>;
+  signIn(keys: Keys, me: Me): Promise<void>;
   setMe(me: Me): void;
   signOut(): Promise<void>;
   set(patch: Partial<Pick<SessionState, 'intent' | 'returnTo' | 'browsing'>>): void;
@@ -27,6 +27,20 @@ interface SessionState {
 }
 
 const signedOut = { signedIn: false, me: null, lastScreen: {}, returnTo: null, intent: 'customer' as Role };
+
+/** Both keys are kept together, so one is never saved without the other. */
+const saveKeys = async ({ token, refreshToken }: Keys) => {
+  await tokenStore.set(JSON.stringify({ token, refreshToken }));
+  Object.assign(wire, { token, refreshToken });
+};
+function readKeys(saved: string | null): Keys | null {
+  try {
+    const { token, refreshToken } = JSON.parse(saved ?? '') as Partial<Keys>;
+    return token && refreshToken ? { token, refreshToken } : null;
+  } catch {
+    return null;
+  }
+}
 
 export const useSession = create<SessionState>()(
   persist(
@@ -36,19 +50,17 @@ export const useSession = create<SessionState>()(
       ...signedOut,
       load: async () => {
         // A failed read (a restored phone, say) means signing in again, not a crash.
-        const token = await tokenStore.get().catch(() => null);
-        wire.token = token;
-        wire.device = deviceId;
-        set(token ? { ready: true, signedIn: true } : { ...signedOut, ready: true });
+        const keys = readKeys(await tokenStore.get().catch(() => null));
+        Object.assign(wire, { token: null, refreshToken: null, ...keys, save: saveKeys, device: deviceId });
+        set(keys ? { ready: true, signedIn: true } : { ...signedOut, ready: true });
       },
-      signIn: async (token, me) => {
-        wire.token = token;
-        await tokenStore.set(token);
+      signIn: async (keys, me) => {
+        await saveKeys(keys);
         set({ signedIn: true, me });
       },
       setMe: (me) => set({ me }),
       signOut: async () => {
-        wire.token = null;
+        Object.assign(wire, { token: null, refreshToken: null });
         set({ ...signedOut, browsing: false });
         await tokenStore.clear();
       },

@@ -1,7 +1,8 @@
-import { crashBody, healthResponse, okResponse } from '@kiosk/shared';
+import { appStartBody, crashBody, healthResponse, okResponse } from '@kiosk/shared';
 import { dbReady } from '../db';
 import { safeEqual } from '../services/crypto';
 import type { Deps } from '../app';
+import { AppDay } from '../models/ops';
 import { consume } from '../services/rate-limit';
 import { deviceOf } from '../middleware/device';
 import type { Api } from '../http/route';
@@ -28,6 +29,35 @@ export function healthRoutes(api: Api, { env, report }: Deps): void {
       if (await dbReady()) return { status: 'ok' as const, ...version };
       res.status(503);
       return { status: 'unavailable' as const };
+    },
+  });
+  api.route({
+    method: 'post',
+    path: '/v1/app-starts',
+    summary: 'The app says how it opened and how the time before went. Counts only.',
+    tag: 'Health',
+    security: 'public',
+    body: appStartBody,
+    response: okResponse,
+    handler: async ({ body }, req) => {
+      // Many phones can share an address, and losing a few of these does no harm.
+      await consume(`app-start:${req.ip}`, 600, 3600);
+      const { platform, version, startMs, broke, requests, failures } = body;
+      await AppDay.updateOne(
+        { day: new Date(Math.floor(Date.now() / 86_400_000) * 86_400_000), platform, version },
+        {
+          $inc: {
+            starts: 1,
+            broke: broke ? 1 : 0,
+            timed: startMs === null ? 0 : 1,
+            within3s: startMs !== null && startMs < 3000 ? 1 : 0,
+            requests,
+            failures: Math.min(failures, requests),
+          },
+        },
+        { upsert: true },
+      );
+      return { ok: true as const };
     },
   });
   api.route({

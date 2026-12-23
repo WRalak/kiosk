@@ -1,7 +1,7 @@
 import { customerOrder, formatKsh, okResponse, type CustomerOrder } from '@kiosk/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Check, Phone, Shield, Star } from 'lucide-react-native';
+import { Check, Phone, Shield, Star } from '@/components/icons';
 import { useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { AmountRows } from '@/components/quote';

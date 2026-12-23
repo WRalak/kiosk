@@ -1,6 +1,6 @@
 import { formatKsh } from '@kiosk/shared';
 import { useRouter } from 'expo-router';
-import { ShoppingBasket, Tag } from 'lucide-react-native';
+import { ShoppingBasket, Tag } from '@/components/icons';
 import { Fragment, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSignIn } from '@/components/guest';

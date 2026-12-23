@@ -1,5 +1,5 @@
 import { formatPhone, normalisePhone, STAFF_ACCESS, staffResponse, type StaffRole } from '@kiosk/shared';
-import { Plus } from 'lucide-react-native';
+import { Plus } from '@/components/icons';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Pick } from '@/components/form';

@@ -10,7 +10,7 @@ import {
   ShoppingBag,
   User,
   type LucideIcon,
-} from 'lucide-react-native';
+} from '@/components/icons';
 import { useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import type { z } from 'zod';
@@ -23,6 +23,7 @@ import {
   Button,
   Card,
   colors,
+  Confirm,
   Divider,
   ErrorText,
   Field,
@@ -59,6 +60,7 @@ export default function BusinessOrder() {
   const [asking, setAsking] = useState<'rejected' | 'cancelled' | null>(null);
   const [reason, setReason] = useState('');
   const [leaving, setLeaving] = useState(false);
+  const [handing, setHanding] = useState(false);
   const move = useAct(
     (body: Move) => api('POST', `/v1/business/orders/${id}/status`, businessOrder, body),
     ['orders', 'home', 'finance'],
@@ -66,6 +68,7 @@ export default function BusinessOrder() {
       client.setQueryData(key, next);
       setAsking(null);
       setLeaving(false);
+      setHanding(false);
       setReason('');
     },
   );
@@ -118,7 +121,15 @@ export default function BusinessOrder() {
   ) : o.status === 'ready' && own ? (
     go('shopOrder.left', { status: 'on_the_way' })
   ) : (o.status === 'ready' && o.deliveryMode === 'pickup') || (o.status === 'on_the_way' && own) ? (
-    go(pickup ? 'shopOrder.collected' : 'shopOrder.delivered', { status: 'delivered' })
+    <Button
+      kind="green"
+      style={{ flex: 1 }}
+      label={t(pickup ? 'shopOrder.collected' : 'shopOrder.delivered')}
+      onPress={() => {
+        move.reset();
+        setHanding(true);
+      }}
+    />
   ) : null;
   return (
     <Screen
@@ -137,6 +148,22 @@ export default function BusinessOrder() {
       <Loaded query={order} bones={<Bones of="row" count={5} />}>
         {(data) => <Details order={data} />}
       </Loaded>
+      <Confirm
+        open={handing}
+        danger={false}
+        title={t('shopOrder.handTitle')}
+        body={
+          move.error
+            ? message(move.error)
+            : t(o?.paymentMethod === 'cash' ? 'shopOrder.handCash' : 'shopOrder.handBody', {
+                amount: formatKsh(o?.total ?? 0),
+              })
+        }
+        yes={t(pickup ? 'shopOrder.collected' : 'shopOrder.delivered')}
+        busy={move.isPending}
+        onYes={() => move.mutate({ status: 'delivered' })}
+        onClose={() => setHanding(false)}
+      />
       <LeaveSheet
         open={leaving}
         busy={move.isPending}

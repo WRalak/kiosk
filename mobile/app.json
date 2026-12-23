@@ -73,6 +73,12 @@
             "NSPrivacyCollectedDataTypePurposes": ["NSPrivacyCollectedDataTypePurposeAppFunctionality"]
           },
           {
+            "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypePerformanceData",
+            "NSPrivacyCollectedDataTypeLinked": false,
+            "NSPrivacyCollectedDataTypeTracking": false,
+            "NSPrivacyCollectedDataTypePurposes": ["NSPrivacyCollectedDataTypePurposeAppFunctionality"]
+          },
+          {
             "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeCrashData",
             "NSPrivacyCollectedDataTypeLinked": false,
             "NSPrivacyCollectedDataTypeTracking": false,
@@ -101,6 +107,7 @@
     },
     "android": {
       "package": "co.ke.kiosk.app",
+      "allowBackup": false,
       "blockedPermissions": [
         "android.permission.ACCESS_BACKGROUND_LOCATION",
         "android.permission.READ_CONTACTS",
@@ -122,7 +129,7 @@
       "output": "single"
     },
     "plugins": [
-      "expo-router",
+      ["expo-router", { "sitemap": false }],
       ["expo-secure-store", { "faceIDPermission": false }],
       "expo-font",
       "expo-image",

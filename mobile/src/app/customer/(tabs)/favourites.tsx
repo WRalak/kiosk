@@ -1,4 +1,4 @@
-import { Heart } from 'lucide-react-native';
+import { Heart } from '@/components/icons';
 import { useSignIn } from '@/components/guest';
 import { ShopCard } from '@/components/shop';
 import { Bones, Loaded, Notice } from '@/components/states';

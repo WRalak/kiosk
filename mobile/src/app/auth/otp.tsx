@@ -42,7 +42,7 @@ export default function Otp() {
         device: Platform.OS,
       });
       queryClient.clear();
-      await useSession.getState().signIn(result.token, result.me);
+      await useSession.getState().signIn(result, result.me);
       return result.me.name ? await afterSignIn() : ('/auth/profile' as const);
     },
     onSuccess: (next) => {

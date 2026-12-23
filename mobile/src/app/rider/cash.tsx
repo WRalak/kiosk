@@ -1,6 +1,6 @@
 import { cashInResponse, formatKsh } from '@kiosk/shared';
 import { useRouter } from 'expo-router';
-import { CircleCheck } from 'lucide-react-native';
+import { CircleCheck } from '@/components/icons';
 import { useEffect, useState } from 'react';
 import { message, Notice } from '@/components/states';
 import { Button, Card, colors, ErrorText, Field, Line, Screen, Text } from '@/components/ui';

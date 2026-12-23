@@ -1,16 +1,18 @@
 import { businessProduct, okResponse, productBody, type BusinessProduct } from '@kiosk/shared';
 import { useMutation } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Camera, Plus, Trash2 } from 'lucide-react-native';
+import { Camera, Plus, Trash2 } from '@/components/icons';
 import { useState } from 'react';
 import { Image, View } from 'react-native';
 import { fieldError, problems } from '@/lib/check';
 import { ProductPicture } from '@/components/shop';
 import { Bones, Loaded, message, Notice } from '@/components/states';
+import { useUnsaved } from '@/components/unsaved';
 import {
   Button,
   Card,
   Choice,
+  colors,
   Confirm,
   ErrorText,
   Field,
@@ -21,6 +23,7 @@ import {
 } from '@/components/ui';
 import { t } from '@/i18n';
 import { api } from '@/lib/api';
+import { useDraft } from '@/lib/draft';
 import { choosePhoto, takePhoto, upload, type Picked } from '@/lib/files';
 import { useAct, useShopProducts } from '@/lib/work';
 
@@ -58,9 +61,8 @@ const number = (text: string) => (/^\d+$/.test(text.trim()) ? Number(text) : Num
 const fromOptions = (list: Option[]) =>
   list.filter((o) => o.label.trim() || o.price).map((o) => ({ label: o.label, price: number(o.price) }));
 
-function Editor({ product: p }: { product?: BusinessProduct | undefined }) {
-  const router = useRouter();
-  const [form, setForm] = useState({
+const startOf = (p: BusinessProduct | undefined) => ({
+  form: {
     name: p?.name ?? '',
     description: p?.description ?? '',
     section: p?.section ?? '',
@@ -70,12 +72,39 @@ function Editor({ product: p }: { product?: BusinessProduct | undefined }) {
     stock: '0',
     prescription: p?.prescription ?? false,
     ageRestricted: p?.ageRestricted ?? false,
-  });
-  const [variants, setVariants] = useState(toOptions(p?.variants));
-  const [addons, setAddons] = useState(toOptions(p?.addons));
+  },
+  variants: toOptions(p?.variants),
+  addons: toOptions(p?.addons),
+});
+
+function Editor({ product: p }: { product?: BusinessProduct | undefined }) {
+  const router = useRouter();
+  const [start] = useState(() => startOf(p));
+  const [form, setForm] = useState(start.form);
+  const [variants, setVariants] = useState(start.variants);
+  const [addons, setAddons] = useState(start.addons);
   const [photo, setPhoto] = useState<{ uri: string; key: string } | null>(null);
   const [tried, setTried] = useState(false);
   const [asking, setAsking] = useState(false);
+  const now = { form, variants, addons };
+  const dirty = photo !== null || JSON.stringify(now) !== JSON.stringify(start);
+  const draft = useDraft(`product.${p?.id ?? 'new'}`, now, dirty);
+  const { dialog, leave } = useUnsaved(dirty, draft.forget);
+  const [restored, setRestored] = useState(false);
+  const show = (d: typeof start) => {
+    setForm(d.form);
+    setVariants(d.variants);
+    setAddons(d.addons);
+  };
+  // Found once, when the page opens and before anything has been typed.
+  if (draft.saved && !restored) {
+    setRestored(true);
+    show({ ...draft.saved, form: { ...start.form, ...draft.saved.form } });
+  }
+  const finish = () => {
+    draft.forget();
+    leave(() => router.back());
+  };
   const put = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
   const body = {
     name: form.name,
@@ -102,12 +131,12 @@ function Editor({ product: p }: { product?: BusinessProduct | undefined }) {
   const save = useAct(
     () => api(p ? 'PUT' : 'POST', `/v1/business/products${p ? `/${p.id}` : ''}`, businessProduct, body),
     ['products', 'home'],
-    () => router.back(),
+    finish,
   );
   const remove = useAct(
     () => api('DELETE', `/v1/business/products/${p!.id}`, okResponse),
     ['products', 'home'],
-    () => router.back(),
+    finish,
   );
   const error = (field: 'name' | 'section' | 'price' | 'wasPrice' | 'stock' | 'lowStockAt') =>
     (tried && bad[field] ? t(`products.bad.${field}`) : undefined) ?? fieldError(save.error, field);
@@ -140,6 +169,13 @@ function Editor({ product: p }: { product?: BusinessProduct | undefined }) {
         </>
       }
     >
+      {dialog}
+      {restored && dirty && (
+        <Card tint={colors.yellowTint}>
+          <Text color={colors.charcoal}>{t('unsaved.restored')}</Text>
+          <Button small kind="quiet" label={t('unsaved.discard')} onPress={() => show(start)} />
+        </Card>
+      )}
       <Card>
         <View style={{ alignItems: 'center' }}>
           {photo ? (

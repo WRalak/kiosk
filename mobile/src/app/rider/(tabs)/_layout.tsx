@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router/js-tabs';
-import { Briefcase, History, House, User, Wallet } from 'lucide-react-native';
+import { Briefcase, History, House, User, Wallet } from '@/components/icons';
 import { tabBar } from '@/components/tabs';
 import { colors } from '@/components/ui';
 

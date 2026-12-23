@@ -1,10 +1,11 @@
 import { colors, radius, sizes } from '@kiosk/shared';
 import { Image, type ImageProps } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { Check, ChevronLeft, ChevronRight, Minus, Plus, type LucideIcon } from 'lucide-react-native';
-import type { ReactNode } from 'react';
+import { Check, ChevronLeft, ChevronRight, Minus, Plus, type LucideIcon } from '@/components/icons';
+import type { ReactElement, ReactNode } from 'react';
 import {
   ActivityIndicator,
+  FlatList,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -45,11 +46,11 @@ const variants = {
   h3: { fontFamily: HEAVY, fontSize: 17, lineHeight: 22 },
   title: { fontFamily: HEAVY, fontSize: 18, lineHeight: 22 },
   name: { fontFamily: font.heading, fontSize: 16, lineHeight: 21 },
-  strong: { fontFamily: font.bold, fontSize: 15, lineHeight: 20 },
-  body: { fontFamily: font.regular, fontSize: 14, lineHeight: 21, color: colors.muted },
-  small: { fontFamily: font.regular, fontSize: 13, lineHeight: 19.5, color: colors.muted },
-  tiny: { fontFamily: font.regular, fontSize: 12, lineHeight: 16, color: colors.muted },
-  label: { fontFamily: font.semibold, fontSize: 13, lineHeight: 17 },
+  strong: { fontFamily: font.bold, fontSize: 16, lineHeight: 21 },
+  body: { fontFamily: font.regular, fontSize: 16, lineHeight: 23, color: colors.muted },
+  small: { fontFamily: font.regular, fontSize: 14, lineHeight: 20, color: colors.muted },
+  tiny: { fontFamily: font.regular, fontSize: 13, lineHeight: 17, color: colors.muted },
+  label: { fontFamily: font.semibold, fontSize: 14, lineHeight: 18 },
 } satisfies Record<string, TextStyle>;
 
 export function Text({
@@ -90,25 +91,16 @@ export const Row = ({
 
 export const Divider = () => <View style={{ height: 1, backgroundColor: colors.line }} />;
 
-/** A full screen: optional back header, scrolling middle, optional bar at the bottom. */
-export function Screen({
-  title,
-  back,
-  onBack,
-  footer,
-  children,
-  top = 16,
-  refresh,
-}: {
+interface Frame {
   /** Shows the header. Pass an empty string for a back button alone. */
   title?: string;
   back?: boolean;
   onBack?: () => void;
   footer?: ReactNode;
-  children: ReactNode;
   top?: number;
   refresh?: { busy: boolean; go: () => void };
-}) {
+}
+function Shell({ title, back, onBack, footer, children }: Frame & { children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const goBack = onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')));
@@ -125,6 +117,18 @@ export function Screen({
           </Text>
         </Row>
       )}
+      {children}
+      {footer && <Footer>{footer}</Footer>}
+    </KeyboardAvoidingView>
+  );
+}
+const puller = (refresh: Frame['refresh']) =>
+  refresh && <RefreshControl refreshing={refresh.busy} onRefresh={refresh.go} tintColor={colors.orange} />;
+
+/** A full screen: optional back header, scrolling middle, optional bar at the bottom. */
+export function Screen({ children, top = 16, refresh, ...frame }: Frame & { children: ReactNode }) {
+  return (
+    <Shell {...frame}>
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{
@@ -135,18 +139,72 @@ export function Screen({
           gap: 14,
         }}
         keyboardShouldPersistTaps="handled"
-        refreshControl={
-          refresh && (
-            <RefreshControl refreshing={refresh.busy} onRefresh={refresh.go} tintColor={colors.orange} />
-          )
-        }
+        refreshControl={puller(refresh)}
       >
         {children}
       </ScrollView>
-      {footer && <Footer>{footer}</Footer>}
-    </KeyboardAvoidingView>
+    </Shell>
   );
 }
+
+/** A full screen whose middle is a list of any length. Only the rows near the screen are drawn and kept. */
+export function ListScreen<T extends { id: string }>({
+  data,
+  row,
+  header,
+  empty,
+  more,
+  top = 16,
+  refresh,
+  ...frame
+}: Frame & {
+  data: readonly T[];
+  row: (item: T) => ReactElement | null;
+  /** Scrolls away with the list. */
+  header?: ReactNode;
+  /** Shown when there are no rows: loading, offline, failed or nothing found. */
+  empty: ReactElement;
+  more?: { busy: boolean; go: () => void } | undefined;
+}) {
+  return (
+    <Shell {...frame}>
+      <FlatList
+        style={{ flex: 1 }}
+        data={data}
+        keyExtractor={(item) => item.id}
+        renderItem={({ item }) => row(item)}
+        ListHeaderComponent={<View style={{ gap: 14, paddingBottom: header ? 14 : 0 }}>{header}</View>}
+        ListEmptyComponent={<View style={{ gap: 14 }}>{empty}</View>}
+        ListFooterComponent={
+          <View>
+            {more?.busy && (
+              <ActivityIndicator
+                accessibilityLabel={t('common.loading')}
+                color={colors.charcoal}
+                style={{ padding: 20 }}
+              />
+            )}
+          </View>
+        }
+        ItemSeparatorComponent={Gap}
+        contentContainerStyle={{ flexGrow: 1, paddingTop: top, paddingHorizontal: 16, paddingBottom: 20 }}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={puller(refresh)}
+        onEndReached={more && !more.busy ? more.go : undefined}
+        onEndReachedThreshold={0.8}
+        {...listPace}
+      />
+    </Shell>
+  );
+}
+const Gap = () => <View style={{ height: 14 }} />;
+/** Two rows at a time, well ahead of the finger. The smoothest of five settings tried on a slowed-down page. */
+export const listPace = {
+  initialNumToRender: 8,
+  maxToRenderPerBatch: 2,
+  updateCellsBatchingPeriod: 30,
+  windowSize: 15,
+} as const;
 
 export function Footer({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
@@ -244,7 +302,7 @@ export function Button({
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        { minHeight: small ? sizes.touch : sizes.primaryButton },
+        small ? { minHeight: sizes.touch, paddingHorizontal: 12 } : { minHeight: sizes.primaryButton },
         box,
         style,
         (pressed || disabled) && styles.pressed,
@@ -257,7 +315,13 @@ export function Button({
           {Icon && <Icon size={18} color={color} />}
           <RNText
             maxFontSizeMultiplier={1.4}
-            style={{ fontFamily: font.bold, fontSize: 15, lineHeight: 18, color, textAlign: 'center' }}
+            style={{
+              fontFamily: font.bold,
+              fontSize: small ? 15 : 16,
+              lineHeight: 20,
+              color,
+              textAlign: 'center',
+            }}
           >
             {label}
           </RNText>

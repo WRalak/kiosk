@@ -1,7 +1,7 @@
 import { customerOrder, formatKsh, formatPhone, normalisePhone, paymentStatusResponse } from '@kiosk/shared';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { onlineManager, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Redirect, useRouter } from 'expo-router';
-import { MapPin, Store } from 'lucide-react-native';
+import { MapPin, Store } from '@/components/icons';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Totals, useQuote } from '@/components/quote';
@@ -21,7 +21,7 @@ import {
   Text,
 } from '@/components/ui';
 import { t } from '@/i18n';
-import { api, ApiError } from '@/lib/api';
+import { api, ApiError, OfflineError } from '@/lib/api';
 import { toItems } from '@/lib/basket';
 import { useChosenAddress, useStore } from '@/lib/data';
 import { useRoleKey } from '@/lib/query';
@@ -41,23 +41,25 @@ export default function Checkout() {
   const modes = store?.deliveryModes ?? [];
   const canDeliver = modes.some((m) => m !== 'pickup');
   const canCollect = modes.includes('pickup');
-  const [picked, setFulfilment] = useState<'delivery' | 'pickup'>('delivery');
+  const { choices, choose } = basket;
+  const picked = choices.fulfilment ?? 'delivery';
   const fulfilment = store && !canDeliver ? 'pickup' : picked;
   const [useCredit, setUseCredit] = useState(true);
   const quote = useQuote(fulfilment, address?.id, useCredit);
 
   const closed = store?.openNow === false;
   const [now] = useState(() => Date.now());
-  const [later, setLater] = useState(false);
+  const later = choices.later ?? false;
   const scheduled = later || closed;
   const [day, setDay] = useState<number | null>(null);
-  const [slot, setSlot] = useState<number | null>(null);
+  const slot = choices.slot ?? null;
   const days = store ? slotDays(store.opensAt, store.closesAt) : [];
-  const chosenDay = day ?? days[0] ?? 0;
+  const kept = slot === null ? undefined : days.find((d) => dayName(now + d * 86_400_000) === dayName(slot));
+  const chosenDay = day ?? kept ?? days[0] ?? 0;
   const times = store && scheduled ? slots(chosenDay, store.opensAt, store.closesAt) : [];
   const time = times.find((d) => d.getTime() === slot) ?? times[0];
 
-  const [chosen, setMethod] = useState<'mpesa' | 'cash'>('mpesa');
+  const chosen = choices.method ?? 'mpesa';
   const cashAllowed = quote.data?.cashAllowed ?? true;
   const method = cashAllowed ? chosen : 'mpesa';
   const [phone, setPhone] = useState(me ? formatPhone(me.phone) : '');
@@ -123,7 +125,13 @@ export default function Checkout() {
       title={t('checkout.title')}
       footer={
         <>
-          {place.error && !place.isPending && <ErrorText>{message(place.error)}</ErrorText>}
+          {place.error && !place.isPending && (
+            <ErrorText>
+              {place.error instanceof OfflineError && onlineManager.isOnline()
+                ? t('checkout.unsure')
+                : message(place.error)}
+            </ErrorText>
+          )}
           <Button
             kind="orange"
             label={t('checkout.place', { total })}
@@ -138,9 +146,19 @@ export default function Checkout() {
       {closed && <Text v="small">{t('checkout.closed', { shop: basket.shop?.name ?? '' })}</Text>}
       <Chips>
         {!closed && (
-          <Chip accent="orange" label={t('checkout.asap')} on={!scheduled} onPress={() => setLater(false)} />
+          <Chip
+            accent="orange"
+            label={t('checkout.asap')}
+            on={!scheduled}
+            onPress={() => choose({ later: false })}
+          />
         )}
-        <Chip accent="orange" label={t('checkout.schedule')} on={scheduled} onPress={() => setLater(true)} />
+        <Chip
+          accent="orange"
+          label={t('checkout.schedule')}
+          on={scheduled}
+          onPress={() => choose({ later: true })}
+        />
       </Chips>
       {scheduled && (
         <Card>
@@ -152,7 +170,7 @@ export default function Checkout() {
                 on={d === chosenDay}
                 onPress={() => {
                   setDay(d);
-                  setSlot(null);
+                  choose({ slot: null });
                 }}
               />
             ))}
@@ -164,7 +182,7 @@ export default function Checkout() {
                 accent="orange"
                 label={clock(d)}
                 on={d.getTime() === time?.getTime()}
-                onPress={() => setSlot(d.getTime())}
+                onPress={() => choose({ slot: d.getTime() })}
               />
             ))}
           </Chips>
@@ -173,7 +191,7 @@ export default function Checkout() {
       {canDeliver && canCollect && (
         <Segments
           value={fulfilment}
-          onChange={setFulfilment}
+          onChange={(fulfilment) => choose({ fulfilment })}
           options={[
             { key: 'delivery', label: t('checkout.delivery') },
             { key: 'pickup', label: t('checkout.pickup') },
@@ -224,7 +242,7 @@ export default function Checkout() {
         label={t('checkout.mpesa')}
         note={t('checkout.mpesaNote', { phone: payer ? formatPhone(payer) : phone })}
         on={method === 'mpesa'}
-        onPress={() => setMethod('mpesa')}
+        onPress={() => choose({ method: 'mpesa' })}
       >
         {method === 'mpesa' &&
           (editPhone ? (
@@ -256,7 +274,7 @@ export default function Checkout() {
           label={t(pickup ? 'checkout.cashPickup' : 'checkout.cash')}
           note={t(pickup ? 'checkout.cashPickupNote' : 'checkout.cashNote', { total })}
           on={method === 'cash'}
-          onPress={() => setMethod('cash')}
+          onPress={() => choose({ method: 'cash' })}
         />
       ) : (
         <Text v="small">{t('checkout.noCash')}</Text>

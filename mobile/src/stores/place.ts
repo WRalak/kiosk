@@ -10,13 +10,13 @@ interface PlaceState {
   choose(place: { estate: Estate; addressId?: string }): void;
   forget(): void;
 }
+const FIRST = { estate: 'Bamburi', addressId: null } as const;
 export const usePlace = create<PlaceState>()(
   persist(
     (set) => ({
-      estate: 'Bamburi',
-      addressId: null,
+      ...FIRST,
       choose: ({ estate, addressId }) => set({ estate, addressId: addressId ?? null }),
-      forget: () => set({ addressId: null }),
+      forget: () => set(FIRST),
     }),
     { name: 'kiosk.place', storage: createJSONStorage(() => AsyncStorage) },
   ),

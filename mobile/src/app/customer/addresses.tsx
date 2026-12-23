@@ -1,6 +1,6 @@
 import { ESTATES } from '@kiosk/shared';
 import { useRouter } from 'expo-router';
-import { MapPin, Pencil } from 'lucide-react-native';
+import { MapPin, Pencil } from '@/components/icons';
 import { useSignIn } from '@/components/guest';
 import { Bones, Loaded, Notice } from '@/components/states';
 import { Button, Chip, Chips, Choice, IconButton, Row, Screen, Text } from '@/components/ui';

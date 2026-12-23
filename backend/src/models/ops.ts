@@ -18,6 +18,24 @@ const faultSchema = new Schema(
 faultSchema.index({ kind: 1, at: -1 });
 export const Fault = model('Fault', faultSchema);
 
+/** One day of one version of the app, added up from what phones report. Nothing about whose they are. */
+const appDaySchema = new Schema(
+  {
+    day: { type: Date, required: true, expires: 90 * 86_400 },
+    platform: { type: String, enum: ['android', 'ios'], required: true },
+    version: { type: String, required: true },
+    starts: { type: Number, required: true, default: 0 },
+    broke: { type: Number, required: true, default: 0 },
+    timed: { type: Number, required: true, default: 0 },
+    within3s: { type: Number, required: true, default: 0 },
+    requests: { type: Number, required: true, default: 0 },
+    failures: { type: Number, required: true, default: 0 },
+  },
+  { versionKey: false, collection: 'appDays' },
+);
+appDaySchema.index({ day: 1, platform: 1, version: 1 }, { unique: true, name: 'one_a_day' });
+export const AppDay = model('AppDay', appDaySchema);
+
 /** A problem that needs a person. Opened and closed by the monitor. */
 const incidentSchema = new Schema(
   {

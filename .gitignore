@@ -24,3 +24,6 @@ GoogleService-Info.plist
 *.keystore
 *.pem
 deploy/backups/
+phone-check/
+mobile/android/
+mobile/ios/

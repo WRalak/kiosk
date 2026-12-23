@@ -1,6 +1,6 @@
 import { formatKsh, okResponse, riderJob, type RiderJob } from '@kiosk/shared';
 import { useRouter } from 'expo-router';
-import { Briefcase, MapPin, Store } from 'lucide-react-native';
+import { Briefcase, MapPin, Store } from '@/components/icons';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { OnlineCard } from '@/components/online';

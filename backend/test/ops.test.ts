@@ -6,7 +6,7 @@ import { Job } from '../src/models/delivery';
 import { LedgerEntry } from '../src/models/finance';
 import { OtpCode } from '../src/models/identity';
 import { Order } from '../src/models/marketplace';
-import { Fault, Incident } from '../src/models/ops';
+import { AppDay, Fault, Incident } from '../src/models/ops';
 import { Payment } from '../src/models/payments';
 import { clean } from '../src/services/faults';
 import { beat, findProblems, runMonitor } from '../src/services/monitor';
@@ -215,5 +215,53 @@ describe('the ledger check', () => {
       '1 orders marked paid with no confirmed payment',
       '1 orders whose money wasn’t fully shared out',
     ]);
+  });
+});
+
+describe('how the app does on people’s phones', () => {
+  const start = {
+    platform: 'android',
+    version: '1.0.0',
+    startMs: 2100,
+    broke: false,
+    requests: 40,
+    failures: 1,
+  };
+  it('is added up by version, says nothing about anyone, and a shaky version opens a problem', async () => {
+    const app = createApp(deps);
+    const send = (body: object) => request(app).post('/v1/app-starts').send(body);
+    await send(start).expect(200);
+    await send({ ...start, startMs: 6000, broke: true, failures: 3 }).expect(200);
+    await send({ ...start, startMs: null, requests: 0, failures: 0 }).expect(200);
+    await send({ ...start, phone: '0712345678' }).expect(400);
+    await send({ ...start, version: 'x'.repeat(41) }).expect(400);
+    const boss = await (await createAdmin(deps, 'super_admin')).signIn(app);
+    expect((await boss.get('/v1/admin/health').expect(200)).body.apps).toEqual([
+      {
+        platform: 'android',
+        version: '1.0.0',
+        starts: 3,
+        withoutCrash: 66.7,
+        startedIn3s: 50,
+        failedRequests: 5,
+      },
+    ]);
+    const [day, ...more] = await AppDay.find().lean();
+    expect(more).toHaveLength(0);
+    expect(Object.keys(day!).sort()).toEqual([
+      '_id',
+      'broke',
+      'day',
+      'failures',
+      'platform',
+      'requests',
+      'starts',
+      'timed',
+      'version',
+      'within3s',
+    ]);
+    expect(await keys()).not.toContain('app-crashes');
+    await AppDay.updateOne({}, { starts: 1000, broke: 20 });
+    expect(await keys()).toContain('app-crashes');
   });
 });

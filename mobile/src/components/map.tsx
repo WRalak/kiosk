@@ -1,5 +1,5 @@
 import Constants from 'expo-constants';
-import { House, Motorbike, Store, type LucideIcon } from 'lucide-react-native';
+import { House, Motorbike, Store, type LucideIcon } from '@/components/icons';
 import { Platform, View } from 'react-native';
 import MapView, { Marker, Polyline } from 'react-native-maps';
 import { SketchMap, type MapProps, type Point } from './sketch';

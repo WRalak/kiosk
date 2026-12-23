@@ -7,7 +7,7 @@ import {
 } from '@kiosk/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
-import { CircleAlert, Phone } from 'lucide-react-native';
+import { CircleAlert, Phone } from '@/components/icons';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { Bone, Loaded, message } from '@/components/states';

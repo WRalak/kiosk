@@ -1,7 +1,7 @@
 import { ROLES, type Role } from '@kiosk/shared';
 import { useMutation } from '@tanstack/react-query';
 import { Redirect, useRouter } from 'expo-router';
-import { Motorbike, Search, Store } from 'lucide-react-native';
+import { Motorbike, Search, Store } from '@/components/icons';
 import { View } from 'react-native';
 import { message } from '@/components/states';
 import { Badge, Button, Card, colors, ErrorText, Row, Screen, Text } from '@/components/ui';

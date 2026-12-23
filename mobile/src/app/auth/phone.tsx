@@ -1,7 +1,7 @@
 import { normalisePhone, OTP_RESEND_SECONDS, requestOtpResponse } from '@kiosk/shared';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { Lock } from 'lucide-react-native';
+import { Lock } from '@/components/icons';
 import { useState } from 'react';
 import { TextInput, View } from 'react-native';
 import { message } from '@/components/states';

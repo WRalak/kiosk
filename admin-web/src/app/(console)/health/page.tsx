@@ -18,6 +18,8 @@ const KIND: Record<FaultKind, string> = {
   console: 'Console',
 };
 
+const percent = (n: number | null) => (n === null ? '–' : `${n}%`);
+
 export default async function Health() {
   const [me, h] = await Promise.all([whoAmI(), load('/health', adminHealth)]);
   const open = h.incidents.filter((i) => !i.closedAt);
@@ -84,6 +86,25 @@ export default async function Health() {
               </Chip>
             </td>
           </tr>
+        </Table>
+      </Section>
+      <Section title="The app on people’s phones" note="Reported by phones over the last 7 days">
+        <Table
+          cols={['Version', '#Starts', '#Ended well', '#Open within 3 s', '#Failed requests']}
+          count={h.apps.length}
+          empty="No phone has reported yet."
+        >
+          {h.apps.map((a) => (
+            <tr key={`${a.platform}-${a.version}`}>
+              <td className="font-semibold">
+                {a.platform === 'ios' ? 'iPhone' : 'Android'} {a.version}
+              </td>
+              <td className="num">{whole(a.starts)}</td>
+              <td className="num">{percent(a.withoutCrash)}</td>
+              <td className="num">{percent(a.startedIn3s)}</td>
+              <td className="num">{percent(a.failedRequests)}</td>
+            </tr>
+          ))}
         </Table>
       </Section>
       <Section

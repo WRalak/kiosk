@@ -7,7 +7,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useSyncExternalStore } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CircleAlert } from 'lucide-react-native';
+import { CircleAlert } from '@/components/icons';
 import { Notice } from '@/components/states';
 import { colors, Text } from '@/components/ui';
 import { t } from '@/i18n';
@@ -15,6 +15,8 @@ import { api, session } from '@/lib/api';
 import { reportCrash, watchForCrashes } from '@/lib/crash';
 import { usePushTaps } from '@/lib/push';
 import { leave, queryClient } from '@/lib/query';
+import { watchHealth } from '@/lib/health';
+import { keepSaving, restore } from '@/lib/saved';
 import { useRole, useSession } from '@/stores/session';
 
 void SplashScreen.preventAutoHideAsync();
@@ -89,12 +91,18 @@ export default function RootLayout() {
   const go = ready && (fontsReady || fontError !== null);
   useEffect(() => {
     // Saved details first, then the token, so nothing overwrites a signed-out state.
-    const start = () => void load();
+    const start = () =>
+      void restore(queryClient).then(() => {
+        keepSaving(queryClient);
+        return load();
+      });
     if (useSession.persist.hasHydrated()) start();
     else return useSession.persist.onFinishHydration(start);
   }, [load]);
   useEffect(() => {
-    if (go) void SplashScreen.hideAsync();
+    if (!go) return;
+    void SplashScreen.hideAsync();
+    void watchHealth();
   }, [go]);
   if (!go) return null;
   return (

@@ -47,7 +47,7 @@ import { newTotpSecret } from '../services/crypto';
 import { kenyaDay } from '../services/finance';
 import { losingRows, marginNow } from '../services/margin';
 import { choosePlan } from '../services/growth';
-import { BEATS, type Beat } from '../services/monitor';
+import { appWeek, BEATS, type Beat } from '../services/monitor';
 import { notify } from '../services/notify';
 import { consume } from '../services/rate-limit';
 import { makeTicket } from '../services/tracking';
@@ -105,7 +105,7 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
       response: adminHealth,
       handler: async () => {
         const now = Date.now();
-        const [open, closed, beats, faults] = await Promise.all([
+        const [open, closed, beats, faults, apps] = await Promise.all([
           Incident.find({ open: true }).sort({ level: 1, openedAt: 1 }),
           Incident.find({ open: false }).sort({ closedAt: -1 }).limit(20),
           Counter.find({ _id: /^beat:/ }),
@@ -130,6 +130,7 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
             { $sort: { lastAt: -1 } },
             { $limit: 50 },
           ]),
+          appWeek(new Date(now)),
         ]);
         return {
           version: deps.env.RELEASE ?? null,
@@ -159,6 +160,7 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
             requestId: f.requestId ?? null,
             version: f.version ?? null,
           })),
+          apps,
           services: serviceStates(deps.env).map((s) => ({
             name: s.label,
             set: s.state === 'set',

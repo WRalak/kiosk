@@ -6,7 +6,7 @@ import { Job } from '../models/delivery';
 import { Payout } from '../models/finance';
 import { SignInEvent } from '../models/identity';
 import { Order } from '../models/marketplace';
-import { Fault, Incident } from '../models/ops';
+import { AppDay, Fault, Incident } from '../models/ops';
 import { Payment } from '../models/payments';
 import { UNMATCHED } from './payouts';
 import { reconcile } from './reconcile';
@@ -35,6 +35,42 @@ export interface Finding {
   detail: string;
   section: AdminSection;
 }
+
+const share = (part: number, whole: number) => (whole ? Math.round((part / whole) * 1000) / 10 : null);
+/** How the app is doing on people's phones, by version. */
+export async function appWeek(now = new Date(), days = 7) {
+  const rows = await AppDay.aggregate<{
+    _id: { platform: 'android' | 'ios'; version: string };
+    starts: number;
+    broke: number;
+    timed: number;
+    within3s: number;
+    requests: number;
+    failures: number;
+  }>([
+    { $match: { day: { $gte: new Date(now.getTime() - days * 24 * HOUR) } } },
+    {
+      $group: {
+        _id: { platform: '$platform', version: '$version' },
+        ...Object.fromEntries(
+          ['starts', 'broke', 'timed', 'within3s', 'requests', 'failures'].map((k) => [k, { $sum: `$${k}` }]),
+        ),
+      },
+    },
+    { $sort: { starts: -1 } },
+    { $limit: 20 },
+  ]);
+  return rows.map((r) => ({
+    ...r._id,
+    starts: r.starts,
+    withoutCrash: share(r.starts - r.broke, r.starts),
+    startedIn3s: share(r.within3s, r.timed),
+    failedRequests: share(r.failures, r.requests),
+  }));
+}
+/** Fewer than this many starts say nothing about a version. */
+const ENOUGH_STARTS = 200;
+const CRASH_FREE = 99.5;
 
 /** Everything wrong right now. Read only. */
 export async function findProblems(now = new Date()): Promise<Finding[]> {
@@ -67,6 +103,7 @@ export async function findProblems(now = new Date()): Promise<Finding[]> {
     noRider,
     slow,
     beats,
+    apps,
   ] = await Promise.all([
     faults('server', 15 * MINUTE),
     faults('sms', 15 * MINUTE),
@@ -101,12 +138,21 @@ export async function findProblems(now = new Date()): Promise<Finding[]> {
     Order.countDocuments({ ...live, status: 'on_the_way', updatedAt: before(3 * HOUR) }),
     // The monitor's own marks are for the console: it can't notice that it has stopped itself.
     Counter.find({ _id: { $in: ['beat:payments', 'beat:money'] } }),
+    appWeek(now, 2),
   ]);
 
   const out: Finding[] = [];
   const add = (yes: boolean, finding: Finding) => void (yes && out.push(finding));
   const n = (count: number, one: string, more: string) => `${count} ${count === 1 ? one : more}`;
 
+  const shaky = apps.find((a) => a.starts >= ENOUGH_STARTS && (a.withoutCrash ?? 100) < CRASH_FREE);
+  add(Boolean(shaky), {
+    key: 'app-crashes',
+    level: 'warning',
+    title: 'The app is closing on people',
+    detail: `${shaky?.platform} ${shaky?.version}: ${shaky?.withoutCrash}% of ${shaky?.starts} uses ended well. The aim is ${CRASH_FREE}%`,
+    section: 'health',
+  });
   add(money > 0, {
     key: 'money',
     level: 'critical',

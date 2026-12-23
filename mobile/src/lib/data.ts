@@ -12,10 +12,11 @@ import {
   type Estate,
 } from '@kiosk/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { useSession } from '@/stores/session';
 import { usePlace } from '@/stores/place';
 import { api } from './api';
-import { useRoleKey, useRoleQuery } from './query';
+import { usePolled, useRoleKey, useRoleQuery } from './query';
 
 export const nearParam = (estate: Estate) => `near=${ESTATE_CENTRES[estate].join(',')}`;
 
@@ -32,7 +33,12 @@ export function useChosenAddress() {
   const { addressId, estate } = usePlace();
   const list = data?.addresses ?? [];
   const address = list.find((a) => a.id === addressId) ?? list[0] ?? null;
-  return { address, estate: address?.estate ?? estate };
+  const at = address?.estate ?? estate;
+  // Only the estate is remembered, so the right shops show before the address has loaded, or without a connection.
+  useEffect(() => {
+    usePlace.setState({ estate: at });
+  }, [at]);
+  return { address, estate: at };
 }
 
 export function useStore(id: string | undefined) {
@@ -50,22 +56,22 @@ export const useCategories = () =>
 export const useProducts = (id: string | undefined) =>
   useRoleQuery(
     ['store', id, 'products'],
-    () => api('GET', `/v1/catalog/businesses/${id}/products`, productsResponse),
+    ({ signal }) =>
+      api('GET', `/v1/catalog/businesses/${id}/products`, productsResponse, undefined, { signal }),
     { enabled: Boolean(id) },
   );
 
 export function useOrders(view: 'active' | 'past') {
   const signedIn = useSession((s) => s.signedIn);
-  return useRoleQuery(
+  return usePolled(
     ['orders', view],
     () => api('GET', `/v1/customer/orders?view=${view}`, customerOrdersResponse),
-    { enabled: signedIn, ...(view === 'active' && { refetchInterval: 15_000 }) },
+    view === 'active' ? 15_000 : undefined,
+    { enabled: signedIn },
   );
 }
 export const useOrder = (id: string, poll?: number) =>
-  useRoleQuery(['orders', id], () => api('GET', `/v1/customer/orders/${id}`, customerOrder), {
-    refetchInterval: poll,
-  });
+  usePolled(['orders', id], () => api('GET', `/v1/customer/orders/${id}`, customerOrder), poll);
 
 export function useFavourites() {
   const { signedIn } = useSession();

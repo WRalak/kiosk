@@ -1,6 +1,6 @@
 import { REQUIRED_DOCUMENTS, type DocumentType } from '@kiosk/shared';
 import { useMutation } from '@tanstack/react-query';
-import { Camera, Check, FileText } from 'lucide-react-native';
+import { Camera, Check, FileText } from '@/components/icons';
 import { View } from 'react-native';
 import { t } from '@/i18n';
 import { chooseFile, takePhoto, upload, type Picked } from '@/lib/files';

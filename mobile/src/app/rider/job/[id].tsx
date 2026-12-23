@@ -1,7 +1,7 @@
 import { formatKsh, okResponse, riderJob, type RiderJob } from '@kiosk/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Check, Navigation, Phone, Store } from 'lucide-react-native';
+import { Check, Navigation, Phone, Store } from '@/components/icons';
 import { useRef, useState, type ComponentRef } from 'react';
 import { Linking, Platform, Pressable, TextInput, View } from 'react-native';
 import { Bone, Loaded, message } from '@/components/states';
@@ -21,7 +21,7 @@ import {
   Tip,
 } from '@/components/ui';
 import { t } from '@/i18n';
-import { api } from '@/lib/api';
+import { api, OfflineError } from '@/lib/api';
 import { avatars } from '@/lib/art';
 import { useTracking } from '@/lib/live';
 import { useRoleKey } from '@/lib/query';
@@ -66,6 +66,8 @@ function Job({ job }: { job: RiderJob }) {
     () => api('POST', `/v1/rider/jobs/${job.id}/pickup`, riderJob),
     ['jobs'],
     (next) => client.setQueryData(key, next),
+    // No money moves here, and the server takes it once, so it can wait for a signal and go by itself.
+    { networkMode: 'online', retry: (count, error) => error instanceof OfflineError && count < 5 },
   );
   const home = () => {
     if (router.canDismiss()) router.dismissAll();
@@ -88,6 +90,11 @@ function Job({ job }: { job: RiderJob }) {
         onBack={() => (router.canGoBack() ? router.back() : home())}
         footer={
           <>
+            {collected.isPaused && (
+              <Text v="small" accessibilityRole="alert">
+                {t('job.waiting')}
+              </Text>
+            )}
             {collected.error && <ErrorText>{message(collected.error)}</ErrorText>}
             <Button
               kind="green"

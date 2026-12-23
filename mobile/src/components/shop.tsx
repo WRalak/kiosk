@@ -8,8 +8,8 @@ import {
 } from '@kiosk/shared';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { Motorbike, Clock, Star, Store } from 'lucide-react-native';
-import { useState, type ReactElement } from 'react';
+import { Motorbike, Clock, Star, Store } from '@/components/icons';
+import { memo, useState, type ReactElement } from 'react';
 import { Pressable, View } from 'react-native';
 import { t } from '@/i18n';
 import { api } from '@/lib/api';
@@ -30,7 +30,7 @@ export function Cover({
   height: number;
   round?: number;
 }) {
-  const cover = picture(business.cover);
+  const cover = picture(business.cover, 'large');
   const source = cover ?? CATEGORY_ART[business.category];
   return (
     <View
@@ -67,7 +67,7 @@ export const place = (b: BusinessCard) =>
     .join(' · ');
 const fee = (amount: number) => (amount ? formatKsh(amount) : t('store.free'));
 
-export function ShopCard({
+export const ShopCard = memo(function ShopCard({
   business,
   showOffer = true,
   sponsored,
@@ -137,7 +137,7 @@ export function ShopCard({
       </Row>
     </Pressable>
   );
-}
+});
 
 /** Paid placements, if advertising is switched on. Nothing is shown, and no space is left, when it isn't. */
 export function Sponsored({ placement, category }: { placement: AdPlacement; category?: Category }) {
@@ -169,7 +169,8 @@ export const ProductPicture = ({
   /** No tinted background. */
   plain?: boolean;
 }) => {
-  const source = picture(image);
+  // Two or more pixels to a point on nearly every phone.
+  const source = picture(image, size > 200 ? 'large' : 'small');
   return source ? (
     <Picture source={source} size={size} contain style={plain ? { backgroundColor: 'transparent' } : null} />
   ) : (
@@ -193,20 +194,22 @@ export function useAddToBasket(done?: () => void): {
   add: (shop: Shop, line: Line) => void;
   dialog: ReactElement | null;
 } {
-  const basket = useBasket();
+  // Only the shop's name matters here, so adding one thing doesn't draw the whole page again.
+  const current = useBasket((s) => s.shop?.name);
   const [waiting, setWaiting] = useState<{ shop: Shop; line: Line } | null>(null);
   const put = (shop: Shop, line: Line) => {
-    basket.add(shop, line);
+    useBasket.getState().add(shop, line);
     done?.();
   };
   return {
-    add: (shop, line) => (needsClearing(basket, shop.id) ? setWaiting({ shop, line }) : put(shop, line)),
+    add: (shop, line) =>
+      needsClearing(useBasket.getState(), shop.id) ? setWaiting({ shop, line }) : put(shop, line),
     dialog: waiting && (
       <Confirm
         open
         danger={false}
         title={t('product.clearTitle')}
-        body={t('product.clearBody', { shop: basket.shop?.name ?? '', next: waiting.shop.name })}
+        body={t('product.clearBody', { shop: current ?? '', next: waiting.shop.name })}
         yes={t('product.clear')}
         onClose={() => setWaiting(null)}
         onYes={() => {

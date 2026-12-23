@@ -1,7 +1,7 @@
 import { businessResponse, DELIVERY_MODES, formatPhone, updateBusinessBody } from '@kiosk/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { ImageIcon } from 'lucide-react-native';
+import { ImageIcon } from '@/components/icons';
 import { useState } from 'react';
 import { View } from 'react-native';
 import type { z } from 'zod';
@@ -9,6 +9,7 @@ import { Pick } from '@/components/form';
 import { fieldError, problems } from '@/lib/check';
 import { Cover } from '@/components/shop';
 import { Bones, Loaded, message } from '@/components/states';
+import { useUnsaved } from '@/components/unsaved';
 import { Button, Card, ErrorText, Field, Line, Row, Screen, Text } from '@/components/ui';
 import { t } from '@/i18n';
 import { api } from '@/lib/api';
@@ -39,7 +40,7 @@ function Editor({ shop }: { shop: Shop }) {
   const client = useQueryClient();
   const key = useRoleKey()('shop');
   const may = useCan('profile');
-  const [form, setForm] = useState({
+  const [start] = useState({
     phone: shop.phone ? formatPhone(shop.phone) : '',
     landmark: shop.landmark,
     opensAt: shop.opensAt,
@@ -47,6 +48,8 @@ function Editor({ shop }: { shop: Shop }) {
     minOrder: String(shop.minOrder),
     deliveryModes: shop.deliveryModes,
   });
+  const [form, setForm] = useState(start);
+  const { dialog, leave } = useUnsaved(JSON.stringify(form) !== JSON.stringify(start));
   const [tried, setTried] = useState(false);
   const put = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
   const { phone, ...rest } = form;
@@ -57,7 +60,7 @@ function Editor({ shop }: { shop: Shop }) {
     ['shop'],
     (next) => {
       client.setQueryData(key, next);
-      router.back();
+      leave(() => router.back());
     },
   );
   const cover = useMutation({
@@ -97,6 +100,7 @@ function Editor({ shop }: { shop: Shop }) {
         )
       }
     >
+      {dialog}
       <Cover business={shop} height={140} />
       {may && (
         <Button

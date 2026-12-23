@@ -1,4 +1,4 @@
-import type { Category } from '@kiosk/shared';
+import type { Category, PhotoSize } from '@kiosk/shared';
 import type { ImageSource } from 'expo-image';
 import { API_URL } from './config';
 
@@ -46,9 +46,10 @@ export const CATEGORY_ART: Partial<Record<Category, Art>> = {
   drinks: ART.juice,
 };
 
-export function picture(name: string | null | undefined): Art | null {
+/** Lists ask for the small size, 480 pixels; only a photo across the whole screen needs the large one. */
+export function picture(name: string | null | undefined, size: PhotoSize = 'small'): Art | null {
   if (!name) return null;
   if (name.startsWith('art:')) return ART[name.slice(4)] ?? null;
-  if (name.startsWith('/v1/photos/')) return { uri: API_URL + name };
+  if (name.startsWith('/v1/photos/')) return { uri: `${API_URL}${name}?size=${size}` };
   return name.startsWith('https://') ? { uri: name } : null;
 }

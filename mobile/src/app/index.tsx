@@ -1,6 +1,6 @@
 import type { Role } from '@kiosk/shared';
 import { Redirect, useRouter } from 'expo-router';
-import { Motorbike } from 'lucide-react-native';
+import { Motorbike } from '@/components/icons';
 import { Pressable, View } from 'react-native';
 import { Button, colors, Picture, Screen, Text } from '@/components/ui';
 import { t } from '@/i18n';

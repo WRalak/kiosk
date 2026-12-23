@@ -1,7 +1,7 @@
 import { formatKsh, okResponse } from '@kiosk/shared';
 import { useMutation } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Store } from 'lucide-react-native';
+import { Store } from '@/components/icons';
 import { useState } from 'react';
 import { ProductPicture, useAddToBasket } from '@/components/shop';
 import { Bone, Loaded, message, Notice } from '@/components/states';

@@ -10,13 +10,14 @@ import {
 } from '@kiosk/shared';
 import { useMutation } from '@tanstack/react-query';
 import { Redirect, useRouter } from 'expo-router';
-import { Navigation } from 'lucide-react-native';
+import { Navigation } from '@/components/icons';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { DocumentCard, documentList, missing, type Sent } from '@/components/documents';
 import { Pick } from '@/components/form';
 import { problems } from '@/lib/check';
 import { message } from '@/components/states';
+import { useUnsaved } from '@/components/unsaved';
 import { Button, colors, ErrorText, Field, Row, Screen, Steps, Text } from '@/components/ui';
 import { t } from '@/i18n';
 import { api } from '@/lib/api';
@@ -53,6 +54,8 @@ export default function ApplyBusiness() {
   const [sent, setSent] = useState<Sent>({});
   const put = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
 
+  const [start] = useState(form);
+  const { dialog, leave } = useUnsaved(JSON.stringify(form) !== JSON.stringify(start));
   const body = {
     ...form,
     role: 'business' as const,
@@ -77,7 +80,7 @@ export default function ApplyBusiness() {
     mutationFn: () => api('POST', '/v1/me/applications', meResponse, body),
     onSuccess: (next) => {
       setMe(next);
-      router.replace('/apply/status?role=business');
+      leave(() => router.replace('/apply/status?role=business'));
     },
   });
   if (!signedIn) return <Redirect href="/" />;
@@ -105,6 +108,7 @@ export default function ApplyBusiness() {
         </>
       }
     >
+      {dialog}
       <Steps of={4} at={page + 1} color={colors.yellow} />
       <Text v="h1">{t(`apply.page${page}` as 'apply.page0')}</Text>
       {page === 0 && (

@@ -3,16 +3,17 @@ import {
   CATEGORIES,
   formatKsh,
   productsResponse,
+  type BusinessCard,
   type CatalogQuery,
   type Category,
 } from '@kiosk/shared';
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Search, ListFilter, X } from 'lucide-react-native';
-import { useDeferredValue, useEffect, useState } from 'react';
+import { Search, ListFilter, X } from '@/components/icons';
+import { memo, useDeferredValue, useEffect, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import { ProductPicture, ShopCard, Sponsored } from '@/components/shop';
-import { Bones, Loaded, Notice } from '@/components/states';
+import { Bones, NoRows, Notice, rowsOf } from '@/components/states';
 import {
   Button,
   Chip,
@@ -21,16 +22,18 @@ import {
   font,
   IconButton,
   Row,
-  Screen,
+  ListScreen,
   Segments,
   Sheet,
   Text,
 } from '@/components/ui';
 import { t } from '@/i18n';
 import { api } from '@/lib/api';
+import type { CatalogProduct } from '@/lib/basket';
 import { nearParam, useChosenAddress } from '@/lib/data';
 import { useRoleKey, useRoleQuery } from '@/lib/query';
 
+type Found = CatalogProduct;
 type Sort = CatalogQuery['sort'];
 interface Filters {
   category: Category | null;
@@ -54,7 +57,6 @@ function useSettled(value: string) {
 }
 
 export default function Explore() {
-  const router = useRouter();
   const params = useLocalSearchParams<{ category?: string; sort?: string; offers?: string }>();
   const { estate } = useChosenAddress();
   const [text, setText] = useState('');
@@ -95,8 +97,10 @@ export default function Explore() {
     .join('&');
   const shops = useInfiniteQuery({
     queryKey: roleKey('businesses', 'search', query),
-    queryFn: ({ pageParam }) =>
-      api('GET', `/v1/catalog/businesses?${query}&page=${pageParam}`, businessesResponse),
+    queryFn: ({ pageParam, signal }) =>
+      api('GET', `/v1/catalog/businesses?${query}&page=${pageParam}`, businessesResponse, undefined, {
+        signal,
+      }),
     initialPageParam: 1,
     getNextPageParam: (last) => last.nextPage,
     enabled: view === 'businesses',
@@ -104,13 +108,17 @@ export default function Explore() {
   });
   const products = useRoleQuery(
     ['products', q],
-    () => api('GET', `/v1/catalog/products?q=${encodeURIComponent(q)}`, productsResponse),
+    ({ signal }) =>
+      api('GET', `/v1/catalog/products?q=${encodeURIComponent(q)}`, productsResponse, undefined, { signal }),
     { enabled: view === 'products' && q.length >= 2 },
   );
   const none = <Notice icon={Search} title={t('explore.none')} body={t('explore.noneBody')} />;
-
-  return (
-    <Screen top={18}>
+  const byShop = view === 'businesses';
+  const found = rowsOf(shops, (d) => d.pages.flatMap((p) => p.businesses));
+  const items = byShop || q.length < 2 ? [] : rowsOf(products, (d) => d.products);
+  const total = shops.data?.pages[0]?.total ?? 0;
+  const top = (
+    <>
       <Row>
         <Row
           style={{
@@ -197,87 +205,57 @@ export default function Explore() {
           { key: 'products', label: t('explore.products') },
         ]}
       />
-      {view === 'businesses' ? (
-        <Loaded query={shops} bones={<Bones of="shop" />} isEmpty={(d) => !d.pages[0]?.total} empty={none}>
-          {(d) => {
-            const total = d.pages[0]!.total;
-            return (
-              <>
-                {filters.category && <Sponsored placement="category" category={filters.category} />}
-                {q.length >= 2 && (
-                  <Sponsored placement="search" {...(filters.category && { category: filters.category })} />
-                )}
-                <Text v="small">
-                  {t(total === 1 ? 'explore.countOne' : 'explore.count', {
-                    n: total,
-                    sort: t(`sort.${filters.sort}`),
-                  })}
-                </Text>
-                {d.pages
-                  .flatMap((p) => p.businesses)
-                  .map((b) => (
-                    <ShopCard key={b.id} business={b} />
-                  ))}
-                {shops.hasNextPage && (
-                  <Button
-                    kind="outline"
-                    label={t('common.seeAll')}
-                    busy={shops.isFetchingNextPage}
-                    onPress={() => void shops.fetchNextPage()}
-                  />
-                )}
-              </>
-            );
-          }}
-        </Loaded>
-      ) : q.length < 2 ? (
-        <Notice icon={Search} title={t('explore.typeMore')} body={t('explore.typeMoreBody')} />
-      ) : (
-        <Loaded
-          query={products}
-          bones={<Bones of="row" count={4} />}
-          isEmpty={(d) => !d.products.length}
-          empty={none}
-        >
-          {({ products: found }) => (
-            <>
-              <Text v="small">
-                {t(found.length === 1 ? 'explore.productCountOne' : 'explore.productCount', {
-                  n: found.length,
-                })}
-              </Text>
-              {found.map((p) => (
-                <Pressable
-                  key={p.id}
-                  accessibilityRole="button"
-                  onPress={() =>
-                    router.push({
-                      pathname: '/customer/product/[id]',
-                      params: { id: p.id, shop: p.businessId },
-                    })
-                  }
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 12,
-                    padding: 12,
-                    borderRadius: 18,
-                    backgroundColor: colors.white,
-                  }}
-                >
-                  <ProductPicture image={p.images[0] ?? null} size={56} />
-                  <View style={{ flex: 1 }}>
-                    <Text v="strong">{p.name}</Text>
-                    <Text v="tiny" style={{ marginTop: 2 }}>
-                      {p.businessName}
-                    </Text>
-                  </View>
-                  <Text v="strong">{p.inStock ? formatKsh(p.price) : t('store.soldOut')}</Text>
-                </Pressable>
-              ))}
-            </>
+      {found.length > 0 && byShop && (
+        <>
+          {filters.category && <Sponsored placement="category" category={filters.category} />}
+          {q.length >= 2 && (
+            <Sponsored placement="search" {...(filters.category && { category: filters.category })} />
           )}
-        </Loaded>
+          <Text v="small">
+            {t(total === 1 ? 'explore.countOne' : 'explore.count', {
+              n: total,
+              sort: t(`sort.${filters.sort}`),
+            })}
+          </Text>
+        </>
+      )}
+      {items.length > 0 && (
+        <Text v="small">
+          {t(items.length === 1 ? 'explore.productCountOne' : 'explore.productCount', { n: items.length })}
+        </Text>
+      )}
+    </>
+  );
+
+  return (
+    <>
+      {byShop ? (
+        <ListScreen
+          top={18}
+          header={top}
+          data={found}
+          row={shopRow}
+          empty={<NoRows query={shops} bones={<Bones of="shop" />} none={none} />}
+          more={
+            shops.hasNextPage
+              ? { busy: shops.isFetchingNextPage, go: () => void shops.fetchNextPage() }
+              : undefined
+          }
+        />
+      ) : (
+        <ListScreen
+          top={18}
+          header={top}
+          data={items}
+          row={productRow}
+          empty={
+            q.length < 2 ? (
+              <Notice icon={Search} title={t('explore.typeMore')} body={t('explore.typeMoreBody')} />
+            ) : (
+              <NoRows query={products} bones={<Bones of="row" count={4} />} none={none} />
+            )
+          }
+        />
       )}
       <Sheet open={sheet} onClose={() => setSheet(false)} title={t('explore.filters')}>
         <Text v="label">{t('explore.sort')}</Text>
@@ -316,6 +294,38 @@ export default function Explore() {
         </Chips>
         <Button label={t('explore.show')} onPress={() => setSheet(false)} />
       </Sheet>
-    </Screen>
+    </>
   );
 }
+
+const shopRow = (b: BusinessCard) => <ShopCard business={b} />;
+const productRow = (p: Found) => <ProductRow product={p} />;
+
+const ProductRow = memo(function ProductRow({ product: p }: { product: Found }) {
+  const router = useRouter();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() =>
+        router.push({ pathname: '/customer/product/[id]', params: { id: p.id, shop: p.businessId } })
+      }
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        padding: 12,
+        borderRadius: 18,
+        backgroundColor: colors.white,
+      }}
+    >
+      <ProductPicture image={p.images[0] ?? null} size={56} />
+      <View style={{ flex: 1 }}>
+        <Text v="strong">{p.name}</Text>
+        <Text v="tiny" style={{ marginTop: 2 }}>
+          {p.businessName}
+        </Text>
+      </View>
+      <Text v="strong">{p.inStock ? formatKsh(p.price) : t('store.soldOut')}</Text>
+    </Pressable>
+  );
+});

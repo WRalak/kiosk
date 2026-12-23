@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Check } from 'lucide-react-native';
+import { Check } from '@/components/icons';
 import { View } from 'react-native';
 import { Button, colors, Screen, Text } from '@/components/ui';
 import { t } from '@/i18n';

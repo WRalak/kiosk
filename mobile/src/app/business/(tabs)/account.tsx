@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Clock, Megaphone, Store, Users } from 'lucide-react-native';
+import { Clock, Megaphone, Store, Users } from '@/components/icons';
 import { AccountRest, AccountTop } from '@/components/account';
 import { Menu, MenuRow, Screen } from '@/components/ui';
 import { t } from '@/i18n';

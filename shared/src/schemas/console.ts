@@ -76,6 +76,18 @@ export const adminHealth = z.object({
       version: z.string().nullable(),
     }),
   ),
+  /** What phones reported in the last 7 days, by version. */
+  apps: z.array(
+    z.object({
+      platform: z.enum(['android', 'ios']),
+      version: z.string(),
+      starts: z.number().int(),
+      /** Out of 100. Null until there is something to count. */
+      withoutCrash: z.number().nullable(),
+      startedIn3s: z.number().nullable(),
+      failedRequests: z.number().nullable(),
+    }),
+  ),
   /** Whether the settings are filled in. Not whether the service works, and never what they are. */
   services: z.array(z.object({ name: z.string(), set: z.boolean(), without: z.string() })),
   /** Whether anyone is told when something breaks. */

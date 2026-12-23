@@ -1,5 +1,5 @@
 import type { DocumentType } from '@kiosk/shared';
-import { Check, Clock, Motorbike } from 'lucide-react-native';
+import { Check, Clock, Motorbike } from '@/components/icons';
 import { AccountRest, AccountTop } from '@/components/account';
 import { Menu, MenuRow, Screen } from '@/components/ui';
 import { t } from '@/i18n';

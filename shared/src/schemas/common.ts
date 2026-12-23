@@ -37,6 +37,17 @@ export const healthResponse = z.object({
   /** Which build is running. Missing in development. */
   version: z.string().optional(),
 });
+/** Sent when the app opens: how long that took and how the time before went. Counts only, about nobody. */
+export const appStartBody = z.strictObject({
+  platform: z.enum(['android', 'ios']),
+  version: z.string().max(40),
+  startMs: z.number().int().min(0).max(120_000).nullable(),
+  /** It closed while in use: a crash, or the phone ran out of memory. */
+  broke: z.boolean(),
+  requests: z.number().int().min(0).max(100_000),
+  failures: z.number().int().min(0).max(100_000),
+});
+
 /** A crash in the app or console. Never put what someone typed in it. */
 export const crashBody = z.object({
   source: z.enum(['app', 'console']),

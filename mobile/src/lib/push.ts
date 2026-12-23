@@ -7,6 +7,7 @@ import { Platform } from 'react-native';
 import { t } from '@/i18n';
 import { useSession } from '@/stores/session';
 import { switchRole } from './go';
+import { pushTarget } from './push-target';
 
 export const pushSupported = Device.isDevice;
 
@@ -39,13 +40,14 @@ export function usePushTaps(): void {
   const response = Notifications.useLastNotificationResponse();
   useEffect(() => {
     const path = response?.notification.request.content.data?.path;
-    const role = typeof path === 'string' && /^\/(customer|business|rider)(\/|$)/.exec(path)?.[1];
-    if (!signedIn || !role) return;
+    const target = pushTarget(path);
+    if (!signedIn || !target) return;
     void Notifications.clearLastNotificationResponseAsync();
     const open = async () => {
+      const { role } = target;
       const active = useSession.getState().me?.activeRole;
-      if (active !== role) await switchRole(role as 'customer' | 'business' | 'rider');
-      router.navigate(path as Href);
+      if (role && active !== role) await switchRole(role);
+      router.navigate(target.path as Href);
     };
     // If the role has been closed since, the app simply opens where it was.
     void open().catch(() => {});

@@ -12,7 +12,7 @@ import {
   Repeat,
   Shield,
   Trash2,
-} from 'lucide-react-native';
+} from '@/components/icons';
 import { useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { t } from '@/i18n';
@@ -21,6 +21,7 @@ import { avatars, roleArt } from '@/lib/art';
 import { PRIVACY_URL, SUPPORT_PHONE } from '@/lib/config';
 import { askForPush, pushSupported } from '@/lib/push';
 import { leave } from '@/lib/query';
+import { useBasket } from '@/stores/basket';
 import { useSession } from '@/stores/session';
 import { message } from './states';
 import { Button, Card, colors, ErrorText, font, Menu, MenuRow, Picture, Row, Sheet, Text } from './ui';
@@ -122,6 +123,7 @@ export function AccountRest() {
     // Leave this phone even if the server can't be reached; the token goes either way.
     mutationFn: () => api('POST', '/v1/auth/logout', okResponse).catch(() => {}),
     onSettled: async () => {
+      useBasket.getState().clear();
       await leave();
       router.replace('/');
     },

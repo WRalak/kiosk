@@ -1,8 +1,8 @@
-import { ReceiptText } from 'lucide-react-native';
+import { ReceiptText } from '@/components/icons';
 import { useState } from 'react';
 import { NoAccess, ShopOrderCard, stageOf, type Stage } from '@/components/shop-order';
-import { Bones, Loaded, Notice } from '@/components/states';
-import { Screen, Segments, Text } from '@/components/ui';
+import { Bones, NoRows, Notice, rowsOf } from '@/components/states';
+import { ListScreen, Screen, Segments, Text } from '@/components/ui';
 import { t } from '@/i18n';
 import { useCan, useShop, useShopOrders } from '@/lib/work';
 
@@ -11,22 +11,28 @@ export default function BusinessOrders() {
   const allowed = useCan('orders');
   const orders = useShopOrders();
   const [stage, setStage] = useState<Stage>('new');
-  const all = orders.data?.orders ?? [];
+  const all = rowsOf(orders, (d) => d.orders);
   const count = (s: Stage) => all.filter((o) => stageOf(o) === s).length;
   const label = (s: Stage) => {
     const n = s === 'done' ? 0 : count(s);
     return n ? `${t(`shopOrder.tab.${s}`)} ${n}` : t(`shopOrder.tab.${s}`);
   };
-  return (
-    <Screen
-      top={18}
-      refresh={{ busy: orders.isRefetching && !orders.isPending, go: () => void orders.refetch() }}
-    >
-      <Text v="h1">{t('orders.title')}</Text>
-      {shop.data && !allowed ? (
+  const refresh = { busy: orders.isRefetching && !orders.isPending, go: () => void orders.refetch() };
+  const top = <Text v="h1">{t('orders.title')}</Text>;
+  if (shop.data && !allowed)
+    return (
+      <Screen top={18} refresh={refresh}>
+        {top}
         <NoAccess />
-      ) : (
+      </Screen>
+    );
+  return (
+    <ListScreen
+      top={18}
+      refresh={refresh}
+      header={
         <>
+          {top}
           <Segments
             value={stage}
             onChange={setStage}
@@ -35,22 +41,19 @@ export default function BusinessOrders() {
               label: label(key),
             }))}
           />
-          <Loaded
-            query={orders}
-            bones={<Bones of="row" count={4} />}
-            isEmpty={() => count(stage) === 0}
-            empty={
-              <Notice
-                icon={ReceiptText}
-                title={t(`shopOrder.none.${stage}`)}
-                body={t('shopOrder.noneBody')}
-              />
-            }
-          >
-            {() => all.filter((o) => stageOf(o) === stage).map((o) => <ShopOrderCard key={o.id} order={o} />)}
-          </Loaded>
         </>
-      )}
-    </Screen>
+      }
+      data={all.filter((o) => stageOf(o) === stage)}
+      row={(o) => <ShopOrderCard order={o} />}
+      empty={
+        <NoRows
+          query={orders}
+          bones={<Bones of="row" count={4} />}
+          none={
+            <Notice icon={ReceiptText} title={t(`shopOrder.none.${stage}`)} body={t('shopOrder.noneBody')} />
+          }
+        />
+      }
+    />
   );
 }

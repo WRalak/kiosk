@@ -1,14 +1,14 @@
 import type { customerOrderSummary } from '@kiosk/shared';
 import { formatKsh } from '@kiosk/shared';
 import { useRouter } from 'expo-router';
-import { ReceiptText } from 'lucide-react-native';
-import { useState } from 'react';
+import { ReceiptText } from '@/components/icons';
+import { memo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import type { z } from 'zod';
 import { useSignIn } from '@/components/guest';
-import { Bones, Loaded, Notice } from '@/components/states';
-import { Badge, colors, Picture, Screen, Segments, Text } from '@/components/ui';
-import { countItems, t } from '@/i18n';
+import { Bones, NoRows, Notice, rowsOf } from '@/components/states';
+import { Badge, colors, ListScreen, Picture, Screen, Segments, Text } from '@/components/ui';
+import { countItems, t, type Key } from '@/i18n';
 import { CATEGORY_ART, picture } from '@/lib/art';
 import { useOrders } from '@/lib/data';
 import { badge } from '@/lib/order';
@@ -17,7 +17,7 @@ import { useSession } from '@/stores/session';
 
 type Summary = z.output<typeof customerOrderSummary>;
 
-function OrderRow({ order }: { order: Summary }) {
+const OrderRow = memo(function OrderRow({ order }: { order: Summary }) {
   const router = useRouter();
   const { label, tone } = badge(order);
   const cover = picture(order.business.cover);
@@ -46,7 +46,7 @@ function OrderRow({ order }: { order: Summary }) {
       <Badge label={t(label)} tone={tone} />
     </Pressable>
   );
-}
+});
 
 export default function Orders() {
   const signedIn = useSession((s) => s.signedIn);
@@ -57,14 +57,36 @@ export default function Orders() {
   const query = view === 'active' ? active : past;
   const count = active.data?.orders.length ?? 0;
 
+  const top = <Text v="h1">{t('orders.title')}</Text>;
+  if (!signedIn)
+    return (
+      <Screen top={18}>
+        {top}
+        <Notice
+          icon={ReceiptText}
+          title={t('orders.guest')}
+          action={{ label: t('common.signIn'), go: signIn }}
+        />
+      </Screen>
+    );
+  const orders = rowsOf(query, (d) => d.orders);
+  // The list is newest first, so each heading sits on the first order under it.
+  const headings = new Map<string, Key>();
+  if (view === 'past') {
+    const [recent, older] = [
+      orders.find((o) => daysAgo(o.placedAt) < 7),
+      orders.find((o) => daysAgo(o.placedAt) >= 7),
+    ];
+    if (recent) headings.set(recent.id, 'orders.week');
+    if (older) headings.set(older.id, 'orders.older');
+  }
   return (
-    <Screen
+    <ListScreen
       top={18}
-      refresh={signedIn ? { busy: query.isRefetching, go: () => void query.refetch() } : undefined}
-    >
-      <Text v="h1">{t('orders.title')}</Text>
-      {signedIn ? (
+      refresh={{ busy: query.isRefetching, go: () => void query.refetch() }}
+      header={
         <>
+          {top}
           <Segments
             value={view}
             onChange={setView}
@@ -76,44 +98,31 @@ export default function Orders() {
               { key: 'past', label: t('orders.past') },
             ]}
           />
-          <Loaded
-            query={query}
-            bones={<Bones of="row" />}
-            isEmpty={(d) => !d.orders.length}
-            empty={
-              <Notice
-                icon={ReceiptText}
-                title={t(view === 'active' ? 'orders.none' : 'orders.nonePast')}
-                body={t('orders.noneBody')}
-              />
-            }
-          >
-            {(d) => {
-              if (view === 'active') return d.orders.map((o) => <OrderRow key={o.id} order={o} />);
-              const recent = d.orders.filter((o) => daysAgo(o.placedAt) < 7);
-              const older = d.orders.filter((o) => daysAgo(o.placedAt) >= 7);
-              return (
-                <>
-                  {recent.length > 0 && <Text v="h3">{t('orders.week')}</Text>}
-                  {recent.map((o) => (
-                    <OrderRow key={o.id} order={o} />
-                  ))}
-                  {older.length > 0 && <Text v="h3">{t('orders.older')}</Text>}
-                  {older.map((o) => (
-                    <OrderRow key={o.id} order={o} />
-                  ))}
-                </>
-              );
-            }}
-          </Loaded>
         </>
-      ) : (
-        <Notice
-          icon={ReceiptText}
-          title={t('orders.guest')}
-          action={{ label: t('common.signIn'), go: signIn }}
+      }
+      data={orders}
+      row={(o) => {
+        const heading = headings.get(o.id);
+        return (
+          <View style={{ gap: 14 }}>
+            {heading && <Text v="h3">{t(heading)}</Text>}
+            <OrderRow order={o} />
+          </View>
+        );
+      }}
+      empty={
+        <NoRows
+          query={query}
+          bones={<Bones of="row" />}
+          none={
+            <Notice
+              icon={ReceiptText}
+              title={t(view === 'active' ? 'orders.none' : 'orders.nonePast')}
+              body={t('orders.noneBody')}
+            />
+          }
         />
-      )}
-    </Screen>
+      }
+    />
   );
 }

@@ -1,7 +1,7 @@
 import { businessHome, businessResponse, formatKsh } from '@kiosk/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { Boxes } from 'lucide-react-native';
+import { Boxes } from '@/components/icons';
 import { Pressable, View } from 'react-native';
 import { ShopOrderCard } from '@/components/shop-order';
 import { Bones, Loaded, message } from '@/components/states';

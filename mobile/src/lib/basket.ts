@@ -28,6 +28,15 @@ export interface BasketState {
   code: string;
   /** Identifies one checkout, so the same basket can't be ordered twice by accident. */
   clientKey: string | null;
+  /** What was picked at checkout, so coming back to it doesn't mean starting again. */
+  choices: Choices;
+}
+export interface Choices {
+  fulfilment?: 'delivery' | 'pickup';
+  method?: 'mpesa' | 'cash';
+  later?: boolean;
+  /** The start of the chosen time, if one was picked. */
+  slot?: number | null;
 }
 export const emptyBasket: BasketState = {
   shop: null,
@@ -35,6 +44,7 @@ export const emptyBasket: BasketState = {
   instructions: '',
   code: '',
   clientKey: null,
+  choices: {},
 };
 const MAX_QTY = 99;
 

@@ -1,6 +1,6 @@
 import { formatKsh, paymentStatusResponse } from '@kiosk/shared';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
-import { Check } from 'lucide-react-native';
+import { Check } from '@/components/icons';
 import { View } from 'react-native';
 
 import { Bone, Loaded } from '@/components/states';

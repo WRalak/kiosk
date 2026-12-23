@@ -1,7 +1,7 @@
 import { riderJob } from '@kiosk/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Camera } from 'lucide-react-native';
+import { Camera } from '@/components/icons';
 import { useState } from 'react';
 import { Image, View } from 'react-native';
 import { message } from '@/components/states';

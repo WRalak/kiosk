@@ -1,6 +1,6 @@
 import { formatKsh, rewardsResponse } from '@kiosk/shared';
 import { useRouter } from 'expo-router';
-import { Banknote, Gift, MapPin, ReceiptText } from 'lucide-react-native';
+import { Banknote, Gift, MapPin, ReceiptText } from '@/components/icons';
 import { AccountRest, AccountTop } from '@/components/account';
 import { useSignIn } from '@/components/guest';
 import { Button, Card, colors, Menu, MenuRow, Screen, Text } from '@/components/ui';

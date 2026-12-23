@@ -1,6 +1,6 @@
 import { riderResponse } from '@kiosk/shared';
 import * as Location from 'expo-location';
-import { MapPin } from 'lucide-react-native';
+import { MapPin } from '@/components/icons';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { t } from '@/i18n';
@@ -81,6 +81,12 @@ export function OnlineCard() {
           />
         </Row>
       </Card>
+      {on && sharing.on && sharing.stuck && (
+        <Text v="small" accessibilityRole="alert" color={colors.orangeText}>
+          {t('ride.stuck')}
+        </Text>
+      )}
+      {on && riding && !sharing.on && <Text v="small">{t('ride.notShared')}</Text>}
       {go.error && !asking && <ErrorText>{message(go.error)}</ErrorText>}
       <Sheet open={asking} onClose={() => setAsking(false)} title={t('ride.shareTitle')}>
         <MapPin size={28} color={colors.green} />

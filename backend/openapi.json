@@ -184,6 +184,136 @@
         }
       }
     },
+    "/v1/app-starts": {
+      "post": {
+        "summary": "The app says how it opened and how the time before went. Counts only.",
+        "tags": [
+          "Health"
+        ],
+        "security": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "platform": {
+                    "type": "string",
+                    "enum": [
+                      "android",
+                      "ios"
+                    ]
+                  },
+                  "version": {
+                    "type": "string",
+                    "maxLength": 40
+                  },
+                  "startMs": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 120000
+                  },
+                  "broke": {
+                    "type": "boolean"
+                  },
+                  "requests": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100000
+                  },
+                  "failures": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 100000
+                  }
+                },
+                "required": [
+                  "platform",
+                  "version",
+                  "startMs",
+                  "broke",
+                  "requests",
+                  "failures"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/crashes": {
       "post": {
         "summary": "The app or console reports that it broke. Numbers and addresses are removed before it is kept.",
@@ -30388,6 +30518,53 @@
                         ]
                       }
                     },
+                    "apps": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "platform": {
+                            "type": "string",
+                            "enum": [
+                              "android",
+                              "ios"
+                            ]
+                          },
+                          "version": {
+                            "type": "string"
+                          },
+                          "starts": {
+                            "type": "integer"
+                          },
+                          "withoutCrash": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "startedIn3s": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "failedRequests": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "platform",
+                          "version",
+                          "starts",
+                          "withoutCrash",
+                          "startedIn3s",
+                          "failedRequests"
+                        ]
+                      }
+                    },
                     "services": {
                       "type": "array",
                       "items": {
@@ -30435,6 +30612,7 @@
                     "incidents",
                     "work",
                     "faults",
+                    "apps",
                     "services",
                     "alerts"
                   ]

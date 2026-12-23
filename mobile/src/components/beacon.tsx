@@ -1,52 +1,65 @@
 import * as Location from 'expo-location';
 import { useEffect } from 'react';
+import { AppState } from 'react-native';
 import { openRiderLine } from '@/lib/live';
 import { useRider } from '@/lib/work';
+import { useSession } from '@/stores/session';
 import { useSharing } from '@/stores/sharing';
 
-const EVERY = 5_000;
+/** On a delivery someone is watching the map. Before one, knowing the neighbourhood is enough and saves battery. */
+const PACE = {
+  on_delivery: { every: 5_000, accuracy: Location.Accuracy.High, metres: 0 },
+  online: { every: 30_000, accuracy: Location.Accuracy.Balanced, metres: 50 },
+} as const;
 
 /**
- * Sends the rider's position every five seconds while they are online and the app is open. Going offline,
+ * Sends the rider's position while they are online, agreed to share it and have the app open. Going offline,
  * leaving the rider role or closing the app ends it. Nothing runs in the background.
  */
 export function Beacon() {
-  const { on, set } = useSharing();
+  const { on, set, setStuck } = useSharing();
+  const who = useSession((s) => s.me?.id);
   const status = useRider().data?.status;
-  const online = status === 'online' || status === 'on_delivery';
+  const pace = status === 'online' || status === 'on_delivery' ? status : null;
 
-  // Someone already online when the app opens again keeps sharing only if the phone still allows it.
+  // Location can be switched off in the phone's settings at any time.
   useEffect(() => {
-    if (!online) return;
-    void Location.getForegroundPermissionsAsync().then(({ granted }) => granted && set(true));
-  }, [online, set]);
+    if (!on) return;
+    const check = () =>
+      void Location.getForegroundPermissionsAsync().then(({ granted }) => granted || set(false));
+    check();
+    const watch = AppState.addEventListener('change', (state) => state === 'active' && check());
+    return () => watch.remove();
+  }, [on, set]);
 
   useEffect(() => {
-    if (!on || !online) return;
-    const line = openRiderLine();
+    if (!on || !pace || !who) return;
+    const { every, accuracy, metres } = PACE[pace];
+    const line = openRiderLine(who);
     let latest: { lng: number; lat: number } | null = null;
+    let missed = 0;
     let stopped = false;
     let watch: Location.LocationSubscription | undefined;
-    const send = () => latest && line.send(latest);
-    Location.watchPositionAsync(
-      { accuracy: Location.Accuracy.High, timeInterval: EVERY, distanceInterval: 0 },
-      ({ coords }) => {
-        const first = !latest;
-        latest = { lng: coords.longitude, lat: coords.latitude };
-        if (first) send();
-      },
-    ).then(
+    const send = () => {
+      missed = latest && line.send(latest) ? 0 : missed + 1;
+      setStuck(missed > 1);
+    };
+    Location.watchPositionAsync({ accuracy, timeInterval: every, distanceInterval: metres }, ({ coords }) => {
+      const first = !latest;
+      latest = { lng: coords.longitude, lat: coords.latitude };
+      if (first) send();
+    }).then(
       (w) => (stopped ? w.remove() : (watch = w)),
       () => set(false),
     );
     // A rider waiting at a gate doesn't move, but the customer should still see them as live.
-    const timer = setInterval(send, EVERY);
+    const timer = setInterval(send, every);
     return () => {
       stopped = true;
       clearInterval(timer);
       watch?.remove();
       line.close();
     };
-  }, [on, online, set]);
+  }, [on, pace, set, setStuck, who]);
   return null;
 }

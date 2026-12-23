@@ -1,18 +1,20 @@
 import type { UseQueryResult } from '@tanstack/react-query';
-import { CircleAlert, WifiOff, type LucideIcon } from 'lucide-react-native';
+import { CircleAlert, WifiOff, type LucideIcon } from '@/components/icons';
 import { useEffect, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, View, type DimensionValue } from 'react-native';
 import { t } from '@/i18n';
-import { OfflineError } from '@/lib/api';
+import { OfflineError, SlowError } from '@/lib/api';
 import { Button, colors, Text } from './ui';
 
 /** Reads the message out of any error, in words for the person using the app. */
 export const message = (error: unknown): string =>
-  error instanceof OfflineError
-    ? t('common.offline')
-    : error instanceof Error && error.name !== 'ZodError' && error.name !== '$ZodError'
-      ? error.message
-      : t('common.error');
+  error instanceof SlowError
+    ? t('common.slow')
+    : error instanceof OfflineError
+      ? t('common.offline')
+      : error instanceof Error && error.name !== 'ZodError' && error.name !== '$ZodError'
+        ? error.message
+        : t('common.error');
 
 export function Notice({
   icon: Icon,
@@ -107,6 +109,27 @@ export const Bones = ({ of, count = 3 }: { of: 'shop' | 'row' | 'tile'; count?: 
   </View>
 );
 
+type Listed<T> = Parameters<typeof Loaded<T>>[0]['query'];
+/** The rows to show, or none while the answer on hand is to an earlier question. */
+export const rowsOf = <T, R>(query: Listed<T>, pick: (data: T) => R[]): R[] =>
+  query.data === undefined || (query.isPlaceholderData && query.fetchStatus === 'paused')
+    ? []
+    : pick(query.data);
+/** What a list shows when it has no rows. */
+export const NoRows = <T,>({
+  query,
+  bones,
+  none,
+}: {
+  query: Listed<T>;
+  bones: ReactNode;
+  none: ReactNode;
+}) => (
+  <Loaded query={query} bones={bones}>
+    {() => none}
+  </Loaded>
+);
+
 /** One place for the four states every list has: loading, offline, failed and empty. */
 export function Loaded<T>({
   query,
@@ -128,7 +151,12 @@ export function Loaded<T>({
   const retry = { label: t('common.retry'), go: () => void query.refetch() };
   if (fetchStatus === 'paused' || (error instanceof OfflineError && fetchStatus === 'idle'))
     return (
-      <Notice icon={WifiOff} title={t('common.offline')} body={t('common.offlineBody')} action={retry} />
+      <Notice
+        icon={WifiOff}
+        title={t(error instanceof SlowError ? 'common.slowTitle' : 'common.offline')}
+        body={t(error instanceof SlowError ? 'common.slow' : 'common.offlineBody')}
+        action={retry}
+      />
     );
   if (error && fetchStatus === 'idle')
     return <Notice icon={CircleAlert} title={t('common.error')} body={message(error)} action={retry} />;

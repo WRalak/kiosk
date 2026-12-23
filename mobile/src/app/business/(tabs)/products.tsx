@@ -1,11 +1,11 @@
 import { businessProduct, formatKsh, type BusinessProduct } from '@kiosk/shared';
 import { useRouter } from 'expo-router';
-import { Boxes, Package, Plus, Tag } from 'lucide-react-native';
-import { useState } from 'react';
+import { Boxes, Package, Plus, Tag } from '@/components/icons';
+import { memo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { ProductPicture } from '@/components/shop';
 import { NoAccess } from '@/components/shop-order';
-import { Bones, Loaded, message, Notice } from '@/components/states';
+import { Bones, message, NoRows, Notice, rowsOf } from '@/components/states';
 import {
   Badge,
   Button,
@@ -14,6 +14,7 @@ import {
   Chips,
   ErrorText,
   Field,
+  ListScreen,
   Row,
   Screen,
   Text,
@@ -39,7 +40,7 @@ export default function Products() {
       api('POST', `/v1/business/products/${id}/available`, businessProduct, { available }),
     ['products'],
   );
-  const all = products.data?.products ?? [];
+  const all = rowsOf(products, (d) => d.products);
   const shown = all.filter((p) => VIEWS[view](p) && p.name.toLowerCase().includes(q.trim().toLowerCase()));
   if (shop.data && !allowed)
     return (
@@ -49,7 +50,7 @@ export default function Products() {
       </Screen>
     );
   return (
-    <Screen
+    <ListScreen
       top={18}
       refresh={{ busy: products.isRefetching && !products.isPending, go: () => void products.refetch() }}
       footer={
@@ -60,99 +61,111 @@ export default function Products() {
           onPress={() => router.push('/business/product/new')}
         />
       }
-    >
-      <Text v="h1">{t('tab.products')}</Text>
-      <Field label={t('products.search')} value={q} onChangeText={setQ} autoCorrect={false} />
-      <Row>
-        <Button
-          small
-          kind="quiet"
-          icon={Boxes}
-          style={{ flex: 1 }}
-          label={t('inventory.title')}
-          onPress={() => router.push('/business/inventory')}
+      header={
+        <>
+          <Text v="h1">{t('tab.products')}</Text>
+          <Field label={t('products.search')} value={q} onChangeText={setQ} autoCorrect={false} />
+          <Row>
+            <Button
+              small
+              kind="quiet"
+              icon={Boxes}
+              style={{ flex: 1 }}
+              label={t('inventory.title')}
+              onPress={() => router.push('/business/inventory')}
+            />
+            {canPromote && (
+              <Button
+                small
+                kind="quiet"
+                icon={Tag}
+                style={{ flex: 1 }}
+                label={t('promos.title')}
+                onPress={() => router.push('/business/promotions')}
+              />
+            )}
+          </Row>
+          <Chips>
+            {(['all', 'low', 'hidden'] as const).map((key) => (
+              <Chip
+                key={key}
+                label={`${t(`products.${key}`)} ${all.filter(VIEWS[key]).length}`}
+                on={view === key}
+                onPress={() => setView(key)}
+              />
+            ))}
+          </Chips>
+          {flip.error && <ErrorText>{message(flip.error)}</ErrorText>}
+        </>
+      }
+      data={shown}
+      row={(p) => {
+        const on = flip.isPending && flip.variables.id === p.id ? flip.variables.available : p.available;
+        return <ProductRow product={p} on={on} flip={flip.mutate} />;
+      }}
+      empty={
+        <NoRows
+          query={products}
+          bones={<Bones of="row" count={5} />}
+          none={
+            <Notice
+              icon={Package}
+              title={t(all.length ? 'explore.none' : 'products.none')}
+              body={t(all.length ? 'products.noMatch' : 'products.noneBody')}
+            />
+          }
         />
-        {canPromote && (
-          <Button
-            small
-            kind="quiet"
-            icon={Tag}
-            style={{ flex: 1 }}
-            label={t('promos.title')}
-            onPress={() => router.push('/business/promotions')}
-          />
-        )}
-      </Row>
-      <Chips>
-        {(['all', 'low', 'hidden'] as const).map((key) => (
-          <Chip
-            key={key}
-            label={`${t(`products.${key}`)} ${all.filter(VIEWS[key]).length}`}
-            on={view === key}
-            onPress={() => setView(key)}
-          />
-        ))}
-      </Chips>
-      {flip.error && <ErrorText>{message(flip.error)}</ErrorText>}
-      <Loaded
-        query={products}
-        bones={<Bones of="row" count={5} />}
-        isEmpty={() => shown.length === 0}
-        empty={
-          <Notice
-            icon={Package}
-            title={t(all.length ? 'explore.none' : 'products.none')}
-            body={t(all.length ? 'products.noMatch' : 'products.noneBody')}
-          />
-        }
-      >
-        {() =>
-          shown.map((p) => {
-            const on = flip.isPending && flip.variables.id === p.id ? flip.variables.available : p.available;
-            return (
-              <Card key={p.id} pad={12}>
-                <Row>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityHint={t('products.edit')}
-                    onPress={() => router.push(`/business/product/${p.id}`)}
-                    style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}
-                  >
-                    <ProductPicture image={p.images[0] ?? null} size={52} />
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <Text v="strong">{p.name}</Text>
-                      <Text v="tiny">
-                        {[
-                          formatKsh(p.price),
-                          p.variants.length > 1 && t('products.sizes', { n: p.variants.length }),
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </Text>
-                      {p.stock <= 0 ? (
-                        <View style={{ alignSelf: 'flex-start' }}>
-                          <Badge tone="red" label={t('products.out')} />
-                        </View>
-                      ) : low(p) ? (
-                        <View style={{ alignSelf: 'flex-start' }}>
-                          <Badge tone="orange" label={t('products.left', { n: p.stock })} />
-                        </View>
-                      ) : (
-                        <Text v="tiny">{t('products.stock', { n: p.stock })}</Text>
-                      )}
-                    </View>
-                  </Pressable>
-                  <Toggle
-                    on={on}
-                    label={t('products.onSale', { name: p.name })}
-                    onChange={(available) => flip.mutate({ id: p.id, available })}
-                  />
-                </Row>
-              </Card>
-            );
-          })
-        }
-      </Loaded>
-    </Screen>
+      }
+    />
   );
 }
+
+const ProductRow = memo(function ProductRow({
+  product: p,
+  on,
+  flip,
+}: {
+  product: BusinessProduct;
+  on: boolean;
+  flip: (to: { id: string; available: boolean }) => void;
+}) {
+  const router = useRouter();
+  return (
+    <Card pad={12}>
+      <Row>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityHint={t('products.edit')}
+          onPress={() => router.push(`/business/product/${p.id}`)}
+          style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}
+        >
+          <ProductPicture image={p.images[0] ?? null} size={52} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text v="strong">{p.name}</Text>
+            <Text v="tiny">
+              {[formatKsh(p.price), p.variants.length > 1 && t('products.sizes', { n: p.variants.length })]
+                .filter(Boolean)
+                .join(' · ')}
+            </Text>
+            {p.stock <= 0 ? (
+              <View style={{ alignSelf: 'flex-start' }}>
+                <Badge tone="red" label={t('products.out')} />
+              </View>
+            ) : low(p) ? (
+              <View style={{ alignSelf: 'flex-start' }}>
+                <Badge tone="orange" label={t('products.left', { n: p.stock })} />
+              </View>
+            ) : (
+              <Text v="tiny">{t('products.stock', { n: p.stock })}</Text>
+            )}
+          </View>
+        </Pressable>
+        <Toggle
+          on={on}
+          label={t('products.onSale', { name: p.name })}
+          onChange={(available) => flip({ id: p.id, available })}
+        />
+      </Row>
+    </Card>
+  );
+});

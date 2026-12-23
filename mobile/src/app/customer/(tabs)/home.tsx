@@ -1,7 +1,7 @@
 import { businessesResponse, CATEGORY_KEYS } from '@kiosk/shared';
 import { useIsFetching, useQueryClient } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
-import { MapPin, Search, Store } from 'lucide-react-native';
+import { MapPin, Search, Store } from '@/components/icons';
 import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSignIn } from '@/components/guest';

@@ -1,7 +1,7 @@
 import { formatKsh } from '@kiosk/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { MapPin } from 'lucide-react-native';
+import { MapPin } from '@/components/icons';
 import { View } from 'react-native';
 import { OnlineCard } from '@/components/online';
 import { Bones, Loaded } from '@/components/states';

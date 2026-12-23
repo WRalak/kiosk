@@ -1,0 +1,115 @@
+name: Mobile
+# Compiles the real apps and runs the Android one. Not store builds: those are signed and made with EAS.
+on:
+  workflow_dispatch:
+  push:
+    paths: [mobile/**, shared/**, package-lock.json, .github/workflows/mobile.yml]
+permissions:
+  contents: read
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CI: '1'
+  EXPO_NO_TELEMETRY: '1'
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci
+      - name: Make the Android project
+        working-directory: mobile
+        run: npx expo prebuild --platform android --no-install
+      - name: Release build with the settings of a build for other people
+        working-directory: mobile/android
+        env:
+          EXPO_PUBLIC_KIOSK_ENV: staging
+          EXPO_PUBLIC_API_URL: https://api.kiosk.invalid
+          EXPO_PUBLIC_SITE_URL: https://kiosk.invalid
+          EAS_PROJECT_ID: none
+        run: |
+          ./gradlew --no-daemon -q :app:assembleRelease :app:bundleRelease -PreactNativeArchitectures=armeabi-v7a,arm64-v8a
+          ls -l app/build/outputs/bundle/release/*.aab
+          bash ../scripts/check-apk.sh app/build/outputs/apk/release/app-release.apk
+      - name: The same app for the emulator, allowed to reach this machine without https
+        working-directory: mobile/android
+        env:
+          EXPO_PUBLIC_KIOSK_ENV: development
+          EXPO_PUBLIC_API_URL: http://10.0.2.2:8787
+        run: |
+          sed -i 's/<application /<application android:usesCleartextTraffic="true" /' app/src/main/AndroidManifest.xml
+          ./gradlew --no-daemon -q :app:assembleRelease -PreactNativeArchitectures=x86_64
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/test.apk"
+          rm -rf app/build
+      - name: Start the API with 508 made-up shops
+        run: |
+          npm run env:setup -- --secrets
+          npm run db:up
+          npm run measure -w @kiosk/backend
+          uri=$(sed -n 's/^MONGODB_URI=//p' backend/.env)
+          uri=$(node -e 'const u=new URL(process.argv[1]);u.pathname+="_measure";console.log(String(u))' "$uri")
+          cd backend
+          MONGODB_URI="$uri" PORT=8788 nohup npx tsx --env-file=.env src/server.ts > "$RUNNER_TEMP/api.log" 2>&1 &
+          for _ in $(seq 30); do curl -sf localhost:8788/health && break; sleep 1; done
+      - name: Start a phone with 2 GB of memory
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          image='system-images;android-34;google_apis;x86_64'
+          yes | sdkmanager --install emulator "$image" > /dev/null
+          echo no | avdmanager create avd -n phone -k "$image" -d pixel_4a
+          nohup emulator -avd phone -memory 2048 -cores 2 -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          adb shell settings put secure immersive_mode_confirmations confirmed
+          sleep 20
+          adb install "$RUNNER_TEMP/test.apk"
+      - run: node mobile/scripts/phone-check.mjs
+      - if: ${{ !cancelled() }}
+        run: tail -20 "$RUNNER_TEMP/api.log" "$RUNNER_TEMP/emulator.log" || true
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with: { name: android-phone-check, path: phone-check, retention-days: 14 }
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - name: Make the iOS project
+        working-directory: mobile
+        run: |
+          npx expo prebuild --platform ios --no-install
+          cd ios && pod install
+      - name: Release build, unsigned, for the simulator
+        working-directory: mobile/ios
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          xcodebuild -workspace KIOSK.xcworkspace -scheme KIOSK -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO -quiet 2>&1 | tail -60
+          du -sh build/Build/Products/Release-iphonesimulator/KIOSK.app
+      - name: Open it
+        run: |
+          mkdir -p phone-check
+          id=$(xcrun simctl list devices available -j | node -e 'const d=JSON.parse(require("fs").readFileSync(0)).devices;console.log(Object.values(d).flat().find((x)=>x.name.startsWith("iPhone")).udid)')
+          xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b
+          xcrun simctl install "$id" mobile/ios/build/Build/Products/Release-iphonesimulator/KIOSK.app
+          xcrun simctl launch "$id" co.ke.kiosk.app; sleep 20
+          xcrun simctl io "$id" screenshot phone-check/iphone.png
+          xcrun simctl spawn "$id" launchctl list | grep co.ke.kiosk.app
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with: { name: ios-check, path: phone-check, retention-days: 14 }

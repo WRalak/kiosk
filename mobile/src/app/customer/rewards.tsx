@@ -1,7 +1,7 @@
 import { formatKsh, rewardsResponse, type Rewards } from '@kiosk/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Redirect } from 'expo-router';
-import { Share2 } from 'lucide-react-native';
+import { Share2 } from '@/components/icons';
 import { useState } from 'react';
 import { Share, View } from 'react-native';
 import { Bones, Loaded, message } from '@/components/states';

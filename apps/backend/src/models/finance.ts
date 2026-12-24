@@ -2,24 +2,9 @@ import { CATEGORY_KEYS, CURRENCY_CODES, here, PAYMENT_PROVIDERS } from '@kiosk/s
 import { AD_PLACEMENTS, CONFIG_KEYS, PLANS } from '@kiosk/validation';
 import { model, Schema } from 'mongoose';
 import { countryField, perCountry } from '../country';
-import { ksh } from './types';
+import { appendOnly, ksh } from './types';
 
 const ref = (name: string, required = true) => ({ type: Schema.Types.ObjectId, ref: name, required });
-
-/** Applies to records that must never change once written. */
-function appendOnly(schema: Schema, what: string): void {
-  const refuse = () => {
-    throw new Error(`${what} can’t be changed or deleted`);
-  };
-  schema.pre(
-    ['updateOne', 'updateMany', 'replaceOne', 'findOneAndUpdate', 'findOneAndReplace', 'findOneAndDelete'],
-    refuse,
-  );
-  schema.pre(['deleteOne', 'deleteMany'], refuse);
-  schema.pre('save', function () {
-    if (!this.isNew) refuse();
-  });
-}
 
 /** One version of one group of settings. The newest that has started is in force. */
 const configVersionSchema = new Schema(

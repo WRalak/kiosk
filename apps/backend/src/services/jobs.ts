@@ -191,26 +191,51 @@ export async function declineJob(riderId: Types.ObjectId, jobId: string): Promis
 }
 
 /** Hands an accepted job back before collecting it. */
-export async function releaseJob(riderId: Types.ObjectId, jobId: string): Promise<JobDoc> {
-  return mongoose.connection.transaction(async (session) => {
-    const job = await Job.findOneAndUpdate(
-      { _id: jobId, riderId, status: 'accepted' },
-      {
-        $set: { status: 'offered' },
-        $unset: { riderId: 1, acceptedAt: 1, arrivedAt: 1 },
-        $addToSet: { declinedBy: riderId },
-      },
-      { returnDocument: 'after', session },
+export const releaseJob = (riderId: Types.ObjectId, jobId: string): Promise<JobDoc> =>
+  mongoose.connection.transaction((session) => handBack(riderId, jobId, session));
+
+/** Staff take a job off a rider who isn't coming. They are signed off, so they aren't offered the next one. */
+export async function takeBackJob(orderId: Types.ObjectId, session: ClientSession): Promise<JobDoc> {
+  const job = await Job.findOne({
+    status: 'accepted',
+    drops: { $elemMatch: { orderId, status: 'waiting' } },
+  }).session(session);
+  if (!job?.riderId)
+    throw new ApiError(
+      409,
+      'NOT_WITH_RIDER',
+      'Only a job a rider has accepted and not collected can be moved.',
     );
-    if (!job) throw new ApiError(409, 'JOB_MOVED_ON', 'You’ve already collected this job.');
-    for (const d of job.drops)
-      if (d.status === 'waiting') {
-        await moveOrder(orderScope(job, riderId, d.orderId), ['rider_assigned'], 'ready', session);
-        await Order.updateOne({ _id: d.orderId }, { $unset: { riderId: 1 } }, { session });
-      }
-    await Rider.updateOne({ _id: riderId }, { $set: { status: 'online' } }, { session });
-    return job;
-  });
+  return handBack(job.riderId, job.id as string, session, 'offline');
+}
+
+async function handBack(
+  riderId: Types.ObjectId,
+  jobId: string,
+  session: ClientSession,
+  then: 'online' | 'offline' = 'online',
+): Promise<JobDoc> {
+  const job = await Job.findOneAndUpdate(
+    { _id: jobId, riderId, status: 'accepted' },
+    {
+      $set: { status: 'offered' },
+      $unset: { riderId: 1, acceptedAt: 1, arrivedAt: 1 },
+      $addToSet: { declinedBy: riderId },
+    },
+    { returnDocument: 'after', session },
+  );
+  if (!job) throw new ApiError(409, 'JOB_MOVED_ON', 'You’ve already collected this job.');
+  for (const d of job.drops)
+    if (d.status === 'waiting') {
+      await moveOrder(orderScope(job, riderId, d.orderId), ['rider_assigned'], 'ready', session);
+      await Order.updateOne({ _id: d.orderId }, { $unset: { riderId: 1 } }, { session });
+    }
+  await Rider.updateOne(
+    { _id: riderId },
+    { $set: { status: then }, ...(then === 'offline' && { $unset: { lastLocation: 1, lastSeenAt: 1 } }) },
+    { session },
+  );
+  return job;
 }
 
 export async function collectJob(riderId: Types.ObjectId, jobId: string): Promise<JobDoc> {

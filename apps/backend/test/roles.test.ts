@@ -201,9 +201,9 @@ describe('deleting an account', () => {
 
 it('keeps the audit log append-only', async () => {
   const entry = await AuditLog.create({ actor: 'a', action: 'b', target: 'c', outcome: 'ok' });
-  await expect(AuditLog.updateOne({}, { action: 'x' })).rejects.toThrow('append-only');
-  await expect(AuditLog.deleteMany({})).rejects.toThrow('append-only');
-  await expect(entry.deleteOne()).rejects.toThrow('append-only');
+  await expect(AuditLog.updateOne({}, { action: 'x' })).rejects.toThrow('can’t be changed');
+  await expect(AuditLog.deleteMany({})).rejects.toThrow('can’t be changed');
+  await expect(entry.deleteOne()).rejects.toThrow('can’t be changed');
   entry.action = 'x';
-  await expect(entry.save()).rejects.toThrow('append-only');
+  await expect(entry.save()).rejects.toThrow('can’t be changed');
 });

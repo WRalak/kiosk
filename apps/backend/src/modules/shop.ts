@@ -22,7 +22,7 @@ import type { Deps } from '../app';
 import { ApiError, notFound } from '../http/errors';
 import type { Api } from '../http/route';
 import { auth, guards, staffOf } from '../middleware/auth';
-import { Promotion, StockMove } from '../models/commerce';
+import { Promotion } from '../models/commerce';
 import { Account, RoleGrant } from '../models/identity';
 import { Business, Order, Product, Rider, Staff, type ProductDoc } from '../models/marketplace';
 import { findOrCreateAccount } from '../services/accounts';
@@ -30,6 +30,7 @@ import { photo } from '../services/catalog';
 import { configAt } from '../services/config';
 import { dayStart } from '../services/finance';
 import { consume } from '../services/rate-limit';
+import { openStock } from '../services/stock';
 import { attachFile } from '../services/storage';
 import { toBusiness, VISIBLE } from './business';
 
@@ -164,11 +165,7 @@ export function shopRoutes(api: Api, deps: Deps): void {
       const stock = body.stock ?? 0;
       const product = await mongoose.connection.transaction(async (session) => {
         const [made] = await Product.create([{ ...$set, businessId, stock }], { session });
-        if (stock)
-          await StockMove.create(
-            [{ productId: made!._id, businessId, change: stock, balance: stock, reason: 'restock', by }],
-            { session },
-          );
+        await openStock({ productId: made!._id, businessId, by }, stock, session);
         return made!;
       });
       return toProduct(product);

@@ -20,6 +20,17 @@ export default async function Order({ params }: PageProps<'/orders/[id]'>) {
     <>
       <Head title={`Order #${o.number}`} note={`Placed ${when(o.placedAt)} · ${o.business}`}>
         {o.proofPhoto && <Act action="order.photo" id={o.id} label="See delivery photo" />}
+        {o.canUnassign && (
+          <Act
+            action="order.unassign"
+            id={o.id}
+            label="Find another rider"
+            title="Take this off the rider?"
+            note="Every order on the trip goes back to nearby riders. The rider is told and signed off."
+            fields={[{ name: 'reason', label: 'Reason', type: 'textarea', max: 300, note: 'Staff only.' }]}
+            done="Offered to other riders"
+          />
+        )}
         {o.canCancel && (
           <Act
             action="order.cancel"

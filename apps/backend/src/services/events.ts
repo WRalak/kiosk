@@ -8,6 +8,8 @@ import { ridersNear } from './jobs';
 import { notify } from './notify';
 import { broadcastOrder } from './tracking';
 
+/** Marks that the shop has heard about the order, beside the steps the customer has. */
+export const ARRIVED = 'arrived';
 const ORDER_STAFF = STAFF_ROLES.filter((r) => STAFF_ACCESS[r].includes('orders'));
 
 function forCustomer(
@@ -121,6 +123,12 @@ export function paymentArrived(deps: Deps, order: OrderDoc): void {
 /** A business hears about an order once it can act on it: placed with cash, or paid by M-Pesa. */
 export function orderArrived(deps: Deps, order: OrderDoc): void {
   const work = async () => {
+    // It can be reached twice: paid in cash first and then by phone, or found again after a restart.
+    const { modifiedCount } = await Order.updateOne(
+      { _id: order._id, told: { $ne: ARRIVED } },
+      { $addToSet: { told: ARRIVED } },
+    );
+    if (!modifiedCount) return;
     const staff = await Staff.find({
       businessId: order.businessId,
       active: true,

@@ -21,6 +21,7 @@ import { z } from 'zod';
 export const ACTIONS = {
   'application.decide': ['POST', '/applications/:id/decision', decisionResponse],
   'order.photo': ['POST', '/orders/:id/photo', linkResponse],
+  'order.unassign': ['POST', '/orders/:id/unassign', okResponse],
   'order.cancel': ['POST', '/orders/:id/cancel', okResponse],
   'zone.set': ['POST', '/zones/:id', adminZones],
   'business.status': ['POST', '/businesses/:id/status', okResponse],

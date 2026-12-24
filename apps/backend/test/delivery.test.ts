@@ -10,7 +10,7 @@ import request from 'supertest';
 import { io, type Socket } from 'socket.io-client';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
-import { AdminUser } from '../src/models/admin';
+import { AdminUser, AuditLog } from '../src/models/admin';
 import { Address } from '../src/models/commerce';
 import { Job, LocationPing } from '../src/models/delivery';
 import { Business, Order, Product, Rider } from '../src/models/marketplace';
@@ -273,6 +273,36 @@ describe('a delivery', () => {
     expect(await Order.findById(order.id).orFail()).toMatchObject({ status: 'ready', riderId: undefined });
     expect((await jobs()).offers).toEqual([]);
     expect(await Job.findById(offer.id).orFail()).toMatchObject({ status: 'offered' });
+  });
+
+  it('can be taken off a rider who never comes, by staff who may, and only before pickup', async () => {
+    const order = await place();
+    await ready(order.id);
+    await online();
+    const [offer] = (await jobs()).offers;
+    const boss = await (await createAdmin(deps, 'rider_ops')).signIn(app);
+    await AdminUser.deleteMany({ role: 'finance' });
+    const money = await (await createAdmin(deps, 'finance')).signIn(app);
+    const path = `/v1/admin/orders/${order.id}/unassign`;
+    const reason = { reason: 'Not answering' };
+    // Nobody has it yet.
+    await boss.post(path, reason).expect(409);
+    await accept(offer.id).expect(200);
+    await money.post(path, reason).expect(403);
+    expect((await money.get(`/v1/admin/orders/${order.id}`)).body.canUnassign).toBe(false);
+    expect((await boss.get(`/v1/admin/orders/${order.id}`)).body.canUnassign).toBe(true);
+    await boss.post(path, reason).expect(200);
+    expect(await Order.findById(order.id).orFail()).toMatchObject({ status: 'ready', riderId: undefined });
+    expect(await Job.findById(offer.id).orFail()).toMatchObject({ status: 'offered', riderId: undefined });
+    expect(await Rider.findOne({ status: 'on_delivery' })).toBeNull();
+    expect(await AuditLog.countDocuments({ action: /Took a job off a rider: Not answering/ })).toBe(1);
+    // Back online, it isn't offered to the same rider again.
+    await online();
+    expect((await jobs()).offers).toEqual([]);
+
+    await Job.deleteMany({});
+    const second = await ride();
+    await boss.post(`/v1/admin/orders/${second.order.id}/unassign`, reason).expect(409);
   });
 
   it('keeps suspended riders out', async () => {

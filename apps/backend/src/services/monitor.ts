@@ -122,6 +122,7 @@ export async function findProblems(now = new Date()): Promise<Finding[]> {
     refused,
     ignored,
     noRider,
+    notCollected,
     slow,
     beats,
     apps,
@@ -157,6 +158,7 @@ export async function findProblems(now = new Date()): Promise<Finding[]> {
       scheduledFor: { $exists: false },
     }),
     Job.countDocuments({ ...live, status: 'offered', createdAt: before(15 * MINUTE) }),
+    Job.countDocuments({ ...live, status: 'accepted', acceptedAt: before(45 * MINUTE) }),
     Order.countDocuments({ ...live, status: 'on_the_way', updatedAt: before(3 * HOUR) }),
     // The monitor's own marks are for the console: it can't notice that it has stopped itself.
     Counter.find({ _id: { $in: ['beat:payments', 'beat:money'] } }),
@@ -307,6 +309,13 @@ export async function findProblems(now = new Date()): Promise<Finding[]> {
     level: 'critical',
     title: 'Orders have no rider',
     detail: `${n(noRider, 'delivery has', 'deliveries have')} waited over 15 minutes. Call riders who are online`,
+    section: 'orders',
+  });
+  add(notCollected > 0, {
+    key: 'not-collected',
+    level: 'critical',
+    title: 'Riders haven’t collected their orders',
+    detail: `${n(notCollected, 'trip was', 'trips were')} accepted over 45 minutes ago. Call the rider, or open the order and find another`,
     section: 'orders',
   });
   add(slow > 0, {

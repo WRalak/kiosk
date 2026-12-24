@@ -151,6 +151,8 @@ export const adminOrder = adminOrderRow.extend({
   ),
   proofPhoto: z.boolean(),
   canCancel: z.boolean(),
+  /** A rider has accepted it and not collected it yet. */
+  canUnassign: z.boolean(),
 });
 export const adminLiveDelivery = z.object({
   jobId: objectId,

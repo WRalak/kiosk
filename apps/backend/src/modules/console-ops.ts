@@ -2,6 +2,7 @@ import type { adminOrderRow } from '@kiosk/validation';
 import { Incident } from '../models/ops';
 import {
   ADMIN_ACCESS,
+  hasPower,
   CATEGORIES,
   CATEGORY_KEYS,
   REQUIRED_DOCUMENTS,
@@ -64,7 +65,7 @@ import { MARGIN_FLAGS, marginNow } from '../services/margin';
 import { orderChanged } from '../services/events';
 import { dayStart, REAL, sumOf } from '../services/finance';
 import { decideCampaign, stopCampaign } from '../services/growth';
-import { dropCancelled } from '../services/jobs';
+import { dropCancelled, takeBackJob } from '../services/jobs';
 import { balance, lockPayee, post } from '../services/ledger';
 import { notify } from '../services/notify';
 import { closeOrder, isClosed } from '../services/orders';
@@ -386,7 +387,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
     summary: 'One order in full. The delivery PIN is never included.',
     params: id,
     response: adminOrder,
-    handler: async ({ params }) => {
+    handler: async ({ params }, req) => {
       const o = await Order.findById(params.id);
       if (!o) throw notFound('Order not found.');
       const [[row], payments, customer] = await Promise.all([
@@ -425,6 +426,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         })),
         proofPhoto: Boolean(o.proofPhotoKey),
         canCancel: !isClosed(o.status),
+        canUnassign: o.status === 'rider_assigned' && hasPower(adminOf(req).user.role, 'dispatch'),
       };
     },
   });
@@ -440,6 +442,40 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
       if (!order?.proofPhotoKey) throw notFound('There’s no photo for this order.');
       await record(req, 'Viewed a delivery photo', order.number);
       return { url: await deps.storage.getUrl(order.proofPhotoKey) };
+    },
+  });
+  api.route({
+    ...orders,
+    method: 'post',
+    path: '/v1/admin/orders/:id/unassign',
+    summary: 'Take an order off a rider who isn’t coming, and offer it to others',
+    params: id,
+    body: reasonBody,
+    response: okResponse,
+    handler: async ({ params, body }, req) => {
+      await needPower(req, 'dispatch');
+      const order = await Order.findById(params.id);
+      if (!order) throw notFound('Order not found.');
+      const rider = await Rider.findById(order.riderId);
+      const job = await act(req, `Took a job off a rider: ${body.reason}`, order.number, (session) =>
+        takeBackJob(order._id, session),
+      );
+      for (const drop of job.drops) orderChanged(deps, drop.orderId);
+      if (rider)
+        deps.background(
+          notify(
+            deps,
+            [rider.accountId],
+            {
+              title: 'A job was given to someone else',
+              body: `KIOSK gave order ${order.number} to another rider. Go online when you’re ready for more.`,
+              path: '/rider/jobs',
+            },
+            { to: 'rider', sms: true },
+          ),
+          'Rider notice',
+        );
+      return { ok: true as const };
     },
   });
   api.route({

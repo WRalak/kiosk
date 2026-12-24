@@ -16,6 +16,7 @@
     "simulate:delivery": "tsx --env-file-if-exists=.env scripts/simulate-delivery.ts",
     "measure": "tsx --env-file-if-exists=.env scripts/measure.ts",
     "reconcile": "tsx --env-file-if-exists=.env scripts/reconcile.ts",
+    "db:role": "tsx scripts/db-role.ts",
     "check:mpesa": "tsx --env-file-if-exists=.env scripts/check-mpesa.ts",
     "setup": "tsx --env-file-if-exists=.env scripts/setup.ts"
   },

@@ -33,6 +33,7 @@
     "migrate": "npm run migrate -w @kiosk/backend --",
     "simulate:delivery": "npm run simulate:delivery -w @kiosk/backend --",
     "reconcile": "npm run reconcile -w @kiosk/backend --",
+    "db:role": "npm run --silent db:role -w @kiosk/backend --",
     "check:mpesa": "npm run check:mpesa -w @kiosk/backend --",
     "setup": "npm run setup -w @kiosk/backend"
   },

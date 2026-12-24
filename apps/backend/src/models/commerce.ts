@@ -1,7 +1,7 @@
 import { PROMOTION_TYPES, STOCK_REASONS } from '@kiosk/shared-types';
 import { model, Schema } from 'mongoose';
 import { countryField, perCountry } from '../country';
-import { ksh, point } from './types';
+import { appendOnly, ksh, point } from './types';
 
 const ref = (name: string, required = true) => ({ type: Schema.Types.ObjectId, ref: name, required });
 
@@ -69,6 +69,7 @@ const stockMoveSchema = new Schema(
   { timestamps: true, collection: 'stockMoves' },
 );
 stockMoveSchema.index({ businessId: 1, createdAt: -1 });
+appendOnly(stockMoveSchema, 'Stock history');
 perCountry(stockMoveSchema);
 export const StockMove = model('StockMove', stockMoveSchema);
 

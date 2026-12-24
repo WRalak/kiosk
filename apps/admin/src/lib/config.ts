@@ -47,6 +47,7 @@ export const FIELD: Record<string, string> = {
   cashMaxOrder: 'Largest cash order (KSh, 0 = no limit)',
   cashBlockAfterFails: 'Failed cash deliveries before paying in the app only (0 = off)',
   minimumOrder: 'Smallest order (KSh, 0 = none)',
+  acceptMinutes: 'Cancel if the shop doesn’t answer in (minutes, 0 = never)',
   referrerReward: 'Reward for the person who invites (KSh)',
   friendReward: 'Reward for the friend (KSh)',
   maxPerMonth: 'Most rewards per person a month',

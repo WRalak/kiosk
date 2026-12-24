@@ -159,6 +159,24 @@ describe('the monitor', () => {
     expect(await keys()).toEqual(['no-rider', 'not-accepted']);
   });
 
+  it('notices a rider who accepted a job and never collected it', async () => {
+    const id = 'a'.repeat(24);
+    const trip = {
+      businessId: id,
+      riderId: id,
+      pickup: { type: 'Point' as const, coordinates: [39.7, -4] },
+      estate: 'Nyali',
+      drops: [],
+      distanceKm: 1,
+      earnings: 75,
+      status: 'accepted' as const,
+    };
+    const job = await Job.create({ ...trip, acceptedAt: minutes(-40) });
+    expect(await keys()).toEqual([]);
+    await Job.updateOne({ _id: job._id }, { acceptedAt: minutes(-46) });
+    expect(await keys()).toEqual(['not-collected']);
+  });
+
   it('shows on the console to those who may see it', async () => {
     const app = createApp(deps);
     await smsDown();

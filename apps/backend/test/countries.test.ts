@@ -27,6 +27,7 @@ import {
 import { trialBalance } from '../src/services/ledger';
 import { findProblems } from '../src/services/monitor';
 import { PushRefused } from '../src/services/mpesa';
+import { sweepPayments } from '../src/services/payments';
 import { baseEnv, createAdmin, productionEnv, signIn, testDeps, type Client, type TestDeps } from './helpers';
 
 const SECRET = 'callback-secret-callback-secret-1234';
@@ -298,6 +299,73 @@ describe('paying in another country', () => {
   });
 });
 
+describe('a payment company that never answers', () => {
+  const answers = new Map<string, Checked>();
+  let n = 0;
+  const airtel = {
+    newId: () => `air-${++n}`,
+    start: vi.fn(async (_r: StartRequest): Promise<{ checkoutRequestId: string }> => {
+      throw new Error('timed out');
+    }),
+    check: vi.fn(async (id: string): Promise<Checked> => answers.get(id) ?? { state: 'pending' }),
+  } satisfies Gateway;
+  let id: string;
+  let amina: Client;
+  beforeEach(async () => {
+    use({ gateways: { 'airtel:KE': airtel } });
+    await seed(deps.vault);
+    await Business.updateMany({}, { opensAt: '00:00', closesAt: '23:59' });
+    await ConfigVersion.create({
+      key: 'checkout',
+      value: { methods: ['mpesa', 'airtel'] },
+      effectiveFrom: new Date(0),
+      by: 'test',
+    });
+    amina = await signIn(app, AMINA);
+    const shop = await Business.findOne({ name: /Swahili/ }).orFail();
+    const placed = await amina
+      .call('post', '/v1/customer/orders', {
+        clientKey: randomUUID(),
+        businessId: shop.id,
+        items: [{ productId: (await Product.findOne({ name: 'Beef Biryani' }).orFail()).id, qty: 1 }],
+        fulfilment: 'delivery',
+        addressId: (await Address.findOne().orFail()).id,
+        paymentMethod: 'airtel',
+      })
+      .expect(201);
+    id = placed.body.id as string;
+  });
+  const start = () => amina.call('post', '/v1/payments/start', { orderId: id });
+
+  it('still has its payment written down, so the money is found when it arrives', async () => {
+    await start().expect(502);
+    const payment = await Payment.findOne({ orderId: id }).orFail();
+    expect(payment).toMatchObject({ status: 'pending', provider: 'airtel' });
+    expect(airtel.start).toHaveBeenLastCalledWith(expect.objectContaining({ id: payment.checkoutRequestId }));
+    // The first prompt may still be on the phone, so a second isn't sent.
+    expect((await start().expect(409)).body.error.code).toBe('PROMPT_SENT');
+    answers.set(payment.checkoutRequestId, { state: 'confirmed', receipt: 'AIRTEL12345' });
+    await sweepPayments(deps);
+    await Payment.collection.updateOne(
+      { _id: payment._id },
+      { $set: { createdAt: new Date(Date.now() - 180_000) } },
+    );
+    await sweepPayments(deps);
+    expect((await Order.findById(id).orFail()).paymentStatus).toBe('paid');
+    expect(await LedgerEntry.countDocuments({ debit: 'airtel', type: 'customer_payment' })).toBe(1);
+  });
+
+  it('lets the customer try again at once after a clear no', async () => {
+    airtel.start.mockRejectedValueOnce(new PushRefused('no'));
+    await start().expect(502);
+    expect(await Payment.findOne({ orderId: id }).orFail()).toMatchObject({ status: 'failed' });
+    expect((await Order.findById(id).orFail()).paymentStatus).toBe('failed');
+    airtel.start.mockResolvedValueOnce({ checkoutRequestId: 'unused' });
+    await start().expect(200);
+    expect(await Payment.countDocuments({ orderId: id, status: 'pending' })).toBe(1);
+  });
+});
+
 describe('payment companies', () => {
   /** Answers each request in turn, and keeps what was asked. */
   const server = (...replies: [number, unknown][]) => {
@@ -407,11 +475,18 @@ describe('payment companies', () => {
       [200, { data: { reference: 'K2051-r', status: 'abandoned' } }],
     );
     const paystack = new Paystack({ secret: 'sk_test_x', country: 'KE' }, http);
-    expect(await paystack.start({ ...ask, method: 'card', amount: 725, currency: 'KES' })).toEqual({
+    expect(
+      await paystack.start({ ...ask, id: 'K2051-r', method: 'card', amount: 725, currency: 'KES' }),
+    ).toEqual({
       checkoutRequestId: 'K2051-r',
       checkoutUrl: 'https://checkout.paystack.com/abc',
     });
-    expect(asked[0]!.body).toMatchObject({ amount: 72_500, currency: 'KES', channels: ['card'] });
+    expect(asked[0]!.body).toMatchObject({
+      amount: 72_500,
+      currency: 'KES',
+      channels: ['card'],
+      reference: 'K2051-r',
+    });
     expect(await paystack.check('K2051-r')).toEqual({
       state: 'confirmed',
       receipt: '44',

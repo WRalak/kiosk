@@ -14,6 +14,7 @@ import { openRole } from './accounts';
 import { safeEqual } from './crypto';
 import { activeJob, dropOf, pickupOf } from './jobs';
 import { isClosed } from './orders';
+import { accountRoom, sessionRoom } from './rooms';
 import { centres } from './zones';
 import { acrossCountries, countryNow, inCountry } from '../country';
 
@@ -103,8 +104,6 @@ export async function trackingOf(order: OrderDoc): Promise<Tracking> {
 const orderRoom = (id: Types.ObjectId | string) => `order:${id}`;
 /** Riders have a room of their own for each order, so one who hands a job back stops hearing about it at once. */
 const riderRoom = (id: Types.ObjectId | string, riderId: Types.ObjectId) => `order:${id}:rider:${riderId}`;
-export const sessionRoom = (id: Types.ObjectId) => `session:${id}`;
-export const accountRoom = (id: Types.ObjectId) => `account:${id}`;
 const ridersRoom = () => `admin:riders:${countryNow()}`;
 
 export async function broadcastOrder(deps: Deps, orderId: Types.ObjectId): Promise<void> {

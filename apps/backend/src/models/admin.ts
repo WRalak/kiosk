@@ -1,6 +1,7 @@
 import { ADMIN_ROLES, COUNTRY_CODES, HOME_COUNTRY } from '@kiosk/shared-types';
 import { model, Schema, type InferSchemaType, type Types } from 'mongoose';
 import { countryField, perCountry } from '../country';
+import { appendOnly } from './types';
 
 const adminUserSchema = new Schema(
   {
@@ -47,16 +48,6 @@ const auditLogSchema = new Schema(
   { collection: 'auditLogs', versionKey: false },
 );
 auditLogSchema.index({ at: -1 });
-const refuse = () => {
-  throw new Error('The audit log is append-only');
-};
-auditLogSchema.pre(
-  ['updateOne', 'updateMany', 'replaceOne', 'findOneAndUpdate', 'findOneAndReplace', 'findOneAndDelete'],
-  refuse,
-);
-auditLogSchema.pre(['deleteOne', 'deleteMany'], refuse);
-auditLogSchema.pre('save', function () {
-  if (!this.isNew) refuse();
-});
+appendOnly(auditLogSchema, 'The audit log');
 perCountry(auditLogSchema);
 export const AuditLog = model('AuditLog', auditLogSchema);

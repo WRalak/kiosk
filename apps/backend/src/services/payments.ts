@@ -16,7 +16,7 @@ import type { AccountDoc } from '../models/identity';
 import { Order, Rider, type OrderDoc } from '../models/marketplace';
 import { Payment, Refund, type PaymentDoc } from '../models/payments';
 import { PushRefused, simulator } from './mpesa';
-import { gatewayFor, type Checked, type Gateway } from './gateways';
+import { gatewayFor, type Checked, type Gateway, type StartRequest } from './gateways';
 import { acrossCountries, inCountry } from '../country';
 import { checkMethod } from './orders';
 import { inEachCountry } from './countries';
@@ -27,6 +27,7 @@ import { UNMATCHED } from './payouts';
 import { moveRiderCash } from './settle';
 import { checkCash, closeOrder, isReviewer } from './orders';
 import { beat } from './monitor';
+import { closeUnanswered, tellMissed } from './order-sweep';
 import { consume } from './rate-limit';
 
 const MINUTE = 60_000;
@@ -62,6 +63,28 @@ function providerFor(deps: Deps, payment: { simulated: boolean; provider: Paymen
 /** Reviewers never move real money; nor does an environment without the provider, which production refuses. */
 const isSimulated = (deps: Deps, phone: string, provider: PaymentProvider) =>
   isReviewer(deps, phone) || (!gatewayFor(deps, provider) && deps.env.KIOSK_ENV !== 'production');
+
+/**
+ * Asks the provider for money and keeps a record of having asked. Where KIOSK names the payment, the record comes
+ * first: if the answer is lost, the payment is still followed up. Only a clear "no" ends it here.
+ */
+async function ask(
+  gateway: Gateway,
+  request: StartRequest,
+  record: Partial<PaymentDoc> & { amount: number; simulated: boolean },
+): Promise<PaymentDoc> {
+  const id = gateway.newId?.(request.reference);
+  if (!id) return Payment.create({ ...record, ...(await gateway.start(request)) });
+  const payment = await Payment.create({ ...record, checkoutRequestId: id });
+  try {
+    const { checkoutUrl } = await gateway.start({ ...request, id });
+    if (checkoutUrl) await Payment.updateOne({ _id: payment._id }, { $set: { checkoutUrl } });
+    return payment;
+  } catch (err) {
+    if (err instanceof PushRefused) await fail(payment, 'failed', 'REFUSED');
+    throw err;
+  }
+}
 
 /** What the provider says it took must be this payment, in this currency. Otherwise a person looks at it. */
 async function agrees(deps: Deps, payment: PaymentDoc, paid: Checked & { state: 'confirmed' }) {
@@ -167,24 +190,18 @@ export async function startCashIn(deps: Deps, account: AccountDoc, riderId: Type
   const method = PROMPT_METHODS.find((m) => payments[m]) ?? 'mpesa';
   const provider = payments[method] ?? 'mpesa';
   const simulated = isSimulated(deps, account.phone, provider);
-  const sent = await providerFor(deps, { simulated, provider })
-    .start({
-      method,
-      phone: account.phone,
-      email: '',
-      amount,
-      currency: currency.code,
-      reference: 'CASH',
-    })
-    .catch(async (err: unknown) => {
-      await deps.report('mpesa', err, { message: 'M-Pesa prompt failed' });
-      throw new ApiError(
-        502,
-        'MPESA_UNAVAILABLE',
-        `We couldn’t reach ${PAYMENT_LABELS[method]}. Try again in a moment.`,
-      );
-    });
-  return Payment.create({ riderId, phone: account.phone, amount, simulated, provider, method, ...sent });
+  return ask(
+    providerFor(deps, { simulated, provider }),
+    { method, phone: account.phone, email: '', amount, currency: currency.code, reference: 'CASH' },
+    { riderId, phone: account.phone, amount, simulated, provider, method },
+  ).catch(async (err: unknown) => {
+    await deps.report('mpesa', err, { message: 'M-Pesa prompt failed' });
+    throw new ApiError(
+      502,
+      'MPESA_UNAVAILABLE',
+      `We couldn’t reach ${PAYMENT_LABELS[method]}. Try again in a moment.`,
+    );
+  });
 }
 
 async function confirm(deps: Deps, { _id }: PaymentDoc, receipt?: string): Promise<void> {
@@ -430,21 +447,25 @@ export async function startPayment(
 
   const simulated = isSimulated(deps, account.phone, provider);
   const { currency } = here();
-  let sent;
   try {
-    sent = await providerFor(deps, { simulated, provider }).start({
-      method,
-      phone,
-      // Paystack insists on an address. Nobody reads this one, and it says nothing about the customer.
-      email: account.email ?? `${order.number.toLowerCase()}@orders.kiosk.invalid`,
-      amount: order.total,
-      currency: currency.code,
-      reference: order.number,
-    });
+    await ask(
+      providerFor(deps, { simulated, provider }),
+      {
+        method,
+        phone,
+        // Paystack insists on an address. Nobody reads this one, and it says nothing about the customer.
+        email: account.email ?? `${order.number.toLowerCase()}@orders.kiosk.invalid`,
+        amount: order.total,
+        currency: currency.code,
+        reference: order.number,
+      },
+      { orderId, phone, amount: order.total, simulated, provider, method },
+    );
   } catch (err) {
     await deps.report('mpesa', err, { message: 'M-Pesa prompt failed' });
-    // If the provider never answered, the prompt may still be on its way. The sweeper frees the order
-    // after a couple of minutes, and a payment that does arrive is recorded as unmatched.
+    // If the provider never answered, the prompt may still be on its way. Where the payment has a name already,
+    // it is checked like any other. With Daraja the sweeper frees the order after a couple of minutes, and money
+    // that does arrive is recorded as unmatched.
     if (err instanceof PushRefused)
       await Order.updateOne(
         { _id: orderId, paymentStatus: 'processing' },
@@ -456,7 +477,6 @@ export async function startPayment(
       `We couldn’t reach ${PAYMENT_LABELS[method]}. Try again in a moment.`,
     );
   }
-  await Payment.create({ orderId, phone, amount: order.total, simulated, provider, method, ...sent });
 }
 
 export async function payWithCash(deps: Deps, account: AccountDoc, orderId: Types.ObjectId): Promise<void> {
@@ -587,7 +607,7 @@ export function scheduleSweeper(deps: Deps): NodeJS.Timeout {
   return setInterval(() => {
     if (running) return;
     running = true;
-    inEachCountry(() => sweepPayments(deps))
+    inEachCountry(() => Promise.all([sweepPayments(deps), tellMissed(deps), closeUnanswered(deps)]))
       .then(() => beat('payments'))
       .catch((err: unknown) => deps.report('job', err, { message: 'Payment sweep failed' }))
       .finally(() => (running = false));

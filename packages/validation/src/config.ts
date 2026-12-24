@@ -122,6 +122,8 @@ export const checkoutConfig = z.strictObject({
   /** Failed cash deliveries before a customer must pay by M-Pesa. 0 turns it off. */
   cashBlockAfterFails: z.number().int().min(0).max(50).default(3),
   minimumOrder: amount(0),
+  /** Minutes a shop has to answer before KIOSK cancels the order. 0 leaves it to staff, who are warned. */
+  acceptMinutes: z.number().int().min(0).max(240).default(0),
 });
 
 export const referralConfig = z.strictObject({

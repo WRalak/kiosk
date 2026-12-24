@@ -9,7 +9,7 @@ import { Address, Favourite } from '../models/commerce';
 import { Business, Order, Rider, Staff } from '../models/marketplace';
 import { audit } from './audit';
 import { newToken } from './crypto';
-import { sessionRoom } from './tracking';
+import { sessionRoom } from './rooms';
 
 const DAY = 86_400_000;
 const SESSION_DAYS = 30;

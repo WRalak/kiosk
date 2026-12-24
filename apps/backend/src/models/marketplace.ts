@@ -268,7 +268,7 @@ const orderSchema = new Schema(
     deliveredAt: { type: Date },
     clientKey: { type: String },
     refundRequests: { type: Number, required: true, default: 0 },
-    /** The steps the customer has already heard about, so nobody is told twice. */
+    /** The steps the customer, and `arrived` for the shop, have already heard about, so nobody is told twice. */
     told: { type: [String], default: [] },
   },
   { timestamps: true },
@@ -280,6 +280,7 @@ orderSchema.index(
   { unique: true, partialFilterExpression: { clientKey: { $exists: true } } },
 );
 orderSchema.index({ status: 1, paymentStatus: 1, createdAt: 1 });
+orderSchema.index({ status: 1, updatedAt: 1 });
 orderSchema.index({ riderId: 1, createdAt: -1 });
 orderSchema.index({ deliveredAt: -1 }, { sparse: true });
 perCountry(orderSchema);

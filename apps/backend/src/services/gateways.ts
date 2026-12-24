@@ -13,6 +13,11 @@ import { PushRefused } from './mpesa';
  * only ever a reason to go and check.
  */
 export interface Gateway {
+  /**
+   * The name this payment will have with the provider, where KIOSK is the one who chooses it. It is saved before the
+   * provider is asked, so money can't arrive for a payment nobody wrote down. Daraja chooses its own.
+   */
+  newId?(reference: string): string;
   start(request: StartRequest): Promise<Started>;
   check(reference: string): Promise<Checked>;
 }
@@ -26,6 +31,8 @@ export interface StartRequest {
   currency: CurrencyCode;
   /** Shown to the customer, for example K-2051. */
   reference: string;
+  /** From `newId`, if the provider has one. */
+  id?: string;
 }
 export interface Started {
   checkoutRequestId: string;
@@ -107,10 +114,13 @@ export class Airtel implements Gateway {
     return { ok: res.ok, status: res.status, body: (await res.json().catch(() => ({}))) as Json };
   }
 
-  async start({ phone, amount, currency, reference }: StartRequest): Promise<Started> {
+  newId() {
+    return crypto.randomUUID().replaceAll('-', '');
+  }
+
+  async start({ phone, amount, currency, reference, id = this.newId() }: StartRequest): Promise<Started> {
     const { country } = this.config;
     const { phone: rule, currency: money } = COUNTRIES[country];
-    const id = crypto.randomUUID().replaceAll('-', '');
     const { ok, status, body } = await this.call('POST', '/merchant/v1/payments/', {
       reference: reference.replace(/[^A-Za-z0-9]/g, ''),
       // Airtel wants the number without the country's prefix.
@@ -186,8 +196,11 @@ export class Mtn implements Gateway {
     return res;
   }
 
-  async start({ phone, amount, currency, reference }: StartRequest): Promise<Started> {
-    const id = crypto.randomUUID();
+  newId() {
+    return crypto.randomUUID();
+  }
+
+  async start({ phone, amount, currency, reference, id = this.newId() }: StartRequest): Promise<Started> {
     const res = await this.call(
       'POST',
       '/collection/v1_0/requesttopay',
@@ -244,20 +257,31 @@ export class Paystack implements Gateway {
     return 100 / COUNTRIES[this.config.country].currency.minor;
   }
 
-  async start({ method, email, amount, currency, reference }: StartRequest): Promise<Started> {
+  newId(reference: string) {
+    return `${reference.replace(/[^A-Za-z0-9]/g, '')}-${crypto.randomUUID()}`;
+  }
+
+  async start({
+    method,
+    email,
+    amount,
+    currency,
+    reference,
+    id: name = this.newId(reference),
+  }: StartRequest): Promise<Started> {
     const channel = { card: 'card', bank: 'bank_transfer', ussd: 'ussd', telecel: 'mobile_money' };
     const { ok, status, body } = await this.call('POST', '/transaction/initialize', {
       email,
       amount: amount * this.hundredths,
       currency,
-      reference: `${reference.replace(/[^A-Za-z0-9]/g, '')}-${crypto.randomUUID()}`,
+      reference: name,
       channels: [channel[method as keyof typeof channel]],
       metadata: { order: reference },
     });
     const id = at(body, 'data', 'reference');
     const url = at(body, 'data', 'authorization_url');
-    if (ok && typeof id === 'string' && typeof url === 'string' && url.startsWith('https://'))
-      return { checkoutRequestId: id, checkoutUrl: url };
+    if (ok && id === name && typeof url === 'string' && url.startsWith('https://'))
+      return { checkoutRequestId: name, checkoutUrl: url };
     if (status >= 500) throw new Error(`Paystack answered ${status}`);
     throw new PushRefused(`Paystack refused the payment (${status})`);
   }

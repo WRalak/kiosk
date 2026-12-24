@@ -172,6 +172,8 @@ export const ADMIN_POWERS = {
   /** Changing where a business is paid. */
   tills: ['super_admin', 'verification'],
   suspend: ['super_admin', 'operations', 'verification', 'rider_ops'],
+  /** Taking a job off a rider who isn't coming, so another can have it. */
+  dispatch: ['super_admin', 'operations', 'support', 'rider_ops'],
   staff: ['super_admin'],
 } as const satisfies Record<string, readonly AdminRole[]>;
 export type AdminPower = keyof typeof ADMIN_POWERS;

@@ -6,7 +6,8 @@ import { AdminSession, AdminUser, AuditLog } from '../src/models/admin';
 import { RoleGrant } from '../src/models/identity';
 import { Business } from '../src/models/marketplace';
 import { RateLimit } from '../src/models/identity';
-import { totpAt } from '../src/services/crypto';
+import { freshLogin } from '../src/services/admin-auth';
+import { totpAt, totpStep } from '../src/services/crypto';
 import { businessForm, createAdmin, riderForm, signIn, testDeps } from './helpers';
 
 const setup = () => {
@@ -50,6 +51,55 @@ describe('staff sign-in', () => {
     await ask(1).expect(200);
     await ask(2).expect(200);
     expect(await RateLimit.count({ key: /^otp-ip/ })).toBe(1);
+  });
+
+  it('shows a new key to someone who never signed in, and never again after that', async () => {
+    const { deps, app } = setup();
+    const { stored, password } = await freshLogin(deps.vault);
+    const email = 'new@kiosk.co.ke';
+    await AdminUser.create({ email, name: 'New Person', role: 'super_admin', ...stored });
+    const post = (path: string, body: object) =>
+      request(app)
+        .post(`/v1/admin/auth/${path}`)
+        .set('X-Service-Token', deps.env.ADMIN_SERVICE_TOKEN)
+        .send({ email, password, ...body });
+    const codeFor = (key: string) => totpAt(key, totpStep());
+    await post('set-up', {}).set('X-Service-Token', 'wrong').expect(401);
+    const wrong = await post('set-up', { password: 'wrong' }).expect(401);
+    const first = await post('set-up', {}).expect(200);
+    expect(first.body.url).toContain(`secret=${first.body.key}`);
+    // A second look replaces the first key, so nobody can keep a copy that works.
+    const second = await post('set-up', {}).expect(200);
+    await post('sign-in', { code: codeFor(first.body.key) }).expect(401);
+    await post('sign-in', { code: codeFor(second.body.key) }).expect(200);
+    const late = await post('set-up', {}).expect(401);
+    expect(late.body.error.message).toBe(wrong.body.error.message);
+    expect(await AuditLog.count({ action: 'Was shown a new authenticator key', actor: email })).toBe(2);
+    expect(JSON.stringify(await AuditLog.find({}))).not.toContain(second.body.key);
+  });
+
+  it('shows no key after a day, to an account that is set up, or once it is locked', async () => {
+    const { deps, app } = setup();
+    const ask = (email: string, password: string) =>
+      request(app)
+        .post('/v1/admin/auth/set-up')
+        .set('X-Service-Token', deps.env.ADMIN_SERVICE_TOKEN)
+        .send({ email, password });
+    const old = await createAdmin(deps, 'finance');
+    await ask(old.user.email, 'correct horse battery').expect(401);
+    await old.attempt(app).expect(200);
+    const { stored, password } = await freshLogin(deps.vault);
+    const { id, email } = await AdminUser.create({
+      email: 'n@kiosk.co.ke',
+      name: 'New',
+      role: 'support',
+      ...stored,
+    });
+    await AdminUser.updateOne({ id }, { $set: { setUpUntil: new Date(Date.now() - 1) } });
+    await ask(email, password).expect(401);
+    await AdminUser.updateOne({ id }, { $set: { setUpUntil: stored.setUpUntil, failedAttempts: 0 } });
+    await Promise.all(Array.from({ length: 7 }, () => ask(email, 'wrong')));
+    await ask(email, password).expect(401);
   });
 
   it('accepts each authenticator code once', async () => {

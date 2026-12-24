@@ -40,6 +40,8 @@ export const adminUsers = pgTable(
     totpSecret: text().notNull(),
     /** The last authenticator time step used, so a code can't be used twice. */
     lastTotpStep: integer().notNull().default(0),
+    /** Until then their password alone shows a key on the sign-in page. Empty once they have signed in. */
+    setUpUntil: when(),
     failedAttempts: integer().notNull().default(0),
     lockedUntil: when(),
     /** Who last set up their sign-in. The two can't be the two people for one approval. */

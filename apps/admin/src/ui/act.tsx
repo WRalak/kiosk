@@ -401,7 +401,6 @@ function Result({ data }: { data: unknown }) {
         [
           ['Email', login.email],
           ['Password', login.password],
-          ['Authenticator key', login.totpKey],
         ] as const
       ).map(([k, v]) => (
         <div key={k}>
@@ -410,7 +409,8 @@ function Result({ data }: { data: unknown }) {
         </div>
       ))}
       <p className="text-muted">
-        They add the key to an authenticator app, sign in, then choose their own password.
+        Within 24 hours they choose “First time here?” on the sign-in page and scan the code with an
+        authenticator app. After that they choose their own password.
       </p>
     </div>
   );

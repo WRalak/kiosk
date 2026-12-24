@@ -42,7 +42,9 @@ riders, the trip is theirs. All of it is read from the database each time.
 
 ## Staff
 
-Email, password (argon2) and an authenticator code that works once. Five wrong tries lock the account for 15 minutes. A session lasts 8 hours, in a
+Email, password (argon2) and an authenticator code that works once. A new account, or one given a new password, sets up
+its authenticator on the sign-in page: for 24 hours, and only until the first sign-in, the password shows a new key. Each
+look replaces the key and is recorded, and wrong tries count towards the same lock. Five wrong tries lock the account for 15 minutes. A session lasts 8 hours, in a
 sealed cookie that page scripts can't read. There is no public demo account.
 
 A **section** lets someone open a page. A **power** lets them act on money, people or trips:

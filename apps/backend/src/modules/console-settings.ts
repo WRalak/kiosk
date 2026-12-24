@@ -38,7 +38,6 @@ import {
 import { verify } from '@node-rs/argon2';
 import type { Request } from 'express';
 import { kenyaTime } from '../services/reports';
-import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { newId } from '../db';
 import type { Deps } from '../app';
@@ -50,7 +49,7 @@ import { AdminSession, AdminUser, AuditLog } from '../models/admin';
 import { CommissionRule, ConfigVersion } from '../models/finance';
 import { Account, RoleGrant } from '../models/identity';
 import { Business, Rider } from '../models/marketplace';
-import { hashPassword } from '../services/admin-auth';
+import { freshLogin, hashPassword } from '../services/admin-auth';
 import {
   addCommissionRule,
   checkRule,
@@ -62,7 +61,6 @@ import {
   saveConfig,
   upgrade,
 } from '../services/config';
-import { newTotpSecret } from '../services/crypto';
 import { losingRows, marginNow } from '../services/margin';
 import { choosePlan } from '../services/growth';
 import { notify } from '../services/notify';
@@ -509,17 +507,8 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
     };
   };
   const credentials = async (email: string) => {
-    const password = randomBytes(15).toString('base64url');
-    const secret = newTotpSecret();
-    return {
-      stored: { passwordHash: await hashPassword(password), totpSecret: deps.vault.encrypt(secret) },
-      login: {
-        email,
-        password,
-        totpKey: secret,
-        totpUrl: `otpauth://totp/KIOSK%20Admin:${encodeURIComponent(email)}?secret=${secret}&issuer=KIOSK%20Admin`,
-      },
-    };
+    const { stored, password } = await freshLogin(deps.vault);
+    return { stored, login: { email, password } };
   };
   api.route({
     ...settings,
@@ -533,7 +522,7 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
     ...settings,
     method: 'post',
     path: '/v1/admin/staff',
-    summary: 'Add a staff member. Their password and authenticator key are shown once.',
+    summary: 'Add a staff member. Their first password is shown once.',
     status: 201,
     body: inviteBody,
     response: newLogin,
@@ -644,7 +633,7 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
     ...settings,
     method: 'post',
     path: '/v1/admin/staff/:id/reset',
-    summary: 'New password and authenticator key for someone who lost theirs',
+    summary: 'New password for someone who lost theirs. They set up their authenticator again.',
     params: id,
     response: newLogin,
     handler: async ({ params }, req) => {
@@ -661,7 +650,7 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
             { id: user.id },
             {
               // Whoever reset it has seen it, so from now on the two of them count as one for approvals.
-              $set: { ...stored, failedAttempts: 0, lastTotpStep: 0, madeBy: adminOf(req).user.id },
+              $set: { ...stored, failedAttempts: 0, madeBy: adminOf(req).user.id },
               $unset: { lockedUntil: 1 },
             },
             { session },

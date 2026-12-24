@@ -1,5 +1,7 @@
 import { ADMIN_SECTIONS, COUNTRY_CODES, REQUIRED_DOCUMENTS, type DocumentType } from '@kiosk/shared-types';
 import {
+  adminSetUpBody,
+  adminSetUpResponse,
   adminSignInBody,
   adminSignInResponse,
   adminMe,
@@ -21,7 +23,7 @@ import { Incident } from '../models/ops';
 import { AdminSession, Approval, type AdminUserDoc } from '../models/admin';
 import { Account, RoleGrant } from '../models/identity';
 import { Business, Rider } from '../models/marketplace';
-import { adminSignIn } from '../services/admin-auth';
+import { adminSetUp, adminSignIn } from '../services/admin-auth';
 import { decide } from '../services/applications';
 import { countryNow } from '../country';
 import { Zone } from '../models/commerce';
@@ -56,6 +58,18 @@ export function adminRoutes(api: Api, deps: Deps): void {
       const { token, expiresAt, user } = await adminSignIn(deps, body, req.ip);
       return { token, expiresAt: expiresAt.toISOString(), user: toUser(user, await accessOf(user.role)) };
     },
+  });
+
+  api.route({
+    ...common,
+    method: 'post',
+    path: '/v1/admin/auth/set-up',
+    summary:
+      'A new authenticator key, only for someone who has never signed in with the password they were given',
+    use: [service],
+    body: adminSetUpBody,
+    response: adminSetUpResponse,
+    handler: ({ body }, req) => adminSetUp(deps, body, req.ip),
   });
 
   api.route({

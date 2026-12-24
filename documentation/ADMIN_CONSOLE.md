@@ -159,7 +159,7 @@ npm run migrate
 
 Follow [the deployment guide](DEPLOYMENT_GUIDE.md). For this version:
 
-1. Take a backup. Migrations `0002` to `0005` only add tables, columns and rules.
+1. Take a backup. Migrations `0002` to `0006` only add tables, columns and rules.
 2. Deploy the API first, which applies the migrations, and then the console. The new console needs the new API.
 3. Create two super admins with `dist/create-admin.js`, as the deployment guide shows for the first. The console can’t
    make the second one: that change needs a second person itself. Give each to a different person.

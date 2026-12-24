@@ -845,8 +845,6 @@ export const inviteBody = z.strictObject({
 export const newLogin = z.object({
   email: z.string(),
   password: z.string(),
-  totpUrl: z.string(),
-  totpKey: z.string(),
 });
 export const staffBody = z.strictObject({ role: z.enum(ADMIN_ROLES), active: z.boolean(), reason });
 export const passwordBody = z.strictObject({

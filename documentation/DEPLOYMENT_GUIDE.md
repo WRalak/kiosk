@@ -61,7 +61,8 @@ cd /srv/kiosk && docker compose --env-file deploy.env run --rm --no-deps api nod
 ```
 
 3. Put a version on it, one of the two ways below. The first run starts everything and prepares the database.
-4. Create the first super admin. The password and authenticator key are shown once:
+4. Create the first super admin. The password is shown once. Within 24 hours, choose “First time here?” on the
+   sign-in page and scan the code with an authenticator app:
 
 ```bash
 cd /srv/kiosk && docker compose --env-file deploy.env exec api node dist/create-admin.js --email you@example.com --name "Your Name" --role super_admin

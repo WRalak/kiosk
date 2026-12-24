@@ -628,7 +628,6 @@ describe('settings', () => {
       .expect(201);
     expect(login.body).toMatchObject({
       email: 'joyce@kiosk.co.ke',
-      totpUrl: expect.stringContaining('otpauth://'),
     });
     const joyce = await AdminUser.findOne({ email: 'joyce@kiosk.co.ke' }).orFail();
     const support = await admin('support');

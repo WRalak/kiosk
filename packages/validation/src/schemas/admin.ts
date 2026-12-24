@@ -16,6 +16,8 @@ export const adminSignInBody = z.strictObject({
   password: z.string().min(1).max(200),
   code: z.string().regex(/^\d{6}$/),
 });
+export const adminSetUpBody = adminSignInBody.omit({ code: true });
+export const adminSetUpResponse = z.object({ key: z.string(), url: z.string() });
 export const adminUser = z.object({
   id: objectId,
   email: z.string(),

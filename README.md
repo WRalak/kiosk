@@ -84,8 +84,8 @@ curl -s localhost:8787/v1/auth/verify -H 'content-type: application/json' -d '{"
 
 ### Create a staff member
 
-The password and authenticator key are printed once and never stored in readable form. Scan the QR code with an authenticator
-app, or type the key in.
+The password is printed once and never stored in readable form. Within 24 hours, choose “First time here?” on the
+sign-in page and scan the code with an authenticator app.
 
 ```bash
 npm run admin:create -w @kiosk/backend -- --email you@example.com --name "Your Name" --role super_admin

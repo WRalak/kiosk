@@ -1,6 +1,8 @@
 'use server';
 
 import {
+  adminSetUpBody,
+  adminSetUpResponse,
   adminSignInBody,
   adminSignInResponse,
   lookupQuery,
@@ -12,6 +14,7 @@ import { COUNTRY_CODES, type CountryCode } from '@kiosk/shared-types';
 import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { encode } from 'uqr';
 import { ApiFailure, call, endSession, startSession } from './api';
 import { resolve } from './actions-list';
 import { COOKIE, pickCountry } from './country';
@@ -59,6 +62,19 @@ export async function signIn(_before: string | null, form: FormData): Promise<st
     throw e;
   }
   redirect('/');
+}
+export type SetUp = { key: string; code: boolean[][] } | { error: string };
+/** The code to scan is drawn here from KIOSK's own answer, so no other site ever sees the key. */
+export async function setUp(email: string, password: string): Promise<SetUp> {
+  const body = adminSetUpBody.safeParse({ email, password });
+  if (!body.success) return { error: 'Enter your work email and the password you were given.' };
+  try {
+    const { key, url } = await call('POST', '/v1/admin/auth/set-up', adminSetUpResponse, body.data, null);
+    return { key, code: encode(url, { border: 2 }).data };
+  } catch (e) {
+    if (e instanceof ApiFailure) return { error: e.message };
+    throw e;
+  }
 }
 /** Staff who don't work in the country chosen last start in one they do. */
 async function keepCountry(allowed: CountryCode[]) {

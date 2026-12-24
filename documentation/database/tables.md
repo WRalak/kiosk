@@ -168,6 +168,7 @@ KIOSK staff.
 | `password_hash`   | text                     |                                                                                     |
 | `totp_secret`     | text                     |                                                                                     |
 | `last_totp_step`  | integer                  | starts as `0`                                                                       |
+| `set_up_until`    | timestamp with time zone | optional                                                                            |
 | `failed_attempts` | integer                  | starts as `0`                                                                       |
 | `locked_until`    | timestamp with time zone | optional                                                                            |
 | `made_by`         | text                     | optional                                                                            |

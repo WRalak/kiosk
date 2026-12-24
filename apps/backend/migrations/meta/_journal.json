@@ -43,6 +43,13 @@
       "when": 1798132421238,
       "tag": "0005_disclosures_are_final",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798138375848,
+      "tag": "0006_staff_set_up",
+      "breakpoints": true
     }
   ]
 }

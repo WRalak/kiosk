@@ -24287,6 +24287,116 @@
         }
       }
     },
+    "/v1/admin/auth/set-up": {
+      "post": {
+        "summary": "A new authenticator key, only for someone who has never signed in with the password they were given",
+        "tags": [
+          "Admin"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "maxLength": 254,
+                    "format": "email"
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "email",
+                  "password"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "key": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "key",
+                    "url"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/admin/auth/sign-out": {
       "post": {
         "summary": "End this staff session",
@@ -39220,7 +39330,7 @@
         }
       },
       "post": {
-        "summary": "Add a staff member. Their password and authenticator key are shown once.",
+        "summary": "Add a staff member. Their first password is shown once.",
         "tags": [
           "Admin: trust and settings"
         ],
@@ -39282,19 +39392,11 @@
                     },
                     "password": {
                       "type": "string"
-                    },
-                    "totpUrl": {
-                      "type": "string"
-                    },
-                    "totpKey": {
-                      "type": "string"
                     }
                   },
                   "required": [
                     "email",
-                    "password",
-                    "totpUrl",
-                    "totpKey"
+                    "password"
                   ]
                 }
               }
@@ -39689,7 +39791,7 @@
     },
     "/v1/admin/staff/{id}/reset": {
       "post": {
-        "summary": "New password and authenticator key for someone who lost theirs",
+        "summary": "New password for someone who lost theirs. They set up their authenticator again.",
         "tags": [
           "Admin: trust and settings"
         ],
@@ -39723,19 +39825,11 @@
                     },
                     "password": {
                       "type": "string"
-                    },
-                    "totpUrl": {
-                      "type": "string"
-                    },
-                    "totpKey": {
-                      "type": "string"
                     }
                   },
                   "required": [
                     "email",
-                    "password",
-                    "totpUrl",
-                    "totpKey"
+                    "password"
                   ]
                 }
               }

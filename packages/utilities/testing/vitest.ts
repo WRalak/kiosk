@@ -9,6 +9,7 @@ const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
  */
 export const forPhone = (name: string, app: string, folder: string): ViteUserConfig =>
   defineConfig({
+    define: { __DEV__: 'false' },
     resolve: {
       alias: {
         '@react-native-async-storage/async-storage': here('./storage.ts'),

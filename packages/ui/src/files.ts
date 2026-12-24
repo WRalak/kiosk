@@ -4,6 +4,7 @@ import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { t } from './i18n';
 import { api, ApiError, OfflineError } from '@kiosk/api-client';
+import { reachable } from '@kiosk/api-client/config';
 
 type Kind = 'document' | 'product' | 'proof';
 export interface Picked {
@@ -67,11 +68,13 @@ export async function upload(purpose: Kind, picked: Picked): Promise<string> {
     contentType: file.type,
     size: blob.size,
   });
-  const res = await fetch(url, { method: 'PUT', headers: { 'Content-Type': file.type }, body: blob }).catch(
-    () => {
-      throw new OfflineError();
-    },
-  );
+  const res = await fetch(reachable(url), {
+    method: 'PUT',
+    headers: { 'Content-Type': file.type },
+    body: blob,
+  }).catch(() => {
+    throw new OfflineError();
+  });
   if (!res.ok) throw new ApiError(res.status, 'UPLOAD_FAILED', t('file.failed'));
   return key;
 }

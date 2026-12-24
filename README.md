@@ -110,8 +110,8 @@ npm run dev:business
 npm run dev:rider
 ```
 
-Press `i` for the iOS Simulator, `a` for an Android emulator or `w` for a browser. On a real phone, set
-`EXPO_PUBLIC_API_URL` in that app's `.env` to your computer's address on the network.
+Press `i` for the iOS Simulator, `a` for an Android emulator or `w` for a browser. On a real phone on the same Wi-Fi,
+the app finds the API on your computer by itself. Windows may ask to let Node.js through its firewall: allow private networks.
 
 ## Run the admin console
 

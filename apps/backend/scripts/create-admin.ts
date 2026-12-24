@@ -19,6 +19,15 @@ const input = z
   .parse(values);
 const env = loadEnv(process.env);
 await connectDb(env.DATABASE_URL);
+if (await AdminUser.exists({ email: input.email })) {
+  console.error(
+    `${input.email} already has an account. Its password and key can’t be shown again.
+If you don’t have them, run this again with another email. That one can give
+${input.email} a new password in the console: Configuration, Staff, New password.`,
+  );
+  await disconnectDb();
+  process.exit(1);
+}
 const password = randomBytes(15).toString('base64url');
 const secret = newTotpSecret();
 await AdminUser.create({

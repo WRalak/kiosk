@@ -2,6 +2,7 @@
 import { randomBytes } from 'node:crypto';
 import { parseArgs } from 'node:util';
 import { ADMIN_ROLES } from '@kiosk/shared-types';
+import { encode } from 'uqr';
 import { z } from 'zod';
 import { connectDb, disconnectDb } from '../src/db';
 import { loadEnv } from '../src/env';
@@ -32,7 +33,21 @@ await audit({
   outcome: 'ok',
 });
 await disconnectDb();
+/** Two rows of squares to a line of text, black on white whatever the window's own colours are. */
+const picture = (text: string) => {
+  const { data } = encode(text, { border: 2 });
+  return data
+    .flatMap((row, y) =>
+      y % 2
+        ? []
+        : [row.map((top, x) => (top ? (data[y + 1]?.[x] ? '█' : '▀') : data[y + 1]?.[x] ? '▄' : ' '))],
+    )
+    .map((line) => `  \x1b[30;107m${line.join('')}\x1b[0m`)
+    .join('\n');
+};
+const url = `otpauth://totp/KIOSK%20Admin:${encodeURIComponent(input.email)}?secret=${secret}&issuer=KIOSK%20Admin`;
 console.log(`Created ${input.email} (${input.role}). These are shown once:
   Password:          ${password}
   Authenticator key: ${secret}
-  Authenticator URL: otpauth://totp/KIOSK%20Admin:${encodeURIComponent(input.email)}?secret=${secret}&issuer=KIOSK%20Admin`);
+  Authenticator URL: ${url}
+${process.stdout.isTTY ? `\nOr scan this with your authenticator app:\n\n${picture(url)}\n` : ''}`);

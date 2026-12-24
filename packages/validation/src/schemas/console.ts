@@ -323,6 +323,8 @@ const customerRow = z.object({
   spent: money,
   joinedAt: isoDate,
   flag: z.string().nullable(),
+  /** The last time staff called or wrote to them. */
+  contacted: z.object({ at: isoDate, outcome: z.string() }).nullable(),
 });
 export const adminCustomers = paged(customerRow);
 export const creditBody = z.strictObject({ key: requestKey, amount: money.min(1).max(20_000), reason });
@@ -345,6 +347,7 @@ export const categoriesBody = z.strictObject({
 const productRow = z.object({
   id: objectId,
   name: z.string(),
+  photo: z.boolean(),
   business: z.string(),
   price: money,
   reason: z.string(),
@@ -355,7 +358,7 @@ const productRow = z.object({
 });
 export const adminProducts = paged(productRow);
 export const productActionBody = z.strictObject({
-  action: z.enum(['hide', 'show', 'prescription', 'age', 'dismiss']),
+  action: z.enum(['hide', 'show', 'prescription', 'age', 'dismiss', 'photo']),
   reason,
 });
 
@@ -440,6 +443,11 @@ export const reportFilters = z.strictObject({
   estate: estate.optional(),
   paymentMethod: z.enum(PAYMENT_METHODS).optional(),
   status: z.enum(ORDER_STATUSES).optional(),
+  /** The audit log about one record only. */
+  about: z
+    .string()
+    .regex(/^\w{1,60}$/)
+    .optional(),
 });
 export type ReportFilters = z.infer<typeof reportFilters>;
 
@@ -732,6 +740,11 @@ export const REPORTS = {
   referrals: { label: 'Referral spend', detail: 'Rewards paid for each invitation.', section: 'promotions' },
   expenses: { label: 'Operating costs', detail: 'Recorded expenses and M-Pesa charges.', section: 'finance' },
   ledger: { label: 'Ledger for accounts', detail: 'Every double entry in the period.', section: 'finance' },
+  never_ordered: {
+    label: 'Joined, never ordered',
+    detail: 'Customers without an order, how long ago they joined, and when staff last contacted them.',
+    section: 'customers',
+  },
   audit: { label: 'Audit log', detail: 'Every staff action and refusal.', section: 'audit' },
 } as const satisfies Record<
   string,
@@ -820,6 +833,7 @@ const staffMember = z.object({
   lastActive: isoDate.nullable(),
   countries: z.array(z.enum(COUNTRY_CODES)),
   you: z.boolean(),
+  sessions: z.array(z.object({ since: isoDate, until: isoDate, ip: z.string().nullable() })),
 });
 export const adminStaff = z.object({ staff: z.array(staffMember), waiting: objectId.optional() });
 export const inviteBody = z.strictObject({

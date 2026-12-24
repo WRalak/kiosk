@@ -8,6 +8,8 @@ import {
   CASE_KINDS,
   CASE_OUTCOMES,
   CATEGORY_KEYS,
+  CONTACT_CHANNELS,
+  CONTACT_OUTCOMES,
   LANGUAGE_CODES,
   LIMITS,
   MESSAGE_KINDS,
@@ -148,6 +150,27 @@ export const adminPrivacy = paged(
   /** How long each kind of record is kept, read from the program itself. */
   kept: z.array(z.object({ what: z.string(), days: int })),
   deleted: z.object({ waiting: int, finished: int }),
+  /** When old records were removed, and when they will be next. */
+  purges: z.object({
+    last: z.array(z.object({ at: isoDate, accounts: int, expired: int })),
+    next: isoDate.nullable(),
+  }),
+  /** What authorities were given. Newest first. */
+  disclosures: z.array(
+    z.object({
+      id: objectId,
+      at: isoDate,
+      receivedOn: isoDate,
+      askedBy: z.string(),
+      authority: z.string(),
+      accountId: objectId.nullable(),
+      disclosed: z.string(),
+      told: z.enum(['yes', 'not_yet', 'not_allowed']),
+      toldNote: z.string(),
+      by: z.string(),
+      approvedBy: z.string(),
+    }),
+  ),
 });
 export const privacyBody = z.strictObject({
   kind: z.enum(['deletion', 'export']),
@@ -159,6 +182,16 @@ export const privacyActBody = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('carry_out'), reason }),
   z.strictObject({ action: z.literal('refuse'), reason }),
 ]);
+
+export const disclosureBody = z.strictObject({
+  accountId: objectId.optional(),
+  askedBy: z.string().trim().min(3).max(200),
+  authority: z.string().trim().min(3).max(300),
+  receivedOn: isoDate,
+  disclosed: z.string().trim().min(3).max(1000),
+  told: z.enum(['yes', 'not_yet', 'not_allowed']),
+  toldNote: reason,
+});
 
 // ---- Search ----
 
@@ -187,6 +220,13 @@ const metric = z.object({
   weekAverage: z.number().nullable(),
   lastWeek: int.nullable(),
   lastMonth: int.nullable(),
+  /** All of yesterday, up to midnight. The last day that can't change its mind. */
+  closed: int.nullable(),
+  /** Monday until now, and the same stretch of the week before. */
+  week: int.nullable(),
+  weekBefore: int.nullable(),
+  /** Between which two figures it usually is by this time of day. Null until there are two weeks to go by. */
+  usual: z.object({ from: int, to: int }).nullable(),
   /** Whether more of it is good news. */
   good: z.enum(['up', 'down', 'neither']),
   section: z.enum(ADMIN_SECTIONS),
@@ -195,7 +235,11 @@ const metric = z.object({
 export type PulseMetric = z.infer<typeof metric>;
 export const adminPulse = z.object({
   at: isoDate,
+  /** Hours ahead of UTC on the clock every figure is cut by. */
+  utcOffset: z.number(),
   metrics: z.array(metric),
+  /** What this person keeps at the top. */
+  pins: z.array(z.string()),
   byHour: z.array(z.object({ hour: int, today: int, lastWeek: int })),
   alerts: z.array(
     z.object({
@@ -211,6 +255,8 @@ export const adminPulse = z.object({
   attention: z.array(z.object({ title: z.string(), detail: z.string(), section: z.enum(ADMIN_SECTIONS) })),
 });
 export type AdminPulse = z.infer<typeof adminPulse>;
+export const MOST_PINS = 5;
+export const pinsBody = z.strictObject({ keys: z.array(z.string().max(30)).max(MOST_PINS) });
 export const adminFeed = z.object({
   events: z.array(
     z.object({ at: isoDate, kind: z.enum(SUBJECTS), id: z.string(), text: z.string(), detail: z.string() }),
@@ -223,7 +269,11 @@ export const growthQuery = z.strictObject({ weeks: z.coerce.number().int().min(4
 const rate = z.number().nullable();
 export const adminGrowth = z.object({
   weeks: int,
-  definitions: z.array(z.object({ name: z.string(), meaning: z.string() })),
+  /** `since` is the day the meaning last changed. Figures from before it aren't comparable with ones after. */
+  definitions: z.array(z.object({ name: z.string(), meaning: z.string(), since: z.iso.date() })),
+  /** Of everyone who joined in the period, how many got this far, and the middle number of days it took. */
+  funnel: z.array(z.object({ step: z.string(), people: int, days: z.number().nullable() })),
+  sources: z.array(z.object({ source: z.string(), joined: int, ordered: int, again: int })),
   byWeek: z.array(
     z.object({
       week: z.string(),
@@ -292,6 +342,8 @@ export const adminTicket = z.object({
     orders: int,
     tickets: int,
     limits: z.array(z.enum(LIMITS)),
+    /** Where they are signed in now, newest first. */
+    devices: z.array(z.object({ device: z.string(), app: z.string().nullable(), lastUsed: isoDate })),
     /** Their business or rider record, when they wrote as one. */
     record: link.nullable(),
   }),
@@ -321,6 +373,8 @@ export const adminSupportTimes = z.object({
   oldest: isoDate.nullable(),
   reopened: int,
   byPerson: z.array(z.object({ name: z.string(), open: int, resolved: int })),
+  /** What people write about: these 30 days and the 30 before. */
+  topics: z.array(z.object({ topic: z.string(), now: int, before: int })),
   channels: z.array(z.object({ name: z.string(), on: z.boolean(), detail: z.string() })),
 });
 
@@ -465,6 +519,13 @@ export const adminCustomer = z.object({
   ),
   creditMoves: z.array(z.object({ at: isoDate, amount: int, kind: z.string() })),
   consents: z.array(z.object({ kind: z.string(), given: z.boolean(), source: z.string(), at: isoDate })),
+  /** From joining to a second order. A step without a time hasn't happened. */
+  trail: z.array(z.object({ step: z.string(), at: isoDate.nullable() })),
+  /** Everything that happened, in one list, newest first. */
+  timeline: z.array(
+    z.object({ at: isoDate, what: z.string(), detail: z.string(), link: link.nullable(), by: z.string() }),
+  ),
+  messages: z.object({ sent: int, last: isoDate.nullable() }),
 });
 
 const ticketLine = z.object({
@@ -583,6 +644,7 @@ export const messageRow = z.object({
   at: isoDate,
   scheduledFor: isoDate.nullable(),
   finishedAt: isoDate.nullable(),
+  testedAt: isoDate.nullable(),
   copies: z.object({ push: int, sms: int, nowhere: int, failed: int, sending: int }),
 });
 export const adminMessage = messageRow.extend({ reach: reach.nullable() });
@@ -655,6 +717,83 @@ export const adminSystem = z.object({
   releases: z.array(z.object({ version: z.string(), at: isoDate })),
   backups: z.object({ last: isoDate.nullable(), restored: isoDate.nullable(), late: z.boolean() }),
   costs: z.array(z.object({ month: z.string(), what: z.string(), amount: money })),
+  /** Recorded costs of a month divided by the customers who got an order in it. */
+  costEach: z.array(z.object({ month: z.string(), total: money, customers: int, each: int.nullable() })),
   notWatched: z.array(z.object({ name: z.string(), why: z.string() })),
 });
 export const jobResponse = z.object({ ok: z.literal(true), detail: z.string() });
+
+// ---- Contact with one person ----
+
+export const contactBody = z.strictObject({
+  kind: z.enum(['customer', 'business', 'rider']),
+  id: objectId,
+  channel: z.enum(CONTACT_CHANNELS),
+  outcome: z.enum(CONTACT_OUTCOMES),
+  note: z.string().trim().min(3).max(500),
+});
+export const contactsQuery = z.object({ kind: z.enum(['customer', 'business', 'rider']), id: objectId });
+export const adminContacts = z.object({
+  rows: z.array(
+    z.object({ at: isoDate, by: z.string(), channel: z.string(), outcome: z.string(), note: z.string() }),
+  ),
+});
+
+// ---- How orders are moving ----
+
+export const adminFlow = z.object({
+  /** Orders not finished yet, by the step they are at. */
+  states: z.array(
+    z.object({
+      status: z.enum(ORDER_STATUSES),
+      orders: int,
+      /** Minutes at this step. The middle one. */
+      middle: z.number(),
+      oldest: z.number(),
+      /** After this many minutes an order counts as stuck. */
+      limit: int,
+      stuck: int,
+    }),
+  ),
+  stuck: z.array(
+    z.object({
+      id: objectId,
+      number: z.string(),
+      status: z.enum(ORDER_STATUSES),
+      minutes: int,
+      business: link.extend({ name: z.string() }),
+    }),
+  ),
+  days: int,
+  /** Why orders ended early in those days. */
+  ended: z.object({
+    orders: int,
+    reasons: z.array(z.object({ how: z.string(), reason: z.string(), orders: int })),
+  }),
+  /** Shops and riders far from the middle one, counting only those with enough orders to say anything. */
+  outliers: z.array(
+    z.object({
+      subject: link.extend({ name: z.string() }),
+      what: z.string(),
+      value: z.number(),
+      middle: z.number(),
+      unit: z.enum(['pct', 'minutes']),
+      of: int,
+    }),
+  ),
+  least: int,
+});
+
+// ---- Records that share something ----
+
+export const adminLinks = z.object({
+  links: z.array(
+    z.object({
+      what: z.string(),
+      /** Partly hidden where it is private. */
+      shared: z.string(),
+      innocent: z.string(),
+      records: z.array(link.extend({ name: z.string(), detail: z.string() })),
+    }),
+  ),
+});

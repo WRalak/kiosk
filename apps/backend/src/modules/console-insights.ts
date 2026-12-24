@@ -1,4 +1,4 @@
-import type { CountryCode, Subject } from '@kiosk/shared-types';
+import { here, type CountryCode, type Subject } from '@kiosk/shared-types';
 import { formatMoney, maskPhone } from '@kiosk/utilities';
 import {
   adminFeed,
@@ -6,6 +6,8 @@ import {
   adminPulse,
   growthQuery,
   objectId,
+  okResponse,
+  pinsBody,
   searchQuery,
   searchResponse,
   type AdminPulse,
@@ -15,6 +17,7 @@ import type { Deps } from '../app';
 import { countryNow } from '../country';
 import type { Api } from '../http/route';
 import { adminOf, guards } from '../middleware/auth';
+import { AdminUser, AuditLog } from '../models/admin';
 import { Case } from '../models/care';
 import { Payout } from '../models/finance';
 import { Account, RoleGrant, SignInEvent } from '../models/identity';
@@ -22,11 +25,12 @@ import { Business, Order, Product, Rider } from '../models/marketplace';
 import { Incident } from '../models/ops';
 import { Payment, Refund, Ticket } from '../models/payments';
 import { openCountries } from '../services/countries';
+import { NEW_PLACE } from '../services/admin-auth';
 import { REAL } from '../services/finance';
 import { growthOf, ordersByHour, pulseMetrics, recordsBehind } from '../services/insights';
 import { marginNow } from '../services/margin';
 import { UNMATCHED } from '../services/payouts';
-import { can, like, phoneLike } from './console';
+import { act, can, like, phoneLike } from './console';
 
 const DAY = 86_400_000;
 
@@ -56,6 +60,7 @@ export function consoleInsightRoutes(api: Api, deps: Deps): void {
         margins,
         lateApprovals,
         signIns,
+        newPlaces,
       ] = await Promise.all([
         pulseMetrics(now),
         ordersByHour(now),
@@ -67,6 +72,7 @@ export function consoleInsightRoutes(api: Api, deps: Deps): void {
         marginNow(),
         RoleGrant.count({ status: 'pending', role: { $in: ['business', 'rider'] }, updatedAt: late }),
         SignInEvent.count({ kind: 'refused', at: { $gte: late.$lt } }),
+        AuditLog.count({ action: NEW_PLACE, at: { $gte: late.$lt } }),
       ]);
       const sum = (rows: { amount: number }[]) => rows.reduce((n, r) => n + r.amount, 0);
       const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
@@ -143,12 +149,27 @@ export function consoleInsightRoutes(api: Api, deps: Deps): void {
               },
             ]
           : []),
+        ...(newPlaces
+          ? [
+              {
+                title: many(
+                  newPlaces,
+                  'staff sign-in from a new address',
+                  'staff sign-ins from new addresses',
+                ),
+                detail: 'In the last 24 hours. Ask the person whether it was them.',
+                section: 'audit' as const,
+              },
+            ]
+          : []),
       ].filter((a) => can(req, a.section));
 
       // Whoever studies growth sees totals, though not the records behind them.
       const totals = can(req, 'growth');
       return {
         at: now.toISOString(),
+        utcOffset: here().utcOffset,
+        pins: adminOf(req).user.pins,
         metrics: metrics.filter((m) => m.section === 'overview' || totals || can(req, m.section)),
         byHour,
         alerts: await Promise.all(
@@ -165,6 +186,28 @@ export function consoleInsightRoutes(api: Api, deps: Deps): void {
         ),
         attention,
       };
+    },
+  });
+
+  api.route({
+    ...common,
+    method: 'put',
+    path: '/v1/admin/me/pins',
+    summary: 'The figures this person keeps at the top of Pulse',
+    use: requireSection('overview'),
+    body: pinsBody,
+    response: okResponse,
+    handler: async ({ body }, req) => {
+      const { user } = adminOf(req);
+      await act(
+        req,
+        'Changed the figures at the top of their Pulse',
+        user.email,
+        (session) =>
+          AdminUser.updateOne({ id: user.id }, { $set: { pins: [...new Set(body.keys)] } }, { session }),
+        { subject: ['staff', user.id] },
+      );
+      return { ok: true as const };
     },
   });
 

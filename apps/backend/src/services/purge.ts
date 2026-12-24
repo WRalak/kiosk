@@ -1,6 +1,7 @@
 import { sweepExpired } from '../database/model';
 import type { Deps } from '../app';
 import { acrossCountries } from '../country';
+import { Contact, Purge } from '../models/care';
 import { Upload } from '../models/delivery';
 import { Account } from '../models/identity';
 import { Business, Order, Rider, Staff } from '../models/marketplace';
@@ -41,6 +42,7 @@ export async function purgeDeletedAccounts(
         },
       },
     );
+    await Contact.deleteMany({ accountId });
     const owned = await Staff.distinct('businessId', { accountId, staffRole: 'owner' });
     await Business.updateMany(
       { id: { $in: owned } },
@@ -53,12 +55,15 @@ export async function purgeDeletedAccounts(
 
 /** The hourly clean-up, on demand. */
 export async function purgeNow(deps: Deps): Promise<{ accounts: number; expired: number }> {
-  return {
+  const done = {
     accounts: await acrossCountries(() => purgeDeletedAccounts(deps)),
     expired: await sweepExpired(),
   };
+  await Purge.create(done);
+  return done;
 }
 
+export const PURGE_EVERY = 3_600_000;
 export function schedulePurge(deps: Deps): NodeJS.Timeout {
   const { logger, report } = deps;
   const run = async () => {
@@ -68,9 +73,13 @@ export function schedulePurge(deps: Deps): NodeJS.Timeout {
     ]);
     for (const done of [accounts, expired])
       if (done.status === 'rejected') await report('job', done.reason, { message: 'Purge failed' });
+    if (accounts.status === 'fulfilled' && expired.status === 'fulfilled')
+      await Purge.create({ accounts: accounts.value, expired: expired.value }).catch((err: unknown) =>
+        report('job', err, { message: 'Purge log failed' }),
+      );
     if (accounts.status === 'fulfilled' && accounts.value)
       logger.info({ count: accounts.value }, 'Purged deleted accounts');
   };
   void run();
-  return setInterval(() => void run(), 3_600_000).unref();
+  return setInterval(() => void run(), PURGE_EVERY).unref();
 }

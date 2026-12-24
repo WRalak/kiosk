@@ -5,7 +5,18 @@ import { ksh, tone, when, whole, words } from '@/lib/format';
 import { Act } from '@/ui/act';
 import { Documents } from '@/ui/documents';
 import { Chip, Facts, Head, Section, Stat, Stats, Table } from '@/ui/parts';
-import { CaseLines, History, OpenCase, PayoutLines, REASON, Record, Reveal, TicketLines } from '@/ui/record';
+import {
+  CaseLines,
+  Contacts,
+  History,
+  NoteContact,
+  OpenCase,
+  PayoutLines,
+  REASON,
+  Record,
+  Reveal,
+  TicketLines,
+} from '@/ui/record';
 
 export const metadata: Metadata = { title: 'Rider' };
 
@@ -23,6 +34,7 @@ export default async function Rider({ params }: PageProps<'/riders/[id]'>) {
         note={[words(r.vehicle), r.plate, r.estate, `ID ${r.id}`].filter(Boolean).join(' · ')}
       >
         <Reveal me={me} kind="rider" id={r.id} name={r.name} />
+        <NoteContact kind="rider" id={r.id} name={r.name} />
         <OpenCase me={me} kind="rider" id={r.id} name={r.name} />
         {me.powers.includes('cash') && r.cashInHand > 0 && (
           <Act
@@ -164,6 +176,7 @@ export default async function Rider({ params }: PageProps<'/riders/[id]'>) {
           <CaseLines rows={more.cases} />
         </Section>
       </div>
+      <Contacts kind="rider" id={r.id} />
       <History kind="rider" id={r.id} />
     </>
   );

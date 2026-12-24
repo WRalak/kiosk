@@ -48,7 +48,14 @@ export default async function Staff() {
             </td>
             <td>{roleLabel(p.role)}</td>
             <td>{p.role === 'super_admin' ? 'All' : p.countries.join(', ')}</td>
-            <td>{p.lastActive ? when(p.lastActive) : 'Never'}</td>
+            <td>
+              {p.lastActive ? when(p.lastActive) : 'Never'}
+              {p.sessions.map((s) => (
+                <div key={s.since} className="text-xs whitespace-nowrap text-muted">
+                  {`Signed in since ${when(s.since)}${s.ip ? ` from ${s.ip}` : ''}`}
+                </div>
+              ))}
+            </td>
             <td>
               <Chip tone={p.active ? 'green' : 'grey'}>{p.active ? 'Active' : 'Closed'}</Chip>
             </td>

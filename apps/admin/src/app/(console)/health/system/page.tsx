@@ -140,6 +140,23 @@ export default async function System() {
               ))}
             </Table>
           </Section>
+          {s.costEach.length > 0 && (
+            <Section
+              title="Cost for each customer"
+              note="A month’s costs divided by the customers who got an order in it."
+            >
+              <Table cols={['Month', '#Costs', '#Customers', '#Each']} count={s.costEach.length} empty="">
+                {s.costEach.map((c) => (
+                  <tr key={c.month}>
+                    <td>{c.month}</td>
+                    <td className="num">{ksh(c.total)}</td>
+                    <td className="num">{whole(c.customers)}</td>
+                    <td className="num">{c.each === null ? '–' : ksh(c.each)}</td>
+                  </tr>
+                ))}
+              </Table>
+            </Section>
+          )}
         </div>
       </div>
       <Section title="Not watched from here">

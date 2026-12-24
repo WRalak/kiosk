@@ -1,5 +1,12 @@
-import { CASE_KINDS, PRIORITIES, type AdminSection, type Subject } from '@kiosk/shared-types';
-import { adminHistory, type adminCases, type AdminUser } from '@kiosk/validation';
+import {
+  CASE_KINDS,
+  CONTACT_CHANNELS,
+  CONTACT_OUTCOMES,
+  PRIORITIES,
+  type AdminSection,
+  type Subject,
+} from '@kiosk/shared-types';
+import { adminContacts, adminHistory, type adminCases, type AdminUser } from '@kiosk/validation';
 import type { z } from 'zod';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -78,6 +85,60 @@ export const OpenCase = ({
       done="Case opened"
     />
   );
+
+/** Writes down a call or a message, so the next person knows. */
+export const NoteContact = ({
+  kind,
+  id,
+  name,
+}: {
+  kind: 'customer' | 'business' | 'rider';
+  id: string;
+  name: string;
+}) => (
+  <Act
+    action="contact.add"
+    label="Note a contact"
+    fixed={{ kind, id }}
+    title={`You contacted ${name}`}
+    note="For your colleagues, so nobody asks twice. It doesn’t send anything."
+    fields={[
+      {
+        name: 'channel',
+        label: 'How',
+        type: 'select',
+        options: options(CONTACT_CHANNELS).map(([k, l]) => [k, { sms: 'SMS', whatsapp: 'WhatsApp' }[k] ?? l]),
+      },
+      { name: 'outcome', label: 'How it went', type: 'select', options: options(CONTACT_OUTCOMES) },
+      { name: 'note', label: 'What was said', type: 'textarea', max: 500 },
+    ]}
+    done="Noted"
+  />
+);
+export async function Contacts({ kind, id }: { kind: 'business' | 'rider'; id: string }) {
+  const { rows } = await load(`/contacts?kind=${kind}&id=${id}`, adminContacts);
+  return (
+    <Section title="Calls and messages from staff">
+      <Table
+        cols={['When', 'Who', 'How it went', 'What was said']}
+        count={rows.length}
+        empty="Nobody has noted one."
+      >
+        {rows.map((c, i) => (
+          <tr key={i}>
+            <td className="whitespace-nowrap">{when(c.at)}</td>
+            <td>{c.by}</td>
+            <td>
+              {words(c.outcome)}
+              <div className="text-xs text-muted">{words(c.channel)}</div>
+            </td>
+            <td>{c.note}</td>
+          </tr>
+        ))}
+      </Table>
+    </Section>
+  );
+}
 
 type Ticket = { id: string; at: string; kind: string; message: string; status: string };
 export const TicketLines = ({ rows, me }: { rows: Ticket[]; me: AdminUser }) => (

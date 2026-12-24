@@ -97,6 +97,9 @@ const PAGES: [AdminSection, string][] = [
   ['audit', 'activity'],
   ['safety', 'cases'],
   ['safety', `cases/${none}`],
+  ['safety', 'links'],
+  ['orders', 'flow'],
+  ['customers', `contacts?kind=customer&id=${'f'.repeat(24)}`],
   ['support', 'support-times'],
   ['messaging', 'messages'],
   ['messaging', `messages/${none}`],
@@ -166,6 +169,20 @@ const ACTIONS: [AdminPower, AdminSection | null, string, object][] = [
   ['safety', null, `customers/${zero}/limits`, { limits: ['cash'], reason: 'fraud' }],
   ['messages', 'messaging', `messages/${zero}/cancel`, { reason: 'a typo' }],
   ['jobs', 'health', 'health/run/monitor', {}],
+  [
+    'privacy',
+    'privacy',
+    'disclosures',
+    {
+      accountId: zero,
+      askedBy: 'A court',
+      authority: 'Order 1',
+      receivedOn: '2026-12-01T08:00:00.000Z',
+      disclosed: 'A name',
+      told: 'yes',
+      toldNote: 'By phone',
+    },
+  ],
 ];
 
 describe('what each role can open', () => {

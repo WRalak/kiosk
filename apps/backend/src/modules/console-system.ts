@@ -14,6 +14,7 @@ import { Job } from '../models/delivery';
 import { LedgerEntry, Payout } from '../models/finance';
 import { Account } from '../models/identity';
 import { Fault, Incident, Release } from '../models/ops';
+import { Order } from '../models/marketplace';
 import { Payment } from '../models/payments';
 import { runBroadcasts } from '../services/broadcast';
 import { inEachCountry } from '../services/countries';
@@ -170,7 +171,7 @@ export function consoleSystemRoutes(api: Api, deps: Deps): void {
           current_setting('max_connections')::int as most`);
       const ms = Math.round((performance.now() - from) * 10) / 10;
       const waiting = { $in: ['sending', 'unknown'] as ('sending' | 'unknown')[] };
-      const [tables, [files], payments, payouts, trips, messages, leaving, releases, marks, costs] =
+      const [tables, [files], payments, payouts, trips, messages, leaving, releases, marks, costs, buyers] =
         await Promise.all([
           rows<{ name: string; rows: number; bytes: number }>(sql`
           select c.relname as name, greatest(c.reltuples, 0)::float8 as rows, pg_total_relation_size(c.oid)::float8 as bytes
@@ -197,6 +198,14 @@ export function consoleSystemRoutes(api: Api, deps: Deps): void {
             },
             { ...REAL, debit: 'operating_expense', at: { $gte: dayStart(92) } },
             sql`group by 1, 2 order by 1 desc, 3 desc`,
+          ),
+          Order.totals<{ month: string; n: number }>(
+            {
+              month: sql`to_char(${t.orders.deliveredAt}, 'YYYY-MM')`,
+              n: sql`count(distinct ${t.orders.customerId})`,
+            },
+            { review: { $ne: true }, status: 'delivered', deliveredAt: { $gte: dayStart(92) } },
+            sql`group by 1`,
           ),
         ]);
       const mark = (id: string) => marks.find((m) => m.id === id)?.value;
@@ -236,6 +245,11 @@ export function consoleSystemRoutes(api: Api, deps: Deps): void {
           late: last !== undefined && Date.now() - last > BACKUP_LATE,
         },
         costs,
+        costEach: [...new Set(costs.map((c) => c.month))].map((month) => {
+          const total = costs.filter((c) => c.month === month).reduce((sum, c) => sum + c.amount, 0);
+          const customers = buyers.find((b) => b.month === month)?.n ?? 0;
+          return { month, total, customers, each: customers ? Math.round(total / customers) : null };
+        }),
         notWatched: [
           { name: 'Redis', why: 'KIOSK doesn’t use it. Limits, queues and counters live in PostgreSQL.' },
           {

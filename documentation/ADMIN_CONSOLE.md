@@ -5,8 +5,8 @@ own: every figure and every change goes through the backend, which checks the pe
 
 It answers four questions. Is KIOSK running normally? Who is using it? Where are the problems? Is the money healthy?
 
-> The brief names a reference document, “Carma Vehicle Management Design — Admin User Stories”. It was never received, so
-> nothing here is based on it.
+Its structure was checked against “Carma Vehicle Management Design, Admin User Stories”, a design for another product.
+[What came from it](#checked-against-the-carma-stories) is listed below. Nothing about vehicles was taken over.
 
 ## What existed before, and what was missing
 
@@ -33,20 +33,20 @@ Every path starts with `/v1/admin`. The full contract is `apps/backend/openapi.j
 
 | Surface           | Pages                                                           | API                                                                                 |
 | ----------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Pulse             | `/`                                                             | `/overview` `/feed` `/me`                                                           |
-| Accounts          | `/customers` `/search`                                          | `/customers` `/customers/{id}` `/search` `/history` `/reveal`                       |
+| Pulse             | `/`                                                             | `/overview` `/feed` `/me` `/me/pins`                                                |
+| Accounts          | `/customers` `/search`                                          | `/customers` `/customers/{id}` `/search` `/history` `/reveal` `/contacts`           |
 | Businesses        | `/businesses` and verification                                  | `/businesses` `/businesses/{id}/record` `/applications` `/documents`                |
 | Riders            | `/riders`, verification, `/live`, zones                         | `/riders` `/riders/{id}/record` `/live` `/zones`                                    |
 | Marketplace       | Categories, products, promotions                                | `/categories` `/products` `/promotions` `/campaigns`                                |
-| Orders            | `/orders` and each order                                        | `/orders` `/orders/{id}` and its photo, unassign and cancel                         |
+| Orders            | `/orders`, each order, `/orders/flow`                           | `/orders` `/orders/{id}` and its photo, unassign and cancel, `/flow`                |
 | Money             | Finance, ledger, payouts, payments, refunds                     | `/finance` `/ledger` `/payouts` `/transactions` `/refunds` `/expenses` `/transfers` |
 | Support           | `/support` `/disputes` `/support/times`                         | `/support` `/support-times`                                                         |
-| Trust and safety  | `/safety` and expiring documents                                | `/cases` `/customers/{id}/limits` `/expiring`                                       |
+| Trust and safety  | `/safety`, `/safety/shared` and expiring documents              | `/cases` `/customers/{id}/limits` `/links` `/expiring`                              |
 | Growth            | `/growth` and reports                                           | `/growth` `/reports/{key}`                                                          |
 | Configuration     | `/settings`: rates, commission, countries, staff, permissions   | `/settings` `/drafts` `/commission` `/countries` `/staff` `/permissions`            |
 | Messaging         | `/messages`                                                     | `/messages` `/templates`                                                            |
 | System            | `/health` `/health/system`                                      | `/health` `/system` `/health/run/{id}`                                              |
-| Audit and privacy | `/audit` `/audit/activity` `/privacy-requests`, and `/requests` | `/audit` `/activity` `/privacy` `/requests`                                         |
+| Audit and privacy | `/audit` `/audit/activity` `/privacy-requests`, and `/requests` | `/audit` `/activity` `/privacy` `/disclosures` `/requests`                          |
 
 ## Permissions
 
@@ -73,6 +73,7 @@ The console hides what a person can’t use. That is only for convenience: the A
 | Prices, commission and other rates that move money               | Yes                                  | `pricing`        |
 | Making a super admin, changing a role or its permissions         | Yes                                  | `staff`          |
 | Message to many people                                           | Over 500 people                      | `messageOver`    |
+| Giving someone’s details to an authority                         | Always                               | None             |
 | Deleting an account, exporting someone’s data                    | Always, and this can’t be turned off | –                |
 
 These starting values were chosen while building, not by the owner. Change them under Configuration, Rates and rules,
@@ -99,6 +100,41 @@ same way: opening the live map is recorded.
 | A country is seen by the wrong staff | Each member of staff has a list of countries, applied to every query                                   |
 | A signal is taken as guilt           | Signals open a case for a person to read. They never restrict anyone                                   |
 | A message reaches the wrong people   | The count is made by the server, shown before sending, and has to match when it is sent                |
+
+## Checked against the Carma stories
+
+Added because of it:
+
+| Story                       | In KIOSK                                                                                                                                   |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| PULSE-02, 04, 05, 06        | Figures far outside the last four weeks are marked. All of yesterday, this week against last week, and five figures of your own at the top |
+| ACCT-03, 04, SUP-07         | How far each customer got, people who never ordered, a log of calls and messages by staff, and one list of everything that happened        |
+| WORK-05, 07                 | Where orders wait, which are stuck, why orders end early, and shops or riders far from the middle                                          |
+| DATA-03, TRUST-05           | Prices far from their category’s. A photo can be taken down. The price and stock are never touched                                         |
+| TRUST-04, GAR-05            | Shops, riders and people who share a Till, tax number, phone, plate or device, each with an innocent reason beside it                      |
+| TRUST-06                    | A final record of what authorities were given, after a second person agrees                                                                |
+| SUP-02, 04, 06              | Devices and “Sign out everywhere” on the ticket, and which topics grow                                                                     |
+| GROW-01, 02, NOT-05         | Steps from joining to a second order, invited or not, and a date on every definition                                                       |
+| COMM-01                     | A message can’t go out before a test has arrived                                                                                           |
+| OPS-07, PRIV-04, AUD-02, 05 | Cost for each customer, a log of removed records, the audit log of one record, and staff sign-ins from a new address                       |
+
+Already there: the live feed, search, account pages, suspending, verification, payments, refunds, the support queue and its
+times, cases, limits on one capability, cohorts, referrals, countries, preview and rollback of rates, suppression lists,
+releases, response times, backup marks, two-person approval, logged viewing and data requests.
+
+Left out, and why:
+
+| Story                          | Why                                                                                                                  |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| ACCT-05 verify a phone by hand | A number is only proved by its code. Staff doing it by hand would be a way into someone’s account                    |
+| SUP-03 see the app as the user | Staff can never act as a user                                                                                        |
+| ACCT-07, 08 restore or merge   | Moves orders, credit and consent between people. Needs a decision by the owner first                                 |
+| GAR-07 hand over a business    | Also moves money owed and tax details. Needs a decision by the owner first                                           |
+| ACCT-09 app version per phone  | The device is shown. The apps don’t send their version with a sign-in. System shows versions for all phones together |
+| COMM-04, 05, 06                | Editable automatic messages, a what’s-new note and a banner need changes in the three apps                           |
+| DATA-05 storage per account    | Sizes of photos aren’t kept                                                                                          |
+| MON-01, 04, 05, 08, CFG-08     | Subscriptions are off at launch                                                                                      |
+| GAR-04, CFG-04, vehicle pages  | About vehicles                                                                                                       |
 
 ## Run it on your computer
 

@@ -20,6 +20,8 @@ export const phoneLike = (q: string) =>
 
 /** Set while something a second person agreed to is being carried out, so its audit entries say so. */
 const agreed = new WeakMap<Request, string>();
+/** The request being carried out, when there is one. */
+export const agreedId = (req: Request) => agreed.get(req);
 const entry = (req: Request, action: string, target: string, about: About = {}) => {
   const { user } = adminOf(req);
   return {

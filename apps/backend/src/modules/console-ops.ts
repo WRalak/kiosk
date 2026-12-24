@@ -59,6 +59,7 @@ import { Campaign, CommissionRule, Referral, Subscription } from '../models/fina
 import { Account, RoleGrant } from '../models/identity';
 import { Business, Order, Product, ProductReport, Rider, type OrderDoc } from '../models/marketplace';
 import { Payment, Refund, Ticket } from '../models/payments';
+import { lastContacts, NEVER_ORDERED } from '../services/contacts';
 import { commissionFor, configAt, pickRate, saveConfig } from '../services/config';
 import { MARGIN_FLAGS, marginNow } from '../services/margin';
 import { orderChanged } from '../services/events';
@@ -79,6 +80,8 @@ import { act, can, like, may, needPower, PAGE, paging, phoneLike, record, twoPeo
 import { toRule } from './console-settings';
 
 const DAY = 86_400_000;
+/** How many times above or below the middle price of its category makes a price worth asking about. */
+const ODD = 10;
 const REAL_ORDER = { review: { $ne: true } };
 const ALCOHOL = /\b(beer|lager|wine|vodka|whisky|whiskey|gin|rum|brandy|tusker|chrome|konyagi|cigarette)\b/i;
 const MEDICINE = /\b(amoxicillin|antibiotic|azithromycin|ciprofloxacin|codeine|tramadol|diazepam|insulin)\b/i;
@@ -997,7 +1000,8 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
   const customers = { ...common, use: requireSection('customers') } as const;
   const customerRows = async (people: DocOf<typeof Account>[]) => {
     const ids = people.map((p) => p.id);
-    const [sums, addresses, failed] = await Promise.all([
+    const [last, sums, addresses, failed] = await Promise.all([
+      lastContacts(ids),
       Order.totals<{ id: string; n: number; spent: number; bad: number }>(
         {
           id: sql`${t.orders.customerId}`,
@@ -1018,6 +1022,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
     ]);
     return people.map((p) => {
       const s = sums.find((x) => x.id === p.id);
+      const contact = last.get(p.id);
       const failures = failed.find((x) => x.id === p.id)?.n ?? 0;
       return {
         id: String(p.id),
@@ -1027,6 +1032,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         orders: s?.n ?? 0,
         spent: s?.spent ?? 0,
         joinedAt: p.createdAt.toISOString(),
+        contacted: contact ? { at: contact.at.toISOString(), outcome: contact.outcome } : null,
         flag: s?.bad
           ? `${s.bad} failed ${s.bad === 1 ? 'delivery' : 'deliveries'}`
           : failures >= 3
@@ -1055,6 +1061,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         );
         only = { id: { $in: many.map((m) => m.id) } };
       }
+      if (query.view === 'never') only = NEVER_ORDERED;
       const match = {
         deletion: { $exists: false },
         ...only,
@@ -1062,7 +1069,11 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
       };
       const { skip, limit } = paging(query.page);
       const [people, total] = await Promise.all([
-        Account.find(match).sort({ createdAt: -1 }).skip(skip).limit(limit),
+        // Longest without an order first.
+        Account.find(match)
+          .sort({ createdAt: query.view === 'never' ? 1 : -1 })
+          .skip(skip)
+          .limit(limit),
         Account.count(match),
       ]);
       return { rows: await customerRows(people), total, page: query.page, pageSize: PAGE };
@@ -1185,6 +1196,12 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
     query: pageQuery,
     response: adminProducts,
     handler: async ({ query }) => {
+      const shopsIn = (category: string) =>
+        sql`select ${t.businesses.id} from ${t.businesses} where ${t.businesses.category} = ${category}`;
+      const usual = await rows<{ category: string; middle: number }>(sql`
+        select ${t.businesses.category} as category, percentile_cont(0.5) within group (order by ${t.products.price})::float8 as middle
+        from ${t.products} join ${t.businesses} on ${t.businesses.id} = ${t.products.businessId}
+        where ${Business.where({ review: false })} group by 1 having count(*) >= 8`);
       const unmarked = [
         { name: ALCOHOL, 'flags.ageRestricted': { $ne: true } },
         { name: MEDICINE, 'flags.prescription': { $ne: true } },
@@ -1194,18 +1211,33 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         prescription: { 'flags.prescription': true },
         age: { 'flags.ageRestricted': true },
         hidden: { blocked: true },
+        odd: usual.length
+          ? {
+              $or: usual.map((u) => ({
+                $and: [
+                  { $sql: sql`${t.products.businessId} in (${shopsIn(u.category)})` },
+                  {
+                    $or: [
+                      { price: { $gt: Math.floor(u.middle * ODD) } },
+                      { price: { $lt: Math.ceil(u.middle / ODD) } },
+                    ],
+                  },
+                ],
+              })),
+            }
+          : { id: { $in: [] } },
       };
       const match = {
         $and: [views[query.view] ?? {}, query.q ? { $or: [{ name: like(query.q) }, { id: query.q }] } : {}],
       };
       const { skip, limit } = paging(query.page);
-      const [rows, total] = await Promise.all([
+      const [found, total] = await Promise.all([
         Product.find(match).sort({ reports: -1, name: 1 }).skip(skip).limit(limit),
         Product.count(match),
       ]);
       const [shops, reports] = await Promise.all([
-        Business.find({ id: { $in: rows.map((p) => p.businessId) } }).select('name'),
-        ProductReport.find({ productId: { $in: rows.map((p) => p.id) } }).sort({ createdAt: -1 }),
+        Business.find({ id: { $in: found.map((p) => p.businessId) } }).select('name category'),
+        ProductReport.find({ productId: { $in: found.map((p) => p.id) } }).sort({ createdAt: -1 }),
       ]);
       const REASONS: Record<string, string> = {
         wrong_price: 'Price looks wrong',
@@ -1213,10 +1245,18 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         not_allowed: 'Shouldn’t be sold',
         other: 'Something else',
       };
+      const odd = (p: (typeof found)[number]) => {
+        const kind = shops.find((b) => b.id === p.businessId)?.category;
+        const middle = usual.find((u) => u.category === kind)?.middle;
+        if (!middle || (p.price <= middle * ODD && p.price >= middle / ODD)) return '';
+        const times = Math.round(p.price > middle ? p.price / middle : middle / p.price);
+        return `Is the price right? ${times}× ${p.price > middle ? 'above' : 'below'} the middle price for ${kind!.replaceAll('_', ' ')}`;
+      };
       return {
-        rows: rows.map((p) => ({
+        rows: found.map((p) => ({
           id: String(p.id),
           name: p.name,
+          photo: p.images.length > 0,
           business: shops.find((b) => b.id === p.businessId)?.name ?? '',
           price: p.price,
           reason: p.reports
@@ -1225,7 +1265,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
               ? 'Looks age restricted'
               : MEDICINE.test(p.name) && !p.flags?.prescription
                 ? 'Looks prescription only'
-                : '',
+                : odd(p),
           reports: p.reports,
           prescription: p.flags?.prescription ?? false,
           ageRestricted: p.flags?.ageRestricted ?? false,
@@ -1252,6 +1292,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         prescription: ['Marked a listing prescription only', { 'flags.prescription': true, reports: 0 }],
         age: ['Marked a listing 18+', { 'flags.ageRestricted': true, reports: 0 }],
         dismiss: ['Dismissed reports on a listing', { reports: 0 }],
+        photo: ['Took down a listing’s photo', { images: [] }],
       }[body.action] as [string, object];
       const product = await Product.findById(params.id);
       if (!product) throw notFound('Product not found.');
@@ -1263,10 +1304,21 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         {
           subject: ['product', product.id],
           reason: body.reason,
-          before: { blocked: product.blocked, reports: product.reports, flags: product.flags },
+          before: {
+            blocked: product.blocked,
+            reports: product.reports,
+            flags: product.flags,
+            ...(body.action === 'photo' && { images: product.images }),
+          },
           after: set,
         },
       );
+      if (body.action === 'photo')
+        await tellOwner(
+          product.businessId,
+          'We took down a photo',
+          `The photo of ${product.name} can’t be shown: ${body.reason}. Your price and stock are as they were. You can add another photo.`,
+        );
       return { ok: true as const };
     },
   });

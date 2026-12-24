@@ -1,7 +1,7 @@
 import { adminSupportTimes } from '@kiosk/validation';
 import type { Metadata } from 'next';
 import { load } from '@/lib/api';
-import { ago, minutes, whole } from '@/lib/format';
+import { ago, minutes, whole, words } from '@/lib/format';
 import { Chip, Head, Section, Stat, Stats, Table } from '@/ui/parts';
 
 export const metadata: Metadata = { title: 'Response times' };
@@ -37,6 +37,24 @@ export default async function Times() {
                 <td className="font-semibold">{p.name}</td>
                 <td className="num">{whole(p.open)}</td>
                 <td className="num">{whole(p.resolved)}</td>
+              </tr>
+            ))}
+          </Table>
+        </Section>
+        <Section
+          title="What people write about"
+          note="A topic that keeps growing is a fix waiting to be made."
+        >
+          <Table
+            cols={['Topic', '#These 30 days', '#The 30 before']}
+            count={t.topics.length}
+            empty="No tickets in 60 days."
+          >
+            {t.topics.map((x) => (
+              <tr key={x.topic}>
+                <td className="font-semibold">{words(x.topic)}</td>
+                <td className="num">{whole(x.now)}</td>
+                <td className="num">{whole(x.before)}</td>
               </tr>
             ))}
           </Table>

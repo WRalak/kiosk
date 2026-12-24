@@ -19,6 +19,7 @@ import {
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Deps } from '../app';
+import type { Tx } from '../db';
 import { ApiError, notFound } from '../http/errors';
 import type { Api } from '../http/route';
 import { adminOf, guards } from '../middleware/auth';
@@ -62,6 +63,7 @@ export function consoleMessageRoutes(api: Api, deps: Deps): void {
         at: m.createdAt.toISOString(),
         scheduledFor: m.scheduledFor?.toISOString() ?? null,
         finishedAt: m.finishedAt?.toISOString() ?? null,
+        testedAt: m.testedAt?.toISOString() ?? null,
         copies: {
           push: n('push'),
           sms: n('sms'),
@@ -189,16 +191,20 @@ export function consoleMessageRoutes(api: Api, deps: Deps): void {
         textFor(found.texts, account?.language ?? 'en'),
         { to: found.audience.to, sms: true },
       );
-      await act(req, 'Sent a test message', maskPhone(phone), async () => undefined, {
+      const arrived = how === 'push' || how === 'sms';
+      const seen = async (session: Tx) => {
+        if (arrived)
+          await Broadcast.updateOne({ id: found.id }, { $set: { testedAt: new Date() } }, { session });
+      };
+      await act(req, 'Sent a test message', maskPhone(phone), seen, {
         subject: ['message', found.id],
         after: { how },
       });
       return {
         ok: true as const,
-        detail:
-          how === 'failed' || how === 'nowhere'
-            ? `It didn’t get to ${formatPhone(phone)}.`
-            : `Sent to ${formatPhone(phone)} as ${how === 'push' ? 'a notification' : 'an SMS'}.`,
+        detail: !arrived
+          ? `It didn’t get to ${formatPhone(phone)}.`
+          : `Sent to ${formatPhone(phone)} as ${how === 'push' ? 'a notification' : 'an SMS'}.`,
       };
     },
   });
@@ -245,6 +251,12 @@ export function consoleMessageRoutes(api: Api, deps: Deps): void {
         throw new ApiError(409, 'NOT_DRAFT', 'This message has already gone or was cancelled.');
       if (found.sms && !deps.env.AT_API_KEY && deps.env.KIOSK_ENV === 'production')
         throw new ApiError(409, 'NO_SMS', 'No SMS provider is set up.');
+      if (!found.testedAt)
+        throw new ApiError(
+          409,
+          'NOT_TESTED',
+          'Send a test to your own phone first, so somebody has seen it before everyone does.',
+        );
       const reach = await reachOf(deps, found);
       if (reach.people !== body.people)
         throw new ApiError(

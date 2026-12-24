@@ -31,6 +31,8 @@ const hashes = ({ vault }: Deps, who: Caller) => ({
   ipHash: vault.hash('sign-in', `ip:${who.ip}`),
   ...(who.device && { deviceHash: vault.hash('sign-in', `device:${who.device}`) }),
 });
+/** How a number appears in the sign-in history, to find which account it was. */
+export const markOf = (deps: Deps, phone: string) => hashes(deps, { phone, ip: '' }).phoneHash;
 const since = (ms: number) => ({ $gte: new Date(Date.now() - ms) });
 
 export async function note(deps: Deps, who: Caller, kind: Kind, reason?: string): Promise<void> {
@@ -46,7 +48,7 @@ export async function note(deps: Deps, who: Caller, kind: Kind, reason?: string)
 
 /** Removes a person's sign-in history when their account goes. */
 export const forget = (deps: Deps, phone: string) =>
-  SignInEvent.deleteMany({ phoneHash: hashes(deps, { phone, ip: '' }).phoneHash });
+  SignInEvent.deleteMany({ phoneHash: markOf(deps, phone) });
 
 async function refuse(
   deps: Deps,

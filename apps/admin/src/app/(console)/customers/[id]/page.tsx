@@ -12,10 +12,11 @@ import Link from 'next/link';
 import { load, whoAmI } from '@/lib/api';
 import { ago, date, ksh, ORDER, tone, when, whole, words } from '@/lib/format';
 import { Act } from '@/ui/act';
-import { Chip, Facts, Head, Section, Stat, Stats, Table } from '@/ui/parts';
-import { CaseLines, History, OpenCase, REASON, Reveal, TicketLines } from '@/ui/record';
+import { Chip, Export, Facts, Head, Section, Stat, Stats, Table } from '@/ui/parts';
+import { CaseLines, History, NoteContact, OpenCase, REASON, Record, Reveal, TicketLines } from '@/ui/record';
 
 export const metadata: Metadata = { title: 'Customer' };
+const yearAgo = () => new Date(Date.now() - 365 * 86_400_000).toISOString();
 
 export default async function Customer({ params }: PageProps<'/customers/[id]'>) {
   const { id } = await params;
@@ -28,7 +29,19 @@ export default async function Customer({ params }: PageProps<'/customers/[id]'>)
         {!c.deleted && (
           <>
             <Reveal me={me} kind="customer" id={c.id} name={c.name} />
+            <NoteContact kind="customer" id={c.id} name={c.name} />
             <OpenCase me={me} kind="customer" id={c.id} name={c.name} />
+            {c.devices.length > 0 && (
+              <Act
+                action="customer.signout"
+                id={c.id}
+                label="Sign out everywhere"
+                title={`Sign ${c.name} out of every phone?`}
+                note="For a lost or shared phone. They sign in again with a code sent to their number."
+                fields={[REASON]}
+                done="Signed out"
+              />
+            )}
             {may('privacy') && power('privacy') && (
               <Act
                 action="privacy.open"
@@ -138,6 +151,12 @@ export default async function Customer({ params }: PageProps<'/customers/[id]'>)
                 ['Last seen', c.lastSeen ? `${ago(c.lastSeen)} ago` : 'Not known'],
                 ['Referral code', c.referralCode ?? '–'],
                 [
+                  'Messages from KIOSK',
+                  c.messages.last
+                    ? `${whole(c.messages.sent)}, last ${when(c.messages.last)}`
+                    : 'None in 180 days',
+                ],
+                [
                   'Addresses',
                   c.addresses.length
                     ? c.addresses.map((a) => `${a.label} (${a.estate})`).join(', ')
@@ -174,6 +193,46 @@ export default async function Customer({ params }: PageProps<'/customers/[id]'>)
             />
           </div>
         </Section>
+        <Section title="How far they got">
+          <Table cols={['Step', 'When', '#After']} count={c.trail.length} empty="">
+            {c.trail.map((s) => (
+              <tr key={s.step} className={s.at ? undefined : 'text-muted'}>
+                <td className="font-semibold">{s.step}</td>
+                <td className="whitespace-nowrap">{s.at ? when(s.at) : 'Not yet'}</td>
+                <td className="num">{s.at && s.at !== c.joined ? ago(c.joined, Date.parse(s.at)) : '–'}</td>
+              </tr>
+            ))}
+          </Table>
+        </Section>
+      </div>
+      <Section
+        title="Everything that happened"
+        note="Orders, payments, messages, tickets and staff, newest first."
+      >
+        <div className="max-h-[32rem] overflow-y-auto">
+          <Table cols={['When', 'What', 'Details', 'By']} count={c.timeline.length} empty="Nothing yet.">
+            {c.timeline.map((e, i) => (
+              <tr key={i}>
+                <td className="whitespace-nowrap">{when(e.at)}</td>
+                <td>
+                  {e.link ? (
+                    <Record kind={e.link.kind} id={e.link.id}>
+                      {e.what}
+                    </Record>
+                  ) : (
+                    e.what
+                  )}
+                </td>
+                <td className="max-w-md text-muted">
+                  <span className="line-clamp-2">{e.detail || '–'}</span>
+                </td>
+                <td className="text-muted">{e.by || '–'}</td>
+              </tr>
+            ))}
+          </Table>
+        </div>
+      </Section>
+      <div className="grid items-start gap-x-5 lg:grid-cols-2">
         <Section title="Devices" note="Sign-ins still open.">
           <Table
             cols={['Device', 'App', 'Signed in', 'Last used']}
@@ -189,6 +248,9 @@ export default async function Customer({ params }: PageProps<'/customers/[id]'>)
               </tr>
             ))}
           </Table>
+        </Section>
+        <Section title="Cases">
+          <CaseLines rows={c.cases} />
         </Section>
       </div>
       <Section title="Orders" note="The latest.">
@@ -257,9 +319,6 @@ export default async function Customer({ params }: PageProps<'/customers/[id]'>)
         <Section title="Tickets and complaints">
           <TicketLines rows={c.tickets} me={me} />
         </Section>
-        <Section title="Cases">
-          <CaseLines rows={c.cases} />
-        </Section>
         <Section title="Promotions and invites">
           <Table
             cols={['What', 'Details']}
@@ -309,6 +368,13 @@ export default async function Customer({ params }: PageProps<'/customers/[id]'>)
         </Section>
       </div>
       <History kind="customer" id={c.id} />
+      {may('audit') && (
+        <Export
+          report="audit"
+          label="Export everything staff did here, one year"
+          query={`about=${c.id}&from=${encodeURIComponent(yearAgo())}`}
+        />
+      )}
     </>
   );
 }

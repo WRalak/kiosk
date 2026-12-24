@@ -3,7 +3,7 @@
 Written by `npm run docs:db` from [`apps/backend/src/models`](../../apps/backend/src/models). Don’t edit it by hand.
 [DATABASE_DESIGN.md](../DATABASE_DESIGN.md) explains the rules, and [the diagrams](../diagrams/database.md) show the links.
 
-58 tables, 75 foreign keys. A `bigint` holds a whole number of the currency’s smallest unit, or a count.
+61 tables, 78 foreign keys. A `bigint` holds a whole number of the currency’s smallest unit, or a count.
 A `jsonb` column is a list that belongs to its row and is only ever read and written with it.
 
 ## People and access
@@ -172,6 +172,7 @@ KIOSK staff.
 | `locked_until`    | timestamp with time zone | optional                                                                            |
 | `made_by`         | text                     | optional                                                                            |
 | `active`          | boolean                  | starts as `true`                                                                    |
+| `pins`            | text[]                   | starts as `'{}'::text[]`                                                            |
 | `created_at`      | timestamp with time zone |                                                                                     |
 | `updated_at`      | timestamp with time zone |                                                                                     |
 
@@ -187,6 +188,7 @@ Rows are deleted at `expires_at`.
 | `token_hash`    | text                     | can’t repeat    |
 | `admin_user_id` | text                     | → `admin_users` |
 | `expires_at`    | timestamp with time zone |                 |
+| `ip`            | text                     | optional        |
 | `created_at`    | timestamp with time zone |                 |
 | `updated_at`    | timestamp with time zone |                 |
 
@@ -222,7 +224,7 @@ A large change waiting for a second member of staff.
 | -------------- | ------------------------ | ------------------------------------------------------------------------------------ |
 | `id`           | text                     | the key                                                                              |
 | `country`      | text                     | `KE` `UG` `TZ` `RW` `GH` `NG`                                                        |
-| `kind`         | text                     | one of 13 values                                                                     |
+| `kind`         | text                     | one of 14 values                                                                     |
 | `title`        | text                     |                                                                                      |
 | `detail`       | text                     | starts as `""`                                                                       |
 | `amount`       | bigint                   | optional                                                                             |
@@ -346,6 +348,49 @@ Indexes:
 
 - `status, due_at`
 - `account_id`
+
+### disclosures
+
+What an authority was given, on what grounds, and who agreed.
+
+**The database refuses any change or deletion.**
+
+| Column        | Type                     |                               |
+| ------------- | ------------------------ | ----------------------------- |
+| `id`          | text                     | the key                       |
+| `country`     | text                     | `KE` `UG` `TZ` `RW` `GH` `NG` |
+| `account_id`  | text                     | optional, → `accounts`        |
+| `asked_by`    | text                     |                               |
+| `authority`   | text                     |                               |
+| `received_on` | timestamp with time zone |                               |
+| `disclosed`   | text                     |                               |
+| `told`        | text                     | `yes` `not_yet` `not_allowed` |
+| `told_note`   | text                     |                               |
+| `by`          | text                     |                               |
+| `approval_id` | text                     | → `approvals`                 |
+| `at`          | timestamp with time zone |                               |
+
+Indexes:
+
+- `at ↓`
+- `account_id`
+
+### purges
+
+Each time records past their date were removed.
+
+Rows are deleted 400 days after `at`.
+
+| Column     | Type                     |         |
+| ---------- | ------------------------ | ------- |
+| `id`       | text                     | the key |
+| `accounts` | integer                  |         |
+| `expired`  | integer                  |         |
+| `at`       | timestamp with time zone |         |
+
+Indexes:
+
+- `at ↓`
 
 ## Shops and what they sell
 
@@ -1344,6 +1389,30 @@ Indexes:
 - `status, created_at ↓`
 - `owner_id`
 
+### contacts
+
+A call or message from staff to someone, and how it went.
+
+Rows are deleted 730 days after `at`.
+
+| Column         | Type                     |                                                                   |
+| -------------- | ------------------------ | ----------------------------------------------------------------- |
+| `id`           | text                     | the key                                                           |
+| `country`      | text                     | `KE` `UG` `TZ` `RW` `GH` `NG`                                     |
+| `account_id`   | text                     | → `accounts`                                                      |
+| `subject_kind` | text                     | `customer` `business` `rider`                                     |
+| `subject_id`   | text                     |                                                                   |
+| `channel`      | text                     | `call` `sms` `whatsapp` `email` `visit`                           |
+| `outcome`      | text                     | `reached` `no_answer` `call_back` `wrong_number` `not_interested` |
+| `note`         | text                     |                                                                   |
+| `by`           | text                     |                                                                   |
+| `at`           | timestamp with time zone |                                                                   |
+
+Indexes:
+
+- `subject_kind, subject_id, at ↓`
+- `account_id, at ↓`
+
 ### ticket_events
 
 Notes, replies and moves on a ticket.
@@ -1523,6 +1592,7 @@ A message to many people, and who agreed to it.
 | `status`        | text                     | `draft` `waiting` `scheduled` `sending` `sent` `cancelled`, starts as `"draft"` |
 | `agreed`        | integer                  | optional                                                                        |
 | `scheduled_for` | timestamp with time zone | optional                                                                        |
+| `tested_at`     | timestamp with time zone | optional                                                                        |
 | `started_at`    | timestamp with time zone | optional                                                                        |
 | `finished_at`   | timestamp with time zone | optional                                                                        |
 | `by`            | text                     |                                                                                 |

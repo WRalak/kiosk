@@ -39,7 +39,7 @@ export default async function Audit({ searchParams }: PageProps<'/audit'>) {
   return (
     <>
       <Head title="Audit log" note="Every staff action, kept for good. Nobody can change or delete an entry.">
-        <Export report="audit" />
+        <Export report="audit" query={shown.id && /^\w+$/.test(shown.id) ? `about=${shown.id}` : ''} />
       </Head>
       <form action="/audit" className="card mb-4 flex flex-wrap items-end gap-3">
         <div className="min-w-48 flex-1">

@@ -26,7 +26,23 @@ const COUNTED = {
 
 // ---- Today against other days ----
 
-/** Up to this time of day, on each of the days it is compared with, so a morning is set against mornings. */
+const mean = (list: number[]) => list.reduce((a, b) => a + b, 0) / list.length;
+/** Where it usually is by now: two spreads either side of the middle of the last four weeks. */
+export function usualFor(days: number[]): { from: number; to: number } | null {
+  // Newest first. The days before the first order aren't days with nothing in them.
+  const known = days.slice(0, days.findLastIndex((n) => n !== 0) + 1);
+  if (known.length < 14) return null;
+  const middle = mean(known);
+  const spread = Math.sqrt(mean(known.map((n) => (n - middle) ** 2)));
+  const wide = Math.max(2 * spread, Math.abs(middle) * 0.25, 2);
+  return { from: Math.round(middle - wide), to: Math.round(middle + wide) };
+}
+
+/**
+ * Up to this time of day, on each of the days it is compared with, so a morning is set against mornings. Also all of
+ * yesterday, and this week so far against as much of the last one. One row can count towards several of these, and
+ * people are counted once in each, so a week isn't its days added up.
+ */
 async function sameTime<T extends PgTable, R extends object>(
   model: Model<T>,
   at: AnyPgColumn,
@@ -35,13 +51,17 @@ async function sameTime<T extends PgTable, R extends object>(
   now: Date,
 ) {
   const clock = localTime(now).toISOString().slice(11, 23);
+  const monday = dayStart((localTime(now).getUTCDay() + 6) % 7, now);
   const found = await model.totals<R & { day: string }>(
-    { day: localDay(at), ...what } as { [K in keyof (R & { day: string })]: SQL },
     {
-      ...match,
-      $sql: sql`(${at} >= ${dayStart(7, now)} or (${at} >= ${dayStart(28, now)} and ${at} < ${dayStart(27, now)}))
-        and ${at} <= ${now} and (${at} at time zone ${zoneOffset()}::interval)::time <= ${clock}::time`,
-    } as Filter<T>,
+      day: sql`unnest(array[
+        case when (${at} at time zone ${zoneOffset()}::interval)::time <= ${clock}::time then ${localDay(at)} end,
+        case when ${at} >= ${dayStart(1, now)} and ${at} < ${dayStart(0, now)} then 'closed' end,
+        case when ${at} >= ${monday} then 'week' when ${at} >= ${new Date(monday.getTime() - 7 * DAY)} and ${at} <= ${new Date(now.getTime() - 7 * DAY)} then 'before' end
+      ])`,
+      ...what,
+    } as { [K in keyof (R & { day: string })]: SQL },
+    { ...match, $sql: sql`${at} >= ${dayStart(28, now)} and ${at} <= ${now}` } as Filter<T>,
     sql`group by 1`,
   );
   const day = (ago: number) =>
@@ -49,7 +69,8 @@ async function sameTime<T extends PgTable, R extends object>(
       .toISOString()
       .slice(0, 10);
   return (key: keyof R) => {
-    const of = (ago: number) => Number(found.find((f) => f.day === day(ago))?.[key] ?? 0);
+    const called = (name: string) => Number(found.find((f) => f.day === name)?.[key] ?? 0);
+    const of = (ago: number) => called(day(ago));
     const week = [1, 2, 3, 4, 5, 6, 7].map(of);
     return {
       now: of(0),
@@ -57,11 +78,25 @@ async function sameTime<T extends PgTable, R extends object>(
       weekAverage: Math.round((week.reduce((a, b) => a + b, 0) / 7) * 10) / 10,
       lastWeek: of(7),
       lastMonth: of(28),
+      closed: called('closed'),
+      week: called('week'),
+      weekBefore: called('before'),
+      usual: usualFor(Array.from({ length: 28 }, (_, i) => of(i + 1))),
     };
   };
 }
 /** Something that is only known for this moment. */
-const only = (now: number) => ({ now, yesterday: null, weekAverage: null, lastWeek: null, lastMonth: null });
+const only = (now: number) => ({
+  now,
+  yesterday: null,
+  weekAverage: null,
+  lastWeek: null,
+  lastMonth: null,
+  closed: null,
+  week: null,
+  weekBefore: null,
+  usual: null,
+});
 
 export async function pulseMetrics(now = new Date()): Promise<PulseMetric[]> {
   const n = sql`count(*)`;
@@ -135,7 +170,7 @@ export async function pulseMetrics(now = new Date()): Promise<PulseMetric[]> {
   const m = (
     key: string,
     label: string,
-    value: Pick<PulseMetric, 'now' | 'yesterday' | 'weekAverage' | 'lastWeek' | 'lastMonth'>,
+    value: ReturnType<typeof only> | ReturnType<Awaited<ReturnType<typeof sameTime>>>,
     good: PulseMetric['good'],
     section: PulseMetric['section'],
     help: string,
@@ -434,7 +469,9 @@ export async function signalsNow(now = new Date()): Promise<Signal[]> {
 
 // ---- Growth ----
 
-export const DEFINITIONS = [
+/** The day a meaning last changed. Change it with the words, so nobody compares two different things. */
+const WRITTEN = '2026-12-24';
+const DEFINITIONS = [
   { name: 'Week', meaning: 'Monday to Sunday on this country’s clock. The current week isn’t over yet.' },
   {
     name: 'Order',
@@ -471,9 +508,33 @@ export const DEFINITIONS = [
     meaning: 'Delivered an order in the 28 days before last, and again in the last 28 days.',
   },
   { name: 'Active rider', meaning: 'An approved rider who finished a trip in the last 28 days.' },
-];
+  {
+    name: 'Steps to a second order',
+    meaning:
+      'Everyone who joined in the period, however long ago. People who joined this week have had less time, so the last steps are always a little low.',
+  },
+  {
+    name: 'Source',
+    meaning:
+      'Invited means they signed up with a friend’s code. Nothing else about where they came from is known.',
+  },
+].map((d) => ({ ...d, since: WRITTEN }));
 
 const pct = (part: number, of: number) => (of ? Math.round((part / of) * 1000) / 10 : null);
+const DELIVERED = { ...REAL_ORDER, status: 'delivered' as const };
+interface Steps {
+  /** Null on the row about everybody. */
+  invited: boolean | null;
+  n: number;
+  first: number;
+  delivered: number;
+  second: number;
+  firstDays: number | null;
+  deliveredDays: number | null;
+  secondDays: number | null;
+}
+const daysTo = (step: 'first' | 'delivered' | 'second') =>
+  sql`round((percentile_cont(0.5) within group (order by extract(epoch from ${sql.identifier(step)} - joined) / 86400) filter (where ${sql.identifier(step)} is not null))::numeric, 1)::float8`;
 const weekOf = (at: AnyPgColumn) =>
   sql`to_char(date_trunc('week', ${at} at time zone ${zoneOffset()}::interval), 'YYYY-MM-DD')`;
 
@@ -525,6 +586,7 @@ export async function growthOf(
     categories,
     places,
     names,
+    steps,
   ] = await Promise.all([
     Order.totals<{ week: string; n: number; buyers: number; gmv: number; shops: number }>(
       {
@@ -613,6 +675,16 @@ export async function growthOf(
       sql`group by 1 order by 4 desc limit 30`,
     ),
     Promotion.find({}),
+    rows<Steps>(sql`with people as (
+        select ${t.accounts.createdAt} as joined,
+          exists (select 1 from ${t.referrals} where ${t.referrals.friendId} = ${t.accounts.id}) as invited,
+          (select min(${o.createdAt}) from ${o} where ${o.customerId} = ${t.accounts.id} and ${Order.where(COUNTED)}) as first,
+          (select min(${o.deliveredAt}) from ${o} where ${o.customerId} = ${t.accounts.id} and ${Order.where(DELIVERED)}) as delivered,
+          (select ${o.createdAt} from ${o} where ${o.customerId} = ${t.accounts.id} and ${Order.where(COUNTED)} order by ${o.createdAt} offset 1 limit 1) as second
+        from ${t.accounts} where ${Account.where(since)})
+      select invited, count(*) as n, count(first) as first, count(delivered) as delivered, count(second) as second,
+        ${daysTo('first')} as "firstDays", ${daysTo('delivered')} as "deliveredDays", ${daysTo('second')} as "secondDays"
+      from people group by grouping sets ((), (invited))`),
   ]);
   const at = <R extends { week: string }>(list: R[], week: string) => list.find((r) => r.week === week);
   const byWeek = labels.map((week) => {
@@ -642,10 +714,26 @@ export async function growthOf(
     ),
   }));
   const size = cohorts.reduce((sum, c) => sum + c.size, 0);
+  const everyone = steps.find((s) => s.invited === null);
   const invited = (status: string) => referrals.find((r) => r.status === status)?.n ?? 0;
   return {
     weeks,
     definitions: DEFINITIONS,
+    funnel: [
+      { step: 'Joined', people: everyone?.n ?? 0, days: null },
+      { step: 'Placed a first order', people: everyone?.first ?? 0, days: everyone?.firstDays ?? null },
+      { step: 'Got it', people: everyone?.delivered ?? 0, days: everyone?.deliveredDays ?? null },
+      { step: 'Placed a second order', people: everyone?.second ?? 0, days: everyone?.secondDays ?? null },
+    ],
+    sources: [true, false].map((invited) => {
+      const from = steps.find((s) => s.invited === invited);
+      return {
+        source: invited ? 'Invited by a friend' : 'Not known',
+        joined: from?.n ?? 0,
+        ordered: from?.first ?? 0,
+        again: from?.second ?? 0,
+      };
+    }),
     byWeek,
     cohorts,
     totals: {

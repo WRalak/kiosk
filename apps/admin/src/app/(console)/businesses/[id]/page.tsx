@@ -7,7 +7,17 @@ import { Act } from '@/ui/act';
 import { Documents } from '@/ui/documents';
 import { Rules } from '@/ui/rules';
 import { Chip, Facts, Head, Section, Stat, Stats, Table } from '@/ui/parts';
-import { CaseLines, History, OpenCase, PayoutLines, REASON, Reveal, TicketLines } from '@/ui/record';
+import {
+  CaseLines,
+  Contacts,
+  History,
+  NoteContact,
+  OpenCase,
+  PayoutLines,
+  REASON,
+  Reveal,
+  TicketLines,
+} from '@/ui/record';
 
 export const metadata: Metadata = { title: 'Business' };
 
@@ -22,6 +32,7 @@ export default async function Business({ params }: PageProps<'/businesses/[id]'>
     <>
       <Head title={b.name} note={`${categoryLabel(b.category)} · ${b.estate} · ID ${b.id}`}>
         <Reveal me={me} kind="business" id={b.id} name={b.name} />
+        <NoteContact kind="business" id={b.id} name={b.name} />
         <OpenCase me={me} kind="business" id={b.id} name={b.name} />
         {me.powers.includes('suspend') && (b.status !== 'pending' || b.branchOf) && (
           <Act
@@ -289,6 +300,7 @@ export default async function Business({ params }: PageProps<'/businesses/[id]'>
           <CaseLines rows={more.cases} />
         </Section>
       </div>
+      <Contacts kind="business" id={b.id} />
       <History kind="business" id={b.id} />
     </>
   );

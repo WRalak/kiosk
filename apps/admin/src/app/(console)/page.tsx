@@ -1,12 +1,13 @@
-import { adminFeed, adminPulse, type PulseMetric } from '@kiosk/validation';
+import { adminFeed, adminPulse, MOST_PINS, type PulseMetric } from '@kiosk/validation';
 import { here } from '@kiosk/shared-types';
 import { localTime } from '@kiosk/utilities';
 import { CircleAlert, TriangleAlert } from 'lucide-react';
 import Link from 'next/link';
 import { load, whoAmI } from '@/lib/api';
 import { ago, change, ksh, SECTIONS, weekday, whole } from '@/lib/format';
+import { Act } from '@/ui/act';
 import { Compare } from '@/ui/compare';
-import { Chip, Head, Section, Table } from '@/ui/parts';
+import { Chip, Head, Section, Stat, Table } from '@/ui/parts';
 import { Record } from '@/ui/record';
 import { Refresh } from '@/ui/refresh';
 
@@ -17,15 +18,20 @@ const GROUPS: [string, string[]][] = [
   ['Waiting for staff', ['shops_waiting', 'riders_waiting', 'tickets']],
 ];
 
+const figure = (m: PulseMetric, n: number) => (m.money ? ksh(Math.round(n)) : whole(Math.round(n * 10) / 10));
+const odd = (m: PulseMetric) => m.usual !== null && (m.now < m.usual.from || m.now > m.usual.to);
+const usually = (m: PulseMetric) =>
+  m.usual && `${figure(m, m.money ? m.usual.from : Math.max(0, m.usual.from))} to ${figure(m, m.usual.to)}`;
+
 function Against({ m, was }: { m: PulseMetric; was: number | null }) {
   if (was === null) return <td className="num text-muted">–</td>;
   const c = change(m.now, was);
   const better = m.good === 'neither' || m.now === was ? null : m.now > was === (m.good === 'up');
   return (
     <td className="num">
-      {m.money ? ksh(Math.round(was)) : whole(Math.round(was * 10) / 10)}
+      {figure(m, was)}
       <span
-        className={`ml-2 inline-block w-14 text-xs font-semibold ${better === null || !c ? 'text-muted' : better ? 'text-green-dark' : 'text-red'}`}
+        className={`block text-xs font-semibold ${better === null || !c ? 'text-muted' : better ? 'text-green-dark' : 'text-red'}`}
       >
         {m.now === was ? 'same' : (c ?? 'from 0')}
       </span>
@@ -41,6 +47,8 @@ export default async function Pulse() {
   ]);
   const may = (s: (typeof me.sections)[number]) => me.sections.includes(s);
   const hour = localTime(new Date(p.at)).getUTCHours();
+  const pinned = p.pins.flatMap((k) => p.metrics.find((m) => m.key === k) ?? []);
+  const settled = p.metrics.filter((m) => m.closed !== null);
   const placed = GROUPS.flatMap(([, keys]) => keys);
   const groups: [string, PulseMetric[]][] = [
     ...GROUPS.map(([name, keys]): [string, PulseMetric[]] => [
@@ -52,7 +60,44 @@ export default async function Pulse() {
   return (
     <>
       <Refresh seconds={30} />
-      <Head title={`${here().name} today`} note={`${weekday(new Date(p.at))}. Updates every 30 seconds.`} />
+      <Head
+        title={`${here().name} today`}
+        note={`${weekday(new Date(p.at))}, on the clock there (UTC${p.utcOffset >= 0 ? '+' : ''}${p.utcOffset}). Updates every 30 seconds.`}
+      >
+        <Act
+          action="me.pins"
+          label={pinned.length ? 'Change my figures' : 'Keep figures at the top'}
+          title="Which figures do you want at the top?"
+          note={`Up to ${MOST_PINS}. Only you see this.`}
+          fields={[
+            {
+              name: 'keys',
+              label: 'Figures',
+              type: 'many',
+              options: p.metrics.map((m) => [m.key, m.label]),
+              value: pinned.map((m) => m.key),
+            },
+          ]}
+        />
+      </Head>
+      {pinned.length > 0 && (
+        <section
+          aria-label="Your figures"
+          className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5"
+        >
+          {pinned.map((m) => (
+            <Stat
+              key={m.key}
+              label={m.label}
+              value={figure(m, m.now)}
+              {...(m.usual && {
+                note: `${odd(m) ? 'Unusual: normally' : 'Normally'} ${usually(m)}`,
+                tone: odd(m) ? ('orange' as const) : ('grey' as const),
+              })}
+            />
+          ))}
+        </section>
+      )}
       <section aria-label="Problems" className="mb-5">
         {p.alerts.length ? (
           <ul className="card divide-y divide-line border-red py-1">
@@ -141,7 +186,12 @@ export default async function Pulse() {
                               )}
                             </th>
                             <td className="num text-base font-extrabold">
-                              {m.money ? ksh(m.now) : whole(m.now)}
+                              {figure(m, m.now)}
+                              {odd(m) && (
+                                <span className="block text-xs font-semibold text-orange-text">
+                                  {`Unusual: normally ${usually(m)}`}
+                                </span>
+                              )}
                             </td>
                             <Against m={m} was={m.yesterday} />
                             <Against m={m} was={m.weekAverage} />
@@ -155,7 +205,11 @@ export default async function Pulse() {
               </table>
             </div>
             <details className="mt-2">
-              <summary className="link text-[13px]">How each figure is counted</summary>
+              <summary className="link text-[13px]">How each figure is counted, and what is unusual</summary>
+              <p className="mt-2 text-[13px] text-muted">
+                A figure is unusual when it is far outside the last four weeks at this time of day. It needs
+                two weeks of orders first. It says where to look, not that something is wrong.
+              </p>
               <dl className="card mt-2 grid gap-x-6 gap-y-2 text-[13px] sm:grid-cols-2">
                 {p.metrics.map((m) => (
                   <div key={m.key}>
@@ -165,6 +219,39 @@ export default async function Pulse() {
                 ))}
               </dl>
             </details>
+          </Section>
+          <Section
+            title="Yesterday and this week"
+            note="Yesterday is finished, so it won’t change. This week is Monday until now, against the same days and hours last week."
+          >
+            <Table
+              cols={[
+                '',
+                '#All of yesterday',
+                '#This week',
+                '#Last week, same days',
+                '#Difference',
+                '#Change',
+              ]}
+              count={settled.length}
+              empty=""
+            >
+              {settled.map((m) => (
+                <tr key={m.key}>
+                  <th scope="row" className="bg-white text-[13px] font-semibold text-ink">
+                    {m.label}
+                  </th>
+                  <td className="num">{figure(m, m.closed!)}</td>
+                  <td className="num font-semibold">{figure(m, m.week!)}</td>
+                  <td className="num">{figure(m, m.weekBefore!)}</td>
+                  <td className="num">
+                    {m.week! > m.weekBefore! ? '+' : ''}
+                    {figure(m, m.week! - m.weekBefore!).replace('-', '−')}
+                  </td>
+                  <td className="num text-muted">{change(m.week!, m.weekBefore!) ?? '–'}</td>
+                </tr>
+              ))}
+            </Table>
           </Section>
           <Section title="Orders by hour">
             <div className="card">

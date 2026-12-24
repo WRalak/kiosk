@@ -85,6 +85,7 @@ describe('the backend’s shape', () => {
       'config_versions',
       'consents',
       'credit_moves',
+      'disclosures',
       'ledger_entries',
       'point_moves',
       'role_access',

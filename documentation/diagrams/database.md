@@ -90,6 +90,16 @@ erDiagram
   }
   accounts ||--o{ privacy_requests : "account_id"
   approvals |o--o{ privacy_requests : "approval_id"
+  disclosures {
+    text id PK
+    text account_id FK
+    text approval_id FK
+  }
+  accounts |o--o{ disclosures : "account_id"
+  approvals ||--o{ disclosures : "approval_id"
+  purges {
+    text id PK
+  }
 ```
 
 ## Shops and what they sell
@@ -375,6 +385,11 @@ erDiagram
   }
   accounts ||--o{ tickets : "account_id"
   orders |o--o{ tickets : "order_id"
+  contacts {
+    text id PK
+    text account_id FK
+  }
+  accounts ||--o{ contacts : "account_id"
   ticket_events {
     text id PK
     text ticket_id FK

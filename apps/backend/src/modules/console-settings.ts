@@ -479,8 +479,9 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
 
   // ---- Staff ----
   const staffList = async (me: string): Promise<z.input<typeof adminStaff>> => {
-    const [users, seen] = await Promise.all([
+    const [users, sessions, seen] = await Promise.all([
       AdminUser.find().sort({ active: -1, name: 1 }),
+      AdminSession.find({ expiresAt: { $gt: new Date() } }).sort({ createdAt: -1 }),
       AuditLog.totals<{ id: string; at: Date }>(
         { id: sql`${t.auditLogs.actor}`, at: sql`max(${t.auditLogs.at})` },
         { outcome: 'ok' },
@@ -497,6 +498,13 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
         lastActive: seen.find((s) => s.id === u.email)?.at.toISOString() ?? null,
         countries: u.role === 'super_admin' ? [...COUNTRY_CODES] : u.countries,
         you: u.id === me,
+        sessions: sessions
+          .filter((s) => s.adminUserId === u.id)
+          .map((s) => ({
+            since: s.createdAt.toISOString(),
+            until: s.expiresAt.toISOString(),
+            ip: s.ip ?? null,
+          })),
       })),
     };
   };

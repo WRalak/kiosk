@@ -18,6 +18,7 @@ import {
 import { Account } from '../models/identity';
 import { Business, Order, Rider } from '../models/marketplace';
 import { Payment, Refund } from '../models/payments';
+import { lastContacts, NEVER_ORDERED } from './contacts';
 import { dayStart, toCsv } from './finance';
 
 const l = t.ledgerEntries;
@@ -677,18 +678,42 @@ const BUILD: Record<ReportKey, (f: ReportFilters, r: Range) => Promise<Table>> =
       ]),
     ];
   },
-  async audit(_f, r) {
-    const rows = await AuditLog.find({ at: { $gte: r.from, $lt: r.to } })
+  /** Everyone still waiting for a first order, however long ago they joined: the oldest need a call most. */
+  async never_ordered() {
+    const people = await Account.find(NEVER_ORDERED).sort({ createdAt: 1 }).limit(MAX_ROWS);
+    const last = await lastContacts(people.map((p) => p.id));
+    return [
+      ['Account', 'Name', 'Phone', 'Joined', 'Days since', 'Last contact', 'How it went'],
+      ...people.map((p): Cell[] => {
+        const c = last.get(p.id);
+        return [
+          p.id,
+          p.name,
+          maskPhone(p.phone),
+          kenyaTime(p.createdAt),
+          Math.floor((Date.now() - p.createdAt.getTime()) / DAY),
+          kenyaTime(c?.at),
+          c?.outcome.replaceAll('_', ' ') ?? '',
+        ];
+      }),
+    ];
+  },
+  async audit(f, r) {
+    const rows = await AuditLog.find({
+      at: { $gte: r.from, $lt: r.to },
+      ...(f.about && { subjectId: f.about }),
+    })
       .sort({ at: 1 })
       .limit(MAX_ROWS);
     return [
-      ['Time', 'Staff member', 'Role', 'Action', 'Target', 'Result', 'Address'],
+      ['Time', 'Staff member', 'Role', 'Action', 'Target', 'Reason', 'Result', 'Address'],
       ...rows.map((x): Cell[] => [
         kenyaTime(x.at),
         x.actor,
         x.actorRole ?? '',
         x.action,
         x.target,
+        x.reason ?? '',
         x.outcome,
         x.ip ?? '',
       ]),

@@ -280,6 +280,15 @@ export const CASE_OUTCOMES = [
   'referred',
 ] as const;
 
+export const CONTACT_CHANNELS = ['call', 'sms', 'whatsapp', 'email', 'visit'] as const;
+export const CONTACT_OUTCOMES = [
+  'reached',
+  'no_answer',
+  'call_back',
+  'wrong_number',
+  'not_interested',
+] as const;
+
 /** What a line of the audit log is about, so one person's or shop's history can be found. */
 export const SUBJECTS = [
   'customer',
@@ -319,6 +328,7 @@ export const APPROVALS = {
   message: { label: 'Message to many people', power: 'messages' },
   deletion: { label: 'Account deletion', power: 'privacy' },
   data_export: { label: 'Export of someone’s data', power: 'privacy' },
+  disclosure: { label: 'Giving an authority someone’s details', power: 'privacy' },
 } as const satisfies Record<string, { label: string; power: AdminPower }>;
 export type ApprovalKind = keyof typeof APPROVALS;
 export const APPROVAL_KINDS = Object.keys(APPROVALS) as [ApprovalKind, ...ApprovalKind[]];

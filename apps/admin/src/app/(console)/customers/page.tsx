@@ -1,8 +1,8 @@
 import { adminCustomers } from '@kiosk/validation';
 import type { Metadata } from 'next';
 import { load } from '@/lib/api';
-import { ksh, listQuery, month, search, whole } from '@/lib/format';
-import { Chip, Filters, Head, Pager, Table, Who } from '@/ui/parts';
+import { ago, ksh, listQuery, month, search, when, whole, words } from '@/lib/format';
+import { Chip, Export, Filters, Head, Pager, Table, Who } from '@/ui/parts';
 
 export const metadata: Metadata = { title: 'Customers' };
 
@@ -11,7 +11,9 @@ export default async function Customers({ searchParams }: PageProps<'/customers'
   const data = await load(`/customers${search(query)}`, adminCustomers);
   return (
     <>
-      <Head title="Customers" note={`${whole(data.total)} accounts`} />
+      <Head title="Customers" note={`${whole(data.total)} accounts`}>
+        {query.view === 'never' && <Export report="never_ordered" />}
+      </Head>
       <Filters
         path="/customers"
         query={query}
@@ -20,11 +22,12 @@ export default async function Customers({ searchParams }: PageProps<'/customers'
           ['all', 'All'],
           ['new', 'New this week'],
           ['frequent', 'Frequent'],
+          ['never', 'Never ordered'],
           ['flagged', 'Flagged'],
         ]}
       />
       <Table
-        cols={['Customer', 'Phone', 'Estate', '#Orders', '#Spent', 'Joined', 'Status']}
+        cols={['Customer', 'Phone', 'Estate', '#Orders', '#Spent', 'Joined', 'Last contact', 'Status']}
         count={data.rows.length}
         empty="No customers match."
       >
@@ -37,7 +40,19 @@ export default async function Customers({ searchParams }: PageProps<'/customers'
             <td>{c.estate}</td>
             <td className="num">{whole(c.orders)}</td>
             <td className="num">{ksh(c.spent)}</td>
-            <td>{month(c.joinedAt)}</td>
+            <td className="whitespace-nowrap">
+              {query.view === 'never' ? `${ago(c.joinedAt)} ago` : month(c.joinedAt)}
+            </td>
+            <td className="whitespace-nowrap">
+              {c.contacted ? (
+                <>
+                  {when(c.contacted.at)}
+                  <div className="text-xs text-muted">{words(c.contacted.outcome)}</div>
+                </>
+              ) : (
+                '–'
+              )}
+            </td>
             <td>
               <Chip tone={c.flag ? 'orange' : 'green'}>{c.flag ?? 'Active'}</Chip>
             </td>

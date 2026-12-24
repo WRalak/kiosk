@@ -133,13 +133,117 @@ export default async function Privacy({ searchParams }: PageProps<'/privacy-requ
       <Pager path="/privacy-requests" query={query} total={d.total} pageSize={d.pageSize} />
       <div className="mt-7">
         <Section
-          title="How long records are kept"
-          note="Read from the program itself. Removal runs every hour."
+          title="Given to authorities"
+          note="Every time the police, a court or a regulator is given someone’s details. Each needs a second person first, and stays here for good."
+          action={
+            may && (
+              <Act
+                action="disclosure.ask"
+                label="Record a request"
+                title="An authority asks for details"
+                note="Nothing is recorded as given until a second person agrees. Don’t hand anything over before that."
+                fields={[
+                  {
+                    name: 'askedBy',
+                    label: 'Who asks',
+                    max: 200,
+                    note: 'The office, and the officer’s name.',
+                  },
+                  {
+                    name: 'authority',
+                    label: 'On what grounds',
+                    max: 300,
+                    note: 'The court order, warrant or section of law, with its number.',
+                  },
+                  { name: 'receivedOn', label: 'Received', type: 'datetime' },
+                  {
+                    name: 'accountId',
+                    label: 'About which customer',
+                    type: 'lookup',
+                    kind: 'customer',
+                    empty: 'omit',
+                  },
+                  {
+                    name: 'disclosed',
+                    label: 'What they will get',
+                    type: 'textarea',
+                    max: 1000,
+                    note: 'Say which kinds of details, not the details themselves.',
+                  },
+                  {
+                    name: 'told',
+                    label: 'Has the person been told?',
+                    type: 'select',
+                    options: [
+                      ['yes', 'Yes'],
+                      ['not_yet', 'Not yet'],
+                      ['not_allowed', 'The order forbids it'],
+                    ],
+                  },
+                  { name: 'toldNote', label: 'When and how, or why not', max: 300 },
+                ]}
+              />
+            )
+          }
         >
-          <div className="card max-w-xl">
-            <Facts rows={d.kept.map((k) => [k.what, `${whole(k.days)} days`])} />
-          </div>
+          <Table
+            cols={['Given', 'Who asked', 'Grounds', 'What they got', 'Person told', 'By']}
+            count={d.disclosures.length}
+            empty="Nothing has been given to an authority."
+          >
+            {d.disclosures.map((x) => (
+              <tr key={x.id} className="align-top">
+                <td className="whitespace-nowrap">
+                  {when(x.at)}
+                  <div className="text-xs text-muted">{`Asked ${date(x.receivedOn)}`}</div>
+                </td>
+                <td>{x.askedBy}</td>
+                <td>{x.authority}</td>
+                <td className="max-w-72">
+                  {x.disclosed}
+                  {x.accountId && me.sections.includes('customers') && (
+                    <Link className="link block text-xs" href={`/customers/${x.accountId}`}>
+                      See the customer
+                    </Link>
+                  )}
+                </td>
+                <td>
+                  {{ yes: 'Yes', not_yet: 'Not yet', not_allowed: 'Not allowed' }[x.told]}
+                  <div className="text-xs text-muted">{x.toldNote}</div>
+                </td>
+                <td className="text-[13px]">
+                  {x.by}
+                  <div className="text-xs text-muted">{`Agreed by ${x.approvedBy}`}</div>
+                </td>
+              </tr>
+            ))}
+          </Table>
         </Section>
+        <div className="grid items-start gap-x-5 lg:grid-cols-2">
+          <Section title="How long records are kept" note="Read from the program itself.">
+            <div className="card">
+              <Facts rows={d.kept.map((k) => [words(k.what), `${whole(k.days)} days`])} />
+            </div>
+          </Section>
+          <Section
+            title="When old records were removed"
+            note={d.purges.next ? `Next time about ${when(d.purges.next)}.` : 'It hasn’t run yet.'}
+          >
+            <Table
+              cols={['When', '#Accounts finished', '#Records removed']}
+              count={d.purges.last.length}
+              empty="Not yet."
+            >
+              {d.purges.last.map((p) => (
+                <tr key={p.at}>
+                  <td>{when(p.at)}</td>
+                  <td className="num">{whole(p.accounts)}</td>
+                  <td className="num">{whole(p.expired)}</td>
+                </tr>
+              ))}
+            </Table>
+          </Section>
+        </div>
       </div>
     </>
   );

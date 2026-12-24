@@ -2,6 +2,8 @@ import type { AUDIENCES } from '@kiosk/shared-types';
 import {
   CASE_KINDS,
   CASE_OUTCOMES,
+  CONTACT_CHANNELS,
+  CONTACT_OUTCOMES,
   MESSAGE_KINDS,
   PRIORITIES,
   SUBJECTS,
@@ -135,6 +137,66 @@ export const privacyRequests = pgTable(
 );
 export const PrivacyRequest = model(privacyRequests);
 
+/** Staff called or wrote to someone. Kept for two years, so nobody is called twice about the same thing. */
+export const contacts = pgTable(
+  'contacts',
+  {
+    id: recordId(),
+    country: country(),
+    /** The person: a customer, a shop's owner or a rider. */
+    accountId: ref(() => accounts.id).notNull(),
+    subjectKind: text({ enum: ['customer', 'business', 'rider'] }).notNull(),
+    subjectId: text().notNull(),
+    channel: text({ enum: CONTACT_CHANNELS }).notNull(),
+    outcome: text({ enum: CONTACT_OUTCOMES }).notNull(),
+    note: text().notNull(),
+    by: text().notNull(),
+    at: at(),
+  },
+  (t) => [
+    ...rules('contacts', t),
+    index().on(t.subjectKind, t.subjectId, t.at.desc()),
+    index().on(t.accountId, t.at.desc()),
+  ],
+);
+export const Contact = model(contacts, { expires: ['at', 730 * 86_400] });
+
+/** What KIOSK gave an authority, and on what grounds. Written once a second person has agreed. */
+export const disclosures = pgTable(
+  'disclosures',
+  {
+    id: recordId(),
+    country: country(),
+    accountId: ref(() => accounts.id),
+    askedBy: text().notNull(),
+    /** The order, warrant or section of law it rests on. */
+    authority: text().notNull(),
+    receivedOn: when().notNull(),
+    disclosed: text().notNull(),
+    /** Whether the person was told, and if not, why not. */
+    told: text({ enum: ['yes', 'not_yet', 'not_allowed'] }).notNull(),
+    toldNote: text().notNull(),
+    by: text().notNull(),
+    approvalId: ref(() => approvals.id).notNull(),
+    at: at(),
+  },
+  (t) => [...rules('disclosures', t), index().on(t.at.desc()), index().on(t.accountId)],
+);
+export const Disclosure = model(disclosures, { appendOnly: 'Disclosure history' });
+
+/** Each time records past their date were removed. */
+export const purges = pgTable(
+  'purges',
+  {
+    id: recordId(),
+    accounts: integer().notNull(),
+    expired: integer().notNull(),
+    at: at(),
+  },
+  (t) => [...rules('purges', t), index().on(t.at.desc())],
+);
+export const Purge = model(purges, { expires: ['at', 400 * 86_400] });
+
 export interface Audience {
   to: (typeof AUDIENCES)[number];
   estates: string[];
@@ -175,6 +237,8 @@ export const broadcasts = pgTable(
     /** How many people the sender was shown, and agreed to. */
     agreed: integer(),
     scheduledFor: when(),
+    /** Someone has seen it arrive on a phone. It can't be sent to anyone else before that. */
+    testedAt: when(),
     startedAt: when(),
     finishedAt: when(),
     by: text().notNull(),

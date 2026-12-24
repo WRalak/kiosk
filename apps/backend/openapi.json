@@ -29708,6 +29708,25 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "contacted": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "outcome": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "at",
+                              "outcome"
+                            ]
                           }
                         },
                         "required": [
@@ -29718,7 +29737,8 @@
                           "orders",
                           "spent",
                           "joinedAt",
-                          "flag"
+                          "flag",
+                          "contacted"
                         ]
                       }
                     },
@@ -30307,6 +30327,9 @@
                           "name": {
                             "type": "string"
                           },
+                          "photo": {
+                            "type": "boolean"
+                          },
                           "business": {
                             "type": "string"
                           },
@@ -30333,6 +30356,7 @@
                         "required": [
                           "id",
                           "name",
+                          "photo",
                           "business",
                           "price",
                           "reason",
@@ -30448,7 +30472,8 @@
                       "show",
                       "prescription",
                       "age",
-                      "dismiss"
+                      "dismiss",
+                      "photo"
                     ]
                   },
                   "reason": {
@@ -32300,6 +32325,15 @@
             },
             "required": false,
             "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\w{1,60}$"
+            },
+            "required": false,
+            "name": "about",
             "in": "query"
           }
         ],
@@ -35249,6 +35283,7 @@
                 "referrals",
                 "expenses",
                 "ledger",
+                "never_ordered",
                 "audit"
               ]
             },
@@ -35378,6 +35413,15 @@
             },
             "required": false,
             "name": "status",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^\\w{1,60}$"
+            },
+            "required": false,
+            "name": "about",
             "in": "query"
           },
           {
@@ -39073,6 +39117,33 @@
                           },
                           "you": {
                             "type": "boolean"
+                          },
+                          "sessions": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "since": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "until": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "ip": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "since",
+                                "until",
+                                "ip"
+                              ]
+                            }
                           }
                         },
                         "required": [
@@ -39083,7 +39154,8 @@
                           "active",
                           "lastActive",
                           "countries",
-                          "you"
+                          "you",
+                          "sessions"
                         ]
                       }
                     },
@@ -39398,6 +39470,33 @@
                           },
                           "you": {
                             "type": "boolean"
+                          },
+                          "sessions": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "since": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "until": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "ip": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "since",
+                                "until",
+                                "ip"
+                              ]
+                            }
                           }
                         },
                         "required": [
@@ -39408,7 +39507,8 @@
                           "active",
                           "lastActive",
                           "countries",
-                          "you"
+                          "you",
+                          "sessions"
                         ]
                       }
                     },
@@ -39960,7 +40060,8 @@
                               "role_access",
                               "message",
                               "deletion",
-                              "data_export"
+                              "data_export",
+                              "disclosure"
                             ]
                           },
                           "title": {
@@ -41703,6 +41804,111 @@
                         "waiting",
                         "finished"
                       ]
+                    },
+                    "purges": {
+                      "type": "object",
+                      "properties": {
+                        "last": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "accounts": {
+                                "type": "integer"
+                              },
+                              "expired": {
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "at",
+                              "accounts",
+                              "expired"
+                            ]
+                          }
+                        },
+                        "next": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "last",
+                        "next"
+                      ]
+                    },
+                    "disclosures": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "receivedOn": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "askedBy": {
+                            "type": "string"
+                          },
+                          "authority": {
+                            "type": "string"
+                          },
+                          "accountId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "disclosed": {
+                            "type": "string"
+                          },
+                          "told": {
+                            "type": "string",
+                            "enum": [
+                              "yes",
+                              "not_yet",
+                              "not_allowed"
+                            ]
+                          },
+                          "toldNote": {
+                            "type": "string"
+                          },
+                          "by": {
+                            "type": "string"
+                          },
+                          "approvedBy": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "at",
+                          "receivedOn",
+                          "askedBy",
+                          "authority",
+                          "accountId",
+                          "disclosed",
+                          "told",
+                          "toldNote",
+                          "by",
+                          "approvedBy"
+                        ]
+                      }
                     }
                   },
                   "required": [
@@ -41712,7 +41918,9 @@
                     "pageSize",
                     "consent",
                     "kept",
-                    "deleted"
+                    "deleted",
+                    "purges",
+                    "disclosures"
                   ]
                 }
               }
@@ -41832,6 +42040,149 @@
                   "required": [
                     "ok",
                     "id"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/disclosures": {
+      "post": {
+        "summary": "Ask to give an authority someone’s details. It always needs a second person, and is kept for good.",
+        "tags": [
+          "Admin: control"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "accountId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{24}$"
+                  },
+                  "askedBy": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 200
+                  },
+                  "authority": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 300
+                  },
+                  "receivedOn": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "disclosed": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 1000
+                  },
+                  "told": {
+                    "type": "string",
+                    "enum": [
+                      "yes",
+                      "not_yet",
+                      "not_allowed"
+                    ]
+                  },
+                  "toldNote": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 300
+                  }
+                },
+                "required": [
+                  "askedBy",
+                  "authority",
+                  "receivedOn",
+                  "disclosed",
+                  "told",
+                  "toldNote"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "waiting": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{24}$"
+                    }
+                  },
+                  "required": [
+                    "ok"
                   ]
                 }
               }
@@ -42692,6 +43043,32 @@
                             ]
                           }
                         },
+                        "devices": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "device": {
+                                "type": "string"
+                              },
+                              "app": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "lastUsed": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            },
+                            "required": [
+                              "device",
+                              "app",
+                              "lastUsed"
+                            ]
+                          }
+                        },
                         "record": {
                           "type": [
                             "object",
@@ -42741,6 +43118,7 @@
                         "orders",
                         "tickets",
                         "limits",
+                        "devices",
                         "record"
                       ]
                     },
@@ -43679,6 +44057,32 @@
                             ]
                           }
                         },
+                        "devices": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "device": {
+                                "type": "string"
+                              },
+                              "app": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "lastUsed": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            },
+                            "required": [
+                              "device",
+                              "app",
+                              "lastUsed"
+                            ]
+                          }
+                        },
                         "record": {
                           "type": [
                             "object",
@@ -43728,6 +44132,7 @@
                         "orders",
                         "tickets",
                         "limits",
+                        "devices",
                         "record"
                       ]
                     },
@@ -44319,6 +44724,28 @@
                         ]
                       }
                     },
+                    "topics": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "topic": {
+                            "type": "string"
+                          },
+                          "now": {
+                            "type": "integer"
+                          },
+                          "before": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "topic",
+                          "now",
+                          "before"
+                        ]
+                      }
+                    },
                     "channels": {
                       "type": "array",
                       "items": {
@@ -44352,6 +44779,7 @@
                     "oldest",
                     "reopened",
                     "byPerson",
+                    "topics",
                     "channels"
                   ]
                 }
@@ -45766,6 +46194,120 @@
         }
       }
     },
+    "/v1/admin/customers/{id}/sign-out": {
+      "post": {
+        "summary": "End every sign-in, for someone who lost their phone. They sign in again with a code.",
+        "tags": [
+          "Admin: people"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 300
+                  }
+                },
+                "required": [
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/admin/customers/{id}": {
       "get": {
         "summary": "One customer: account, orders, money, support, restrictions, rewards and consent",
@@ -46363,6 +46905,114 @@
                           "at"
                         ]
                       }
+                    },
+                    "trail": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "step": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "step",
+                          "at"
+                        ]
+                      }
+                    },
+                    "timeline": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "what": {
+                            "type": "string"
+                          },
+                          "detail": {
+                            "type": "string"
+                          },
+                          "link": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "customer",
+                                  "business",
+                                  "rider",
+                                  "order",
+                                  "payment",
+                                  "payout",
+                                  "refund",
+                                  "ledger",
+                                  "ticket",
+                                  "case",
+                                  "product",
+                                  "promotion",
+                                  "staff",
+                                  "role",
+                                  "config",
+                                  "message",
+                                  "privacy",
+                                  "country",
+                                  "system"
+                                ]
+                              },
+                              "id": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "id"
+                            ]
+                          },
+                          "by": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "at",
+                          "what",
+                          "detail",
+                          "link",
+                          "by"
+                        ]
+                      }
+                    },
+                    "messages": {
+                      "type": "object",
+                      "properties": {
+                        "sent": {
+                          "type": "integer"
+                        },
+                        "last": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "sent",
+                        "last"
+                      ]
                     }
                   },
                   "required": [
@@ -46394,7 +47044,10 @@
                     "promotions",
                     "referrals",
                     "creditMoves",
-                    "consents"
+                    "consents",
+                    "trail",
+                    "timeline",
+                    "messages"
                   ]
                 }
               }
@@ -47418,6 +48071,9 @@
                       "type": "string",
                       "format": "date-time"
                     },
+                    "utcOffset": {
+                      "type": "number"
+                    },
                     "metrics": {
                       "type": "array",
                       "items": {
@@ -47457,6 +48113,42 @@
                             "type": [
                               "integer",
                               "null"
+                            ]
+                          },
+                          "closed": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "week": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "weekBefore": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "usual": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "from": {
+                                "type": "integer"
+                              },
+                              "to": {
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "from",
+                              "to"
                             ]
                           },
                           "good": {
@@ -47510,10 +48202,20 @@
                           "weekAverage",
                           "lastWeek",
                           "lastMonth",
+                          "closed",
+                          "week",
+                          "weekBefore",
+                          "usual",
                           "good",
                           "section",
                           "help"
                         ]
+                      }
+                    },
+                    "pins": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
                       }
                     },
                     "byHour": {
@@ -47696,10 +48398,118 @@
                   },
                   "required": [
                     "at",
+                    "utcOffset",
                     "metrics",
+                    "pins",
                     "byHour",
                     "alerts",
                     "attention"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/me/pins": {
+      "put": {
+        "summary": "The figures this person keeps at the top of Pulse",
+        "tags": [
+          "Admin: insight"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "keys": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 30
+                    },
+                    "maxItems": 5
+                  }
+                },
+                "required": [
+                  "keys"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
                   ]
                 }
               }
@@ -48060,11 +48870,67 @@
                           },
                           "meaning": {
                             "type": "string"
+                          },
+                          "since": {
+                            "type": "string",
+                            "format": "date"
                           }
                         },
                         "required": [
                           "name",
-                          "meaning"
+                          "meaning",
+                          "since"
+                        ]
+                      }
+                    },
+                    "funnel": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "step": {
+                            "type": "string"
+                          },
+                          "people": {
+                            "type": "integer"
+                          },
+                          "days": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "step",
+                          "people",
+                          "days"
+                        ]
+                      }
+                    },
+                    "sources": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "source": {
+                            "type": "string"
+                          },
+                          "joined": {
+                            "type": "integer"
+                          },
+                          "ordered": {
+                            "type": "integer"
+                          },
+                          "again": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "source",
+                          "joined",
+                          "ordered",
+                          "again"
                         ]
                       }
                     },
@@ -48390,6 +49256,8 @@
                   "required": [
                     "weeks",
                     "definitions",
+                    "funnel",
+                    "sources",
                     "byWeek",
                     "cohorts",
                     "totals",
@@ -48856,6 +49724,13 @@
                             ],
                             "format": "date-time"
                           },
+                          "testedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
                           "copies": {
                             "type": "object",
                             "properties": {
@@ -48896,6 +49771,7 @@
                           "at",
                           "scheduledFor",
                           "finishedAt",
+                          "testedAt",
                           "copies"
                         ]
                       }
@@ -50105,6 +50981,13 @@
                       ],
                       "format": "date-time"
                     },
+                    "testedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
                     "copies": {
                       "type": "object",
                       "properties": {
@@ -50195,6 +51078,7 @@
                     "at",
                     "scheduledFor",
                     "finishedAt",
+                    "testedAt",
                     "copies",
                     "reach"
                   ]
@@ -50949,6 +51833,745 @@
         }
       }
     },
+    "/v1/admin/flow": {
+      "get": {
+        "summary": "Where unfinished orders are and for how long, why orders ended early, and who is far from the middle",
+        "tags": [
+          "Admin: insight"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "states": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "pending",
+                              "accepted",
+                              "preparing",
+                              "ready",
+                              "rider_assigned",
+                              "picked_up",
+                              "on_the_way",
+                              "delivered",
+                              "cancelled",
+                              "rejected"
+                            ]
+                          },
+                          "orders": {
+                            "type": "integer"
+                          },
+                          "middle": {
+                            "type": "number"
+                          },
+                          "oldest": {
+                            "type": "number"
+                          },
+                          "limit": {
+                            "type": "integer"
+                          },
+                          "stuck": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "status",
+                          "orders",
+                          "middle",
+                          "oldest",
+                          "limit",
+                          "stuck"
+                        ]
+                      }
+                    },
+                    "stuck": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "number": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "pending",
+                              "accepted",
+                              "preparing",
+                              "ready",
+                              "rider_assigned",
+                              "picked_up",
+                              "on_the_way",
+                              "delivered",
+                              "cancelled",
+                              "rejected"
+                            ]
+                          },
+                          "minutes": {
+                            "type": "integer"
+                          },
+                          "business": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "customer",
+                                  "business",
+                                  "rider",
+                                  "order",
+                                  "payment",
+                                  "payout",
+                                  "refund",
+                                  "ledger",
+                                  "ticket",
+                                  "case",
+                                  "product",
+                                  "promotion",
+                                  "staff",
+                                  "role",
+                                  "config",
+                                  "message",
+                                  "privacy",
+                                  "country",
+                                  "system"
+                                ]
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "id",
+                              "name"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "number",
+                          "status",
+                          "minutes",
+                          "business"
+                        ]
+                      }
+                    },
+                    "days": {
+                      "type": "integer"
+                    },
+                    "ended": {
+                      "type": "object",
+                      "properties": {
+                        "orders": {
+                          "type": "integer"
+                        },
+                        "reasons": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "how": {
+                                "type": "string"
+                              },
+                              "reason": {
+                                "type": "string"
+                              },
+                              "orders": {
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "how",
+                              "reason",
+                              "orders"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "orders",
+                        "reasons"
+                      ]
+                    },
+                    "outliers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "subject": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "customer",
+                                  "business",
+                                  "rider",
+                                  "order",
+                                  "payment",
+                                  "payout",
+                                  "refund",
+                                  "ledger",
+                                  "ticket",
+                                  "case",
+                                  "product",
+                                  "promotion",
+                                  "staff",
+                                  "role",
+                                  "config",
+                                  "message",
+                                  "privacy",
+                                  "country",
+                                  "system"
+                                ]
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "id",
+                              "name"
+                            ]
+                          },
+                          "what": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "number"
+                          },
+                          "middle": {
+                            "type": "number"
+                          },
+                          "unit": {
+                            "type": "string",
+                            "enum": [
+                              "pct",
+                              "minutes"
+                            ]
+                          },
+                          "of": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "subject",
+                          "what",
+                          "value",
+                          "middle",
+                          "unit",
+                          "of"
+                        ]
+                      }
+                    },
+                    "least": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "states",
+                    "stuck",
+                    "days",
+                    "ended",
+                    "outliers",
+                    "least"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/links": {
+      "get": {
+        "summary": "Shops, riders and people that share a Till, a tax number, a plate or a phone. A question, not proof.",
+        "tags": [
+          "Admin: insight"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "links": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "what": {
+                            "type": "string"
+                          },
+                          "shared": {
+                            "type": "string"
+                          },
+                          "innocent": {
+                            "type": "string"
+                          },
+                          "records": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "customer",
+                                    "business",
+                                    "rider",
+                                    "order",
+                                    "payment",
+                                    "payout",
+                                    "refund",
+                                    "ledger",
+                                    "ticket",
+                                    "case",
+                                    "product",
+                                    "promotion",
+                                    "staff",
+                                    "role",
+                                    "config",
+                                    "message",
+                                    "privacy",
+                                    "country",
+                                    "system"
+                                  ]
+                                },
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "detail": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "kind",
+                                "id",
+                                "name",
+                                "detail"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "what",
+                          "shared",
+                          "innocent",
+                          "records"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "links"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/contacts": {
+      "get": {
+        "summary": "When staff called or wrote to a customer, a shop or a rider, and how it went",
+        "tags": [
+          "Admin: insight"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "customer",
+                "business",
+                "rider"
+              ]
+            },
+            "required": true,
+            "name": "kind",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "by": {
+                            "type": "string"
+                          },
+                          "channel": {
+                            "type": "string"
+                          },
+                          "outcome": {
+                            "type": "string"
+                          },
+                          "note": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "at",
+                          "by",
+                          "channel",
+                          "outcome",
+                          "note"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "rows"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Note that you called or wrote to someone, so nobody asks them twice",
+        "tags": [
+          "Admin: insight"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "customer",
+                      "business",
+                      "rider"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{24}$"
+                  },
+                  "channel": {
+                    "type": "string",
+                    "enum": [
+                      "call",
+                      "sms",
+                      "whatsapp",
+                      "email",
+                      "visit"
+                    ]
+                  },
+                  "outcome": {
+                    "type": "string",
+                    "enum": [
+                      "reached",
+                      "no_answer",
+                      "call_back",
+                      "wrong_number",
+                      "not_interested"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "kind",
+                  "id",
+                  "channel",
+                  "outcome",
+                  "note"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/admin/health": {
       "get": {
         "summary": "What is broken now, what broke lately, and whether repeating work is running",
@@ -51571,6 +53194,36 @@
                         ]
                       }
                     },
+                    "costEach": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "month": {
+                            "type": "string"
+                          },
+                          "total": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "customers": {
+                            "type": "integer"
+                          },
+                          "each": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "month",
+                          "total",
+                          "customers",
+                          "each"
+                        ]
+                      }
+                    },
                     "notWatched": {
                       "type": "array",
                       "items": {
@@ -51601,6 +53254,7 @@
                     "releases",
                     "backups",
                     "costs",
+                    "costEach",
                     "notWatched"
                   ]
                 }

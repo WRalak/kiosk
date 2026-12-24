@@ -1,6 +1,6 @@
 import type { Deps } from '../app';
 import { MODELS } from '../database/model';
-import { Consent } from '../models/care';
+import { Consent, Contact } from '../models/care';
 import { Address, Favourite } from '../models/commerce';
 import { CreditMove, PointMove, Referral } from '../models/finance';
 import { Account, RoleGrant, Session } from '../models/identity';
@@ -27,20 +27,33 @@ export const keptFor = () =>
 
 /** Everything KIOSK holds about one person, for them to keep. Other people's details are left out. */
 export async function dataOf(accountId: string) {
-  const [account, roles, addresses, orders, tickets, credit, points, invited, favourites, consents, phones] =
-    await Promise.all([
-      Account.findById(accountId).orFail(),
-      RoleGrant.find({ accountId }),
-      Address.find({ accountId }),
-      Order.find({ customerId: accountId }).sort({ createdAt: -1 }),
-      Ticket.find({ accountId }).sort({ createdAt: -1 }),
-      CreditMove.find({ accountId }).sort({ createdAt: -1 }),
-      PointMove.find({ accountId }).sort({ createdAt: -1 }),
-      Referral.find({ referrerId: accountId }),
-      Favourite.find({ accountId }),
-      Consent.find({ accountId }).sort({ at: -1 }),
-      Session.find({ accountId }),
-    ]);
+  const [
+    account,
+    roles,
+    addresses,
+    orders,
+    tickets,
+    credit,
+    points,
+    invited,
+    favourites,
+    consents,
+    phones,
+    contacts,
+  ] = await Promise.all([
+    Account.findById(accountId).orFail(),
+    RoleGrant.find({ accountId }),
+    Address.find({ accountId }),
+    Order.find({ customerId: accountId }).sort({ createdAt: -1 }),
+    Ticket.find({ accountId }).sort({ createdAt: -1 }),
+    CreditMove.find({ accountId }).sort({ createdAt: -1 }),
+    PointMove.find({ accountId }).sort({ createdAt: -1 }),
+    Referral.find({ referrerId: accountId }),
+    Favourite.find({ accountId }),
+    Consent.find({ accountId }).sort({ at: -1 }),
+    Session.find({ accountId }),
+    Contact.find({ accountId }).sort({ at: -1 }),
+  ]);
   const [payments, refunds, rider, shops] = await Promise.all([
     Payment.find({ orderId: { $in: orders.map((o) => o.id) } }),
     Refund.find({ orderId: { $in: orders.map((o) => o.id) } }),
@@ -89,6 +102,7 @@ export async function dataOf(accountId: string) {
     invitations: invited.map((r) => ({ at: r.createdAt, status: r.status })),
     favourites: favourites.length,
     consents: consents.map((c) => ({ kind: c.kind, given: c.given, source: c.source, at: c.at })),
+    contacts: contacts.map((c) => ({ at: c.at, how: c.channel, outcome: c.outcome, note: c.note })),
     phones: phones.map((s) => ({ device: s.device, app: s.app, since: s.createdAt })),
     ...(rider && {
       rider: {

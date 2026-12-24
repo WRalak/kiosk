@@ -29,6 +29,20 @@
       "when": 1798119817495,
       "tag": "0003_admin_history",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798132420456,
+      "tag": "0004_admin_follow_up",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798132421238,
+      "tag": "0005_disclosures_are_final",
+      "breakpoints": true
     }
   ]
 }

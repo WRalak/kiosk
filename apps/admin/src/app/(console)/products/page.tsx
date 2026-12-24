@@ -21,6 +21,7 @@ export default async function Products({ searchParams }: PageProps<'/products'>)
           ['flagged', 'Flagged'],
           ['prescription', 'Prescription only'],
           ['age', 'Age restricted'],
+          ['odd', 'Unusual price'],
           ['hidden', 'Hidden by KIOSK'],
           ['every', 'All'],
         ]}
@@ -87,6 +88,17 @@ export default async function Products({ searchParams }: PageProps<'/products'>)
                     title={`Hide ${p.name}?`}
                     note="Customers stop seeing it. The business can’t bring it back by itself."
                     fields={[REASON]}
+                  />
+                )}
+                {p.photo && (
+                  <Act
+                    action="product.act"
+                    id={p.id}
+                    label="Take down photo"
+                    fixed={{ action: 'photo' }}
+                    title={`Take down the photo of ${p.name}?`}
+                    note="A plain picture takes its place. Price and stock don’t change. The shop is told why and can add another photo."
+                    fields={[{ ...REASON, note: 'The shop sees this.' }]}
                   />
                 )}
                 {p.reports > 0 && (

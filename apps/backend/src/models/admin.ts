@@ -9,7 +9,18 @@ import {
 } from '@kiosk/shared-types';
 import { sql } from 'drizzle-orm';
 import { boolean, index, integer, pgTable, text } from 'drizzle-orm/pg-core';
-import { anything, country, lowercase, money, recordId, ref, rules, stamps, when } from '../database/columns';
+import {
+  anything,
+  country,
+  lowercase,
+  money,
+  recordId,
+  ref,
+  rules,
+  stamps,
+  when,
+  words,
+} from '../database/columns';
 import { model, type Doc } from '../database/model';
 
 export const adminUsers = pgTable(
@@ -34,6 +45,8 @@ export const adminUsers = pgTable(
     /** Who last set up their sign-in. The two can't be the two people for one approval. */
     madeBy: text(),
     active: boolean().notNull().default(true),
+    /** The figures they keep at the top of Pulse. */
+    pins: words(),
     ...stamps,
   },
   (t) => rules('admin_users', t),
@@ -48,6 +61,8 @@ export const adminSessions = pgTable(
     tokenHash: text().notNull().unique(),
     adminUserId: ref(() => adminUsers.id).notNull(),
     expiresAt: when().notNull(),
+    /** Shown to whoever looks after staff, so a sign-in nobody recognises stands out. */
+    ip: text(),
     ...stamps,
   },
   (t) => [index().on(t.adminUserId)],

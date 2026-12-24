@@ -24,6 +24,7 @@ import {
   objectId,
   okResponse,
   pageQuery,
+  reasonBody,
   ticketBody,
 } from '@kiosk/validation';
 import { sql } from 'drizzle-orm';
@@ -48,8 +49,9 @@ import { endSessions } from '../services/accounts';
 import { dayStart } from '../services/finance';
 import { signalsNow } from '../services/insights';
 import { notify } from '../services/notify';
+import { storyOf } from '../services/story';
 import { pointsOf } from '../services/rewards';
-import { act, can, like, needPower, PAGE, paging, phoneLike } from './console';
+import { act, can, like, needPower, PAGE, paging, phoneLike, record } from './console';
 
 /** Everyone who can be given work that needs this section. */
 const helpers = async () =>
@@ -155,7 +157,7 @@ export function consoleCareRoutes(api: Api, deps: Deps): void {
       handler: async ({ params }, req) => {
         const x = await Ticket.findOne({ id: params.id, ...mine(req) });
         if (!x) throw notFound('Ticket not found.');
-        const [events, person, order, grant, orders, tickets, about, staff] = await Promise.all([
+        const [events, person, order, grant, orders, tickets, about, staff, sessions] = await Promise.all([
           TicketEvent.find({ ticketId: x.id }).sort({ at: 1, id: 1 }),
           Account.findById(x.accountId),
           x.orderId ? Order.findById(x.orderId) : null,
@@ -164,6 +166,9 @@ export function consoleCareRoutes(api: Api, deps: Deps): void {
           Ticket.count({ accountId: x.accountId }),
           Case.findOne({ ticketId: x.id }).sort({ createdAt: -1 }),
           helpers(),
+          Session.find({ accountId: x.accountId, expiresAt: { $gt: new Date() } })
+            .sort({ updatedAt: -1 })
+            .limit(10),
         ]);
         const shop = order && (await Business.findById(order.businessId));
         const gone = !person || Boolean(person.deletion);
@@ -190,6 +195,11 @@ export function consoleCareRoutes(api: Api, deps: Deps): void {
             orders,
             tickets,
             limits: person?.limits ?? [],
+            devices: sessions.map((s) => ({
+              device: s.device ?? 'Unknown phone',
+              app: s.app ?? null,
+              lastUsed: s.updatedAt.toISOString(),
+            })),
             record:
               x.role === 'business' && grant?.businessId
                 ? { kind: 'business' as const, id: grant.businessId }
@@ -340,7 +350,7 @@ export function consoleCareRoutes(api: Api, deps: Deps): void {
       const since = new Date(Date.now() - 30 * 86_400_000);
       const minutes = (to: typeof x.firstReplyAt | typeof x.resolvedAt) =>
         sql`round((percentile_cont(0.5) within group (order by extract(epoch from ${to} - ${x.createdAt}) / 60) filter (where ${to} is not null))::numeric, 1)::float8`;
-      const [[times], [open], people] = await Promise.all([
+      const [[times], [open], people, topics] = await Promise.all([
         Ticket.totals<{
           answered: number;
           firstReply: number | null;
@@ -370,6 +380,15 @@ export function consoleCareRoutes(api: Api, deps: Deps): void {
           { ...scope(req), owner: { $exists: true } },
           sql`group by 1 order by 2 desc, 3 desc limit 50`,
         ),
+        Ticket.totals<{ topic: string; now: number; before: number }>(
+          {
+            topic: sql`coalesce(${x.topic}, 'not sorted')`,
+            now: sql`count(*) filter (where ${x.createdAt} >= ${since})`,
+            before: sql`count(*) filter (where ${x.createdAt} < ${since})`,
+          },
+          { ...scope(req), createdAt: { $gte: new Date(Date.now() - 60 * 86_400_000) } },
+          sql`group by 1 order by 2 desc, 3 desc`,
+        ),
       ]);
       return {
         days: 30,
@@ -377,6 +396,7 @@ export function consoleCareRoutes(api: Api, deps: Deps): void {
         open: open!.n,
         oldest: open!.oldest ? new Date(open!.oldest).toISOString() : null,
         byPerson: people,
+        topics,
         channels: channelsOf(deps),
       };
     },
@@ -695,6 +715,27 @@ export function consoleCareRoutes(api: Api, deps: Deps): void {
   api.route({
     ...common,
     use: requireSection('customers'),
+    method: 'post',
+    path: '/v1/admin/customers/:id/sign-out',
+    summary: 'End every sign-in, for someone who lost their phone. They sign in again with a code.',
+    params: id,
+    body: reasonBody,
+    response: okResponse,
+    handler: async ({ params, body }, req) => {
+      const person = await Account.findOne({ id: params.id, deletion: { $exists: false } });
+      if (!person) throw notFound('Customer not found.');
+      const ended = await endSessions(deps, { accountId: person.id });
+      await record(req, 'Signed a customer out everywhere', person.id, undefined, {
+        subject: ['customer', person.id],
+        reason: body.reason,
+        after: { ended },
+      });
+      return { ok: true as const };
+    },
+  });
+  api.route({
+    ...common,
+    use: requireSection('customers'),
     method: 'get',
     path: '/v1/admin/customers/:id',
     summary: 'One customer: account, orders, money, support, restrictions, rewards and consent',
@@ -768,7 +809,11 @@ export function consoleCareRoutes(api: Api, deps: Deps): void {
         'number',
       );
       const gone = Boolean(person.deletion);
+      const { trail, timeline, messages } = await storyOf(person);
       return {
+        trail,
+        timeline,
+        messages,
         id: person.id,
         name: gone ? 'Deleted account' : person.name,
         phone: gone ? '' : maskPhone(person.phone),

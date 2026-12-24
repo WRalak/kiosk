@@ -5,7 +5,7 @@ import { load, whoAmI } from '@/lib/api';
 import { ago, ksh, listQuery, minutes, ORDER, PRIORITY, search, when, whole, words } from '@/lib/format';
 import { Act } from './act';
 import { Chip, Facts, Filters, Head, Pager, Section, Stat, Stats, Table } from './parts';
-import { History, OpenCase, options, Record, Reveal } from './record';
+import { History, OpenCase, options, REASON, Record, Reveal } from './record';
 
 type Kind = 'support' | 'disputes';
 const STAGE = { open: 'yellow', pending: 'navy', escalated: 'red' } as const;
@@ -310,9 +310,31 @@ export async function TicketPage({ section, id }: { section: Kind; id: string })
                         ] as [string, React.ReactNode],
                       ]
                     : []),
+                  [
+                    'Signed in on',
+                    t.person.devices.length
+                      ? t.person.devices.map((d, i) => (
+                          <span key={i} className="block">
+                            {`${d.device}${d.app ? `, ${d.app} app` : ''}`}
+                            <span className="text-muted">{` · ${ago(d.lastUsed)} ago`}</span>
+                          </span>
+                        ))
+                      : 'Nothing right now',
+                  ],
                 ]}
               />
-              <div className="mt-3">
+              <div className="mt-3 flex flex-wrap gap-2">
+                {may('customers') && t.person.devices.length > 0 && (
+                  <Act
+                    action="customer.signout"
+                    id={t.person.accountId}
+                    label="Sign out everywhere"
+                    title={`Sign ${t.person.name} out of every phone?`}
+                    note="For a lost or shared phone. They sign in again with a code sent to their number."
+                    fields={[REASON]}
+                    done="Signed out"
+                  />
+                )}
                 <Reveal me={me} kind="customer" id={t.person.accountId} name={t.person.name} />
               </div>
             </div>

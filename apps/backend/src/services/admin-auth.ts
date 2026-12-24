@@ -1,13 +1,15 @@
 import { hash, verify } from '@node-rs/argon2';
 import type { Deps } from '../app';
 import { ApiError } from '../http/errors';
-import { AdminSession, AdminUser, type AdminUserDoc } from '../models/admin';
+import { AdminSession, AdminUser, AuditLog, type AdminUserDoc } from '../models/admin';
 import { audit } from './audit';
 import { matchTotp, newToken } from './crypto';
 
 const MAX_FAILURES = 5;
 const LOCK_MS = 15 * 60_000;
 const SESSION_MS = 8 * 3_600_000;
+/** Kept apart in the audit log, so Pulse can say so. It blocks nobody: phone networks change addresses often. */
+export const NEW_PLACE = 'Signed in from an address not seen before';
 
 // Argon2id with OWASP's recommended cost.
 export const hashPassword = (password: string) =>
@@ -72,17 +74,23 @@ export async function adminSignIn(
     return refuse(passwordOk ? 'wrong code' : 'wrong password', user.role);
   }
 
+  const before = { actor: user.email, action: { $in: ['Signed in', NEW_PLACE] }, outcome: 'ok' as const };
+  const usual =
+    !ip || (await AuditLog.exists({ ...before, ip })) || !(await AuditLog.exists(before))
+      ? 'Signed in'
+      : NEW_PLACE;
   const token = newToken();
   const expiresAt = new Date(Date.now() + SESSION_MS);
   await AdminSession.create({
     tokenHash: deps.vault.hash('admin-session', token),
     adminUserId: user.id,
     expiresAt,
+    ip,
   });
   await audit({
     actor: user.email,
     actorRole: user.role,
-    action: 'Signed in',
+    action: usual,
     target: 'admin console',
     ip,
     outcome: 'ok',

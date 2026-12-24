@@ -203,7 +203,12 @@ export const SURFACES: { name: string; key: string; group: string; tabs: Tab[] }
     group: 'Run',
     tabs: [tab('categories'), tab('products'), tab('promotions')],
   },
-  { name: 'Orders', key: 'o', group: 'Run', tabs: [tab('orders')] },
+  {
+    name: 'Orders',
+    key: 'o',
+    group: 'Run',
+    tabs: [tab('orders'), page('Where orders wait', '/orders/flow', 'orders')],
+  },
   {
     name: 'Money',
     key: 'm',
@@ -222,7 +227,12 @@ export const SURFACES: { name: string; key: string; group: string; tabs: Tab[] }
     group: 'Run',
     tabs: [tab('support'), tab('disputes'), page('Response times', '/support/times', 'support')],
   },
-  { name: 'Trust and safety', key: 't', group: 'Run', tabs: [tab('safety'), tab('compliance')] },
+  {
+    name: 'Trust and safety',
+    key: 't',
+    group: 'Run',
+    tabs: [tab('safety'), page('Shared details', '/safety/shared', 'safety'), tab('compliance')],
+  },
   { name: 'Growth', key: 'g', group: 'Steer', tabs: [tab('growth'), tab('reports')] },
   {
     name: 'Configuration',

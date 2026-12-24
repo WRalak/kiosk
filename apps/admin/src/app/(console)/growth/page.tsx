@@ -54,6 +54,37 @@ export default async function Growth({ searchParams }: PageProps<'/growth'>) {
         </Table>
       </Section>
       <div className="grid items-start gap-x-5 xl:grid-cols-2">
+        <Section
+          title="From joining to a second order"
+          note={`Everyone who joined in these ${g.weeks} weeks. The days are the middle person’s, from joining.`}
+        >
+          <Table cols={['Step', '#People', '#Of those who joined', '#Days']} count={g.funnel.length} empty="">
+            {g.funnel.map((s) => (
+              <tr key={s.step}>
+                <td className="font-semibold">{s.step}</td>
+                <td className="num">{whole(s.people)}</td>
+                <td className="num">
+                  {pct(g.funnel[0]!.people ? (s.people / g.funnel[0]!.people) * 100 : null)}
+                </td>
+                <td className="num">{s.days ?? '–'}</td>
+              </tr>
+            ))}
+          </Table>
+        </Section>
+        <Section title="Where they came from" note="KIOSK only knows about invitations.">
+          <Table cols={['Source', '#Joined', '#Ordered', '#Ordered again']} count={g.sources.length} empty="">
+            {g.sources.map((s) => (
+              <tr key={s.source}>
+                <td className="font-semibold">{s.source}</td>
+                <td className="num">{whole(s.joined)}</td>
+                <td className="num">{whole(s.ordered)}</td>
+                <td className="num">{whole(s.again)}</td>
+              </tr>
+            ))}
+          </Table>
+        </Section>
+      </div>
+      <div className="grid items-start gap-x-5 xl:grid-cols-2">
         {(
           [
             [
@@ -219,7 +250,10 @@ export default async function Growth({ searchParams }: PageProps<'/growth'>) {
           {g.definitions.map((d) => (
             <div key={d.name}>
               <dt className="font-semibold">{d.name}</dt>
-              <dd className="text-muted">{d.meaning}</dd>
+              <dd className="text-muted">
+                {d.meaning}
+                <span className="block text-xs">{`Counted this way since ${date(d.since)}`}</span>
+              </dd>
             </div>
           ))}
         </dl>

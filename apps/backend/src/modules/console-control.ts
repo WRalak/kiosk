@@ -19,6 +19,7 @@ import {
   adminRequests,
   auditQuery,
   decideRequestBody,
+  disclosureBody,
   doneResponse,
   madeResponse,
   objectId,
@@ -40,15 +41,17 @@ import type { Api } from '../http/route';
 import { adminOf, guards } from '../middleware/auth';
 import * as t from '../models';
 import { AdminUser, Approval, AuditLog, RoleAccess } from '../models/admin';
-import { Consent, PrivacyRequest } from '../models/care';
+import { Consent, Disclosure, PrivacyRequest, Purge } from '../models/care';
 import { Account } from '../models/identity';
 import { Business, Rider, Staff } from '../models/marketplace';
 import { configAt } from '../services/config';
 import { closeAccount, dataOf, keptFor } from '../services/privacy';
+import { PURGE_EVERY } from '../services/purge';
 import { consume } from '../services/rate-limit';
 import { accessOf, checkAccess, setAccess } from '../services/permissions';
 import {
   act,
+  agreedId,
   decideApproval,
   like,
   may,
@@ -468,6 +471,12 @@ export function consoleControlRoutes(api: Api, deps: Deps): void {
         Account.count({ deletion: { $exists: true }, 'deletion.purgedAt': { $exists: false } }),
         Account.count({ 'deletion.purgedAt': { $exists: true } }),
       ]);
+      const [purges, papers] = await Promise.all([
+        Purge.find({}).sort({ at: -1 }).limit(10),
+        Disclosure.find({}).sort({ at: -1 }).limit(50),
+      ]);
+      const agreedTo = await Approval.find({ id: { $in: papers.map((p) => p.approvalId) } });
+      const seconds = await AdminUser.find({ id: { $in: agreedTo.flatMap((a) => a.decidedBy ?? []) } });
       const [names, waiting] = await Promise.all([
         Account.find({ id: { $in: found.map((r) => r.accountId) } }).select('name'),
         Approval.find({ status: 'waiting', kind: { $in: ['deletion', 'data_export'] } }),
@@ -496,6 +505,24 @@ export function consoleControlRoutes(api: Api, deps: Deps): void {
         consent: { yes, no, never: Math.max(0, everyone - yes - no) },
         kept: keptFor(),
         deleted: { waiting: leaving, finished: gone },
+        purges: {
+          last: purges.map((p) => ({ at: p.at.toISOString(), accounts: p.accounts, expired: p.expired })),
+          next: purges[0] ? new Date(purges[0].at.getTime() + PURGE_EVERY).toISOString() : null,
+        },
+        disclosures: papers.map((p) => ({
+          id: p.id,
+          at: p.at.toISOString(),
+          receivedOn: p.receivedOn.toISOString(),
+          askedBy: p.askedBy,
+          authority: p.authority,
+          accountId: p.accountId ?? null,
+          disclosed: p.disclosed,
+          told: p.told,
+          toldNote: p.toldNote,
+          by: p.by,
+          approvedBy:
+            seconds.find((s) => s.id === agreedTo.find((a) => a.id === p.approvalId)?.decidedBy)?.email ?? '',
+        })),
       };
     },
   });
@@ -531,6 +558,52 @@ export function consoleControlRoutes(api: Api, deps: Deps): void {
         { subject: ['customer', body.accountId], reason: body.received },
       );
       return { ok: true as const, id: made.id };
+    },
+  });
+  const disclose = twoPeople(
+    deps,
+    'disclosure',
+    disclosureBody.extend({ by: z.string() }),
+    async (req, x) => {
+      const approvalId = agreedId(req);
+      // Always asked for with a second person, so there is always one here.
+      if (!approvalId) throw new Error('A disclosure without a second person');
+      await act(
+        req,
+        `Agreed to give details to ${x.askedBy}`,
+        x.authority,
+        (session) => Disclosure.create({ ...x, receivedOn: new Date(x.receivedOn), approvalId }, { session }),
+        {
+          subject: x.accountId ? ['customer', x.accountId] : ['privacy', approvalId],
+          reason: x.disclosed,
+          sensitive: true,
+        },
+      );
+    },
+  );
+  api.route({
+    ...privacy,
+    method: 'post',
+    path: '/v1/admin/disclosures',
+    summary:
+      'Ask to give an authority someone’s details. It always needs a second person, and is kept for good.',
+    body: disclosureBody,
+    response: doneResponse,
+    handler: async ({ body }, req) => {
+      await needPower(req, 'privacy');
+      if (body.accountId && !(await Account.exists({ id: body.accountId })))
+        throw notFound('Customer not found.');
+      return disclose(
+        req,
+        true,
+        { ...body, by: adminOf(req).user.email },
+        {
+          title: `Give details to ${body.askedBy}`,
+          detail: `On the grounds of: ${body.authority}\nWhat they get: ${body.disclosed}\nPerson told: ${body.told.replaceAll('_', ' ')}. ${body.toldNote}`,
+          subject: ['privacy', body.accountId ?? body.authority.slice(0, 60)],
+          reason: body.authority,
+        },
+      );
     },
   });
   const finish = async (requestId: string) => {

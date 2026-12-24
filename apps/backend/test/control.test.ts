@@ -373,7 +373,7 @@ describe('support and safety', () => {
 
 describe('messages to many people', () => {
   const daytime = new Date(`${new Date().toISOString().slice(0, 10)}T09:00:00Z`);
-  const write = async (who: Awaited<ReturnType<typeof staff>>, extra: object = {}) =>
+  const draft = async (who: Awaited<ReturnType<typeof staff>>, extra: object = {}) =>
     (
       await who
         .post('/v1/admin/messages', {
@@ -385,7 +385,23 @@ describe('messages to many people', () => {
         })
         .expect(201)
     ).body.id as string;
+  /** Written, and seen on a phone. */
+  const write = async (who: Awaited<ReturnType<typeof staff>>, extra: object = {}) => {
+    const id = await draft(who, extra);
+    await who.post(`/v1/admin/messages/${id}/test`, { phone: '0712345678' }).expect(200);
+    return id;
+  };
   const promotion = { kind: 'promotion', texts: { en: { title: 'Free delivery', body: 'All weekend.' } } };
+
+  it('go to nobody before somebody has seen a test arrive', async () => {
+    const boss = await staff('operations');
+    const id = await draft(boss);
+    const { reach } = (await boss.get(`/v1/admin/messages/${id}`).expect(200)).body;
+    const send = () => boss.post(`/v1/admin/messages/${id}/send`, { people: reach.people, reason });
+    expect((await send().expect(409)).body.error.code).toBe('NOT_TESTED');
+    await boss.post(`/v1/admin/messages/${id}/test`, { phone: '0712345678' }).expect(200);
+    await send().expect(200);
+  });
 
   it('go only to the number of people the sender was shown, once each', async () => {
     const boss = await staff('operations');

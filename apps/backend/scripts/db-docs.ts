@@ -28,6 +28,8 @@ const GROUPS: [string, Record<string, string>][] = [
       uploads: 'A file someone was allowed to send',
       consents: 'Each yes or no to offers and news, with the time and place',
       privacy_requests: 'Someone asked for a copy of their data, or for it to go',
+      disclosures: 'What an authority was given, on what grounds, and who agreed',
+      purges: 'Each time records past their date were removed',
     },
   ],
   [
@@ -93,6 +95,7 @@ const GROUPS: [string, Record<string, string>][] = [
       countries: 'Which countries are open, and who signed each check',
       counters: 'Order numbers, scheduled runs and the subsidy budget used',
       tickets: 'A question, a dispute or an SOS',
+      contacts: 'A call or message from staff to someone, and how it went',
       ticket_events: 'Notes, replies and moves on a ticket',
       cases: 'Something staff are looking into: a report or a signal, not proof',
       case_events: 'Evidence, notes and decisions on a case',

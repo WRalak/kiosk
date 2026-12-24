@@ -36,7 +36,7 @@ export default async function Message({ params }: PageProps<'/messages/[id]'>) {
                 fields={[{ name: 'phone', label: 'Phone', max: 16, note: 'Yours or a colleague’s.' }]}
               />
             )}
-            {m.status === 'draft' && r && reached > 0 && (
+            {m.status === 'draft' && m.testedAt && r && reached > 0 && (
               <Act
                 action="message.send"
                 id={m.id}
@@ -77,6 +77,13 @@ export default async function Message({ params }: PageProps<'/messages/[id]'>) {
       </Head>
       <div className="mb-5">
         <Chip tone={tone(m.status)}>{words(m.status)}</Chip>
+        {m.status === 'draft' && (
+          <p className="mt-2 text-[13px] text-muted">
+            {m.testedAt
+              ? `A test arrived ${when(m.testedAt)}. It can be sent.`
+              : 'Send a test to your own phone first. It can go to everyone once a test has arrived.'}
+          </p>
+        )}
       </div>
       <div className="grid items-start gap-x-5 lg:grid-cols-2">
         <div>

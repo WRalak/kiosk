@@ -1,4 +1,3 @@
-import { hasPower } from '@kiosk/shared-types';
 import { adminLedger } from '@kiosk/validation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -104,7 +103,7 @@ export default async function Ledger({ searchParams }: PageProps<'/finance/ledge
               {e.reversed ? (
                 <Chip>Reversed</Chip>
               ) : (
-                hasPower(me.role, 'ledger') &&
+                me.powers.includes('ledger') &&
                 REVERSIBLE.includes(e.type) && (
                   <Act
                     action="ledger.reverse"

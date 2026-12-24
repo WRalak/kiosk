@@ -1,10 +1,4 @@
-import {
-  ADMIN_ACCESS,
-  ADMIN_SECTIONS,
-  COUNTRY_CODES,
-  REQUIRED_DOCUMENTS,
-  type DocumentType,
-} from '@kiosk/shared-types';
+import { ADMIN_SECTIONS, COUNTRY_CODES, REQUIRED_DOCUMENTS, type DocumentType } from '@kiosk/shared-types';
 import {
   adminSignInBody,
   adminSignInResponse,
@@ -17,12 +11,14 @@ import {
   objectId,
   okResponse,
 } from '@kiosk/validation';
+import { maskPhone } from '@kiosk/utilities';
 import { z } from 'zod';
 import type { Deps } from '../app';
 import { notFound } from '../http/errors';
 import type { Api } from '../http/route';
 import { adminOf, checkSection, guards } from '../middleware/auth';
-import { AdminSession, type AdminUserDoc } from '../models/admin';
+import { Incident } from '../models/ops';
+import { AdminSession, Approval, type AdminUserDoc } from '../models/admin';
 import { Account, RoleGrant } from '../models/identity';
 import { Business, Rider } from '../models/marketplace';
 import { adminSignIn } from '../services/admin-auth';
@@ -31,13 +27,15 @@ import { countryNow } from '../country';
 import { Zone } from '../models/commerce';
 import { centreOf } from '../services/zones';
 import { audit } from '../services/audit';
+import { accessOf, type Access } from '../services/permissions';
 
-const toUser = (u: AdminUserDoc): z.input<typeof adminUser> => ({
+const toUser = (u: AdminUserDoc, access: Access): z.input<typeof adminUser> => ({
   id: String(u.id),
   email: u.email,
   name: u.name,
   role: u.role,
-  sections: [...ADMIN_ACCESS[u.role]],
+  sections: [...access.sections],
+  powers: [...access.powers],
   countries: u.role === 'super_admin' ? [...COUNTRY_CODES] : u.countries,
 });
 const sectionFor = (role: 'business' | 'rider') => (role === 'business' ? 'approvals' : 'riders');
@@ -56,7 +54,7 @@ export function adminRoutes(api: Api, deps: Deps): void {
     response: adminSignInResponse,
     handler: async ({ body }, req) => {
       const { token, expiresAt, user } = await adminSignIn(deps, body, req.ip);
-      return { token, expiresAt: expiresAt.toISOString(), user: toUser(user) };
+      return { token, expiresAt: expiresAt.toISOString(), user: toUser(user, await accessOf(user.role)) };
     },
   });
 
@@ -90,8 +88,13 @@ export function adminRoutes(api: Api, deps: Deps): void {
     use: adminSignedIn,
     response: adminMe,
     handler: async (_input, req) => ({
-      ...toUser(adminOf(req).user),
+      ...toUser(adminOf(req).user, adminOf(req).access),
       country: countryNow(),
+      alerts: await Incident.count({
+        open: true,
+        section: { $in: [...adminOf(req).access.sections] },
+      }),
+      requests: await Approval.count({ status: 'waiting', expiresAt: { $gt: new Date() } }),
       zones: (await Zone.find().sort({ city: 1, estate: 1 })).map((z) => {
         const [lng, lat] = centreOf(z);
         return { estate: z.estate, lng: lng!, lat: lat! };
@@ -146,7 +149,7 @@ export function adminRoutes(api: Api, deps: Deps): void {
             role: query.role,
             status: g.status,
             submittedAt: g.updatedAt.toISOString(),
-            applicant: { name: account?.name ?? '', phone: account?.phone ?? '' },
+            applicant: { name: account?.name ?? '', phone: maskPhone(account?.phone) },
             business: business
               ? {
                   ...business,
@@ -185,6 +188,10 @@ export function adminRoutes(api: Api, deps: Deps): void {
             target,
             ip: req.ip,
             outcome: 'ok',
+            subject: [grant.role as 'business' | 'rider', grant.businessId ?? grant.riderId ?? ''],
+            before: { status: grant.status },
+            after: { status: body.decision === 'approve' ? 'approved' : 'rejected' },
+            ...(body.decision === 'reject' && { reason: body.note }),
           },
           session,
         ),

@@ -23,7 +23,7 @@ export function InCountry({ me, children }: { me: AdminUser; children: ReactNode
 export function CountrySwitch({ me }: { me: AdminUser }) {
   if (me.countries.length < 2) return null;
   return (
-    <form action={chooseCountry} className="mx-2.5 mb-1">
+    <form action={chooseCountry} className="">
       <label className="sr-only" htmlFor="country">
         Country
       </label>
@@ -32,10 +32,10 @@ export function CountrySwitch({ me }: { me: AdminUser }) {
         name="country"
         defaultValue={me.country}
         onChange={(e) => e.target.form?.requestSubmit()}
-        className="min-h-10 w-full rounded-lg bg-white/10 px-3 text-[13px] font-semibold text-white"
+        className="min-h-9 rounded-lg border border-line bg-white px-2 text-[13px] font-semibold"
       >
         {me.countries.map((c) => (
-          <option key={c} value={c} className="text-ink">
+          <option key={c} value={c}>
             {COUNTRIES[c].name}
           </option>
         ))}

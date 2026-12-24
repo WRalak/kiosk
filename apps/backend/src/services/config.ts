@@ -12,7 +12,7 @@ import { ApiError } from '../http/errors';
 import { CommissionRule, ConfigVersion } from '../models/finance';
 
 /** Rider pay was once one amount per drop. Versions saved then are never edited, so they are read as bands. */
-function upgrade(key: ConfigKey, value: unknown): unknown {
+export function upgrade(key: ConfigKey, value: unknown): unknown {
   const old = value as Record<string, unknown> | undefined;
   if (key !== 'riderPay' || typeof old?.firstDrop !== 'number') return value ?? {};
   const { firstDrop, extraDrop, includedKm = 5, perExtraKm = 0, ...rest } = old;
@@ -32,7 +32,7 @@ export async function configAt<K extends ConfigKey>(key: K, at = new Date()): Pr
   return CONFIG[key].parse(upgrade(key, version?.value)) as ConfigOf<K>;
 }
 
-const notPast = (at: Date) => {
+export const notPast = (at: Date) => {
   // A minute's grace for clocks and form filling. Backdating would contradict orders already placed.
   if (at.getTime() < Date.now() - 60_000)
     throw new ApiError(400, 'IN_THE_PAST', 'A change can start now or later, not in the past.');
@@ -47,15 +47,56 @@ export async function saveConfig(
   session: Tx,
 ) {
   notPast(effectiveFrom);
+  const [version] = await ConfigVersion.create(
+    [{ key, value: checkValue(key, value), effectiveFrom, by, note }],
+    { session },
+  );
+  return version!;
+}
+
+/** The value with its defaults filled in, or what is wrong with it. */
+export function checkValue(key: ConfigKey, value: unknown) {
   const parsed = CONFIG[key].safeParse(value);
   if (!parsed.success)
     throw new ApiError(400, 'INVALID_SETTING', parsed.error.issues[0]?.message ?? 'Check the values.', {
       fields: Object.fromEntries(parsed.error.issues.map((i) => [i.path.join('.') || '_', [i.message]])),
     });
-  const [version] = await ConfigVersion.create([{ key, value: parsed.data, effectiveFrom, by, note }], {
-    session,
-  });
-  return version!;
+  return parsed.data;
+}
+
+const said = (v: unknown): string =>
+  v === null || v === undefined || v === ''
+    ? 'none'
+    : typeof v === 'boolean'
+      ? v
+        ? 'on'
+        : 'off'
+      : typeof v === 'object'
+        ? JSON.stringify(v)
+        : String(v);
+/** Every field that is different, in the order it appears, named so that whoever approves it can read it. */
+export function differences(
+  before: unknown,
+  after: unknown,
+  path = '',
+): { what: string; before: string; after: string }[] {
+  const isObject = (v: unknown) => typeof v === 'object' && v !== null && !Array.isArray(v);
+  // Rows of a table are compared one by one. A plain list, such as the languages, is one value.
+  const group = (v: unknown) => isObject(v) || (Array.isArray(v) && v.some(isObject));
+  if (!group(before) && !group(after))
+    return said(before) === said(after) ? [] : [{ what: path, before: said(before), after: said(after) }];
+  const [a, b] = [before ?? {}, after ?? {}] as Record<string, unknown>[];
+  const rows = Array.isArray(before ?? after);
+  const named = (k: string) =>
+    rows
+      ? `row ${Number(k) + 1}`
+      : k
+          .replace(/([A-Z])/g, ' $1')
+          .replaceAll('_', ' ')
+          .toLowerCase();
+  return [...new Set([...Object.keys(a!), ...Object.keys(b!)])].flatMap((k) =>
+    differences(a![k], b![k], path ? `${path}, ${named(k)}` : named(k)),
+  );
 }
 
 type RuleDoc = DocOf<typeof CommissionRule>;
@@ -103,10 +144,18 @@ export async function addCommissionRule(
   session: Tx,
 ) {
   notPast(input.effectiveFrom);
+  checkRule(input);
+  const [rule] = await CommissionRule.create([{ ...input, by }], { session });
+  return rule!;
+}
+
+export function checkRule(input: {
+  kind: 'standard' | 'promotional';
+  effectiveFrom: Date;
+  effectiveTo?: Date | undefined;
+}) {
   if ((input.kind === 'promotional') !== Boolean(input.effectiveTo))
     throw new ApiError(400, 'BAD_DATES', 'A promotional rate needs an end date; a standard one has none.');
   if (input.effectiveTo && input.effectiveTo <= input.effectiveFrom)
     throw new ApiError(400, 'BAD_DATES', 'The end must be after the start.');
-  const [rule] = await CommissionRule.create([{ ...input, by }], { session });
-  return rule!;
 }

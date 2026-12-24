@@ -164,6 +164,8 @@ export const sharedSw: Partial<Record<keyof typeof shared, string>> = {
   'period.today': 'Leo',
   'period.week': 'Siku 7 zilizopita',
   'period.month': 'Siku 30 zilizopita',
+  'account.offers': 'Ofa na habari',
+  'account.offersNote': 'Chache tu kwa wiki. Taarifa za oda zinakuja hata hivyo.',
   'account.notifications': 'Arifa',
   'account.notificationsOn': 'Zimewashwa',
   'account.notificationsOff': 'Zimezimwa: taarifa za oda huja kwa SMS',

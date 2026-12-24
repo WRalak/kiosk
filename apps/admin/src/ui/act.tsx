@@ -9,6 +9,7 @@ import { lookup, run } from '@/lib/actions';
 import type { ActionName } from '@/lib/actions-list';
 import { isShown, toBody, type FieldSpec, type Values } from '@/lib/fields';
 import { inMoney, ksh } from '@/lib/format';
+import { outcome } from '@/lib/outcome';
 import { useZones } from './country';
 import { toast } from './toast';
 
@@ -30,6 +31,8 @@ interface Props {
   /** Adds a one-time key, so a double click or a retry can't record the same thing twice. */
   once?: boolean;
   icon?: ReactNode;
+  /** Where the new record is shown, without its id. */
+  goTo?: string;
 }
 const CLASS: Record<Kind, string> = {
   plain: '',
@@ -60,7 +63,7 @@ export function Act(props: Props) {
         tab.location.replace((result.data as { url: string }).url);
         return;
       }
-      toast(done ?? 'Saved');
+      toast(outcome(result.data, done));
       router.refresh();
     });
   };
@@ -93,6 +96,7 @@ function Ask({
   kind,
   once,
   label,
+  goTo,
   onClose,
 }: Props & { onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -125,12 +129,20 @@ function Ask({
     start(async () => {
       const answer = await run(action, id, { ...fixed, ...body, ...(once && { key }) });
       if (!answer.ok) return setError(answer);
-      if (action === 'staff.add' || action === 'staff.reset' || action === 'payouts.approve')
-        setResult(answer.data);
+      const file = answer.data as { base64?: string; filename: string; contentType: string } | null;
+      if (file?.base64) {
+        const bytes = Uint8Array.from(atob(file.base64), (c) => c.charCodeAt(0));
+        const url = URL.createObjectURL(new Blob([bytes], { type: file.contentType }));
+        Object.assign(document.createElement('a'), { href: url, download: file.filename }).click();
+        setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      }
+      if (['staff.add', 'staff.reset', 'payouts.approve', 'reveal'].includes(action)) setResult(answer.data);
       else {
-        toast(done ?? 'Saved');
+        toast(outcome(answer.data, done));
         onClose();
       }
+      if (goTo && (answer.data as { id?: string }).id)
+        router.push(`${goTo}/${(answer.data as { id: string }).id}`);
       router.refresh();
     });
   };
@@ -142,7 +154,9 @@ function Ask({
       className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-2xl p-0 backdrop:bg-ink/50"
     >
       <div className="flex items-start justify-between gap-3 px-6 pt-5">
-        <h2 className="text-lg">{result ? 'That’s done' : title}</h2>
+        <h2 className="text-lg">
+          {result ? (action === 'reveal' ? 'Private details' : 'That’s done') : title}
+        </h2>
         <button type="button" className="p-1" aria-label="Close" onClick={onClose}>
           <X size={20} />
         </button>
@@ -358,6 +372,24 @@ function Result({ data }: { data: unknown }) {
             <li key={m}>{m}</li>
           ))}
         </ul>
+      </>
+    );
+  }
+  if (data && typeof data === 'object' && 'fields' in data) {
+    const { fields } = data as { fields: { label: string; value: string }[] };
+    return (
+      <>
+        <dl className="divide-y divide-line">
+          {fields.map((f) => (
+            <div key={f.label} className="py-2">
+              <dt className="text-xs text-muted">{f.label}</dt>
+              <dd className="font-semibold break-words select-all">{f.value}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-3 text-xs text-muted">
+          This look was recorded with your reason. It closes with this box.
+        </p>
       </>
     );
   }

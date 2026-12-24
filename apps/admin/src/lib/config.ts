@@ -87,6 +87,19 @@ export const FIELD: Record<string, string> = {
   name: 'Name',
   price: 'Price a month (KSh, empty = agreed)',
   benefits: 'What it includes',
+  refundOver: 'Refunds and credit over this need a second person (KSh)',
+  correctionOver: 'Ledger corrections over this need a second person (KSh, 0 = all)',
+  pricing: 'Publishing prices and rates needs a second person',
+  staff: 'Changing roles needs a second person',
+  messageOver: 'Messages to more people than this need a second person',
+  expireHours: 'A request runs out after (hours)',
+  ordering: 'People can place orders',
+  orderingNote: 'What customers read while ordering is off',
+  businessApplications: 'Businesses can apply',
+  riderApplications: 'Riders can apply',
+  promotionsPerWeek: 'Most promotions one person gets in 7 days (0 = none)',
+  quietFrom: 'Quiet from',
+  quietTo: 'Quiet until',
 };
 export const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 export const ABOUT: Partial<Record<ConfigKey, string>> = {
@@ -104,6 +117,9 @@ export const ABOUT: Partial<Record<ConfigKey, string>> = {
   costs: 'From your own Safaricom tariff and running costs. Used to work out what each delivery makes.',
   ads: 'Keep this off until adverts are ready to sell.',
   languages: 'Languages people can choose. Each country has its own list.',
+  approvals: 'What one person can’t do alone. Deleting an account and handing over data always need two.',
+  features: 'Turn ordering or applications off in an emergency. Orders already placed carry on.',
+  messaging: 'How often and when people can be written to. Outage notices ignore both.',
   subscriptions: 'Keep this off until the benefits listed in each plan are ready.',
 };
 /** The empty row for each list, so a new one has the right shape. */

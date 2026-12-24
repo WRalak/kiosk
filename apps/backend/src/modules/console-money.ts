@@ -1,14 +1,14 @@
 import { sql } from 'drizzle-orm';
 import { addUp, type Filter, type Model } from '../database/model';
 import type { PgTable } from 'drizzle-orm/pg-core';
-import { hasPower } from '@kiosk/shared-types';
-import { formatPhone, formatMoney } from '@kiosk/utilities';
+import { formatMoney, maskPhone } from '@kiosk/utilities';
 import {
   adminFinance,
   adminLedger,
   adminPayouts,
   adminRefunds,
   adminTransactions,
+  doneResponse,
   approvePayoutsBody,
   approvePayoutsResponse,
   expenseBody,
@@ -58,7 +58,7 @@ import {
 } from '../services/payouts';
 import { buckets, payeeNames, profitabilityOf, rangeOf, reportFileOf } from '../services/reports';
 import { approveRefund } from '../services/settle';
-import { act, like, needPower, PAGE, paging, phoneLike, record } from './console';
+import { act, like, may, needPower, PAGE, paging, phoneLike, record, twoPeople } from './console';
 
 /** One figure for each group, for the cards at the top of a page. */
 const tally = async <T extends PgTable>(model: Model<T>, match: Filter<T>, field: 'amount' | 'net') => {
@@ -163,6 +163,10 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
             $or: [{ debit: query.account }, { credit: query.account }],
           }),
         ...(query.q && { reference: like(query.q) }),
+        ...(query.orderId && { orderId: query.orderId }),
+        ...((query.from || query.to) && {
+          at: { ...(query.from && { $gte: query.from }), ...(query.to && { $lt: query.to }) },
+        }),
       };
       const { skip, limit } = paging(query.page);
       const [rows, total] = await Promise.all([
@@ -205,14 +209,29 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
     'processing_fee',
     'subscription_payment',
   ];
+  const correction = twoPeople(
+    deps,
+    'reversal',
+    z.object({ id: objectId, reason: z.string() }),
+    async (req, { id: entryId, reason }) => {
+      const entry = await LedgerEntry.findById(entryId).orFail(() => notFound('Entry not found.'));
+      await act(
+        req,
+        `Reversed a ${entry.type} entry of ${formatMoney(entry.amount)}: ${reason}`,
+        `${entry.reference} (${entryId})`,
+        (session) => reverse(entry.id, reason, adminOf(req).user.email, session),
+        { subject: ['ledger', entryId], reason },
+      );
+    },
+  );
   api.route({
     ...finance,
     method: 'post',
     path: '/v1/admin/ledger/:id/reverse',
-    summary: 'Correct an entry with an equal and opposite one',
+    summary: 'Correct an entry with an equal and opposite one. A second person may have to agree.',
     params: id,
     body: reasonBody,
-    response: okResponse,
+    response: doneResponse,
     handler: async ({ params, body }, req) => {
       await needPower(req, 'ledger');
       const entry = await LedgerEntry.findById(params.id);
@@ -223,13 +242,20 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
           'USE_ITS_PAGE',
           'This entry belongs to a payment, payout, refund or reward. Change it from that page instead.',
         );
-      await act(
+      if (entry.reverses || (await LedgerEntry.exists({ reverses: entry.id })))
+        throw new ApiError(409, 'ALREADY_REVERSED', 'That entry has already been reversed.');
+      return correction(
         req,
-        `Reversed a ${entry.type} entry of ${formatMoney(entry.amount)}: ${body.reason}`,
-        `${entry.reference} (${params.id})`,
-        (session) => reverse(entry.id, body.reason, adminOf(req).user.email, session),
+        entry.amount > (await configAt('approvals')).correctionOver,
+        { id: params.id, ...body },
+        {
+          title: `Reverse a ${entry.type.replaceAll('_', ' ')} entry`,
+          detail: `${entry.debit} → ${entry.credit}, ${entry.reference}`,
+          amount: entry.amount,
+          subject: ['ledger', params.id],
+          reason: body.reason,
+        },
       );
-      return { ok: true as const };
     },
   });
 
@@ -432,12 +458,50 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
     response: okResponse,
     handler: async ({ params, body }, req) => {
       await needPower(req, 'payouts');
-      await act(req, `Cancelled a payout: ${body.reason}`, params.id, (session) =>
-        cancelPayout(params.id, adminOf(req).user.email, session),
+      await act(
+        req,
+        `Cancelled a payout: ${body.reason}`,
+        params.id,
+        (session) => cancelPayout(params.id, adminOf(req).user.email, session),
+        { subject: ['payout', params.id], reason: body.reason },
       );
       return { ok: true as const };
     },
   });
+  const answerPayout = twoPeople(
+    deps,
+    'payout_answer',
+    z.object({ id: objectId, answer: resolvePayoutBody }),
+    async (req, { id: payoutId, answer }) => {
+      const payout = await Payout.findById(payoutId);
+      if (payout?.status !== 'unknown')
+        throw new ApiError(409, 'NOT_UNKNOWN', 'Only a payout without an answer needs this.');
+      await once(
+        settle(
+          deps,
+          payout.id,
+          answer.outcome === 'paid'
+            ? { ok: true, receipt: answer.receipt }
+            : { ok: false, reason: `Checked by staff: ${answer.reason}` },
+          adminOf(req).user.email,
+        ),
+      );
+      await record(
+        req,
+        answer.outcome === 'paid'
+          ? `Confirmed a payout from the statement (${answer.receipt})`
+          : `Marked a payout as not sent: ${answer.reason}`,
+        `${formatMoney(payout.net)} (${payout.id})`,
+        undefined,
+        {
+          subject: ['payout', payout.id],
+          before: { status: 'unknown' },
+          after: { status: answer.outcome },
+          ...(answer.outcome === 'failed' && { reason: answer.reason }),
+        },
+      );
+    },
+  );
   api.route({
     ...payouts,
     method: 'post',
@@ -445,30 +509,25 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
     summary: 'Say what happened to a payout Safaricom never confirmed, from the M-Pesa statement',
     params: id,
     body: resolvePayoutBody,
-    response: okResponse,
+    response: doneResponse,
     handler: async ({ params, body }, req) => {
       await needPower(req, 'payouts');
       const payout = await Payout.findById(params.id);
       if (payout?.status !== 'unknown')
         throw new ApiError(409, 'NOT_UNKNOWN', 'Only a payout without an answer needs this.');
-      await once(
-        settle(
-          deps,
-          payout.id,
-          body.outcome === 'paid'
-            ? { ok: true, receipt: body.receipt }
-            : { ok: false, reason: `Checked by staff: ${body.reason}` },
-          adminOf(req).user.email,
-        ),
-      );
-      await record(
+      const said = body.outcome === 'paid' ? `Paid, receipt ${body.receipt}` : `Not sent: ${body.reason}`;
+      return answerPayout(
         req,
-        body.outcome === 'paid'
-          ? `Confirmed a payout from the statement (${body.receipt})`
-          : `Marked a payout as not sent: ${body.reason}`,
-        `${formatMoney(payout.net)} (${payout.id})`,
+        payout.net > (await configAt('approvals')).correctionOver,
+        { id: payout.id, answer: body },
+        {
+          title: 'Answer for an unconfirmed payout',
+          detail: said,
+          amount: payout.net,
+          subject: ['payout', payout.id],
+          reason: said,
+        },
       );
-      return { ok: true as const };
     },
   });
   api.route({
@@ -491,6 +550,12 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
               ? await Business.updateOne(...change)
               : await Rider.updateOne(...change);
           if (!done.matchedCount) throw notFound('Not found.');
+        },
+        {
+          subject: [body.payeeType, body.payeeId],
+          reason: body.reason,
+          before: { payoutHold: !body.hold },
+          after: { payoutHold: body.hold },
         },
       );
       return { ok: true as const };
@@ -532,6 +597,8 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
           $and: [
             {
               $or: [
+                { id: query.q },
+                { checkoutRequestId: query.q },
                 { mpesaReceipt: like(query.q) },
                 { phone: phoneLike(query.q) },
                 { orderId: { $in: orderIds } },
@@ -566,7 +633,7 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
           return {
             id: String(p.id),
             receipt: p.mpesaReceipt ?? null,
-            payer: [payer?.name, p.phone && formatPhone(p.phone)].filter(Boolean).join(' · ') || 'Unknown',
+            payer: [payer?.name, p.phone && maskPhone(p.phone)].filter(Boolean).join(' · ') || 'Unknown',
             amount: p.amount,
             order: order?.number ?? null,
             purpose: p.riderId
@@ -607,42 +674,89 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
       return { status: checked.status };
     },
   });
+  const large = async (amount: number) => amount > (await configAt('approvals')).refundOver;
+  const loose = async (paymentId: string) => {
+    const payment = await Payment.findOne({ id: paymentId, ...UNMATCHED });
+    if (!payment) throw new ApiError(409, 'NOT_UNMATCHED', 'This payment has already been dealt with.');
+    return payment;
+  };
+  const match = twoPeople(
+    deps,
+    'match_payment',
+    z.object({ id: objectId, order: z.string() }),
+    async (req, input) => {
+      const { order } = await act(
+        req,
+        'Matched an M-Pesa payment',
+        `${input.id} → ${input.order}`,
+        (session) => matchPayment(input.id, input.order, adminOf(req).user.email, session),
+        { subject: ['payment', input.id], after: { order: input.order } },
+      );
+      orderArrived(deps, order);
+    },
+  );
   api.route({
     ...transactions,
     method: 'post',
     path: '/v1/admin/transactions/:id/match',
-    summary: 'Link money that arrived by itself to its order',
+    summary: 'Link money that arrived by itself to its order. A large one needs a second person.',
     params: id,
     body: matchBody,
-    response: okResponse,
+    response: doneResponse,
     handler: async ({ params, body }, req) => {
       await needPower(req, 'ledger');
-      const { order } = await act(
+      const { amount } = await loose(params.id);
+      return match(
         req,
-        'Matched an M-Pesa payment',
-        `${params.id} → ${body.order}`,
-        (session) => matchPayment(params.id, body.order, adminOf(req).user.email, session),
+        await large(amount),
+        { id: params.id, ...body },
+        {
+          title: `Match a payment to order ${body.order}`,
+          amount,
+          subject: ['payment', params.id],
+          reason: `Belongs to order ${body.order}`,
+        },
       );
-      orderArrived(deps, order);
-      return { ok: true as const };
     },
   });
+  const giveBack = twoPeople(
+    deps,
+    'return_payment',
+    z.object({ id: objectId, reason: z.string() }),
+    async (req, { id: paymentId, reason }) => {
+      const { email } = adminOf(req).user;
+      const payout = await act(
+        req,
+        `Returned an unmatched payment: ${reason}`,
+        paymentId,
+        (session) => returnPayment(deps, paymentId, email, session),
+        { subject: ['payment', paymentId], reason },
+      );
+      await sendNow(payout.id, email);
+    },
+  );
   api.route({
     ...transactions,
     method: 'post',
     path: '/v1/admin/transactions/:id/return',
-    summary: 'Send unmatched money back to the phone it came from',
+    summary: 'Send unmatched money back to the phone it came from. A large one needs a second person.',
     params: id,
     body: reasonBody,
-    response: okResponse,
+    response: doneResponse,
     handler: async ({ params, body }, req) => {
       await needPower(req, 'refunds');
-      const { email } = adminOf(req).user;
-      const payout = await act(req, `Returned an unmatched payment: ${body.reason}`, params.id, (session) =>
-        returnPayment(deps, params.id, email, session),
+      const { amount } = await loose(params.id);
+      return giveBack(
+        req,
+        await large(amount),
+        { id: params.id, ...body },
+        {
+          title: 'Return an unmatched payment',
+          amount,
+          subject: ['payment', params.id],
+          reason: body.reason,
+        },
       );
-      await sendNow(payout.id, email);
-      return { ok: true as const };
     },
   });
 
@@ -699,55 +813,42 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
         page: query.page,
         pageSize: PAGE,
         waiting,
-        canDecide: hasPower(adminOf(req).user.role, 'refunds'),
+        canDecide: may(req, 'refunds'),
       };
     },
   });
-  api.route({
-    ...refunds,
-    method: 'post',
-    path: '/v1/admin/refunds/:id/decision',
-    summary: 'Approve and send a refund, or decline it',
-    params: id,
-    body: refundDecisionBody,
-    response: okResponse,
-    handler: async ({ params, body }, req) => {
-      await needPower(req, 'refunds');
+  const tell = async (orderId: string, title: string, text: string) => {
+    const order = await Order.findById(orderId).orFail();
+    await notify(
+      deps,
+      [order.customerId],
+      { title, body: `Order ${order.number}: ${text}`, path: `/customer/track/${orderId}` },
+      { to: 'customer', sms: true },
+    );
+  };
+  const refundIt = twoPeople(
+    deps,
+    'refund',
+    z.object({ id: objectId, choice: refundDecisionBody.options[0] }),
+    async (req, { id: refundId, choice }) => {
       const { user } = adminOf(req);
-      const tell = async (orderId: string, title: string, text: string) => {
-        const order = await Order.findById(orderId).orFail();
-        await notify(
-          deps,
-          [order.customerId],
-          { title, body: `Order ${order.number}: ${text}`, path: `/customer/track/${orderId}` },
-          { to: 'customer', sms: true },
-        );
-      };
-      if (body.decision === 'decline') {
-        const refund = await act(req, `Declined a refund: ${body.note}`, params.id, async (session) => {
-          const found = await Refund.findOneAndUpdate(
-            // Money for goods that never arrived isn't ours to keep.
-            { id: params.id, status: 'requested', kind: 'complaint' },
-            { $set: { status: 'declined', decidedBy: user.id, note: body.note } },
-            { session },
-          );
-          if (!found) throw new ApiError(409, 'CANT_DECLINE', 'This refund can’t be declined.');
-          return found;
-        });
-        deps.background(tell(refund.orderId, 'Refund not approved', body.note), 'Refund notice');
-        return { ok: true as const };
-      }
       const { payout, orderId, amount } = await act(
         req,
-        `Approved a refund, paid for by ${body.borneBy === 'business' ? 'the business' : 'KIOSK'}`,
-        params.id,
+        `Approved a refund, paid for by ${choice.borneBy === 'business' ? 'the business' : 'KIOSK'}`,
+        refundId,
         async (session: Tx) => {
-          const { refund } = await approveRefund(params.id, body, user, session);
+          const { refund } = await approveRefund(refundId, choice, user, session);
           return {
             payout: await refundPayout(deps, refund.id, user.email, session),
             orderId: refund.orderId,
             amount: refund.amount,
           };
+        },
+        {
+          subject: ['refund', refundId],
+          reason: choice.reason,
+          before: { status: 'requested' },
+          after: { status: 'approved', borneBy: choice.borneBy, amount: choice.amount ?? 'as asked for' },
         },
       );
       await sendNow(payout.id, user.email);
@@ -755,7 +856,62 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
         tell(orderId, 'Refund approved', `${formatMoney(amount)} is on its way back to your M-Pesa.`),
         'Refund notice',
       );
-      return { ok: true as const };
+    },
+  );
+  api.route({
+    ...refunds,
+    method: 'post',
+    path: '/v1/admin/refunds/:id/decision',
+    summary: 'Approve and send a refund, or decline it. A large one needs a second person.',
+    params: id,
+    body: refundDecisionBody,
+    response: doneResponse,
+    handler: async ({ params, body }, req) => {
+      await needPower(req, 'refunds');
+      const { user } = adminOf(req);
+      if (body.decision === 'decline') {
+        const refund = await act(
+          req,
+          `Declined a refund: ${body.note}`,
+          params.id,
+          async (session) => {
+            const found = await Refund.findOneAndUpdate(
+              // Money for goods that never arrived isn't ours to keep.
+              { id: params.id, status: 'requested', kind: 'complaint' },
+              { $set: { status: 'declined', decidedBy: user.id, note: body.note } },
+              { session },
+            );
+            if (!found) throw new ApiError(409, 'CANT_DECLINE', 'This refund can’t be declined.');
+            return found;
+          },
+          {
+            subject: ['refund', params.id],
+            reason: body.note,
+            before: { status: 'requested' },
+            after: { status: 'declined' },
+          },
+        );
+        deps.background(tell(refund.orderId, 'Refund not approved', body.note), 'Refund notice');
+        return { ok: true as const };
+      }
+      const refund = await Refund.findById(params.id);
+      if (!refund) throw notFound('Refund not found.');
+      if (refund.status !== 'requested') throw new ApiError(409, 'ALREADY_DECIDED', 'Already decided.');
+      const amount = body.amount ?? refund.amount;
+      if (amount > refund.amount) throw new ApiError(400, 'TOO_MUCH', 'That is more than was asked for.');
+      const order = await Order.findById(refund.orderId).orFail();
+      return refundIt(
+        req,
+        await large(amount),
+        { id: params.id, choice: body },
+        {
+          title: `Refund for order ${order.number}`,
+          detail: `Paid for by ${body.borneBy === 'business' ? 'the business' : 'KIOSK'}. ${refund.reason}`,
+          amount,
+          subject: ['refund', params.id],
+          reason: body.reason,
+        },
+      );
     },
   });
 

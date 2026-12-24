@@ -49,4 +49,11 @@ else
     psql -qX "$DATABASE_URL" -c "drop database $COPY with (force)"'
   echo "The practice copy has been removed."
 fi
+if [ $ok = 0 ]; then
+  # The admin console shows when a restore last worked. Not being able to note it doesn't undo the restore.
+  export DATABASE_URL="$admin"
+  docker compose --env-file deploy.env run --rm -T "${as[@]}" tools \
+    'psql -qX "$DATABASE_URL" -c "insert into counters (id, value) values (\$\$mark:restore\$\$, (extract(epoch from now()) * 1000)::bigint) on conflict (id) do update set value = excluded.value"' ||
+    echo "The restore worked, but it couldn't be noted for the admin console."
+fi
 exit $ok

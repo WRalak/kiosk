@@ -44,7 +44,7 @@
     @apply font-head font-extrabold;
   }
   h1 {
-    @apply text-2xl;
+    @apply text-xl;
   }
   h2 {
     @apply text-base;
@@ -62,7 +62,7 @@
 
 @layer components {
   .card {
-    @apply rounded-2xl border border-line bg-white p-5;
+    @apply rounded-xl border border-line bg-white p-4;
   }
   .btn {
     @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 font-semibold whitespace-nowrap disabled:opacity-50;
@@ -95,10 +95,10 @@
     @apply w-full border-collapse text-left;
   }
   .table th {
-    @apply border-b border-line bg-surface px-4 py-3 text-xs font-semibold whitespace-nowrap text-muted;
+    @apply border-b border-line bg-surface px-3 py-2 text-xs font-semibold whitespace-nowrap text-muted;
   }
   .table td {
-    @apply border-b border-line px-4 py-3 align-middle;
+    @apply border-b border-line px-3 py-2 align-middle;
   }
   .table tbody tr:last-child td {
     border-bottom: 0;

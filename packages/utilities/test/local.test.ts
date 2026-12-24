@@ -40,14 +40,15 @@ describe('money', () => {
 describe('access tables', () => {
   it('matches the brief', () => {
     expect(CATEGORIES).toHaveLength(20);
-    expect(ADMIN_SECTIONS).toHaveLength(20);
+    expect(ADMIN_SECTIONS).toHaveLength(25);
     expect(Object.fromEntries(Object.entries(ADMIN_ACCESS).map(([r, s]) => [r, s.length]))).toEqual({
-      super_admin: 20,
-      operations: 14,
+      super_admin: 25,
+      operations: 17,
       finance: 8,
-      support: 6,
+      support: 8,
       verification: 4,
-      rider_ops: 6,
+      rider_ops: 7,
+      analyst: 3,
     });
     expect(STAFF_ACCESS.manager).not.toContain('staff');
     expect(STAFF_ACCESS.cashier).toEqual(['orders', 'sales']);

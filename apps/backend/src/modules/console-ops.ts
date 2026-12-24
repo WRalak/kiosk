@@ -4,33 +4,28 @@ import { addUp, rows, type DocOf } from '../database/model';
 import * as t from '../models';
 import type { adminOrderRow } from '@kiosk/validation';
 import { isDuplicate } from '../db';
-import { Incident } from '../models/ops';
 import {
-  ADMIN_ACCESS,
-  hasPower,
   CATEGORIES,
   CATEGORY_KEYS,
   REQUIRED_DOCUMENTS,
-  type AdminSection,
   type Category,
   type DocumentType,
 } from '@kiosk/shared-types';
-import { localMinutes, formatMoney, zoneOffset } from '@kiosk/utilities';
+import { formatMoney, maskCode, maskPhone } from '@kiosk/utilities';
 import {
   adminBusiness,
   adminBusinesses,
   adminCategories,
-  adminCustomer,
   adminCustomers,
   adminLive,
   adminOrder,
   adminOrders,
-  adminOverview,
   adminProducts,
   adminPromotions,
   adminRider,
   adminRiders,
   adminZones,
+  doneResponse,
   businessStatusBody,
   campaignDecisionBody,
   cashReceivedBody,
@@ -60,8 +55,8 @@ import type { Api } from '../http/route';
 import { adminOf, checkSection, guards } from '../middleware/auth';
 import { Address, Promotion, Zone } from '../models/commerce';
 import { Job } from '../models/delivery';
-import { Campaign, CommissionRule, CreditMove, Payout, Referral, Subscription } from '../models/finance';
-import { Account, RoleGrant, SignInEvent } from '../models/identity';
+import { Campaign, CommissionRule, Referral, Subscription } from '../models/finance';
+import { Account, RoleGrant } from '../models/identity';
 import { Business, Order, Product, ProductReport, Rider, type OrderDoc } from '../models/marketplace';
 import { Payment, Refund, Ticket } from '../models/payments';
 import { commissionFor, configAt, pickRate, saveConfig } from '../services/config';
@@ -73,12 +68,14 @@ import { dropCancelled, takeBackJob } from '../services/jobs';
 import { balance, lockPayee, post } from '../services/ledger';
 import { notify } from '../services/notify';
 import { closeOrder, isClosed } from '../services/orders';
-import { UNMATCHED } from '../services/payouts';
-import { moveCredit, payReferral, pointsOf } from '../services/rewards';
+import { moveCredit, payReferral } from '../services/rewards';
 import { moveRiderCash } from '../services/settle';
 import { trackingOf } from '../services/tracking';
+import { countryNow } from '../country';
+import { Case } from '../models/care';
+import { count } from '../services/rate-limit';
 import { countryRoutes } from './console-countries';
-import { act, like, needPower, PAGE, paging, phoneLike, record } from './console';
+import { act, can, like, may, needPower, PAGE, paging, phoneLike, record, twoPeople } from './console';
 import { toRule } from './console-settings';
 
 const DAY = 86_400_000;
@@ -134,169 +131,8 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
   const { requireSection, adminSignedIn } = guards(deps);
   const common = { tag: 'Admin: operations', security: 'admin' } as const;
   const id = z.object({ id: objectId });
-  const can = (req: Request, section: AdminSection) => ADMIN_ACCESS[adminOf(req).user.role].includes(section);
 
-  // ---- Overview ----
-  api.route({
-    ...common,
-    method: 'get',
-    path: '/v1/admin/overview',
-    summary: 'Today across KIOSK, and what needs a person',
-    use: requireSection('overview'),
-    response: adminOverview,
-    handler: async (_input, req) => {
-      const today = dayStart();
-      const lastWeek = { $gte: dayStart(7), $lt: new Date(Date.now() - 7 * DAY) };
-      const counted = { ...REAL_ORDER, status: { $nin: ['cancelled', 'rejected'] } };
-      const gmv = async (createdAt: object) =>
-        (
-          await Order.totals<{ n: number; total: number }>(
-            { n: sql`count(*)`, total: addUp(t.orders.subtotal) },
-            { ...counted, createdAt },
-          )
-        )[0]!;
-      const late = new Date(Date.now() - DAY);
-      const waiting = { status: 'pending', role: { $in: ['business', 'rider'] } } as const;
-      const [
-        now,
-        before,
-        online,
-        busy,
-        approvals,
-        lateApprovals,
-        hours,
-        unmatched,
-        refunds,
-        payouts,
-        tickets,
-        margins,
-        incidents,
-        signIns,
-      ] = await Promise.all([
-        gmv({ $gte: today }),
-        gmv(lastWeek),
-        Rider.count({ status: { $ne: 'offline' } }),
-        Rider.count({ status: 'on_delivery' }),
-        RoleGrant.count(waiting),
-        RoleGrant.count({ ...waiting, updatedAt: { $lt: late } }),
-        Order.totals<{ id: number; n: number }>(
-          {
-            id: sql`extract(hour from ${t.orders.createdAt} at time zone ${zoneOffset()}::interval)::int`,
-            n: sql`count(*)`,
-          },
-          { ...counted, createdAt: { $gte: today } },
-          sql`group by 1`,
-        ),
-        Payment.find(UNMATCHED).select('amount'),
-        Refund.find({ status: 'requested' }).select('amount'),
-        Payout.count({ status: { $in: ['failed', 'unknown'] } }),
-        Ticket.count({ status: 'open' }),
-        marginNow(),
-        // Payouts and unmatched money already have lines of their own below.
-        Incident.find({
-          open: true,
-          key: { $nin: ['unmatched', 'payouts-business', 'payouts-rider', 'sign-ins'] },
-        }).sort({
-          level: 1,
-          openedAt: 1,
-        }),
-        SignInEvent.count({ kind: 'refused', at: { $gte: late } }),
-      ]);
-      const sum = (rows: { amount: number }[]) => rows.reduce((n, r) => n + r.amount, 0);
-      const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
-      const attention: z.input<typeof adminOverview>['attention'] = [
-        ...incidents.map((i) => ({ title: i.title, detail: i.detail, section: i.section })),
-        ...(unmatched.length
-          ? [
-              {
-                title: many(unmatched.length, 'unmatched M-Pesa payment'),
-                detail: `${formatMoney(sum(unmatched))} waiting for a match`,
-                section: 'transactions' as const,
-              },
-            ]
-          : []),
-        ...(payouts
-          ? [
-              {
-                title: many(payouts, 'payout needs a person', 'payouts need a person'),
-                detail: 'They failed, or Safaricom didn’t confirm them',
-                section: 'payouts' as const,
-              },
-            ]
-          : []),
-        ...(lateApprovals
-          ? [
-              {
-                title: many(lateApprovals, 'application over 24 h', 'applications over 24 h'),
-                detail: 'Businesses and riders waiting to start',
-                section: 'approvals' as const,
-              },
-            ]
-          : []),
-        ...(refunds.length
-          ? [
-              {
-                title: many(refunds.length, 'refund to decide', 'refunds to decide'),
-                detail: `${formatMoney(sum(refunds))} in total`,
-                section: 'refunds' as const,
-              },
-            ]
-          : []),
-        ...(tickets
-          ? [
-              {
-                title: many(tickets, 'open support ticket'),
-                detail: 'Oldest first',
-                section: 'support' as const,
-              },
-            ]
-          : []),
-        ...(margins.refused.length
-          ? [
-              {
-                title: 'Some deliveries are being refused',
-                detail: `They cost more than they earn and no subsidy covers them: ${margins.refused.join('; ')}`,
-                section: 'zones' as const,
-              },
-            ]
-          : []),
-        ...(margins.subsidy.on && margins.subsidy.used >= margins.subsidy.budget * 0.8
-          ? [
-              {
-                title: 'Delivery subsidy nearly used up',
-                detail: `${formatMoney(margins.subsidy.used)} of ${margins.subsidy.budget.toLocaleString('en-KE')} for this ${margins.subsidy.period}`,
-                section: 'finance' as const,
-              },
-            ]
-          : []),
-        ...(signIns
-          ? [
-              {
-                title: many(signIns, 'suspicious sign-in refused', 'suspicious sign-ins refused'),
-                detail: 'In the last 24 hours. The audit log says why.',
-                section: 'compliance' as const,
-              },
-            ]
-          : []),
-      ].filter((a) => can(req, a.section));
-      return {
-        ordersToday: now.n,
-        ordersLastWeek: before.n,
-        gmvToday: now.total,
-        gmvLastWeek: before.total,
-        ridersOnline: online,
-        ridersBusy: busy,
-        approvalsWaiting: approvals,
-        approvalsLate: lateApprovals,
-        byHour: Array.from({ length: Math.floor(localMinutes(new Date()) / 60) + 1 }, (_, hour) => ({
-          hour,
-          orders: hours.find((h) => h.id === hour)?.n ?? 0,
-        })),
-        attention,
-      };
-    },
-  });
-
+  // ---- Live ----
   api.route({
     ...common,
     method: 'get',
@@ -306,16 +142,56 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
     response: adminLive,
     handler: async (_input, req) => {
       if (!can(req, 'riders')) await checkSection(req, 'orders');
+      await needPower(req, 'locate');
+      // Once a quarter of an hour is enough to know who was watching.
+      const { user } = adminOf(req);
+      if ((await count(`watching:${countryNow()}:${user.id}`, 900)).used === 1)
+        await record(req, 'Looked at where riders are', 'Live map', undefined, {
+          subject: ['system', 'live-map'],
+          sensitive: true,
+        });
       const jobs = await Job.find({ status: { $in: ['accepted', 'picked_up'] } })
         .sort({ acceptedAt: -1 })
         .limit(60);
-      const riders = await Rider.find({ id: { $in: jobs.flatMap((j) => j.riderId ?? []) } });
-      const [people, shops, orders] = await Promise.all([
-        Account.find({ id: { $in: riders.map((r) => r.accountId) } }).select('name'),
-        Business.find({ id: { $in: jobs.map((j) => j.businessId) } }).select('name'),
-        Order.find({ id: { $in: jobs.flatMap((j) => j.drops.map((d) => d.orderId)) } }),
+      const [riders, free, offered] = await Promise.all([
+        Rider.find({ id: { $in: jobs.flatMap((j) => j.riderId ?? []) } }),
+        Rider.find({ status: 'online', suspended: false, lastLocation: { $exists: true } }).limit(200),
+        Job.find({ status: 'offered', review: false }).sort({ createdAt: 1 }).limit(60),
       ]);
+      const [people, shops, orders] = await Promise.all([
+        Account.find({ id: { $in: [...riders, ...free].map((r) => r.accountId) } }).select('name'),
+        Business.find({ id: { $in: [...jobs, ...offered].map((j) => j.businessId) } }),
+        Order.find({ id: { $in: [...jobs, ...offered].flatMap((j) => j.drops.map((d) => d.orderId)) } }),
+      ]);
+      const nameOf = (r: { accountId: string }) => people.find((p) => p.id === r.accountId)?.name ?? 'Rider';
       return {
+        free: free.map((r) => ({
+          riderId: r.id,
+          rider: nameOf(r),
+          vehicle: r.vehicle,
+          lng: r.lastLocation!.coordinates[0]!,
+          lat: r.lastLocation!.coordinates[1]!,
+          seenAt: (r.lastSeenAt ?? r.updatedAt).toISOString(),
+        })),
+        waiting: offered.flatMap((j) =>
+          j.drops.flatMap((d) => {
+            const order = orders.find((o) => o.id === d.orderId);
+            const shop = shops.find((x) => x.id === j.businessId);
+            return order
+              ? [
+                  {
+                    orderId: order.id,
+                    order: order.number,
+                    business: shop?.name ?? '',
+                    to: d.estate,
+                    lng: shop?.location?.coordinates[0] ?? null,
+                    lat: shop?.location?.coordinates[1] ?? null,
+                    since: j.createdAt.toISOString(),
+                  },
+                ]
+              : [];
+          }),
+        ),
         deliveries: await Promise.all(
           jobs.flatMap((j) => {
             const drop = j.drops.find((d) => d.status === 'waiting');
@@ -327,7 +203,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
                 jobId: String(j.id),
                 riderId: String(rider.id),
                 order: order.number,
-                rider: people.find((p) => p.id === rider.accountId)?.name ?? 'Rider',
+                rider: nameOf(rider),
                 route: `${shops.find((b) => b.id === j.businessId)?.name ?? ''} → ${drop.estate}`,
                 tracking,
               })),
@@ -350,10 +226,31 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
     handler: async ({ query }) => {
       const views: Record<string, object> = {
         new: { status: 'pending' },
-        preparing: { status: { $in: ['accepted', 'preparing', 'ready'] } },
-        on_the_way: { status: { $in: ['rider_assigned', 'picked_up', 'on_the_way'] } },
+        // In the app but not paid for yet, so the shop hasn't seen it.
+        unpaid: {
+          status: 'pending',
+          paymentMethod: { $ne: 'cash' },
+          paymentStatus: { $in: ['unpaid', 'processing', 'failed'] },
+        },
+        paid: { paymentStatus: 'paid' },
+        accepted: { status: 'accepted' },
+        preparing: { status: 'preparing' },
+        ready: { status: 'ready' },
+        assigned: { status: 'rider_assigned' },
+        on_the_way: { status: { $in: ['picked_up', 'on_the_way'] } },
         delivered: { status: 'delivered' },
+        // Nothing is left to do: delivered, and any money going back has gone.
+        completed: {
+          status: 'delivered',
+          paymentStatus: 'paid',
+          $sql: sql`not exists (select 1 from ${t.refunds} where ${t.refunds.orderId} = ${t.orders.id} and ${t.refunds.status} in ('requested', 'approved'))`,
+        },
         cancelled: { status: { $in: ['cancelled', 'rejected'] } },
+        failed: { failReason: { $exists: true } },
+        disputed: {
+          $sql: sql`(exists (select 1 from ${t.tickets} where ${t.tickets.orderId} = ${t.orders.id} and ${t.tickets.kind} = 'dispute' and ${t.tickets.status} = 'open')
+            or exists (select 1 from ${t.cases} where ${t.cases.orderId} = ${t.orders.id} and ${t.cases.status} <> 'closed'))`,
+        },
         problem: {
           $or: [
             { $sql: sql`not ${t.orders.flags} <@ ${sql.param(MARGIN_FLAGS)}::text[]` },
@@ -401,14 +298,40 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
     handler: async ({ params }, req) => {
       const o = await Order.findById(params.id);
       if (!o) throw notFound('Order not found.');
-      const [[row], payments, customer] = await Promise.all([
+      const [[row], payments, customer, refunds, tickets, cases, job] = await Promise.all([
         orderRows([o]),
         Payment.find({ orderId: o.id }).sort({ createdAt: 1 }),
         Account.findById(o.customerId),
+        Refund.find({ orderId: o.id }).sort({ createdAt: 1 }),
+        Ticket.find({ orderId: o.id }).sort({ createdAt: 1 }),
+        Case.find({ orderId: o.id }).sort({ createdAt: 1 }),
+        Job.findOne({ 'drops.orderId': o.id }).sort({ createdAt: -1 }),
       ]);
       return {
         ...row!,
-        customerPhone: customer && !customer.deletion ? customer.phone : null,
+        customerPhone: customer && !customer.deletion ? maskPhone(customer.phone) : null,
+        customerId: o.customerId,
+        businessId: o.businessId,
+        riderId: o.riderId ?? null,
+        declinedBy: job?.declinedBy.length ?? 0,
+        address: o.address ? [o.address.estate, o.address.city].filter(Boolean).join(', ') : null,
+        surge: o.surge,
+        code: o.code ?? null,
+        refunds: refunds.map((r) => ({
+          id: r.id,
+          amount: r.amount,
+          reason: r.reason,
+          status: r.status,
+          at: r.createdAt.toISOString(),
+        })),
+        tickets: tickets.map((x) => ({
+          id: x.id,
+          kind: x.kind,
+          message: x.message,
+          status: x.status,
+          at: x.createdAt.toISOString(),
+        })),
+        cases: cases.map((c) => ({ id: c.id, number: c.number, title: c.title, status: c.status })),
         items: o.items.map((i) => ({
           name: [i.name, i.variant, ...i.addons.map((a) => a.label)].filter(Boolean).join(' · '),
           qty: i.qty,
@@ -437,7 +360,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         })),
         proofPhoto: Boolean(o.proofPhotoKey),
         canCancel: !isClosed(o.status),
-        canUnassign: o.status === 'rider_assigned' && hasPower(adminOf(req).user.role, 'dispatch'),
+        canUnassign: o.status === 'rider_assigned' && may(req, 'dispatch'),
       };
     },
   });
@@ -451,7 +374,10 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
     handler: async ({ params }, req) => {
       const order = await Order.findById(params.id);
       if (!order?.proofPhotoKey) throw notFound('There’s no photo for this order.');
-      await record(req, 'Viewed a delivery photo', order.number);
+      await record(req, 'Viewed a delivery photo', order.number, undefined, {
+        subject: ['order', order.id],
+        sensitive: true,
+      });
       return { url: await deps.storage.getUrl(order.proofPhotoKey) };
     },
   });
@@ -468,8 +394,17 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
       const order = await Order.findById(params.id);
       if (!order) throw notFound('Order not found.');
       const rider = order.riderId ? await Rider.findById(order.riderId) : null;
-      const job = await act(req, `Took a job off a rider: ${body.reason}`, order.number, (session) =>
-        takeBackJob(order.id, session),
+      const job = await act(
+        req,
+        `Took a job off a rider: ${body.reason}`,
+        order.number,
+        (session) => takeBackJob(order.id, session),
+        {
+          subject: ['order', order.id],
+          reason: body.reason,
+          before: { status: order.status, riderId: order.riderId },
+          after: { status: 'ready', riderId: null },
+        },
       );
       for (const drop of job.drops) orderChanged(deps, drop.orderId);
       if (rider)
@@ -500,17 +435,28 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
     handler: async ({ params, body }, req) => {
       const order = await Order.findById(params.id);
       if (!order) throw notFound('Order not found.');
-      await act(req, `Cancelled an order: ${body.reason}`, order.number, async (session) => {
-        await closeOrder(
-          { id: params.id },
-          ['pending', 'accepted', 'preparing', 'ready', 'rider_assigned', 'picked_up', 'on_the_way'],
-          'cancelled',
-          adminOf(req).user.id,
-          body.reason,
-          session,
-        );
-        await dropCancelled(order.id, session);
-      });
+      await act(
+        req,
+        `Cancelled an order: ${body.reason}`,
+        order.number,
+        async (session) => {
+          await closeOrder(
+            { id: params.id },
+            ['pending', 'accepted', 'preparing', 'ready', 'rider_assigned', 'picked_up', 'on_the_way'],
+            'cancelled',
+            adminOf(req).user.id,
+            body.reason,
+            session,
+          );
+          await dropCancelled(order.id, session);
+        },
+        {
+          subject: ['order', order.id],
+          reason: body.reason,
+          before: { status: order.status },
+          after: { status: 'cancelled' },
+        },
+      );
       orderChanged(deps, order.id);
       return { ok: true as const };
     },
@@ -669,11 +615,12 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         can(req, 'finance') ? balance('business_payable', { businessId: b.id, ...REAL }) : null,
       ]);
       const owner = ownerOf(b.id);
+      const checks = can(req, 'approvals') || can(req, 'payouts');
       return {
         id: String(b.id),
         name: b.name,
         owner: owner?.name ?? '',
-        ownerPhone: owner?.phone ?? '',
+        ownerPhone: maskPhone(owner?.phone),
         category: b.category,
         estate: b.estate,
         rating: b.rating ?? null,
@@ -684,8 +631,9 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         landmark: b.landmark,
         hours: `${b.opensAt} to ${b.closesAt}`,
         phone: b.phone ?? null,
-        till: `${b.tillKind === 'paybill' ? 'Paybill' : 'Till'} ${b.till}`,
-        kraPin: b.kraPin,
+        // In full for whoever checks the papers or pays the shop.
+        till: `${b.tillKind === 'paybill' ? 'Paybill' : 'Till'} ${checks ? b.till : maskCode(b.till)}`,
+        kraPin: checks ? b.kraPin : maskCode(b.kraPin),
         documents: documentsOf(b.documents),
         rules: rules.map((r) => toRule(r, b.name, rules)),
         owed,
@@ -730,6 +678,12 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
           );
           if (!done.matchedCount) throw new ApiError(409, 'NO_CHANGE', `This business isn’t ${from}.`);
         },
+        {
+          subject: ['business', business.id],
+          reason: body.reason,
+          before: { status: from },
+          after: { status: body.status },
+        },
       );
       await tellOwner(
         business.id,
@@ -763,6 +717,12 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
             { $set: { till: body.till, tillKind: body.tillKind } },
             { session },
           ),
+        {
+          subject: ['business', business.id],
+          reason: body.reason,
+          before: { till: `${business.tillKind} ${business.till}` },
+          after: { till: `${body.tillKind} ${body.till}` },
+        },
       );
       // If this wasn't the owner's doing, they need to know straight away.
       await tellOwner(
@@ -791,7 +751,10 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
       const holder = await holderOf(params.kind, params.id);
       const found = holder?.documents.find((d) => d.type === body.type);
       if (!found) throw notFound('That document hasn’t been sent.');
-      await record(req, `Viewed a ${body.type.replace('_', ' ')}`, `${params.kind} ${params.id}`);
+      await record(req, `Viewed a ${body.type.replace('_', ' ')}`, `${params.kind} ${params.id}`, undefined, {
+        subject: [params.kind, params.id],
+        sensitive: true,
+      });
       return { url: await deps.storage.getUrl(found.fileKey) };
     },
   });
@@ -815,6 +778,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
           found.expiresAt = new Date(`${body.expiresOn}T20:59:59Z`);
           await saveDocuments(holder, session);
         },
+        { subject: [params.kind, params.id], after: { type: body.type, expiresOn: body.expiresOn } },
       );
       return { ok: true as const };
     },
@@ -838,7 +802,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
   ) => ({
     id: String(r.id),
     name: person?.name ?? '',
-    phone: person?.phone ?? '',
+    phone: maskPhone(person?.phone),
     vehicle: r.vehicle,
     plate: r.plate ?? null,
     estate: r.estate,
@@ -962,6 +926,12 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
               { session },
             );
         },
+        {
+          subject: ['rider', rider.id],
+          reason: body.reason,
+          before: { suspended: rider.suspended },
+          after: { suspended: body.suspended },
+        },
       );
       deps.background(
         notify(
@@ -1052,7 +1022,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
       return {
         id: String(p.id),
         name: p.name || 'Hasn’t given a name',
-        phone: p.phone,
+        phone: maskPhone(p.phone),
         estate: addresses.find((a) => a.accountId === p.id)?.estate ?? '–',
         orders: s?.n ?? 0,
         spent: s?.spent ?? 0,
@@ -1098,51 +1068,19 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
       return { rows: await customerRows(people), total, page: query.page, pageSize: PAGE };
     },
   });
-  api.route({
-    ...customers,
-    method: 'get',
-    path: '/v1/admin/customers/:id',
-    summary: 'One customer, with rewards and recent orders',
-    params: id,
-    response: adminCustomer,
-    handler: async ({ params }) => {
-      const person = await Account.findOne({ id: params.id, deletion: { $exists: false } });
-      if (!person) throw notFound('Customer not found.');
-      const [[row], points, moves, recent] = await Promise.all([
-        customerRows([person]),
-        pointsOf(person.id),
-        CreditMove.find({ accountId: person.id }).sort({ createdAt: -1 }).limit(20),
-        Order.find({ customerId: person.id }).sort({ createdAt: -1 }).limit(10),
-      ]);
-      return {
-        ...row!,
-        credit: person.credit,
-        points: points.balance,
-        creditMoves: moves.map((m) => ({ at: m.createdAt.toISOString(), kind: m.kind, change: m.change })),
-        recent: await orderRows(recent),
-      };
-    },
-  });
-  api.route({
-    ...customers,
-    method: 'post',
-    path: '/v1/admin/customers/:id/credit',
-    summary: 'Give KIOSK credit as an apology. KIOSK pays for it.',
-    params: id,
-    body: creditBody,
-    response: okResponse,
-    handler: async ({ params, body }, req) => {
-      await needPower(req, 'refunds');
-      const person = await Account.findOne({ id: params.id, deletion: { $exists: false } });
-      if (!person) throw notFound('Customer not found.');
+  const giveCredit = twoPeople(
+    deps,
+    'credit',
+    z.object({ id: objectId, body: creditBody }),
+    async (req, { id: accountId, body }) => {
       const key = `goodwill:${body.key}`;
       try {
         await act(
           req,
           `Gave ${formatMoney(body.amount)} credit: ${body.reason}`,
-          params.id,
+          accountId,
           async (session) => {
-            await moveCredit(person.id, body.amount, 'goodwill', key, session);
+            await moveCredit(accountId, body.amount, 'goodwill', key, session);
             await post(
               [
                 {
@@ -1151,7 +1089,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
                   debit: 'refund_loss',
                   credit: 'customer_credit',
                   amount: body.amount,
-                  accountId: person.id,
+                  accountId,
                   reference: 'Goodwill credit',
                 },
               ],
@@ -1159,12 +1097,37 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
               session,
             );
           },
+          { subject: ['customer', accountId], reason: body.reason, after: { credit: body.amount } },
         );
       } catch (err) {
         if (isDuplicate(err)) throw new ApiError(409, 'ALREADY_RECORDED', 'This has already been recorded.');
         throw err;
       }
-      return { ok: true as const };
+    },
+  );
+  api.route({
+    ...customers,
+    method: 'post',
+    path: '/v1/admin/customers/:id/credit',
+    summary: 'Give KIOSK credit as an apology. KIOSK pays for it. A large one needs a second person.',
+    params: id,
+    body: creditBody,
+    response: doneResponse,
+    handler: async ({ params, body }, req) => {
+      await needPower(req, 'refunds');
+      const person = await Account.findOne({ id: params.id, deletion: { $exists: false } });
+      if (!person) throw notFound('Customer not found.');
+      return giveCredit(
+        req,
+        body.amount > (await configAt('approvals')).refundOver,
+        { id: person.id, body },
+        {
+          title: `Credit for ${person.name || 'a customer'}`,
+          amount: body.amount,
+          subject: ['customer', person.id],
+          reason: body.reason,
+        },
+      );
     },
   });
 
@@ -1232,7 +1195,9 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         age: { 'flags.ageRestricted': true },
         hidden: { blocked: true },
       };
-      const match = { $and: [views[query.view] ?? {}, query.q ? { name: like(query.q) } : {}] };
+      const match = {
+        $and: [views[query.view] ?? {}, query.q ? { $or: [{ name: like(query.q) }, { id: query.q }] } : {}],
+      };
       const { skip, limit } = paging(query.page);
       const [rows, total] = await Promise.all([
         Product.find(match).sort({ reports: -1, name: 1 }).skip(skip).limit(limit),
@@ -1290,8 +1255,17 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
       }[body.action] as [string, object];
       const product = await Product.findById(params.id);
       if (!product) throw notFound('Product not found.');
-      await act(req, label, product.name, (session) =>
-        Product.updateOne({ id: product.id }, { $set: set }, { session }),
+      await act(
+        req,
+        label,
+        product.name,
+        (session) => Product.updateOne({ id: product.id }, { $set: set }, { session }),
+        {
+          subject: ['product', product.id],
+          reason: body.reason,
+          before: { blocked: product.blocked, reports: product.reports, flags: product.flags },
+          after: set,
+        },
       );
       return { ok: true as const };
     },
@@ -1504,6 +1478,8 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
     response: lookupResponse,
     handler: async ({ query }, req) => {
       await checkSection(req, 'reports');
+      // Names of people are for those who already see them on orders.
+      if (query.kind !== 'business') await checkSection(req, 'orders');
       if (query.kind === 'business')
         return {
           options: (
@@ -1517,7 +1493,9 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         ...(query.q && { $or: [{ name: like(query.q) }, { phone: phoneLike(query.q) }] }),
       }).limit(query.kind === 'customer' ? 20 : 500);
       if (query.kind === 'customer')
-        return { options: people.map((p) => ({ id: String(p.id), label: `${p.name} · ${p.phone}` })) };
+        return {
+          options: people.map((p) => ({ id: String(p.id), label: `${p.name} · ${maskPhone(p.phone)}` })),
+        };
       const found = await Rider.find({ accountId: { $in: people.map((p) => p.id) } }).limit(20);
       return {
         options: found.map((r) => ({

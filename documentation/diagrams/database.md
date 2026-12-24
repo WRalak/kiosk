@@ -54,15 +54,42 @@ erDiagram
     text admin_user_id FK
   }
   admin_users ||--o{ admin_sessions : "admin_user_id"
-  audit_logs {
+  role_access {
     text id PK
   }
+  approvals {
+    text id PK
+    bigint amount
+    text asked_by FK
+    text status
+    text decided_by FK
+  }
+  admin_users ||--o{ approvals : "asked_by"
+  admin_users |o--o{ approvals : "decided_by"
+  audit_logs {
+    text id PK
+    text approval_id FK
+  }
+  approvals |o--o{ audit_logs : "approval_id"
   uploads {
     text id PK
     text key UK
     text account_id FK
   }
   accounts ||--o{ uploads : "account_id"
+  consents {
+    text id PK
+    text account_id FK
+  }
+  accounts ||--o{ consents : "account_id"
+  privacy_requests {
+    text id PK
+    text account_id FK
+    text status
+    text approval_id FK
+  }
+  accounts ||--o{ privacy_requests : "account_id"
+  approvals |o--o{ privacy_requests : "approval_id"
 ```
 
 ## Shops and what they sell
@@ -197,6 +224,12 @@ erDiagram
   }
   riders ||--o{ location_pings : "rider_id"
   jobs ||--o{ location_pings : "job_id"
+  rider_shifts {
+    text id PK
+    text rider_id FK
+    text status
+  }
+  riders ||--o{ rider_shifts : "rider_id"
   zones {
     text id PK
   }
@@ -324,6 +357,9 @@ erDiagram
   config_versions {
     text id PK
   }
+  config_drafts {
+    text id PK
+  }
   countries {
     text id PK
   }
@@ -335,9 +371,30 @@ erDiagram
     text account_id FK
     text order_id FK
     text status
+    text owner_id FK
   }
   accounts ||--o{ tickets : "account_id"
   orders |o--o{ tickets : "order_id"
+  ticket_events {
+    text id PK
+    text ticket_id FK
+  }
+  tickets ||--o{ ticket_events : "ticket_id"
+  cases {
+    text id PK
+    text number UK
+    text order_id FK
+    text ticket_id FK
+    text status
+    text owner_id FK
+  }
+  orders |o--o{ cases : "order_id"
+  tickets |o--o{ cases : "ticket_id"
+  case_events {
+    text id PK
+    text case_id FK
+  }
+  cases ||--o{ case_events : "case_id"
   incidents {
     text id PK
   }
@@ -347,4 +404,23 @@ erDiagram
   app_starts {
     text id PK
   }
+  releases {
+    text id PK
+  }
+  message_templates {
+    text id PK
+    text name UK
+  }
+  broadcasts {
+    text id PK
+    text status
+  }
+  broadcast_copies {
+    text id PK
+    text broadcast_id FK
+    text account_id FK
+    text status
+  }
+  broadcasts ||--o{ broadcast_copies : "broadcast_id"
+  accounts ||--o{ broadcast_copies : "account_id"
 ```

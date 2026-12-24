@@ -87,5 +87,14 @@ export async function load<S extends z.ZodType>(path: string, schema: S): Promis
     throw e;
   }
 }
+/** The same, with null for anything this person can't open or that isn't there. */
+export async function mayLoad<S extends z.ZodType>(path: string, schema: S): Promise<z.output<S> | null> {
+  try {
+    return await call('GET', `/v1/admin${path}`, schema);
+  } catch (e) {
+    if (e instanceof ApiFailure && [403, 404].includes(e.status)) return null;
+    throw e;
+  }
+}
 /** Once per request, however many parts of the page ask. */
 export const whoAmI = cache(() => load('/me', adminMe));

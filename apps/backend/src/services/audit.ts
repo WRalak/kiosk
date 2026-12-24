@@ -1,7 +1,18 @@
+import type { Subject } from '@kiosk/shared-types';
 import { type Tx } from '../db';
 import { AuditLog } from '../models/admin';
 
-export interface AuditEntry {
+/** What an entry was about, and what it changed. */
+export interface About {
+  subject?: readonly [Subject, string] | undefined;
+  reason?: string | undefined;
+  before?: unknown;
+  after?: unknown;
+  approvalId?: string | undefined;
+  /** Someone's private details were seen. */
+  sensitive?: boolean | undefined;
+}
+export interface AuditEntry extends About {
   actor: string;
   actorRole?: string | undefined;
   action: string;
@@ -11,6 +22,9 @@ export interface AuditEntry {
 }
 
 /** Pass the transaction's session so a change and its audit entry are saved together or not at all. */
-export async function audit(entry: AuditEntry, session?: Tx): Promise<void> {
-  await AuditLog.create({ ...entry }, { session });
+export async function audit({ subject, ...entry }: AuditEntry, session?: Tx): Promise<void> {
+  await AuditLog.create(
+    { ...entry, ...(subject && { subjectKind: subject[0], subjectId: subject[1] }) },
+    { session },
+  );
 }

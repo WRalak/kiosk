@@ -99,6 +99,7 @@ export const ADMIN_ROLES = [
   'support',
   'verification',
   'rider_ops',
+  'analyst',
 ] as const;
 export type AdminRole = (typeof ADMIN_ROLES)[number];
 
@@ -109,6 +110,7 @@ export const ADMIN_ROLE_LABELS: Record<AdminRole, string> = {
   support: 'Customer Support',
   verification: 'Business Verification Officer',
   rider_ops: 'Rider Operations Manager',
+  analyst: 'Read-only Analyst',
 };
 
 export const ADMIN_SECTIONS = [
@@ -128,14 +130,22 @@ export const ADMIN_SECTIONS = [
   'refunds',
   'disputes',
   'support',
+  'safety',
   'compliance',
+  'audit',
+  'privacy',
+  'growth',
   'reports',
+  'messaging',
   'health',
   'settings',
 ] as const;
 export type AdminSection = (typeof ADMIN_SECTIONS)[number];
 
-/** Which sections each staff role may open. The API enforces this; the admin sidebar only mirrors it. */
+/**
+ * Which sections each staff role may open until a super admin changes it in the console. The API reads what is in force
+ * now (`services/permissions.ts`) and checks every request; the menu only mirrors it.
+ */
 export const ADMIN_ACCESS: Record<AdminRole, readonly AdminSection[]> = {
   super_admin: ADMIN_SECTIONS,
   operations: [
@@ -151,16 +161,21 @@ export const ADMIN_ACCESS: Record<AdminRole, readonly AdminSection[]> = {
     'refunds',
     'disputes',
     'support',
+    'safety',
+    'growth',
     'reports',
+    'messaging',
     'health',
   ],
   finance: ['overview', 'orders', 'finance', 'payouts', 'transactions', 'refunds', 'disputes', 'reports'],
-  support: ['overview', 'orders', 'customers', 'refunds', 'disputes', 'support'],
+  support: ['overview', 'orders', 'customers', 'refunds', 'disputes', 'support', 'safety', 'privacy'],
   verification: ['overview', 'businesses', 'approvals', 'compliance'],
-  rider_ops: ['overview', 'orders', 'riders', 'zones', 'compliance', 'reports'],
+  rider_ops: ['overview', 'orders', 'riders', 'zones', 'support', 'compliance', 'reports'],
+  /** Totals only: nothing that names a customer. */
+  analyst: ['overview', 'growth', 'reports'],
 };
 
-/** Actions on money need more than opening the page. The API checks these; the console only hides buttons. */
+/** Some actions need more than opening the page. These are the starting permissions; the API checks what is in force. */
 export const ADMIN_POWERS = {
   /** Commission, fees, pay, limits and every other rate. */
   prices: ['super_admin'],
@@ -175,8 +190,141 @@ export const ADMIN_POWERS = {
   /** Taking a job off a rider who isn't coming, so another can have it. */
   dispatch: ['super_admin', 'operations', 'support', 'rider_ops'],
   staff: ['super_admin'],
+  /** Seeing a phone number, email or address in full. Each time needs a reason and is recorded. */
+  reveal: ['super_admin', 'operations', 'support', 'verification', 'rider_ops'],
+  /** Seeing where riders are. Recorded. */
+  locate: ['super_admin', 'operations', 'support', 'rider_ops'],
+  /** Being the second person for something another person asked for. */
+  approve: ['super_admin', 'finance'],
+  /** Writing to many people at once. */
+  messages: ['super_admin', 'operations'],
+  /** Limiting what a customer may do, and closing a case with a decision. */
+  safety: ['super_admin', 'operations'],
+  /** Deleting an account or handing over someone's data, at their request. */
+  privacy: ['super_admin', 'support'],
+  /** Running safe background work again. */
+  jobs: ['super_admin', 'operations'],
 } as const satisfies Record<string, readonly AdminRole[]>;
 export type AdminPower = keyof typeof ADMIN_POWERS;
+export const ADMIN_POWER_KEYS = Object.keys(ADMIN_POWERS) as [AdminPower, ...AdminPower[]];
+export const ADMIN_POWER_LABELS: Record<AdminPower, string> = {
+  prices: 'Change prices and rates',
+  payouts: 'Prepare and approve payouts',
+  refunds: 'Decide refunds and give credit',
+  ledger: 'Record and correct ledger entries',
+  cash: 'Count in cash from riders',
+  tills: 'Change where a business is paid',
+  suspend: 'Suspend and restore businesses and riders',
+  dispatch: 'Take a job off a rider',
+  staff: 'Manage staff and permissions',
+  reveal: 'See private details in full',
+  locate: 'See where riders are',
+  approve: 'Be the second person to approve',
+  messages: 'Send messages to many people',
+  safety: 'Restrict customers and decide cases',
+  privacy: 'Carry out privacy requests',
+  jobs: 'Run background work again',
+};
+/** Never given to anyone else, whatever the console asks for. */
+export const OWNER_ONLY: readonly AdminPower[] = ['staff'];
+/** The most a role can ever be given. An analyst sees totals and changes nothing. */
+export const ROLE_LIMITS: Partial<Record<AdminRole, readonly AdminSection[]>> = {
+  analyst: ['overview', 'growth', 'reports'],
+};
+/** The only tickets a role sees, for roles that work with one kind of person. */
+export const TICKETS_OF: Partial<Record<AdminRole, Role>> = { rider_ops: 'rider' };
+
+/** What a person can be stopped from doing, without closing their account. */
+export const LIMITS = ['everything', 'ordering', 'cash', 'promotions'] as const;
+export type Limit = (typeof LIMITS)[number];
+export const LIMIT_LABELS: Record<Limit, string> = {
+  everything: 'Signing in',
+  ordering: 'Ordering',
+  cash: 'Paying in cash',
+  promotions: 'Using promo codes',
+};
+
+export const PRIORITIES = ['urgent', 'high', 'normal', 'low'] as const;
+export type Priority = (typeof PRIORITIES)[number];
+export const TICKET_TOPICS = [
+  'delivery',
+  'payment',
+  'refund',
+  'quality',
+  'account',
+  'business_tools',
+  'rider_pay',
+  'safety',
+  'other',
+] as const;
+export const CASE_KINDS = [
+  'customer_report',
+  'business_complaint',
+  'rider_complaint',
+  'fraud',
+  'suspicious_payment',
+  'disputed_order',
+  'abuse',
+  'fake_business',
+  'unsafe_product',
+  'incident',
+  'misuse',
+] as const;
+export const CASE_OUTCOMES = [
+  'no_action',
+  'warned',
+  'restricted',
+  'suspended',
+  'closed_for_good',
+  'refunded',
+  'referred',
+] as const;
+
+/** What a line of the audit log is about, so one person's or shop's history can be found. */
+export const SUBJECTS = [
+  'customer',
+  'business',
+  'rider',
+  'order',
+  'payment',
+  'payout',
+  'refund',
+  'ledger',
+  'ticket',
+  'case',
+  'product',
+  'promotion',
+  'staff',
+  'role',
+  'config',
+  'message',
+  'privacy',
+  'country',
+  'system',
+] as const;
+export type Subject = (typeof SUBJECTS)[number];
+
+/** What can need a second person, and what each needs from whoever approves it. */
+export const APPROVALS = {
+  refund: { label: 'Large refund', power: 'refunds' },
+  credit: { label: 'Large goodwill credit', power: 'refunds' },
+  return_payment: { label: 'Return of a payment', power: 'refunds' },
+  match_payment: { label: 'Matching a large payment', power: 'ledger' },
+  reversal: { label: 'Ledger correction', power: 'ledger' },
+  payout_answer: { label: 'Answer for an unconfirmed payout', power: 'payouts' },
+  config: { label: 'Prices and rates', power: 'prices' },
+  commission: { label: 'Commission', power: 'prices' },
+  staff_role: { label: 'Staff role', power: 'staff' },
+  role_access: { label: 'Permissions of a role', power: 'staff' },
+  message: { label: 'Message to many people', power: 'messages' },
+  deletion: { label: 'Account deletion', power: 'privacy' },
+  data_export: { label: 'Export of someone’s data', power: 'privacy' },
+} as const satisfies Record<string, { label: string; power: AdminPower }>;
+export type ApprovalKind = keyof typeof APPROVALS;
+export const APPROVAL_KINDS = Object.keys(APPROVALS) as [ApprovalKind, ...ApprovalKind[]];
+
+export const AUDIENCES = ['customer', 'business', 'rider'] as const;
+export const MESSAGE_KINDS = ['promotion', 'announcement', 'service', 'outage'] as const;
 export const hasPower = (role: AdminRole, power: AdminPower) =>
   (ADMIN_POWERS[power] as readonly AdminRole[]).includes(role);
 

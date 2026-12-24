@@ -14,7 +14,12 @@ import { Api } from './http/route';
 import { adminRoutes } from './modules/admin';
 import { consoleMoneyRoutes } from './modules/console-money';
 import { consoleOpsRoutes } from './modules/console-ops';
+import { consoleCareRoutes } from './modules/console-care';
+import { consoleControlRoutes } from './modules/console-control';
+import { consoleInsightRoutes } from './modules/console-insights';
+import { consoleMessageRoutes } from './modules/console-messages';
 import { consoleSettingsRoutes } from './modules/console-settings';
+import { consoleSystemRoutes } from './modules/console-system';
 import { salesRoutes } from './modules/sales';
 import { shopRoutes } from './modules/shop';
 import { fileRoutes } from './modules/files';
@@ -38,6 +43,7 @@ import { expoPush, type PushSender } from './services/notify';
 import { createStorage, type Storage } from './services/storage';
 import { createReport, type Report } from './services/faults';
 import { silent, type Live } from './services/tracking';
+import { answered } from './services/metrics';
 import { createSms, type SmsSender } from './services/sms';
 
 export interface Deps {
@@ -110,6 +116,11 @@ export function buildApi(deps: Deps): Api {
   consoleOpsRoutes(api, deps);
   consoleMoneyRoutes(api, deps);
   consoleSettingsRoutes(api, deps);
+  consoleControlRoutes(api, deps);
+  consoleCareRoutes(api, deps);
+  consoleInsightRoutes(api, deps);
+  consoleMessageRoutes(api, deps);
+  consoleSystemRoutes(api, deps);
   return api;
 }
 
@@ -148,6 +159,15 @@ export function createApp(deps: Deps): Express {
       },
     }),
   );
+  app.use((req, res, next) => {
+    const from = performance.now();
+    // The pattern, such as /v1/orders/:id, so nothing about a person is counted.
+    res.on('finish', () => {
+      const route = (req.route as { path?: string } | undefined)?.path;
+      if (route) answered(`${req.method} ${route}`, performance.now() - from, res.statusCode);
+    });
+    next();
+  });
   app.use(helmet());
   app.use(cors({ origin: env.CORS_ORIGINS }));
   // Kenyan mobile networks put many people behind one address, so the tight limit follows the sign-in and the

@@ -16,7 +16,7 @@ import { seed } from '../src/seed';
 import { balance, trialBalance } from '../src/services/ledger';
 import { completeOrder } from '../src/services/orders';
 import { profitabilityOf } from '../src/services/reports';
-import { createAdmin, settled, signIn, testDeps, type Client, type TestDeps } from './helpers';
+import { createAdmin, oneIsEnough, settled, signIn, testDeps, type Client, type TestDeps } from './helpers';
 
 let deps: TestDeps;
 let app: ReturnType<typeof createApp>;
@@ -93,7 +93,20 @@ const PAGES: [AdminSection, string][] = [
   ['refunds', 'refunds'],
   ['disputes', 'disputes'],
   ['support', 'support'],
-  ['compliance', 'audit'],
+  ['audit', 'audit'],
+  ['audit', 'activity'],
+  ['safety', 'cases'],
+  ['safety', `cases/${none}`],
+  ['support', 'support-times'],
+  ['messaging', 'messages'],
+  ['messaging', `messages/${none}`],
+  ['growth', 'growth'],
+  ['health', 'system'],
+  ['health', 'health'],
+  ['privacy', 'privacy'],
+  ['settings', 'permissions'],
+  ['businesses', `businesses/${none}/record`],
+  ['riders', `riders/${none}/record`],
   ['compliance', 'expiring'],
   ['reports', 'lookup?kind=business'],
   ['settings', 'settings'],
@@ -134,7 +147,12 @@ const ACTIONS: [AdminPower, AdminSection | null, string, object][] = [
   ],
   ['ledger', 'transactions', `transactions/${zero}/match`, { order: 'K-1' }],
   ['refunds', 'transactions', `transactions/${zero}/return`, { reason: 'no order' }],
-  ['refunds', 'refunds', `refunds/${zero}/decision`, { decision: 'approve', borneBy: 'kiosk' }],
+  [
+    'refunds',
+    'refunds',
+    `refunds/${zero}/decision`,
+    { decision: 'approve', borneBy: 'kiosk', reason: 'late' },
+  ],
   ['refunds', 'customers', `customers/${zero}/credit`, { key: randomUUID(), amount: 5, reason: 'sorry' }],
   ['cash', null, `riders/${zero}/cash`, { key: randomUUID(), amount: 5 }],
   [
@@ -143,8 +161,11 @@ const ACTIONS: [AdminPower, AdminSection | null, string, object][] = [
     `businesses/${zero}/till`,
     { tillKind: 'till', till: '123456', reason: 'new till' },
   ],
-  ['prices', 'settings', 'commission', { pct: 1, kind: 'standard' }],
+  ['prices', 'settings', 'commission', { pct: 1, kind: 'standard', note: 'agreed' }],
   ['staff', 'settings', 'staff', { name: 'New Person', email: 'n@kiosk.co.ke', role: 'support' }],
+  ['safety', null, `customers/${zero}/limits`, { limits: ['cash'], reason: 'fraud' }],
+  ['messages', 'messaging', `messages/${zero}/cancel`, { reason: 'a typo' }],
+  ['jobs', 'health', 'health/run/monitor', {}],
 ];
 
 describe('what each role can open', () => {
@@ -247,6 +268,7 @@ describe('finance', () => {
     const boss = await admin('finance');
     await deliver(await place());
     const find = (type: string) => LedgerEntry.findOne({ type } as object).orFail();
+    await oneIsEnough();
     const undo = async (type: string) =>
       boss.post(`/v1/admin/ledger/${(await find(type)).id}/reverse`, { reason: 'Agreed with the shop' });
     expect((await undo('sale')).body.error.code).toBe('USE_ITS_PAGE');
@@ -299,6 +321,7 @@ describe('payouts and refunds', () => {
   });
 
   it('settles a payout Safaricom never answered only from what staff saw on the statement', async () => {
+    await oneIsEnough();
     const boss = await admin('finance');
     await deliver(await place());
     await boss.post('/v1/admin/payouts/prepare', { payeeType: 'business' }).expect(200);
@@ -322,6 +345,7 @@ describe('payouts and refunds', () => {
         decision: 'approve',
         borneBy: 'business',
         amount: 150,
+        reason: 'The photo shows two missing',
       });
     const both = await Promise.all([decide(), decide()]);
     expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
@@ -332,18 +356,22 @@ describe('payouts and refunds', () => {
   });
 
   it('waits for a second person when the rule asks for one', async () => {
+    await oneIsEnough();
     const boss = await admin('super_admin');
     const second = await admin('finance');
     const { configs } = (await boss.get('/v1/admin/settings').expect(200)).body;
     const { value } = configs.find((c: { key: string }) => c.key === 'settlements');
-    const put = boss.put('/v1/admin/settings/settlements', { value: { ...value, twoPeople: true } });
+    const put = boss.put('/v1/admin/settings/settlements', {
+      value: { ...value, twoPeople: true },
+      note: 'Two people for every payout',
+    });
     await put.expect(200);
     const order = await deliver(await place());
     await amina
       .call('post', '/v1/customer/refunds', { orderId: order.id, amount: 200, reason: 'One was missing' })
       .expect(201);
     const refund = await Refund.findOne().orFail();
-    const decision = { decision: 'approve', borneBy: 'kiosk' };
+    const decision = { decision: 'approve', borneBy: 'kiosk', reason: 'Our rider was late' };
     await boss.post(`/v1/admin/refunds/${refund.id}/decision`, decision).expect(200);
     const payout = await Payout.findOne({ payeeType: 'customer' }).orFail();
     expect(payout.status).toBe('waiting');
@@ -456,7 +484,9 @@ describe('running the marketplace', () => {
     expect(body.rows).toMatchObject([
       { name: 'Tusker Lager 500ml', reports: 1, reason: 'Shouldn’t be sold' },
     ]);
-    await ops.post(`/v1/admin/products/${beer.id}`, { action: 'hide' }).expect(200);
+    await ops
+      .post(`/v1/admin/products/${beer.id}`, { action: 'hide', reason: 'We don’t sell beer here' })
+      .expect(200);
     expect(await Product.findById(beer.id)).toMatchObject({ blocked: true, available: false, reports: 0 });
   });
 
@@ -542,6 +572,7 @@ describe('running the marketplace', () => {
 });
 
 describe('settings', () => {
+  beforeEach(oneIsEnough);
   it('changes a rate for new orders only, from the date given', async () => {
     const boss = await admin('super_admin');
     const before = await place();
@@ -549,14 +580,20 @@ describe('settings', () => {
       .post('/v1/admin/commission', { category: 'restaurants', pct: 7.5, kind: 'standard', note: 'December' })
       .expect(201);
     const value = { bands: [{ upTo: null, fee: 30 }] };
-    const saved = await send(boss, 'put', '/v1/admin/settings/serviceFee', { value }).expect(200);
+    const saved = await send(boss, 'put', '/v1/admin/settings/serviceFee', {
+      value,
+      note: 'One fee for all',
+    }).expect(200);
     expect(saved.body.commission.byCategory).toContainEqual({ category: 'restaurants', pct: 7.5 });
     const after = await place();
     expect(after).toMatchObject({ commissionPct: 7.5, serviceFee: 30 });
     expect(await Order.findById(before.id)).toMatchObject({ commissionPct: 10, serviceFee: 15 });
-    await send(boss, 'put', '/v1/admin/settings/delivery', { value: { bands: [] } }).expect(400);
+    await send(boss, 'put', '/v1/admin/settings/delivery', { value: { bands: [] }, note: 'empty' }).expect(
+      400,
+    );
     await send(boss, 'put', '/v1/admin/settings/delivery', {
       value: {},
+      note: 'last year',
       acceptLoss: true,
       effectiveFrom: '2020-01-01T00:00:00.000Z',
     }).expect(400);
@@ -566,7 +603,11 @@ describe('settings', () => {
   it('adds staff with one-time details, and ends sessions when a role changes', async () => {
     const boss = await admin('super_admin');
     const login = await boss
-      .post('/v1/admin/staff', { name: 'Joyce Kerubo', email: 'Joyce@kiosk.co.ke', role: 'finance' })
+      .post('/v1/admin/staff', {
+        name: 'Joyce Kerubo',
+        email: 'Joyce@kiosk.co.ke',
+        role: 'finance',
+      })
       .expect(201);
     expect(login.body).toMatchObject({
       email: 'joyce@kiosk.co.ke',
@@ -575,11 +616,19 @@ describe('settings', () => {
     const joyce = await AdminUser.findOne({ email: 'joyce@kiosk.co.ke' }).orFail();
     const support = await admin('support');
     const { id } = await AdminUser.findOne({ role: 'support' }).orFail();
-    await send(boss, 'patch', `/v1/admin/staff/${id}`, { role: 'finance', active: false }).expect(200);
+    await send(boss, 'patch', `/v1/admin/staff/${id}`, {
+      role: 'finance',
+      active: false,
+      reason: 'Left',
+    }).expect(200);
     await support.get('/v1/admin/me').expect(401);
     const me = await AdminUser.findOne({ role: 'super_admin' }).orFail();
-    await send(boss, 'patch', `/v1/admin/staff/${me.id}`, { role: 'support', active: true }).expect(409);
-    const reset = await boss.post(`/v1/admin/staff/${joyce.id}/reset`).expect(200);
+    await send(boss, 'patch', `/v1/admin/staff/${me.id}`, {
+      role: 'support',
+      active: true,
+      reason: 'test',
+    }).expect(409);
+    const reset = await boss.post(`/v1/admin/staff/${joyce.id}/reset`, { reason: 'Lost phone' }).expect(200);
     expect(reset.body.password).not.toBe(login.body.password);
   });
 

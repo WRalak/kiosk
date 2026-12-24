@@ -34,6 +34,8 @@ export const errorResponse = z.object({
 export type ErrorResponse = z.infer<typeof errorResponse>;
 
 export const okResponse = z.object({ ok: z.literal(true) });
+/** `waiting` is the request a second person has to approve. Nothing has changed yet when it is there. */
+export const doneResponse = okResponse.extend({ waiting: objectId.optional() });
 
 export const healthResponse = z.object({
   status: z.enum(['ok', 'unavailable']),

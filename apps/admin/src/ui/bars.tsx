@@ -27,7 +27,7 @@ export function Bars({
   const show = money ? ksh : whole;
   return (
     <figure aria-label={name}>
-      <div aria-hidden className="h-56">
+      <div aria-hidden className="h-56 overflow-hidden">
         <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 600, height: 224 }}>
           <BarChart data={data} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
             <CartesianGrid vertical={false} stroke="#e3e6ec" />

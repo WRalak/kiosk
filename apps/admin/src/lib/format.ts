@@ -7,9 +7,11 @@ import {
   type AdminSection,
   type Category,
   type OrderStatus,
+  type Priority,
+  type Subject,
   type PaymentMethod,
 } from '@kiosk/shared-types';
-import { formatMoney, localTime } from '@kiosk/utilities';
+import { formatMoney, fromLocal, localTime } from '@kiosk/utilities';
 
 export type Tone = 'green' | 'yellow' | 'orange' | 'red' | 'navy' | 'grey';
 /** On the clock of the country being looked at. */
@@ -100,6 +102,16 @@ const TONES: Record<string, Tone> = {
   paid: 'green',
   confirmed: 'green',
   running: 'green',
+  sent: 'green',
+  done: 'green',
+  closed: 'green',
+  rewarded: 'green',
+  investigating: 'navy',
+  escalated: 'red',
+  urgent: 'red',
+  high: 'orange',
+  ready: 'navy',
+  restricted: 'red',
   verified: 'green',
   resolved: 'green',
   ok: 'green',
@@ -130,34 +142,167 @@ export const roleLabel = (role: string | null) =>
   role ? (ADMIN_ROLE_LABELS[role as AdminRole] ?? words(role)) : '—';
 
 export const SECTIONS: Record<AdminSection, { label: string; path: string }> = {
-  overview: { label: 'Overview', path: '/' },
-  orders: { label: 'Orders', path: '/orders' },
-  zones: { label: 'Delivery zones', path: '/zones' },
-  businesses: { label: 'Businesses', path: '/businesses' },
-  approvals: { label: 'Business approvals', path: '/approvals' },
-  riders: { label: 'Riders', path: '/riders' },
+  overview: { label: 'Pulse', path: '/' },
   customers: { label: 'Customers', path: '/customers' },
+  businesses: { label: 'Directory', path: '/businesses' },
+  approvals: { label: 'Verification', path: '/approvals' },
+  riders: { label: 'Riders', path: '/riders' },
+  zones: { label: 'Zones', path: '/zones' },
   categories: { label: 'Categories', path: '/categories' },
   products: { label: 'Products', path: '/products' },
   promotions: { label: 'Promotions', path: '/promotions' },
+  orders: { label: 'Orders', path: '/orders' },
   finance: { label: 'Finance', path: '/finance' },
-  payouts: { label: 'Payouts', path: '/payouts' },
-  transactions: { label: 'Payment reconciliation', path: '/transactions' },
+  payouts: { label: 'Settlements and payouts', path: '/payouts' },
+  transactions: { label: 'Payments', path: '/transactions' },
   refunds: { label: 'Refunds', path: '/refunds' },
+  support: { label: 'Tickets', path: '/support' },
   disputes: { label: 'Disputes', path: '/disputes' },
-  support: { label: 'Support', path: '/support' },
-  compliance: { label: 'Compliance', path: '/compliance' },
+  safety: { label: 'Cases', path: '/safety' },
+  compliance: { label: 'Expiring documents', path: '/compliance' },
+  growth: { label: 'Growth', path: '/growth' },
   reports: { label: 'Reports', path: '/reports' },
-  health: { label: 'System health', path: '/health' },
-  settings: { label: 'Settings', path: '/settings' },
+  settings: { label: 'Rates and rules', path: '/settings' },
+  messaging: { label: 'Messages', path: '/messages' },
+  health: { label: 'Health', path: '/health' },
+  audit: { label: 'Audit log', path: '/audit' },
+  privacy: { label: 'Privacy requests', path: '/privacy-requests' },
 };
-export const GROUPS: [string, AdminSection[]][] = [
-  ['Operations', ['overview', 'orders', 'zones']],
-  ['Marketplace', ['businesses', 'approvals', 'riders', 'customers', 'categories', 'products', 'promotions']],
-  ['Money', ['finance', 'payouts', 'transactions', 'refunds']],
-  ['Trust and support', ['disputes', 'support', 'compliance']],
-  ['Insights', ['reports', 'health', 'settings']],
+/** What a tab opens: a section, or a page inside one. `null` is for everybody. */
+export interface Tab {
+  label: string;
+  path: string;
+  section: AdminSection | null;
+}
+const tab = (section: AdminSection): Tab => ({ ...SECTIONS[section], section });
+const page = (label: string, path: string, section: AdminSection | null): Tab => ({ label, path, section });
+/** The fourteen parts of the console, in the order of the menu. `key` follows G on the keyboard. */
+export const SURFACES: { name: string; key: string; group: string; tabs: Tab[] }[] = [
+  { name: 'Pulse', key: 'p', group: 'Now', tabs: [tab('overview')] },
+  {
+    name: 'Accounts',
+    key: 'a',
+    group: 'Now',
+    tabs: [tab('customers'), page('Find anyone', '/search', null)],
+  },
+  { name: 'Businesses', key: 'b', group: 'Run', tabs: [tab('businesses'), tab('approvals')] },
+  {
+    name: 'Riders and delivery',
+    key: 'r',
+    group: 'Run',
+    tabs: [
+      tab('riders'),
+      page('Verification', '/riders/applications', 'riders'),
+      page('Live map', '/live', 'riders'),
+      tab('zones'),
+    ],
+  },
+  {
+    name: 'Marketplace',
+    key: 'k',
+    group: 'Run',
+    tabs: [tab('categories'), tab('products'), tab('promotions')],
+  },
+  { name: 'Orders', key: 'o', group: 'Run', tabs: [tab('orders')] },
+  {
+    name: 'Money',
+    key: 'm',
+    group: 'Run',
+    tabs: [
+      tab('finance'),
+      page('Ledger', '/finance/ledger', 'finance'),
+      tab('transactions'),
+      tab('payouts'),
+      tab('refunds'),
+    ],
+  },
+  {
+    name: 'Support',
+    key: 's',
+    group: 'Run',
+    tabs: [tab('support'), tab('disputes'), page('Response times', '/support/times', 'support')],
+  },
+  { name: 'Trust and safety', key: 't', group: 'Run', tabs: [tab('safety'), tab('compliance')] },
+  { name: 'Growth', key: 'g', group: 'Steer', tabs: [tab('growth'), tab('reports')] },
+  {
+    name: 'Configuration',
+    key: 'c',
+    group: 'Steer',
+    tabs: [
+      tab('settings'),
+      page('Commission', '/settings/commission', 'settings'),
+      page('Countries', '/settings/countries', 'settings'),
+      page('Staff', '/settings/staff', 'settings'),
+      page('Permissions', '/settings/permissions', 'settings'),
+    ],
+  },
+  { name: 'Messaging', key: 'n', group: 'Steer', tabs: [tab('messaging')] },
+  {
+    name: 'System',
+    key: 'y',
+    group: 'Steer',
+    tabs: [tab('health'), page('Database and jobs', '/health/system', 'health')],
+  },
+  {
+    name: 'Audit and privacy',
+    key: 'u',
+    group: 'Steer',
+    tabs: [tab('audit'), page('Staff activity', '/audit/activity', 'audit'), tab('privacy')],
+  },
 ];
+export const mayOpen = (t: Tab, sections: readonly AdminSection[]) =>
+  !t.section || sections.includes(t.section);
+const holds = (t: Tab, path: string) =>
+  t.path === '/' ? path === '/' : path === t.path || path.startsWith(`${t.path}/`);
+/** The surface and tab an address belongs to. The longest match wins, so /finance/ledger isn't /finance. */
+export function whereIs(path: string) {
+  const all = SURFACES.flatMap((s) => s.tabs.map((t) => ({ surface: s, tab: t })));
+  return (
+    all.filter((x) => holds(x.tab, path)).sort((a, b) => b.tab.path.length - a.tab.path.length)[0] ?? null
+  );
+}
+/** Where a record of each kind is shown, for whoever may open it. */
+export const recordPath = (kind: Subject, id: string): string | null => {
+  const at: Partial<Record<Subject, string>> = {
+    customer: `/customers/${id}`,
+    business: `/businesses/${id}`,
+    rider: `/riders/${id}`,
+    order: `/orders/${id}`,
+    ticket: `/support/${id}`,
+    case: `/safety/${id}`,
+    message: `/messages/${id}`,
+    config: `/settings/prices/${id}`,
+    payment: `/transactions?q=${id}`,
+    refund: '/refunds',
+    payout: '/payouts',
+    product: `/products?q=${id}`,
+    privacy: '/privacy-requests',
+    role: '/settings/permissions',
+    staff: '/settings/staff',
+    ledger: '/finance/ledger',
+  };
+  return at[kind] ?? null;
+};
+export const PRIORITY: Record<Priority, Tone> = {
+  urgent: 'red',
+  high: 'orange',
+  normal: 'grey',
+  low: 'grey',
+};
+export const bytes = (n: number) =>
+  n >= 1e9
+    ? `${(n / 1e9).toFixed(1)} GB`
+    : n >= 1e6
+      ? `${(n / 1e6).toFixed(1)} MB`
+      : `${Math.ceil(n / 1e3)} KB`;
+export const minutes = (n: number | null) =>
+  n === null
+    ? '–'
+    : n < 60
+      ? `${Math.round(n)} min`
+      : n < 2880
+        ? `${(n / 60).toFixed(1)} h`
+        : `${(n / 1440).toFixed(1)} days`;
 /** Cleans what a page address may carry into the list's query. */
 export function listQuery(params: Record<string, string | string[] | undefined>, view = 'all') {
   const one = (k: string) => {
@@ -179,3 +324,9 @@ export const search = (values: Record<string, string | number | undefined | null
   ).toString();
   return s ? `?${s}` : '';
 };
+
+/** The start of a day typed in a form, in this country, as the API's exact time. Nothing for anything else. */
+export const fromDay = (day: string, later = 0) =>
+  /^\d{4}-\d\d-\d\d$/.test(day) && !Number.isNaN(Date.parse(day))
+    ? new Date(fromLocal(day).getTime() + later * 86_400_000).toISOString()
+    : '';

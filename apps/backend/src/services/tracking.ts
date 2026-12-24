@@ -4,11 +4,12 @@ import { coordinates, type Tracking } from '@kiosk/validation';
 import { Server, type Socket } from 'socket.io';
 import { z } from 'zod';
 import type { Deps } from '../app';
-import { ADMIN_ACCESS, STAFF_ACCESS, type CountryCode, type Vehicle } from '@kiosk/shared-types';
+import { STAFF_ACCESS, type CountryCode, type Vehicle } from '@kiosk/shared-types';
 import { AdminUser } from '../models/admin';
 import { Job, LocationPing, type JobDoc } from '../models/delivery';
 import { Account, Session } from '../models/identity';
 import { Business, Order, Rider, type OrderDoc } from '../models/marketplace';
+import { accessOf } from './permissions';
 import { openRole } from './accounts';
 import { safeEqual } from './crypto';
 import { activeJob, dropOf, pickupOf } from './jobs';
@@ -287,8 +288,7 @@ export function attachSockets(server: HttpServer, deps: Deps): Server {
     socket.on('admin:follow', (ack: unknown) =>
       run(async () => {
         const user = await staffMember(deps, socket);
-        const access = user ? ADMIN_ACCESS[user.role] : [];
-        if (!access.includes('orders') && !access.includes('riders')) return false;
+        if (!user || !(await accessOf(user.role)).powers.includes('locate')) return false;
         await socket.join(ridersRoom());
         // The console asks for a new ticket and reconnects, so signing out ends this within minutes.
         setTimeout(() => socket.disconnect(true), 10 * 60_000).unref();

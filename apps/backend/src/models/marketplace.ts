@@ -77,6 +77,8 @@ export const businesses = pgTable(
     parentId: ref((): AnyPgColumn => businesses.id),
     /** Staff have paused payouts, for example during a dispute. */
     payoutHold: boolean().notNull().default(false),
+    /** Chosen by KIOSK to be shown first, until this time. Nobody pays for it: paid places are campaigns. */
+    featuredUntil: when(),
     ...stamps,
   },
   (t) => [

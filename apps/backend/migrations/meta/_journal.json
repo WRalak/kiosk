@@ -15,6 +15,20 @@
       "when": 1798106258779,
       "tag": "0001_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798119816331,
+      "tag": "0002_admin_console",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798119817495,
+      "tag": "0003_admin_history",
+      "breakpoints": true
     }
   ]
 }

@@ -90,7 +90,8 @@ The password and authenticator key are printed once and never stored in readable
 npm run admin:create -w @kiosk/backend -- --email you@example.com --name "Your Name" --role super_admin
 ```
 
-Roles: `super_admin`, `operations`, `finance`, `support`, `verification`, `rider_ops`.
+Roles: `super_admin`, `operations`, `finance`, `support`, `verification`, `rider_ops`, `analyst`. Large changes need two people, so create two
+super admins. [`documentation/ADMIN_CONSOLE.md`](documentation/ADMIN_CONSOLE.md) explains the console.
 
 Money and data rules are in [`documentation/DECISIONS.md`](documentation/DECISIONS.md).
 

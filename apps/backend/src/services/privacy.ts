@@ -1,0 +1,112 @@
+import type { Deps } from '../app';
+import { MODELS } from '../database/model';
+import { Consent } from '../models/care';
+import { Address, Favourite } from '../models/commerce';
+import { CreditMove, PointMove, Referral } from '../models/finance';
+import { Account, RoleGrant, Session } from '../models/identity';
+import { Business, Order, Rider } from '../models/marketplace';
+import { Payment, Refund, Ticket } from '../models/payments';
+import { deleteAccount } from './accounts';
+import { accountRoom } from './rooms';
+import { forget } from './sign-in-guard';
+
+/** Closes the account, its live connections and what is remembered about signing in. */
+export async function closeAccount(deps: Deps, account: { id: string; phone: string }): Promise<Date> {
+  const purgeAfter = await deleteAccount(account.id);
+  deps.live.drop(accountRoom(account.id));
+  await forget(deps, account.phone);
+  return purgeAfter;
+}
+
+/** How long KIOSK keeps what it doesn't keep for ever, from the same place that deletes it. */
+export const keptFor = () =>
+  MODELS.flatMap((m) =>
+    // Some tables name the moment a row ends. The others name how long after a moment it does.
+    m.options.expires?.[1] ? [{ what: m.name, days: Math.round(m.options.expires[1] / 86_400) }] : [],
+  ).sort((a, b) => a.days - b.days);
+
+/** Everything KIOSK holds about one person, for them to keep. Other people's details are left out. */
+export async function dataOf(accountId: string) {
+  const [account, roles, addresses, orders, tickets, credit, points, invited, favourites, consents, phones] =
+    await Promise.all([
+      Account.findById(accountId).orFail(),
+      RoleGrant.find({ accountId }),
+      Address.find({ accountId }),
+      Order.find({ customerId: accountId }).sort({ createdAt: -1 }),
+      Ticket.find({ accountId }).sort({ createdAt: -1 }),
+      CreditMove.find({ accountId }).sort({ createdAt: -1 }),
+      PointMove.find({ accountId }).sort({ createdAt: -1 }),
+      Referral.find({ referrerId: accountId }),
+      Favourite.find({ accountId }),
+      Consent.find({ accountId }).sort({ at: -1 }),
+      Session.find({ accountId }),
+    ]);
+  const [payments, refunds, rider, shops] = await Promise.all([
+    Payment.find({ orderId: { $in: orders.map((o) => o.id) } }),
+    Refund.find({ orderId: { $in: orders.map((o) => o.id) } }),
+    Rider.findOne({ accountId }),
+    Business.find({ id: { $in: roles.flatMap((r) => r.businessId ?? []) } }),
+  ]);
+  return {
+    madeAt: new Date().toISOString(),
+    account: {
+      phone: account.phone,
+      name: account.name,
+      email: account.email,
+      language: account.language,
+      joined: account.createdAt,
+      credit: account.credit,
+      referralCode: account.referralCode,
+      restrictions: account.limits,
+    },
+    roles: roles.map((r) => ({ role: r.role, status: r.status, since: r.createdAt })),
+    addresses: addresses.map(({ id: _id, accountId: _account, ...a }) => a),
+    orders: orders.map((o) => ({
+      number: o.number,
+      at: o.createdAt,
+      status: o.status,
+      items: o.items.map((i) => ({ name: i.name, qty: i.qty, price: i.unitPrice, note: i.note })),
+      deliveryFee: o.deliveryFee,
+      serviceFee: o.serviceFee,
+      discount: o.discount,
+      total: o.total,
+      address: o.address,
+      instructions: o.instructions,
+      rating: o.rating,
+      payment: o.paymentMethod,
+    })),
+    payments: payments.map((p) => ({
+      at: p.createdAt,
+      amount: p.amount,
+      phone: p.phone,
+      receipt: p.mpesaReceipt,
+      status: p.status,
+    })),
+    refunds: refunds.map((r) => ({ at: r.createdAt, amount: r.amount, reason: r.reason, status: r.status })),
+    support: tickets.map((x) => ({ at: x.createdAt, message: x.message, reply: x.reply, status: x.status })),
+    credit: credit.map((c) => ({ at: c.createdAt, change: c.change, kind: c.kind })),
+    points: points.map((c) => ({ at: c.createdAt, change: c.change, kind: c.kind })),
+    invitations: invited.map((r) => ({ at: r.createdAt, status: r.status })),
+    favourites: favourites.length,
+    consents: consents.map((c) => ({ kind: c.kind, given: c.given, source: c.source, at: c.at })),
+    phones: phones.map((s) => ({ device: s.device, app: s.app, since: s.createdAt })),
+    ...(rider && {
+      rider: {
+        vehicle: rider.vehicle,
+        plate: rider.plate,
+        estate: rider.estate,
+        deliveries: rider.drops,
+        rating: rider.rating,
+        emergencyContact: rider.emergency,
+      },
+    }),
+    ...(shops.length && {
+      businesses: shops.map((b) => ({
+        name: b.name,
+        category: b.category,
+        estate: b.estate,
+        kraPin: b.kraPin,
+      })),
+    }),
+  };
+}

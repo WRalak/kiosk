@@ -3,13 +3,15 @@ import {
   COUNTRY_CODES,
   FAULT_KINDS,
   INCIDENT_LEVELS,
+  RIDER_STATUSES,
   ROLES,
   type LaunchCheck,
 } from '@kiosk/shared-types';
 import { sql } from 'drizzle-orm';
 import { boolean, index, integer, pgTable, text, unique, uniqueIndex } from 'drizzle-orm/pg-core';
-import { list, recordId, rules, stamps, when } from '../database/columns';
+import { list, recordId, ref, rules, stamps, when } from '../database/columns';
 import { model } from '../database/model';
+import { riders } from './marketplace';
 
 /** Something that broke. Kept two weeks, with numbers that could be a phone or a code taken out. */
 export const faults = pgTable(
@@ -93,3 +95,23 @@ export const countries = pgTable(
   (t) => rules('countries', t),
 );
 export const CountryState = model(countries);
+
+/** When a rider went online, on a delivery and offline. Written by the database itself, so nothing is missed. */
+export const riderShifts = pgTable(
+  'rider_shifts',
+  {
+    id: recordId(),
+    riderId: ref(() => riders.id).notNull(),
+    status: text({ enum: RIDER_STATUSES }).notNull(),
+    at: when().notNull(),
+  },
+  (t) => [...rules('rider_shifts', t), index().on(t.riderId, t.at.desc()), index().on(t.at)],
+);
+export const RiderShift = model(riderShifts, { expires: ['at', 180 * 86_400] });
+
+/** The first time each version of the API started. */
+export const releases = pgTable('releases', {
+  id: text().primaryKey(),
+  startedAt: when().notNull(),
+});
+export const Release = model(releases);

@@ -39,3 +39,7 @@ fi
 ls -1t backups/kiosk-*.gpg | tail -n +13 | xargs -r rm --
 [ -z "${BACKUP_HEARTBEAT_URL:-}" ] || curl -fsS --retry 3 -o /dev/null "$BACKUP_HEARTBEAT_URL"
 echo "$(date -u +%FT%TZ) backup $name, $size bytes"
+# So the console can show when the last one was, and raise an alarm when they stop.
+docker compose --env-file deploy.env run --rm -T "${as[@]}" tools \
+  'psql -qX "$DATABASE_URL" -c "insert into counters (id, value) values (\$\$mark:backup\$\$, (extract(epoch from now()) * 1000)::bigint) on conflict (id) do update set value = excluded.value"' ||
+  echo 'WARNING: could not note the time of this backup' >&2

@@ -8,6 +8,18 @@ export function formatPhone(phone: string): string {
   return `${local.slice(0, 4)} ${local.slice(4, 7)} ${local.slice(7)}`;
 }
 
+/** Enough of a number to recognise it, not enough to call it: `0712 ••• 678`. */
+export function maskPhone(phone: string | null | undefined): string {
+  if (!phone) return '';
+  const shown = formatPhone(phone).replaceAll(' ', '');
+  return shown.startsWith('deleted') ? 'Deleted' : `${shown.slice(0, 4)} ••• ${shown.slice(-3)}`;
+}
+/** `amina@example.com` → `a•••@example.com`. */
+export const maskEmail = (email: string | null | undefined) =>
+  email ? email.replace(/^(.)[^@]*/, '$1•••') : '';
+/** Everything but the last three characters. */
+export const maskCode = (code: string) => `••••${code.slice(-3)}`;
+
 /**
  * An amount as people there write it: 1240 → "KSh 1,240", or "GH₵ 12.40" where the smallest coin still counts. Amounts
  * are always whole numbers of the smallest one, so nothing is ever rounded.

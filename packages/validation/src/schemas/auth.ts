@@ -53,6 +53,8 @@ export const meResponse = z.object({
   /** Whether this app, on this phone, gets push notifications. */
   push: z.boolean(),
   language: z.enum(LANGUAGE_CODES),
+  /** Said yes to offers and news. Off until they do. */
+  marketing: z.boolean().default(false),
   roles: z.array(grant),
 });
 export type Me = z.infer<typeof meResponse>;

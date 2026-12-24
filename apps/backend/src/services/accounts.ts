@@ -1,10 +1,18 @@
 import { sql } from 'drizzle-orm';
 import type { Filter } from '../database/model';
 import { sessions } from '../models/identity';
-import { ACCESS_MINUTES, CLOSED_ORDER_STATUSES, ROLES, STAFF_ACCESS, type Role } from '@kiosk/shared-types';
+import {
+  ACCESS_MINUTES,
+  CLOSED_ORDER_STATUSES,
+  ROLES,
+  STAFF_ACCESS,
+  type Limit,
+  type Role,
+} from '@kiosk/shared-types';
 import type { Me } from '@kiosk/validation';
 import { isDuplicate, transaction } from '../db';
 import type { Deps } from '../app';
+import { Consent } from '../models/care';
 import { ApiError, forbidden, unauthenticated } from '../http/errors';
 import { Account, RoleGrant, Session, type AccountDoc, type SessionDoc } from '../models/identity';
 import { Payout } from '../models/finance';
@@ -17,6 +25,10 @@ import { sessionRoom } from './rooms';
 const DAY = 86_400_000;
 const SESSION_DAYS = 30;
 const PURGE_DAYS = 30;
+
+/** Whether staff have stopped this person doing something, and it hasn't run out. */
+export const stopped = (a: Pick<AccountDoc, 'limits' | 'limitsUntil'>, what: Limit, now = new Date()) =>
+  a.limits.includes(what) && !(a.limitsUntil && a.limitsUntil <= now);
 
 /** Finds the account for a verified number, or creates one with the customer role only. */
 export async function findOrCreateAccount(phone: string): Promise<{ account: AccountDoc; isNew: boolean }> {
@@ -144,6 +156,12 @@ export async function endSessions(deps: Deps, filter: Filter<typeof sessions>): 
   return ended.length;
 }
 
+/** Whether someone agreed to offers and news. Nobody has until they say so. */
+export async function saysYes(accountId: string, kind: 'marketing' = 'marketing'): Promise<boolean> {
+  const last = await Consent.findOne({ accountId, kind }).sort({ at: -1, id: -1 });
+  return last?.given ?? false;
+}
+
 export async function describeMe(
   account: AccountDoc,
   { activeRole, pushToken }: Pick<SessionDoc, 'activeRole' | 'pushToken'>,
@@ -184,6 +202,7 @@ export async function describeMe(
     activeRole,
     language: account.language,
     push: Boolean(pushToken),
+    marketing: await saysYes(account.id),
     roles,
   };
 }

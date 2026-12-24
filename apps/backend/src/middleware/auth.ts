@@ -1,20 +1,15 @@
-import {
-  ADMIN_ACCESS,
-  STAFF_ACCESS,
-  type AdminSection,
-  type Role,
-  type StaffPermission,
-} from '@kiosk/shared-types';
+import { STAFF_ACCESS, type AdminSection, type Role, type StaffPermission } from '@kiosk/shared-types';
 import { countryOfPhone, HOME_COUNTRY } from '@kiosk/shared-types';
 import type { Request, RequestHandler } from 'express';
 import type { Deps } from '../app';
 import { ApiError, forbidden, unauthenticated } from '../http/errors';
 import { AdminSession, AdminUser, type AdminUserDoc } from '../models/admin';
 import { Account, Session, type AccountDoc } from '../models/identity';
-import { openRole, type StaffContext } from '../services/accounts';
+import { openRole, stopped, type StaffContext } from '../services/accounts';
 import { acrossCountries, countryNow, enterCountry } from '../country';
 import { notOpen, openCountries } from '../services/countries';
 import { audit } from '../services/audit';
+import { accessOf, type Access } from '../services/permissions';
 import { safeEqual } from '../services/crypto';
 
 export interface AuthContext {
@@ -30,7 +25,7 @@ export interface AuthContext {
 
 // Kept off the request object, so nothing sent by a client can be mistaken for it.
 const contexts = new WeakMap<Request, AuthContext>();
-const admins = new WeakMap<Request, { user: AdminUserDoc; tokenHash: string }>();
+const admins = new WeakMap<Request, { user: AdminUserDoc; tokenHash: string; access: Access }>();
 
 function bearer(req: Request): string {
   const match = /^Bearer ([\w-]{20,100})$/.exec(req.headers.authorization ?? '');
@@ -68,6 +63,12 @@ export function guards({ env, vault }: Deps) {
     });
     const account = session && (await acrossCountries(() => Account.findById(session.accountId).exec()));
     if (!account || account.deletion) throw unauthenticated();
+    if (stopped(account, 'everything'))
+      throw new ApiError(
+        403,
+        'ACCOUNT_RESTRICTED',
+        'KIOSK has restricted this account. Call support if you think that’s a mistake.',
+      );
     // An account belongs to the country of its number, whatever the app says.
     const country = countryOfPhone(account.phone) ?? HOME_COUNTRY;
     if (!(await openCountries()).includes(country)) throw notOpen(country);
@@ -131,7 +132,7 @@ export function guards({ env, vault }: Deps) {
       if (!user?.active) throw unauthenticated();
       if (user.role !== 'super_admin' && !user.countries.includes(countryNow()))
         throw forbidden('You don’t work in that country.');
-      admins.set(req, { user, tokenHash });
+      admins.set(req, { user, tokenHash, access: await accessOf(user.role) });
       next();
     },
   ];
@@ -149,8 +150,8 @@ export function guards({ env, vault }: Deps) {
 
 /** Throws 403 and writes the refusal to the audit log. */
 export async function checkSection(req: Request, section: AdminSection): Promise<void> {
-  const { user } = adminOf(req);
-  if (ADMIN_ACCESS[user.role].includes(section)) return;
+  const { user, access } = adminOf(req);
+  if (access.sections.includes(section)) return;
   await audit({
     actor: user.email,
     actorRole: user.role,

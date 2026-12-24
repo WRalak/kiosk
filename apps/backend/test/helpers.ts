@@ -5,6 +5,8 @@ import request from 'supertest';
 import { createApp, createDeps, type Deps } from '../src/app';
 import { loadEnv } from '../src/env';
 import { createLogger } from '../src/logger';
+import { ConfigVersion } from '../src/models/finance';
+import { configAt } from '../src/services/config';
 import { AdminUser } from '../src/models/admin';
 import { OtpCode, RoleGrant } from '../src/models/identity';
 import { Order, Staff } from '../src/models/marketplace';
@@ -145,13 +147,26 @@ export const createOrder = (businessId: string, customerId: string, extra: objec
     ...extra,
   });
 
-export async function createAdmin(deps: Deps, role: AdminRole) {
+/** For tests about what happens after a yes: nothing needs a second person. */
+export const oneIsEnough = async () => {
+  const value = {
+    ...(await configAt('approvals')),
+    refundOver: 1_000_000,
+    correctionOver: 1_000_000,
+    pricing: false,
+    staff: false,
+  };
+  await ConfigVersion.create({ key: 'approvals', value, effectiveFrom: new Date(), by: 'test' });
+};
+
+/** `who` tells two people with the same role apart. */
+export async function createAdmin(deps: Deps, role: AdminRole, who: string = role) {
   const secret = newTotpSecret();
   const password = 'correct horse battery';
-  const email = `${role}@kiosk.co.ke`;
+  const email = `${who}@kiosk.co.ke`;
   const user = await AdminUser.create({
     email,
-    name: role,
+    name: who,
     role,
     passwordHash: await hashPassword(password),
     totpSecret: deps.vault.encrypt(secret),

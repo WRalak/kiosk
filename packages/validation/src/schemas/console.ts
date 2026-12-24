@@ -12,9 +12,11 @@ import {
   ORDER_STATUSES,
   PAYMENT_METHODS,
   PAYMENT_STATUSES,
+  PRIORITIES,
   PROMOTION_TYPES,
   RIDER_STATUSES,
   ROLES,
+  TICKET_TOPICS,
   VEHICLES,
 } from '@kiosk/shared-types';
 import { AD_PLACEMENTS, CONFIG_KEYS, PLANS, percent } from '../config';
@@ -29,30 +31,18 @@ export const pageQuery = z.strictObject({
   page: z.coerce.number().int().min(1).max(10_000).default(1),
   view: z.string().max(30).default('all'),
 });
-const paged = <T extends z.ZodType>(row: T) =>
+export const paged = <T extends z.ZodType>(row: T) =>
   z.object({
     rows: z.array(row),
     total: z.number().int(),
     page: z.number().int(),
     pageSize: z.number().int(),
   });
-const reason = z.string().trim().min(3, 'Say why').max(300);
+export const reason = z.string().trim().min(3, 'Say why').max(300);
 const signed = z.number().int();
 /** Made once by the form, so a double click can't record something twice. */
 const requestKey = z.uuid();
 
-export const adminOverview = z.object({
-  ordersToday: z.number().int(),
-  ordersLastWeek: z.number().int(),
-  gmvToday: money,
-  gmvLastWeek: money,
-  ridersOnline: z.number().int(),
-  ridersBusy: z.number().int(),
-  approvalsWaiting: z.number().int(),
-  approvalsLate: z.number().int(),
-  byHour: z.array(z.object({ hour: z.number().int(), orders: z.number().int() })),
-  attention: z.array(z.object({ title: z.string(), detail: z.string(), section: z.enum(ADMIN_SECTIONS) })),
-});
 export const adminHealth = z.object({
   version: z.string().nullable(),
   incidents: z.array(
@@ -96,7 +86,6 @@ export const adminHealth = z.object({
   alerts: z.object({ webhook: z.boolean(), phones: z.number().int(), heartbeat: z.boolean() }),
 });
 export type AdminHealth = z.infer<typeof adminHealth>;
-export type AdminOverview = z.infer<typeof adminOverview>;
 
 export const adminOrderRow = z.object({
   id: objectId,
@@ -122,7 +111,30 @@ const economics = z.object({
   shortfall: money,
 });
 export const adminOrder = adminOrderRow.extend({
+  /** Part of the number. The rest is behind `/v1/admin/reveal`. */
   customerPhone: z.string().nullable(),
+  customerId: objectId,
+  businessId: objectId,
+  riderId: objectId.nullable(),
+  /** Riders who said no to the trip it is on. */
+  declinedBy: z.number().int(),
+  /** The neighbourhood only. */
+  address: z.string().nullable(),
+  surge: money,
+  code: z.string().nullable(),
+  refunds: z.array(
+    z.object({ id: objectId, amount: money, reason: z.string(), status: z.string(), at: isoDate }),
+  ),
+  tickets: z.array(
+    z.object({
+      id: objectId,
+      kind: z.enum(['support', 'dispute', 'safety']),
+      message: z.string(),
+      status: z.string(),
+      at: isoDate,
+    }),
+  ),
+  cases: z.array(z.object({ id: objectId, number: z.string(), title: z.string(), status: z.string() })),
   items: z.array(z.object({ name: z.string(), qty: z.number().int(), unitPrice: money })),
   subtotal: money,
   deliveryFee: money,
@@ -162,7 +174,32 @@ export const adminLiveDelivery = z.object({
   route: z.string(),
   tracking,
 });
-export const adminLive = z.object({ deliveries: z.array(adminLiveDelivery) });
+export const adminLive = z.object({
+  deliveries: z.array(adminLiveDelivery),
+  /** Online with no job. */
+  free: z.array(
+    z.object({
+      riderId: objectId,
+      rider: z.string(),
+      vehicle: z.string(),
+      lng: z.number(),
+      lat: z.number(),
+      seenAt: isoDate,
+    }),
+  ),
+  /** Orders no rider has taken yet. */
+  waiting: z.array(
+    z.object({
+      orderId: objectId,
+      order: z.string(),
+      business: z.string(),
+      to: z.string(),
+      lng: z.number().nullable(),
+      lat: z.number().nullable(),
+      since: isoDate,
+    }),
+  ),
+});
 export type AdminLiveDelivery = z.infer<typeof adminLiveDelivery>;
 export const reasonBody = z.strictObject({ reason });
 export const linkResponse = z.object({ url: z.string() });
@@ -186,7 +223,7 @@ export const adminZones = z.object({
   /** Trips KIOSK is turning away because they lose money and no subsidy covers them. */
   refused: z.array(z.string()),
 });
-export const zoneBody = z.strictObject({ active: z.boolean() });
+export const zoneBody = z.strictObject({ active: z.boolean(), reason });
 
 const businessRow = z.object({
   id: objectId,
@@ -288,13 +325,7 @@ const customerRow = z.object({
   flag: z.string().nullable(),
 });
 export const adminCustomers = paged(customerRow);
-export const adminCustomer = customerRow.extend({
-  credit: money,
-  points: z.number().int(),
-  creditMoves: z.array(z.object({ at: isoDate, kind: z.string(), change: signed })),
-  recent: z.array(adminOrderRow),
-});
-export const creditBody = z.strictObject({ key: requestKey, amount: money.min(1).max(5000), reason });
+export const creditBody = z.strictObject({ key: requestKey, amount: money.min(1).max(20_000), reason });
 
 export const adminCategories = z.object({
   categories: z.array(
@@ -325,6 +356,7 @@ const productRow = z.object({
 export const adminProducts = paged(productRow);
 export const productActionBody = z.strictObject({
   action: z.enum(['hide', 'show', 'prescription', 'age', 'dismiss']),
+  reason,
 });
 
 const promotionRow = z.object({
@@ -479,6 +511,9 @@ export const adminFinance = z.object({
 export const ledgerQuery = pageQuery.omit({ view: true }).extend({
   type: z.string().max(40).default('all'),
   account: z.string().max(40).default('all'),
+  orderId: objectId.optional(),
+  from: isoDate.optional(),
+  to: isoDate.optional(),
 });
 export const adminLedger = paged(
   z.object({
@@ -589,6 +624,7 @@ export const refundDecisionBody = z.discriminatedUnion('decision', [
     decision: z.literal('approve'),
     borneBy: z.enum(['business', 'kiosk']),
     amount: money.min(1).optional(),
+    reason,
   }),
   z.strictObject({ decision: z.literal('decline'), note: reason }),
 ]);
@@ -607,6 +643,9 @@ export const adminTickets = paged(
     owner: z.string().nullable(),
     reply: z.string().nullable(),
     status: z.enum(['open', 'resolved']),
+    stage: z.enum(['open', 'pending', 'escalated']),
+    priority: z.enum(PRIORITIES),
+    topic: z.enum(TICKET_TOPICS).nullable(),
     outcome: z.string().nullable(),
     at: isoDate,
   }),
@@ -616,19 +655,19 @@ export const ticketBody = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('reply'), text: z.string().trim().min(2).max(400) }),
   z.strictObject({ action: z.literal('dispute') }),
   z.strictObject({ action: z.literal('resolve'), text: reason }),
+  z.strictObject({ action: z.literal('reopen'), text: reason }),
+  /** For staff only. */
+  z.strictObject({ action: z.literal('note'), text: z.string().trim().min(2).max(1000) }),
+  z.strictObject({ action: z.literal('assign'), to: objectId }),
+  z.strictObject({
+    action: z.literal('sort'),
+    priority: z.enum(PRIORITIES),
+    topic: z.enum(TICKET_TOPICS).nullable(),
+  }),
+  z.strictObject({ action: z.literal('pending') }),
+  z.strictObject({ action: z.literal('escalate'), text: reason }),
 ]);
 
-export const adminAudit = paged(
-  z.object({
-    id: objectId,
-    at: isoDate,
-    actor: z.string(),
-    role: z.string().nullable(),
-    action: z.string(),
-    target: z.string(),
-    outcome: z.enum(['ok', 'denied', 'failed']),
-  }),
-);
 export const adminExpiring = z.object({
   documents: z.array(
     z.object({
@@ -693,7 +732,7 @@ export const REPORTS = {
   referrals: { label: 'Referral spend', detail: 'Rewards paid for each invitation.', section: 'promotions' },
   expenses: { label: 'Operating costs', detail: 'Recorded expenses and M-Pesa charges.', section: 'finance' },
   ledger: { label: 'Ledger for accounts', detail: 'Every double entry in the period.', section: 'finance' },
-  audit: { label: 'Audit log', detail: 'Every staff action and refusal.', section: 'compliance' },
+  audit: { label: 'Audit log', detail: 'Every staff action and refusal.', section: 'audit' },
 } as const satisfies Record<
   string,
   { label: string; detail: string; section: (typeof ADMIN_SECTIONS)[number] }
@@ -704,6 +743,19 @@ export const reportQuery = reportFilters.extend({ format: z.enum(['csv', 'xlsx']
 export const reportFile = z.object({ filename: z.string(), contentType: z.string(), base64: z.string() });
 
 export const adminSettings = z.object({
+  /** The request a second person has to approve, when the change needed one. */
+  waiting: objectId.optional(),
+  drafts: z.array(
+    z.object({
+      id: objectId,
+      key: z.enum(CONFIG_KEYS),
+      value: z.unknown(),
+      effectiveFrom: isoDate.nullable(),
+      reason: z.string(),
+      by: z.string(),
+      at: isoDate,
+    }),
+  ),
   configs: z.array(
     z.object({
       key: z.enum(CONFIG_KEYS),
@@ -744,7 +796,7 @@ export const configBody = z.strictObject({
   value: z.record(z.string(), z.unknown()),
   /** Left out, the change starts now. */
   effectiveFrom: isoDate.optional(),
-  note: z.string().trim().max(200).optional(),
+  note: reason,
   /** Needed when the change leaves some deliveries earning less than they cost. */
   acceptLoss: z.boolean().optional(),
 });
@@ -755,9 +807,9 @@ export const commissionBody = z.strictObject({
   kind: z.enum(['standard', 'promotional']),
   effectiveFrom: isoDate.optional(),
   effectiveTo: isoDate.optional(),
-  note: z.string().trim().max(200).optional(),
+  note: reason,
 });
-export const planForBody = z.strictObject({ plan: z.enum(PLANS), price: money.optional() });
+export const planForBody = z.strictObject({ plan: z.enum(PLANS), price: money.optional(), reason });
 
 const staffMember = z.object({
   id: objectId,
@@ -769,7 +821,7 @@ const staffMember = z.object({
   countries: z.array(z.enum(COUNTRY_CODES)),
   you: z.boolean(),
 });
-export const adminStaff = z.object({ staff: z.array(staffMember) });
+export const adminStaff = z.object({ staff: z.array(staffMember), waiting: objectId.optional() });
 export const inviteBody = z.strictObject({
   name: z.string().trim().min(2).max(80),
   email: z.email().max(254).toLowerCase(),
@@ -782,7 +834,7 @@ export const newLogin = z.object({
   totpUrl: z.string(),
   totpKey: z.string(),
 });
-export const staffBody = z.strictObject({ role: z.enum(ADMIN_ROLES), active: z.boolean() });
+export const staffBody = z.strictObject({ role: z.enum(ADMIN_ROLES), active: z.boolean(), reason });
 export const passwordBody = z.strictObject({
   current: z.string().min(1).max(200),
   next: z.string().min(12, 'Use at least 12 characters').max(200),

@@ -1,6 +1,6 @@
 import type { Role } from '@kiosk/shared-types';
 import type { Deps } from '../app';
-import { Account, Session } from '../models/identity';
+import { Account, Session, type AccountDoc } from '../models/identity';
 
 export interface Message {
   title: string;
@@ -34,26 +34,19 @@ export const expoPush =
     throw new Error(`Push refused (${data?.details?.error ?? 'unknown'})`);
   };
 
-/**
- * Push to every phone where they turned it on in the app meant by `to`, otherwise SMS when it matters enough to
- * pay for one. Each app has its own address for notifications, so a rider's job never lands in the customer app.
- * Never throws.
- */
-export async function notify(
+/** One message to one person: a push if any of their phones takes it, otherwise an SMS when `sms` says so. */
+export async function deliver(
   deps: Deps,
-  accountIds: string[],
+  account: Pick<AccountDoc, 'id' | 'phone'>,
   message: Message,
-  { to, sms }: { to: Role | 'all'; sms: boolean },
-): Promise<void> {
-  const [accounts, sessions] = await Promise.all([
-    Account.find({ id: { $in: accountIds }, deletion: { $exists: false } }),
-    Session.find({
-      accountId: { $in: accountIds },
-      pushToken: { $exists: true },
-      expiresAt: { $gt: new Date() },
-      ...(to !== 'all' && { $or: [{ app: to }, { app: { $exists: false } }] }),
-    }),
-  ]);
+  { to, sms, smsEnd = '' }: { to: Role | 'all'; sms: boolean; smsEnd?: string },
+): Promise<'push' | 'sms' | 'nowhere' | 'failed'> {
+  const sessions = await Session.find({
+    accountId: account.id,
+    pushToken: { $exists: true },
+    expiresAt: { $gt: new Date() },
+    ...(to !== 'all' && { $or: [{ app: to }, { app: { $exists: false } }] }),
+  });
   const push = async (token: string) => {
     try {
       if ((await deps.push(token, message)) === 'sent') return true;
@@ -63,17 +56,31 @@ export async function notify(
     }
     return false;
   };
-  await Promise.all(
-    accounts.map(async (account) => {
-      const tokens = new Set(
-        sessions.flatMap((s) => (s.accountId === account.id ? (s.pushToken ?? []) : [])),
-      );
-      if ((await Promise.all([...tokens].map(push))).includes(true)) return;
-      // Store reviewers' numbers may belong to nobody, or to somebody else.
-      if (sms && !deps.env.REVIEW_LOGINS.some((r) => r.phone === account.phone))
-        await deps.sms
-          .send(account.phone, `KIOSK: ${message.body}`)
-          .catch((err: unknown) => deps.report('sms', err, { message: 'SMS failed' }));
-    }),
-  );
+  const tokens = new Set(sessions.flatMap((s) => s.pushToken ?? []));
+  if ((await Promise.all([...tokens].map(push))).includes(true)) return 'push';
+  // Store reviewers' numbers may belong to nobody, or to somebody else.
+  if (!sms || deps.env.REVIEW_LOGINS.some((r) => r.phone === account.phone))
+    return tokens.size ? 'failed' : 'nowhere';
+  try {
+    await deps.sms.send(account.phone, `KIOSK: ${message.body}${smsEnd}`);
+    return 'sms';
+  } catch (err) {
+    await deps.report('sms', err, { message: 'SMS failed' });
+    return 'failed';
+  }
+}
+
+/**
+ * Push to every phone where they turned it on in the app meant by `to`, otherwise SMS when it matters enough to
+ * pay for one. Each app has its own address for notifications, so a rider's job never lands in the customer app.
+ * Never throws.
+ */
+export async function notify(
+  deps: Deps,
+  accountIds: string[],
+  message: Message,
+  options: { to: Role | 'all'; sms: boolean },
+): Promise<void> {
+  const accounts = await Account.find({ id: { $in: accountIds }, deletion: { $exists: false } });
+  await Promise.all(accounts.map((account) => deliver(deps, account, message, options)));
 }

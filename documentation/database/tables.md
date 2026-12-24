@@ -3,7 +3,7 @@
 Written by `npm run docs:db` from [`apps/backend/src/models`](../../apps/backend/src/models). Don’t edit it by hand.
 [DATABASE_DESIGN.md](../DATABASE_DESIGN.md) explains the rules, and [the diagrams](../diagrams/database.md) show the links.
 
-45 tables, 60 foreign keys. A `bigint` holds a whole number of the currency’s smallest unit, or a count.
+58 tables, 75 foreign keys. A `bigint` holds a whole number of the currency’s smallest unit, or a count.
 A `jsonb` column is a list that belongs to its row and is only ever read and written with it.
 
 ## People and access
@@ -23,6 +23,9 @@ A person, known by their phone number.
 | `credit`                | bigint                   | starts as `0`                                                            |
 | `referral_code`         | text                     | optional, can’t repeat                                                   |
 | `active_role`           | text                     | `customer` `business` `rider`, starts as `"customer"`                    |
+| `limits`                | text[]                   | `everything` `ordering` `cash` `promotions`, starts as `'{}'::text[]`    |
+| `limits_until`          | timestamp with time zone | optional                                                                 |
+| `limits_reason`         | text                     | optional                                                                 |
 | `deletion_requested_at` | timestamp with time zone | optional                                                                 |
 | `deletion_purge_after`  | timestamp with time zone | optional                                                                 |
 | `deletion_purged_at`    | timestamp with time zone | optional                                                                 |
@@ -155,21 +158,22 @@ Indexes:
 
 KIOSK staff.
 
-| Column            | Type                     |                                                                           |
-| ----------------- | ------------------------ | ------------------------------------------------------------------------- |
-| `id`              | text                     | the key                                                                   |
-| `email`           | text                     | can’t repeat                                                              |
-| `name`            | text                     |                                                                           |
-| `role`            | text                     | `super_admin` `operations` `finance` `support` `verification` `rider_ops` |
-| `countries`       | text[]                   | `KE` `UG` `TZ` `RW` `GH` `NG`, starts as `'{KE}'::text[]`                 |
-| `password_hash`   | text                     |                                                                           |
-| `totp_secret`     | text                     |                                                                           |
-| `last_totp_step`  | integer                  | starts as `0`                                                             |
-| `failed_attempts` | integer                  | starts as `0`                                                             |
-| `locked_until`    | timestamp with time zone | optional                                                                  |
-| `active`          | boolean                  | starts as `true`                                                          |
-| `created_at`      | timestamp with time zone |                                                                           |
-| `updated_at`      | timestamp with time zone |                                                                           |
+| Column            | Type                     |                                                                                     |
+| ----------------- | ------------------------ | ----------------------------------------------------------------------------------- |
+| `id`              | text                     | the key                                                                             |
+| `email`           | text                     | can’t repeat                                                                        |
+| `name`            | text                     |                                                                                     |
+| `role`            | text                     | `super_admin` `operations` `finance` `support` `verification` `rider_ops` `analyst` |
+| `countries`       | text[]                   | `KE` `UG` `TZ` `RW` `GH` `NG`, starts as `'{KE}'::text[]`                           |
+| `password_hash`   | text                     |                                                                                     |
+| `totp_secret`     | text                     |                                                                                     |
+| `last_totp_step`  | integer                  | starts as `0`                                                                       |
+| `failed_attempts` | integer                  | starts as `0`                                                                       |
+| `locked_until`    | timestamp with time zone | optional                                                                            |
+| `made_by`         | text                     | optional                                                                            |
+| `active`          | boolean                  | starts as `true`                                                                    |
+| `created_at`      | timestamp with time zone |                                                                                     |
+| `updated_at`      | timestamp with time zone |                                                                                     |
 
 ### admin_sessions
 
@@ -190,28 +194,93 @@ Indexes:
 
 - `admin_user_id`
 
+### role_access
+
+What each staff role may open and do, by version.
+
+**The database refuses any change or deletion.**
+
+| Column     | Type                     |                                                                                     |
+| ---------- | ------------------------ | ----------------------------------------------------------------------------------- |
+| `id`       | text                     | the key                                                                             |
+| `role`     | text                     | `super_admin` `operations` `finance` `support` `verification` `rider_ops` `analyst` |
+| `sections` | text[]                   | one of 25 values                                                                    |
+| `powers`   | text[]                   | one of 16 values                                                                    |
+| `by`       | text                     |                                                                                     |
+| `reason`   | text                     |                                                                                     |
+| `at`       | timestamp with time zone |                                                                                     |
+
+Indexes:
+
+- `role, at ↓`
+
+### approvals
+
+A large change waiting for a second member of staff.
+
+| Column         | Type                     |                                                                                      |
+| -------------- | ------------------------ | ------------------------------------------------------------------------------------ |
+| `id`           | text                     | the key                                                                              |
+| `country`      | text                     | `KE` `UG` `TZ` `RW` `GH` `NG`                                                        |
+| `kind`         | text                     | one of 13 values                                                                     |
+| `title`        | text                     |                                                                                      |
+| `detail`       | text                     | starts as `""`                                                                       |
+| `amount`       | bigint                   | optional                                                                             |
+| `input`        | jsonb                    |                                                                                      |
+| `subject_kind` | text                     | optional, one of 19 values                                                           |
+| `subject_id`   | text                     | optional                                                                             |
+| `reason`       | text                     |                                                                                      |
+| `asked_by`     | text                     | → `admin_users`                                                                      |
+| `status`       | text                     | `waiting` `approved` `refused` `withdrawn` `expired` `failed`, starts as `"waiting"` |
+| `decided_by`   | text                     | optional, → `admin_users`                                                            |
+| `decided_at`   | timestamp with time zone | optional                                                                             |
+| `note`         | text                     | optional                                                                             |
+| `done_at`      | timestamp with time zone | optional                                                                             |
+| `expires_at`   | timestamp with time zone |                                                                                      |
+| `created_at`   | timestamp with time zone |                                                                                      |
+| `updated_at`   | timestamp with time zone |                                                                                      |
+
+Must be true:
+
+- `status <> 'approved' or decided_by <> asked_by`
+- `amount >= 0`
+
+Indexes:
+
+- `status, created_at ↓`
+- `asked_by`
+
 ### audit_logs
 
 Everything staff did, and what was refused.
 
 **The database refuses any change or deletion.**
 
-| Column       | Type                     |                               |
-| ------------ | ------------------------ | ----------------------------- |
-| `id`         | text                     | the key                       |
-| `country`    | text                     | `KE` `UG` `TZ` `RW` `GH` `NG` |
-| `actor`      | text                     |                               |
-| `actor_role` | text                     | optional                      |
-| `action`     | text                     |                               |
-| `target`     | text                     |                               |
-| `ip`         | text                     | optional                      |
-| `outcome`    | text                     | `ok` `denied` `failed`        |
-| `at`         | timestamp with time zone |                               |
+| Column         | Type                     |                               |
+| -------------- | ------------------------ | ----------------------------- |
+| `id`           | text                     | the key                       |
+| `country`      | text                     | `KE` `UG` `TZ` `RW` `GH` `NG` |
+| `actor`        | text                     |                               |
+| `actor_role`   | text                     | optional                      |
+| `action`       | text                     |                               |
+| `target`       | text                     |                               |
+| `ip`           | text                     | optional                      |
+| `outcome`      | text                     | `ok` `denied` `failed`        |
+| `reason`       | text                     | optional                      |
+| `subject_kind` | text                     | optional, one of 19 values    |
+| `subject_id`   | text                     | optional                      |
+| `before`       | jsonb                    | optional                      |
+| `after`        | jsonb                    | optional                      |
+| `approval_id`  | text                     | optional, → `approvals`       |
+| `sensitive`    | boolean                  | starts as `false`             |
+| `at`           | timestamp with time zone |                               |
 
 Indexes:
 
 - `at ↓`
 - `actor, at ↓`
+- `subject_kind, subject_id, at ↓`
+- `at ↓` · only where `sensitive`
 
 ### uploads
 
@@ -231,6 +300,51 @@ A file someone was allowed to send.
 
 Indexes:
 
+- `account_id`
+
+### consents
+
+Each yes or no to offers and news, with the time and place.
+
+**The database refuses any change or deletion.**
+
+| Column       | Type                     |              |
+| ------------ | ------------------------ | ------------ |
+| `id`         | text                     | the key      |
+| `account_id` | text                     | → `accounts` |
+| `kind`       | text                     | `marketing`  |
+| `given`      | boolean                  |              |
+| `source`     | text                     |              |
+| `at`         | timestamp with time zone |              |
+
+Indexes:
+
+- `account_id, kind, at ↓`
+
+### privacy_requests
+
+Someone asked for a copy of their data, or for it to go.
+
+| Column        | Type                     |                                                     |
+| ------------- | ------------------------ | --------------------------------------------------- |
+| `id`          | text                     | the key                                             |
+| `country`     | text                     | `KE` `UG` `TZ` `RW` `GH` `NG`                       |
+| `kind`        | text                     | `deletion` `export`                                 |
+| `account_id`  | text                     | → `accounts`                                        |
+| `received`    | text                     |                                                     |
+| `status`      | text                     | `open` `ready` `done` `refused`, starts as `"open"` |
+| `opened_by`   | text                     |                                                     |
+| `note`        | text                     | optional                                            |
+| `approval_id` | text                     | optional, → `approvals`                             |
+| `due_at`      | timestamp with time zone |                                                     |
+| `ready_until` | timestamp with time zone | optional                                            |
+| `done_at`     | timestamp with time zone | optional                                            |
+| `created_at`  | timestamp with time zone |                                                     |
+| `updated_at`  | timestamp with time zone |                                                     |
+
+Indexes:
+
+- `status, due_at`
 - `account_id`
 
 ## Shops and what they sell
@@ -265,6 +379,7 @@ A shop: its own stock, staff, hours, Till and approval. A branch is a business w
 | `documents`      | jsonb                    | starts as `'[]'::jsonb`                               |
 | `parent_id`      | text                     | optional, → `businesses`                              |
 | `payout_hold`    | boolean                  | starts as `false`                                     |
+| `featured_until` | timestamp with time zone | optional                                              |
 | `created_at`     | timestamp with time zone |                                                       |
 | `updated_at`     | timestamp with time zone |                                                       |
 
@@ -728,6 +843,24 @@ Indexes:
 - `job_id, at`
 - `at`
 
+### rider_shifts
+
+When a rider went online and offline.
+
+Rows are deleted 180 days after `at`.
+
+| Column     | Type                     |                                  |
+| ---------- | ------------------------ | -------------------------------- |
+| `id`       | text                     | the key                          |
+| `rider_id` | text                     | → `riders`                       |
+| `status`   | text                     | `offline` `online` `on_delivery` |
+| `at`       | timestamp with time zone |                                  |
+
+Indexes:
+
+- `rider_id, at ↓`
+- `at`
+
 ### zones
 
 A neighbourhood KIOSK delivers to, with its edges on the map.
@@ -1122,7 +1255,7 @@ Fees, pay, limits and languages, by version.
 | ---------------- | ------------------------ | ----------------------------- |
 | `id`             | text                     | the key                       |
 | `country`        | text                     | `KE` `UG` `TZ` `RW` `GH` `NG` |
-| `key`            | text                     | one of 15 values              |
+| `key`            | text                     | one of 18 values              |
 | `value`          | jsonb                    |                               |
 | `effective_from` | timestamp with time zone |                               |
 | `note`           | text                     | optional                      |
@@ -1132,6 +1265,26 @@ Fees, pay, limits and languages, by version.
 Indexes:
 
 - `country, key, effective_from ↓, id ↓`
+
+### config_drafts
+
+A setting someone is still working on. It changes nothing.
+
+| Column           | Type                     |                               |
+| ---------------- | ------------------------ | ----------------------------- |
+| `id`             | text                     | the key                       |
+| `country`        | text                     | `KE` `UG` `TZ` `RW` `GH` `NG` |
+| `key`            | text                     |                               |
+| `value`          | jsonb                    |                               |
+| `effective_from` | timestamp with time zone | optional                      |
+| `reason`         | text                     | starts as `""`                |
+| `by`             | text                     |                               |
+| `created_at`     | timestamp with time zone |                               |
+| `updated_at`     | timestamp with time zone |                               |
+
+Indexes:
+
+- `key`
 
 ### countries
 
@@ -1160,27 +1313,113 @@ Order numbers, scheduled runs and the subsidy budget used.
 
 A question, a dispute or an SOS.
 
-| Column        | Type                     |                                                       |
-| ------------- | ------------------------ | ----------------------------------------------------- |
-| `id`          | text                     | the key                                               |
-| `country`     | text                     | `KE` `UG` `TZ` `RW` `GH` `NG`                         |
-| `account_id`  | text                     | → `accounts`                                          |
-| `order_id`    | text                     | optional, → `orders`                                  |
-| `message`     | text                     |                                                       |
-| `kind`        | text                     | `support` `dispute` `safety`, starts as `"support"`   |
-| `role`        | text                     | `customer` `business` `rider`, starts as `"customer"` |
-| `status`      | text                     | `open` `resolved`, starts as `"open"`                 |
-| `outcome`     | text                     | optional                                              |
-| `owner`       | text                     | optional                                              |
-| `reply`       | text                     | optional                                              |
-| `resolved_by` | text                     | optional                                              |
-| `created_at`  | timestamp with time zone |                                                       |
-| `updated_at`  | timestamp with time zone |                                                       |
+| Column           | Type                     |                                                                                                           |
+| ---------------- | ------------------------ | --------------------------------------------------------------------------------------------------------- |
+| `id`             | text                     | the key                                                                                                   |
+| `country`        | text                     | `KE` `UG` `TZ` `RW` `GH` `NG`                                                                             |
+| `account_id`     | text                     | → `accounts`                                                                                              |
+| `order_id`       | text                     | optional, → `orders`                                                                                      |
+| `message`        | text                     |                                                                                                           |
+| `kind`           | text                     | `support` `dispute` `safety`, starts as `"support"`                                                       |
+| `role`           | text                     | `customer` `business` `rider`, starts as `"customer"`                                                     |
+| `status`         | text                     | `open` `resolved`, starts as `"open"`                                                                     |
+| `outcome`        | text                     | optional                                                                                                  |
+| `owner`          | text                     | optional                                                                                                  |
+| `reply`          | text                     | optional                                                                                                  |
+| `resolved_by`    | text                     | optional                                                                                                  |
+| `stage`          | text                     | `open` `pending` `escalated`, starts as `"open"`                                                          |
+| `priority`       | text                     | `urgent` `high` `normal` `low`, starts as `"normal"`                                                      |
+| `topic`          | text                     | optional, `delivery` `payment` `refund` `quality` `account` `business_tools` `rider_pay` `safety` `other` |
+| `owner_id`       | text                     | optional, → `admin_users`                                                                                 |
+| `first_reply_at` | timestamp with time zone | optional                                                                                                  |
+| `resolved_at`    | timestamp with time zone | optional                                                                                                  |
+| `reopened`       | integer                  | starts as `0`                                                                                             |
+| `created_at`     | timestamp with time zone |                                                                                                           |
+| `updated_at`     | timestamp with time zone |                                                                                                           |
 
 Indexes:
 
 - `account_id`
+- `order_id`
 - `status, created_at ↓`
+- `owner_id`
+
+### ticket_events
+
+Notes, replies and moves on a ticket.
+
+**The database refuses any change or deletion.**
+
+| Column      | Type                     |                                                                                      |
+| ----------- | ------------------------ | ------------------------------------------------------------------------------------ |
+| `id`        | text                     | the key                                                                              |
+| `ticket_id` | text                     | → `tickets`                                                                          |
+| `kind`      | text                     | `reply` `note` `assigned` `priority` `topic` `stage` `dispute` `resolved` `reopened` |
+| `text`      | text                     |                                                                                      |
+| `by`        | text                     |                                                                                      |
+| `at`        | timestamp with time zone |                                                                                      |
+
+Indexes:
+
+- `ticket_id, at`
+
+### cases
+
+Something staff are looking into: a report or a signal, not proof.
+
+| Column         | Type                     |                                                                                                                                                                     |
+| -------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`           | text                     | the key                                                                                                                                                             |
+| `country`      | text                     | `KE` `UG` `TZ` `RW` `GH` `NG`                                                                                                                                       |
+| `number`       | text                     | can’t repeat                                                                                                                                                        |
+| `kind`         | text                     | `customer_report` `business_complaint` `rider_complaint` `fraud` `suspicious_payment` `disputed_order` `abuse` `fake_business` `unsafe_product` `incident` `misuse` |
+| `title`        | text                     |                                                                                                                                                                     |
+| `summary`      | text                     |                                                                                                                                                                     |
+| `subject_kind` | text                     | one of 19 values                                                                                                                                                    |
+| `subject_id`   | text                     |                                                                                                                                                                     |
+| `order_id`     | text                     | optional, → `orders`                                                                                                                                                |
+| `ticket_id`    | text                     | optional, → `tickets`                                                                                                                                               |
+| `priority`     | text                     | `urgent` `high` `normal` `low`, starts as `"normal"`                                                                                                                |
+| `status`       | text                     | `open` `investigating` `escalated` `closed`, starts as `"open"`                                                                                                     |
+| `owner_id`     | text                     | optional, → `admin_users`                                                                                                                                           |
+| `opened_by`    | text                     |                                                                                                                                                                     |
+| `outcome`      | text                     | optional, `no_action` `warned` `restricted` `suspended` `closed_for_good` `refunded` `referred`                                                                     |
+| `decision`     | text                     | optional                                                                                                                                                            |
+| `closed_by`    | text                     | optional                                                                                                                                                            |
+| `closed_at`    | timestamp with time zone | optional                                                                                                                                                            |
+| `created_at`   | timestamp with time zone |                                                                                                                                                                     |
+| `updated_at`   | timestamp with time zone |                                                                                                                                                                     |
+
+Must be true:
+
+- `(status = 'closed') = (outcome is not null)`
+
+Indexes:
+
+- `status, created_at ↓`
+- `subject_kind, subject_id`
+- `order_id`
+
+### case_events
+
+Evidence, notes and decisions on a case.
+
+**The database refuses any change or deletion.**
+
+| Column      | Type                     |                                                                                    |
+| ----------- | ------------------------ | ---------------------------------------------------------------------------------- |
+| `id`        | text                     | the key                                                                            |
+| `case_id`   | text                     | → `cases`                                                                          |
+| `kind`      | text                     | `opened` `note` `evidence` `assigned` `status` `restriction` `decision` `reopened` |
+| `text`      | text                     |                                                                                    |
+| `link_kind` | text                     | optional, one of 19 values                                                         |
+| `link_id`   | text                     | optional                                                                           |
+| `by`        | text                     |                                                                                    |
+| `at`        | timestamp with time zone |                                                                                    |
+
+Indexes:
+
+- `case_id, at`
 
 ### incidents
 
@@ -1195,7 +1434,7 @@ Rows are deleted 90 days after `closed_at`.
 | `level`     | text                     | `critical` `warning` |
 | `title`     | text                     |                      |
 | `detail`    | text                     |                      |
-| `section`   | text                     | one of 20 values     |
+| `section`   | text                     | one of 25 values     |
 | `open`      | boolean                  | starts as `true`     |
 | `opened_at` | timestamp with time zone |                      |
 | `closed_at` | timestamp with time zone | optional             |
@@ -1245,3 +1484,71 @@ Rows are deleted 90 days after `day`.
 | `within3s` | integer                  | starts as `0`                           |
 | `requests` | integer                  | starts as `0`                           |
 | `failures` | integer                  | starts as `0`                           |
+
+### releases
+
+Each version of the API that has run.
+
+| Column       | Type                     |         |
+| ------------ | ------------------------ | ------- |
+| `id`         | text                     | the key |
+| `started_at` | timestamp with time zone |         |
+
+### message_templates
+
+Words for a message, kept to use again.
+
+| Column       | Type                     |                                               |
+| ------------ | ------------------------ | --------------------------------------------- |
+| `id`         | text                     | the key                                       |
+| `name`       | text                     | can’t repeat                                  |
+| `kind`       | text                     | `promotion` `announcement` `service` `outage` |
+| `texts`      | jsonb                    |                                               |
+| `by`         | text                     |                                               |
+| `created_at` | timestamp with time zone |                                               |
+| `updated_at` | timestamp with time zone |                                               |
+
+### broadcasts
+
+A message to many people, and who agreed to it.
+
+| Column          | Type                     |                                                                                 |
+| --------------- | ------------------------ | ------------------------------------------------------------------------------- |
+| `id`            | text                     | the key                                                                         |
+| `country`       | text                     | `KE` `UG` `TZ` `RW` `GH` `NG`                                                   |
+| `kind`          | text                     | `promotion` `announcement` `service` `outage`                                   |
+| `audience`      | jsonb                    |                                                                                 |
+| `texts`         | jsonb                    |                                                                                 |
+| `sms`           | boolean                  | starts as `false`                                                               |
+| `status`        | text                     | `draft` `waiting` `scheduled` `sending` `sent` `cancelled`, starts as `"draft"` |
+| `agreed`        | integer                  | optional                                                                        |
+| `scheduled_for` | timestamp with time zone | optional                                                                        |
+| `started_at`    | timestamp with time zone | optional                                                                        |
+| `finished_at`   | timestamp with time zone | optional                                                                        |
+| `by`            | text                     |                                                                                 |
+| `created_at`    | timestamp with time zone |                                                                                 |
+| `updated_at`    | timestamp with time zone |                                                                                 |
+
+Indexes:
+
+- `status, scheduled_for`
+- `created_at ↓`
+
+### broadcast_copies
+
+One person’s copy of a message, so nobody gets it twice.
+
+Rows are deleted 180 days after `created_at`.
+
+| Column         | Type                     |                                                                  |
+| -------------- | ------------------------ | ---------------------------------------------------------------- |
+| `id`           | text                     | the key                                                          |
+| `broadcast_id` | text                     | → `broadcasts`                                                   |
+| `account_id`   | text                     | → `accounts`                                                     |
+| `promotion`    | boolean                  |                                                                  |
+| `status`       | text                     | `sending` `push` `sms` `nowhere` `failed`, starts as `"sending"` |
+| `created_at`   | timestamp with time zone |                                                                  |
+
+Indexes:
+
+- `account_id, created_at ↓`

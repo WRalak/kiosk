@@ -1,14 +1,27 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
 import { ADMIN_ACCESS, ADMIN_ROLES, ADMIN_SECTIONS } from '@kiosk/shared-types';
 import { CONFIG } from '@kiosk/validation';
 import { describe, expect, it } from 'vitest';
 import { ACTIONS, resolve } from '@/lib/actions-list';
 import { changes } from '@/lib/config';
+import { outcome } from '@/lib/outcome';
 import { envSchema } from '@/lib/settings';
 import { toBody, type FieldSpec } from '@/lib/fields';
 import { readFilters } from '@/lib/filters';
-import { change, GROUPS, isoDay, ksh, listQuery, search, SECTIONS, share } from '@/lib/format';
+import {
+  change,
+  isoDay,
+  ksh,
+  listQuery,
+  mayOpen,
+  recordPath,
+  search,
+  SECTIONS,
+  share,
+  SURFACES,
+  whereIs,
+} from '@/lib/format';
 import { clientIp, seal, unseal } from '@/lib/seal';
 
 const SECRET = 's'.repeat(40);
@@ -64,9 +77,30 @@ describe('what the console can ask the API to do', () => {
 });
 
 describe('menu', () => {
-  it('has every section once', () => {
-    expect(GROUPS.flatMap(([, s]) => s).sort()).toEqual([...ADMIN_SECTIONS].sort());
+  const tabs = SURFACES.flatMap((s) => s.tabs);
+  it('has fourteen parts and every section once', () => {
+    expect(SURFACES).toHaveLength(14);
+    expect(new Set(SURFACES.map((s) => s.key)).size).toBe(14);
+    for (const section of ADMIN_SECTIONS)
+      expect(tabs.filter((t) => t.path === SECTIONS[section].path).map((t) => t.section)).toEqual([section]);
+    expect(new Set(tabs.map((t) => t.path)).size).toBe(tabs.length);
     expect(new Set(Object.values(SECTIONS).map((s) => s.path)).size).toBe(ADMIN_SECTIONS.length);
+  });
+  it('has a page for every tab', () => {
+    const root = new URL('../src/app/(console)', import.meta.url).pathname;
+    for (const { path } of tabs)
+      expect(existsSync(`${root}${path === '/' ? '' : path}/page.tsx`), path).toBe(true);
+  });
+  it('shows an analyst only totals', () => {
+    const open = tabs.filter((t) => mayOpen(t, ADMIN_ACCESS.analyst)).map((t) => t.path);
+    expect(open.sort()).toEqual(['/', '/growth', '/reports', '/search']);
+  });
+  it('knows which part an address belongs to', () => {
+    expect(whereIs('/finance/ledger')?.tab.label).toBe('Ledger');
+    expect(whereIs('/riders/abc')?.tab.path).toBe('/riders');
+    expect(whereIs('/')?.surface.name).toBe('Pulse');
+    expect(whereIs('/requests')).toBeNull();
+    expect(recordPath('order', 'abc')).toBe('/orders/abc');
   });
   it('gives every role the overview', () => {
     for (const role of ADMIN_ROLES) expect(ADMIN_ACCESS[role]).toContain('overview');
@@ -112,6 +146,14 @@ describe('settings for the console', () => {
     expect(
       envSchema.safeParse({ ...base, KIOSK_ENV: 'development', ADMIN_SESSION_SECRET: 'short' }).success,
     ).toBe(false);
+  });
+});
+
+describe('what a dialog says when it is done', () => {
+  it('never calls a change that is waiting for a second person done', () => {
+    expect(outcome({ ok: true, waiting: 'x' }, 'Refund approved')).toMatch(/Nothing has changed yet/);
+    expect(outcome({ ok: true }, 'Refund approved')).toBe('Refund approved');
+    expect(outcome({ ok: true, detail: 'Nothing was due.' })).toBe('Nothing was due.');
   });
 });
 

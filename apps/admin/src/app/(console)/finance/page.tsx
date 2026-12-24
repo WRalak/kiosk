@@ -1,4 +1,3 @@
-import { hasPower } from '@kiosk/shared-types';
 import { adminFinance, EXPENSE_CATEGORIES, type Profitability } from '@kiosk/validation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -147,7 +146,7 @@ export default async function Finance({ searchParams }: PageProps<'/finance'>) {
               />
             </div>
           </Section>
-          {hasPower(me.role, 'ledger') && (
+          {me.powers.includes('ledger') && (
             <Section title="Record money" note="Costs and transfers outside KIOSK’s own payments.">
               <div className="flex flex-wrap gap-2">
                 <Act

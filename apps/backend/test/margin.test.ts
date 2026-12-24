@@ -11,7 +11,7 @@ import { Business, Order, Product } from '../src/models/marketplace';
 import { seed } from '../src/seed';
 import { configAt, saveConfig } from '../src/services/config';
 import { balance, trialBalance } from '../src/services/ledger';
-import { createAdmin, signIn, testDeps, type Client } from './helpers';
+import { createAdmin, oneIsEnough, signIn, testDeps, type Client } from './helpers';
 
 let deps: Deps;
 let app: ReturnType<typeof createApp>;
@@ -225,15 +225,19 @@ describe('after the order', () => {
 
 describe('changing prices', () => {
   const boss = () => staff('super_admin');
+  const note = 'Agreed with the owner';
+  beforeEach(oneIsEnough);
 
   it('warns about losses and saves them only when someone accepts them', async () => {
     const admin = await boss();
     const value = { firstDrop: { bands: [{ upToKm: 8, pay: 90 }], perKmBeyond: 25 } };
-    const refused = await admin.put('/v1/admin/settings/riderPay', { value }).expect(409);
+    const refused = await admin.put('/v1/admin/settings/riderPay', { value, note }).expect(409);
     expect(refused.body.error).toMatchObject({ code: 'NEGATIVE_MARGIN' });
     expect(refused.body.error.message).toContain('0 to 2 km (− KSh 30)');
     expect((await configAt('riderPay')).firstDrop.bands).toHaveLength(4);
-    const saved = await admin.put('/v1/admin/settings/riderPay', { value, acceptLoss: true }).expect(200);
+    const saved = await admin
+      .put('/v1/admin/settings/riderPay', { value, note, acceptLoss: true })
+      .expect(200);
     expect(saved.body.margins.rows[0]).toMatchObject({
       label: '0 to 2 km',
       fee: 60,
@@ -250,7 +254,7 @@ describe('changing prices', () => {
         { upToKm: 8, fee: 140 },
       ],
     };
-    const { body } = await (await boss()).put('/v1/admin/settings/delivery', { value }).expect(200);
+    const { body } = await (await boss()).put('/v1/admin/settings/delivery', { value, note }).expect(200);
     expect(body.margins.refused).toEqual([]);
   });
 

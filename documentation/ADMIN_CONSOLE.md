@@ -1,0 +1,140 @@
+# KIOSK Admin
+
+One web console for staff (`apps/admin`). There is no mobile admin. It has no database and no business rules of its
+own: every figure and every change goes through the backend, which checks the person’s permissions again on every call.
+
+It answers four questions. Is KIOSK running normally? Who is using it? Where are the problems? Is the money healthy?
+
+> The brief names a reference document, “Carma Vehicle Management Design — Admin User Stories”. It was never received, so
+> nothing here is based on it.
+
+## What existed before, and what was missing
+
+| Surface           | Existed                                                | Missing                                                                                  |
+| ----------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| Pulse             | Today against last week, a list of problems            | The other comparisons, revenue, failures, sign-ups, links to records, an activity feed   |
+| Accounts          | Customer, business and rider pages, separate searches  | One search, full histories, masking, restrictions                                        |
+| Businesses        | Directory, approvals, suspend, Till, plan              | Staff, branches, stock, sales, payouts, complaints, featured                             |
+| Riders            | Directory, approvals, suspend, cash, live map          | Online history, failed deliveries, logged access to positions                            |
+| Marketplace       | Categories, reported listings, promotions, advertising | Product sections, availability                                                           |
+| Orders            | Four views, one order in full                          | The other views, refunds and cases on the order                                          |
+| Money             | Finance, ledger, payouts, reconciliation, refunds      | Second approval above a limit, ledger by period and order                                |
+| Support           | Take, reply, resolve                                   | Priority, assignment, notes, escalation, reopening, times                                |
+| Trust and safety  | Disputes only                                          | Cases, evidence, decisions, restrictions, signals                                        |
+| Growth            | Nothing                                                | All of it                                                                                |
+| Configuration     | Versioned rates with a start date                      | Drafts, preview, reasons, second approval, going back, switches                          |
+| Messaging         | Nothing                                                | All of it                                                                                |
+| System            | Incidents, faults, app versions, scheduled work        | Database size and speed, response times, releases, backup marks, running safe work again |
+| Audit and privacy | Who did what                                           | Before and after, reasons, approvals, viewing of private details, privacy requests       |
+
+## The 14 surfaces and the API behind each
+
+Every path starts with `/v1/admin`. The full contract is `apps/backend/openapi.json`.
+
+| Surface           | Pages                                                           | API                                                                                 |
+| ----------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| Pulse             | `/`                                                             | `/overview` `/feed` `/me`                                                           |
+| Accounts          | `/customers` `/search`                                          | `/customers` `/customers/{id}` `/search` `/history` `/reveal`                       |
+| Businesses        | `/businesses` and verification                                  | `/businesses` `/businesses/{id}/record` `/applications` `/documents`                |
+| Riders            | `/riders`, verification, `/live`, zones                         | `/riders` `/riders/{id}/record` `/live` `/zones`                                    |
+| Marketplace       | Categories, products, promotions                                | `/categories` `/products` `/promotions` `/campaigns`                                |
+| Orders            | `/orders` and each order                                        | `/orders` `/orders/{id}` and its photo, unassign and cancel                         |
+| Money             | Finance, ledger, payouts, payments, refunds                     | `/finance` `/ledger` `/payouts` `/transactions` `/refunds` `/expenses` `/transfers` |
+| Support           | `/support` `/disputes` `/support/times`                         | `/support` `/support-times`                                                         |
+| Trust and safety  | `/safety` and expiring documents                                | `/cases` `/customers/{id}/limits` `/expiring`                                       |
+| Growth            | `/growth` and reports                                           | `/growth` `/reports/{key}`                                                          |
+| Configuration     | `/settings`: rates, commission, countries, staff, permissions   | `/settings` `/drafts` `/commission` `/countries` `/staff` `/permissions`            |
+| Messaging         | `/messages`                                                     | `/messages` `/templates`                                                            |
+| System            | `/health` `/health/system`                                      | `/health` `/system` `/health/run/{id}`                                              |
+| Audit and privacy | `/audit` `/audit/activity` `/privacy-requests`, and `/requests` | `/audit` `/activity` `/privacy` `/requests`                                         |
+
+## Permissions
+
+A role is a list of sections it may open and powers it may use. The starting lists are `ADMIN_ACCESS` and
+`ADMIN_POWERS` in `packages/shared-types`. A super admin changes them under Configuration, Permissions. Each change is a
+new row in `role_access`, so the old lists stay. The API reads the current list on every request.
+
+Fixed in code, so nobody can switch them off:
+
+- Super Admin always has everything, so that KIOSK can't be locked out. Only a super admin manages staff.
+- Read-only Analyst can only ever have Pulse, Growth and Reports, and can never write.
+- Nobody approves their own request, whatever their role.
+- The ledger and the audit log refuse updates and deletions in the database itself.
+- There is no way to sign in as a customer, business or rider.
+
+The console hides what a person can’t use. That is only for convenience: the API answers 403 and records the attempt.
+
+## Two people
+
+| Change                                                           | Second person needed                 | Setting          |
+| ---------------------------------------------------------------- | ------------------------------------ | ---------------- |
+| Refund, returned payment, credit, matching a payment to an order | Over KSh 5,000                       | `refundOver`     |
+| Ledger correction, or answering a payout nobody confirmed        | Always (over 0)                      | `correctionOver` |
+| Prices, commission and other rates that move money               | Yes                                  | `pricing`        |
+| Making a super admin, changing a role or its permissions         | Yes                                  | `staff`          |
+| Message to many people                                           | Over 500 people                      | `messageOver`    |
+| Deleting an account, exporting someone’s data                    | Always, and this can’t be turned off | –                |
+
+These starting values were chosen while building, not by the owner. Change them under Configuration, Rates and rules,
+Approvals. A request is dropped after 24 hours. When it is approved, the change is checked again as if it were new, so
+a request that no longer makes sense fails instead of being forced through.
+
+**KIOSK needs two super admins before launch.** With one, prices and roles can’t be changed at all. Create the second with
+`admin:create` on the server.
+
+## Private details
+
+Phone numbers, emails and addresses are masked in every list, search and record. Seeing one needs the `private` power and
+a reason, and leaves a row in the audit log. The log says that someone looked, not what they saw. Rider positions work the
+same way: opening the live map is recorded.
+
+## Risks looked at
+
+| Risk                                 | What stops it                                                                                          |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| Staff move money alone               | Second person above a limit; the ledger only takes new entries                                         |
+| A refund or message goes out twice   | One row for each refund and each person’s copy, claimed in the database                                |
+| A stolen staff session               | Password and authenticator, 8 hours, sign out from the staff page, lock after 5 wrong tries            |
+| A price typed wrongly                | Preview, a stop on loss-making delivery, second person, start time, going back. Old orders keep theirs |
+| A country is seen by the wrong staff | Each member of staff has a list of countries, applied to every query                                   |
+| A signal is taken as guilt           | Signals open a case for a person to read. They never restrict anyone                                   |
+| A message reaches the wrong people   | The count is made by the server, shown before sending, and has to match when it is sent                |
+
+## Run it on your computer
+
+```bash
+npm run dev
+```
+
+```bash
+npm run dev:admin
+```
+
+Open <http://localhost:3000>. `npm run seed` prints one staff login for each role and a second super admin, so that you
+can try a change that needs two people. Add each key to an authenticator app.
+
+If you already had a local database, apply the new tables first:
+
+```bash
+npm run migrate
+```
+
+## Put it on a server
+
+Follow [the deployment guide](DEPLOYMENT_GUIDE.md). For this version:
+
+1. Take a backup. Migrations `0002_admin_console` and `0003_admin_history` only add tables, columns and rules.
+2. Deploy the API first, which applies the migrations, and then the console. The new console needs the new API.
+3. Create the second super admin.
+4. Read Permissions and Approvals once, and change what doesn’t suit you.
+
+## What it doesn’t do
+
+- **WhatsApp and email** aren’t connected, and Messaging says so. SMS works once Africa’s Talking keys are set.
+- **There is no inbox in the apps.** Someone with notifications off gets a message only by SMS. The count says so.
+- **Monitoring covers only what KIOSK measures itself**: the database, response times since the API started, scheduled
+  work, payments, payouts and backups. It can’t see the server’s disk, or notice that KIOSK itself is down: use the
+  heartbeat addresses in the deployment guide for that.
+- **No assisted view of a customer’s screen.** Asking customers to read out a code would teach them to do so for
+  fraudsters. If it is needed, build it so that the customer agrees inside the app.
+- **Response times are kept in memory**, so they start again with each release.

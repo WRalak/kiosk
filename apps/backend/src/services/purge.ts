@@ -51,6 +51,14 @@ export async function purgeDeletedAccounts(
   return due.length;
 }
 
+/** The hourly clean-up, on demand. */
+export async function purgeNow(deps: Deps): Promise<{ accounts: number; expired: number }> {
+  return {
+    accounts: await acrossCountries(() => purgeDeletedAccounts(deps)),
+    expired: await sweepExpired(),
+  };
+}
+
 export function schedulePurge(deps: Deps): NodeJS.Timeout {
   const { logger, report } = deps;
   const run = async () => {

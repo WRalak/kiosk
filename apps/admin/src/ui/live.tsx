@@ -1,12 +1,15 @@
 'use client';
 
 import { COAST, here } from '@kiosk/shared-types';
-import { tracking as trackingSchema, type AdminLiveDelivery, type Tracking } from '@kiosk/validation';
+import { tracking as trackingSchema, type adminLive, type Tracking } from '@kiosk/validation';
+import type { z } from 'zod';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
 import { liveTicket } from '@/lib/actions';
-import { Chip } from './parts';
+import { ago, words } from '@/lib/format';
+import { Chip, Section, Table } from './parts';
 import { useZones } from './country';
 
 const W = 1000;
@@ -21,7 +24,7 @@ const STAGE: Record<Tracking['stage'], string> = {
 };
 
 /** Riders on delivery now, moved by the server's messages. Nothing on the map is estimated in the browser. */
-export function Live({ deliveries }: { deliveries: AdminLiveDelivery[] }) {
+export function Live({ deliveries, free, waiting }: z.output<typeof adminLive>) {
   const router = useRouter();
   const [moved, setMoved] = useState<Record<string, Tracking>>({});
   const [joined, setJoined] = useState(false);
@@ -71,6 +74,8 @@ export function Live({ deliveries }: { deliveries: AdminLiveDelivery[] }) {
   const now = deliveries.map((d) => ({ ...d, tracking: moved[d.tracking.orderId] ?? d.tracking }));
   const points = [
     ...zones.map((z) => [z.lng, z.lat] as const),
+    ...free.map((f) => [f.lng, f.lat] as const),
+    ...waiting.flatMap((w) => (w.lng === null || w.lat === null ? [] : [[w.lng, w.lat] as const])),
     ...now.flatMap(({ tracking: t }) =>
       [t.pickup, t.drop, ...(t.rider ? [t.rider] : [])].map((p) => [p.lng, p.lat] as const),
     ),
@@ -94,7 +99,9 @@ export function Live({ deliveries }: { deliveries: AdminLiveDelivery[] }) {
         <div className="mb-3 flex items-center justify-between gap-3">
           <div>
             <h2>Live deliveries</h2>
-            <p className="text-[13px] text-muted">Riders on delivery right now, updated as they move.</p>
+            <p className="text-[13px] text-muted">
+              Updated as riders move. Looking at this page is recorded.
+            </p>
           </div>
           <Chip tone={joined ? 'green' : 'grey'}>
             {joined ? (simulated ? 'Live · simulated' : 'Live') : 'Connecting…'}
@@ -104,7 +111,7 @@ export function Live({ deliveries }: { deliveries: AdminLiveDelivery[] }) {
           viewBox={`0 0 ${W} ${H}`}
           className="w-full rounded-xl"
           role="img"
-          aria-label={`Map with ${now.length} riders on delivery. The table below lists each one.`}
+          aria-label={`Map with ${now.length} on delivery, ${free.length} free riders and ${waiting.length} orders waiting. The tables below list each one.`}
         >
           <rect width={W} height={H} fill="#ede7d9" />
           {here().code === 'KE' && (
@@ -129,6 +136,37 @@ export function Live({ deliveries }: { deliveries: AdminLiveDelivery[] }) {
             >
               {name}
             </text>
+          ))}
+          {waiting.map(
+            (w) =>
+              w.lng !== null &&
+              w.lat !== null && (
+                <rect
+                  key={w.orderId}
+                  x={x(w.lng) - 7}
+                  y={y(w.lat) - 7}
+                  width="14"
+                  height="14"
+                  fill="#c62828"
+                  stroke="#fff"
+                  strokeWidth="3"
+                >
+                  <title>{`#${w.order}: waiting for a rider`}</title>
+                </rect>
+              ),
+          )}
+          {free.map((f) => (
+            <circle
+              key={f.riderId}
+              cx={x(f.lng)}
+              cy={y(f.lat)}
+              r="8"
+              fill="#fff"
+              stroke="#168a45"
+              strokeWidth="4"
+            >
+              <title>{`${f.rider}: free`}</title>
+            </circle>
           ))}
           {now.map(({ jobId, order, tracking: t }) => (
             <g key={jobId + t.orderId}>
@@ -176,7 +214,15 @@ export function Live({ deliveries }: { deliveries: AdminLiveDelivery[] }) {
         <p className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
           <span>
             <i className="mr-1.5 inline-block size-2.5 rounded-full bg-green" />
-            Rider
+            Rider on delivery
+          </span>
+          <span>
+            <i className="mr-1.5 inline-block size-2.5 rounded-full border-2 border-green bg-white" />
+            Free rider
+          </span>
+          <span>
+            <i className="mr-1.5 inline-block size-2.5 bg-red" />
+            Order waiting for a rider
           </span>
           <span>
             <i className="mr-1.5 inline-block size-2.5 rounded-full border-2 border-yellow bg-ink" />
@@ -202,7 +248,11 @@ export function Live({ deliveries }: { deliveries: AdminLiveDelivery[] }) {
           <tbody>
             {now.map(({ jobId, order, rider, route, tracking: t }) => (
               <tr key={jobId + t.orderId}>
-                <td className="font-bold">#{order}</td>
+                <td className="font-bold">
+                  <Link className="link" href={`/orders/${t.orderId}`}>
+                    #{order}
+                  </Link>
+                </td>
                 <td>{rider}</td>
                 <td>{route}</td>
                 <td>
@@ -230,6 +280,47 @@ export function Live({ deliveries }: { deliveries: AdminLiveDelivery[] }) {
             )}
           </tbody>
         </table>
+      </div>
+      <div className="grid items-start gap-5 lg:grid-cols-2">
+        <Section title="Orders waiting for a rider">
+          <Table
+            cols={['Order', 'From', 'To', 'Waiting']}
+            count={waiting.length}
+            empty="None. Every trip has a rider."
+          >
+            {waiting.map((w) => (
+              <tr key={w.orderId}>
+                <td className="font-bold">
+                  <Link className="link" href={`/orders/${w.orderId}`}>
+                    #{w.order}
+                  </Link>
+                </td>
+                <td>{w.business}</td>
+                <td>{w.to}</td>
+                <td className="whitespace-nowrap">{ago(w.since)}</td>
+              </tr>
+            ))}
+          </Table>
+        </Section>
+        <Section title="Free riders">
+          <Table
+            cols={['Rider', 'Vehicle', 'Last seen']}
+            count={free.length}
+            empty="No free riders right now."
+          >
+            {free.map((f) => (
+              <tr key={f.riderId}>
+                <td className="font-semibold">
+                  <Link className="link" href={`/riders/${f.riderId}`}>
+                    {f.rider}
+                  </Link>
+                </td>
+                <td>{words(f.vehicle)}</td>
+                <td className="whitespace-nowrap">{ago(f.seenAt)} ago</td>
+              </tr>
+            ))}
+          </Table>
+        </Section>
       </div>
     </>
   );

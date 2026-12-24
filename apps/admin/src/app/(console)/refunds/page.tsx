@@ -5,6 +5,7 @@ import { load } from '@/lib/api';
 import { count, ksh, listQuery, search, tone, when, words } from '@/lib/format';
 import { Act } from '@/ui/act';
 import { Chip, Export, Filters, Head, Pager, Stat, Stats, Table } from '@/ui/parts';
+import { REASON } from '@/ui/record';
 
 export const metadata: Metadata = { title: 'Refunds' };
 const KIND = { complaint: 'Customer asked', cancelled: 'Order cancelled', overpayment: 'Paid too much' };
@@ -103,6 +104,7 @@ export default async function Refunds({ searchParams }: PageProps<'/refunds'>) {
                         ],
                         value: r.kind === 'overpayment' ? 'kiosk' : 'business',
                       },
+                      { ...REASON, label: 'Why' },
                     ]}
                     done="Refund approved"
                   />

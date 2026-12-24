@@ -1,4 +1,4 @@
-import { GRANT_STATUSES, LANGUAGE_CODES, ROLES, STAFF_ROLES } from '@kiosk/shared-types';
+import { GRANT_STATUSES, LANGUAGE_CODES, LIMITS, ROLES, STAFF_ROLES } from '@kiosk/shared-types';
 import { sql } from 'drizzle-orm';
 import { boolean, index, integer, pgTable, text, unique, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { country, money, recordId, ref, rules, stamps, together, when, words } from '../database/columns';
@@ -22,6 +22,13 @@ export const accounts = pgTable(
     referralCode: text().unique(),
     /** For a session that isn't tied to one app. */
     activeRole: text({ enum: ROLES }).notNull().default('customer'),
+    /** What staff have stopped this person doing, and until when. Without an end, until staff lift it. */
+    limits: text({ enum: LIMITS })
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    limitsUntil: when(),
+    limitsReason: text(),
     'deletion.requestedAt': when(),
     'deletion.purgeAfter': when(),
     'deletion.purgedAt': when().$type<Date | undefined>(),

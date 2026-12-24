@@ -29,7 +29,7 @@ Know who is asking.
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Does               | Sends and checks codes; makes, swaps and ends sessions; signs staff in with password and authenticator; spots abuse. `services/otp.ts`, `sign-in-guard.ts`, `accounts.ts`, `admin-auth.ts`, `crypto.ts` |
 | Depends on         | SMS, audit                                                                                                                                                                                              |
-| Tables             | `otp_codes` `sessions` `sign_in_events` `rate_limits` `admin_users` `admin_sessions`                                                                                                                    |
+| Tables             | `otp_codes` `sessions` `sign_in_events` `rate_limits` `admin_users` `admin_sessions` `role_access` `approvals`                                                                                          |
 | API                | `/v1/auth/*` `/v1/admin/auth/*`                                                                                                                                                                         |
 | Who may            | Public, with limits. Staff also need the console's service token                                                                                                                                        |
 | Events produced    | Session ended (closes live connections); new-phone notice                                                                                                                                               |
@@ -523,17 +523,17 @@ Say how it is going.
 
 Run KIOSK without a developer.
 
-|                    |                                                                                  |
-| ------------------ | -------------------------------------------------------------------------------- |
-| Does               | 20 sections and 9 powers for six roles. `packages/shared-types/src/constants.ts` |
-| Depends on         | All                                                                              |
-| Tables             | `admin_users` `admin_sessions`                                                   |
-| API                | `/v1/admin/me` `/v1/admin/staff`                                                 |
-| Who may            | `ADMIN_ACCESS` and `ADMIN_POWERS`, checked by the API                            |
-| Events produced    | –                                                                                |
-| Events consumed    | –                                                                                |
-| When it goes wrong | A refused page is a real 403 and is audited                                      |
-| Tests              | `console.test.ts`, `admin.test.ts`, `roles.test.ts`                              |
+|                    |                                                                                                                  |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| Does               | 25 sections and 16 powers for seven roles, large changes by two people. See [ADMIN_CONSOLE.md](ADMIN_CONSOLE.md) |
+| Depends on         | All                                                                                                              |
+| Tables             | `admin_users` `admin_sessions` `role_access` `approvals`                                                         |
+| API                | `/v1/admin/me` `/v1/admin/staff` `/v1/admin/permissions` `/v1/admin/requests`                                    |
+| Who may            | `role_access`, starting from `ADMIN_ACCESS` and `ADMIN_POWERS`, checked by the API                               |
+| Events produced    | –                                                                                                                |
+| Events consumed    | –                                                                                                                |
+| When it goes wrong | A refused page is a real 403 and is audited                                                                      |
+| Tests              | `console.test.ts`, `admin.test.ts`, `roles.test.ts`, `control.test.ts`                                           |
 
 ### Country configuration
 

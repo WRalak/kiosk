@@ -14,15 +14,15 @@ import { ApiError, forbidden, notFound } from '../http/errors';
 import type { Api } from '../http/route';
 import { auth, guards } from '../middleware/auth';
 import { Account, RoleGrant, Session } from '../models/identity';
-import { supportBody, okResponse, pushTokenBody } from '@kiosk/validation';
+import { Consent } from '../models/care';
+import { consentBody, supportBody, okResponse, pushTokenBody } from '@kiosk/validation';
 import { Ticket } from '../models/payments';
 import { consume } from '../services/rate-limit';
-import { deleteAccount, describeMe, openRole } from '../services/accounts';
+import { describeMe, openRole, saysYes } from '../services/accounts';
 import { apply, decide } from '../services/applications';
 import { audit } from '../services/audit';
 import { isReviewer } from '../services/orders';
-import { forget } from '../services/sign-in-guard';
-import { accountRoom } from '../services/rooms';
+import { closeAccount } from '../services/privacy';
 
 /** A session started in one app has nothing to do with the other two roles. */
 function ownRoleOnly(app: Role | undefined, role: Role): void {
@@ -73,6 +73,26 @@ export function meRoutes(api: Api, deps: Deps): void {
         {},
       ).orFail();
       return describeMe(updated, auth(req));
+    },
+  });
+
+  api.route({
+    ...common,
+    method: 'post',
+    path: '/v1/me/consents',
+    summary: 'Say yes or no to offers and news. Each answer is kept, so there is proof of it.',
+    body: consentBody,
+    response: meResponse,
+    handler: async ({ body }, req) => {
+      const { account } = auth(req);
+      if ((await saysYes(account.id)) !== body.marketing)
+        await Consent.create({
+          accountId: account.id,
+          kind: 'marketing',
+          given: body.marketing,
+          source: `${auth(req).app ?? 'customer'} app`,
+        });
+      return describeMe(account, auth(req));
     },
   });
 
@@ -186,9 +206,7 @@ export function meRoutes(api: Api, deps: Deps): void {
       const { account } = auth(req);
       if (body.confirmPhone !== account.phone)
         throw new ApiError(400, 'PHONE_MISMATCH', 'That isn’t the phone number on this account.');
-      const purgeAfter = await deleteAccount(account.id);
-      deps.live.drop(accountRoom(account.id));
-      await forget(deps, account.phone);
+      const purgeAfter = await closeAccount(deps, account);
       return { ok: true as const, purgeAfter: purgeAfter.toISOString() };
     },
   });

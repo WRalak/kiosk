@@ -16,6 +16,7 @@ import type { AccountDoc } from '../models/identity';
 import { Business, Order, Product, type BusinessDoc, type OrderDoc } from '../models/marketplace';
 import { Refund } from '../models/payments';
 import { assessDelivery, closeSubsidy, openBudget, reserveSubsidy } from './margin';
+import { stopped } from './accounts';
 import { paymentMethods } from './countries';
 import { commissionFor, configAt } from './config';
 import { priceLines, priceOrder, type Price } from './pricing';
@@ -47,7 +48,9 @@ async function gather(
     }),
     Product.find({ id: { $in: basket.items.map((i) => i.productId) }, businessId: basket.businessId }),
     Promotion.find({ businessId: basket.businessId, active: true, code: { $exists: false } }),
-    basket.code ? Promotion.findOne({ code: basket.code, active: true }) : null,
+    basket.code && !stopped(account, 'promotions')
+      ? Promotion.findOne({ code: basket.code, active: true })
+      : null,
     addressId ? Address.findOne({ id: addressId, accountId: account.id }) : null,
     Order.exists({ customerId: account.id, status: { $nin: NOT_COUNTED } }).then((o) => !o),
   ]);
@@ -164,6 +167,8 @@ export async function checkCash(
   account: AccountDoc,
   total: number,
 ): Promise<void> {
+  if (stopped(account, 'cash'))
+    throw new ApiError(409, 'NO_CASH', 'Cash isn’t available on this account. Pay in the app.');
   if (!config.cashOnDelivery)
     throw new ApiError(409, 'NO_CASH', 'Cash on delivery isn’t available. Pay in the app.');
   if (config.cashMaxOrder && total > config.cashMaxOrder)
@@ -232,6 +237,14 @@ export async function placeOrder(deps: Deps, account: AccountDoc, input: CreateO
   const existing = await already();
   if (existing) return existing;
 
+  const { ordering, orderingNote } = await configAt('features');
+  if (!ordering) throw new ApiError(503, 'ORDERING_OFF', orderingNote);
+  if (stopped(account, 'ordering'))
+    throw new ApiError(
+      403,
+      'ACCOUNT_RESTRICTED',
+      'You can’t order at the moment. Call support to sort this out.',
+    );
   if (!account.name) throw new ApiError(409, 'NAME_REQUIRED', 'Add your name before you order.');
   if (input.fulfilment === 'delivery' && !input.addressId)
     throw new ApiError(400, 'ADDRESS_REQUIRED', 'Choose a delivery address.');

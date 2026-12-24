@@ -70,7 +70,9 @@ export async function searchBusinesses(query: CatalogQuery, review: boolean) {
     filter.$or = [{ name: pattern }, { id: { $in: selling } }];
   }
   const found = Business.find(filter).limit(MAX);
-  let cards = await toCards(await (at ? found.nearest('location', at) : found), query.near);
+  const listed = await (at ? found.nearest('location', at) : found);
+  const featured = new Set(listed.flatMap((b) => ((b.featuredUntil ?? 0) > new Date() ? b.id : [])));
+  let cards = await toCards(listed, query.near);
   if (query.open === 'true') cards = cards.filter((c) => c.openNow);
   if (query.offers === 'true') cards = cards.filter((c) => c.offer);
 
@@ -79,7 +81,10 @@ export async function searchBusinesses(query: CatalogQuery, review: boolean) {
     nearest: (a, b) => far(a) - far(b),
     rating: (a, b) => (b.rating ?? 0) - (a.rating ?? 0),
     fastest: (a, b) => a.minutes.from - b.minutes.from,
-    recommended: (a, b) => Number(b.openNow) - Number(a.openNow) || (b.rating ?? 0) - (a.rating ?? 0),
+    recommended: (a, b) =>
+      Number(b.openNow) - Number(a.openNow) ||
+      Number(featured.has(b.id)) - Number(featured.has(a.id)) ||
+      (b.rating ?? 0) - (a.rating ?? 0),
   };
   // Name last, so pages never repeat or skip a business.
   cards.sort((a, b) => by[query.sort](a, b) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));

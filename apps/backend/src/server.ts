@@ -5,6 +5,8 @@ import { loadEnv, serviceStates, type Env } from './env';
 import { createLogger } from './logger';
 import { scheduleSweeper } from './services/payments';
 import { scheduleMonitor } from './services/monitor';
+import { Release } from './models/ops';
+import { scheduleBroadcasts } from './services/broadcast';
 import { schedulePurge } from './services/purge';
 import { scheduleMoney } from './services/schedule';
 import { attachSockets } from './services/tracking';
@@ -28,6 +30,9 @@ for (const s of serviceStates(env))
 scheduleSweeper(deps);
 scheduleMoney(deps);
 scheduleMonitor(deps);
+scheduleBroadcasts(deps);
+if (env.RELEASE)
+  await Release.updateOne({ id: env.RELEASE }, { $setOnInsert: { startedAt: new Date() } }, { upsert: true });
 const server = createServer(createApp(deps));
 const live = attachSockets(server, deps);
 server.listen(env.PORT, () => logger.info({ port: env.PORT, env: env.KIOSK_ENV }, 'KIOSK API is up'));

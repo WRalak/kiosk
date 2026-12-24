@@ -1,24 +1,27 @@
 import { FAIL_REASONS } from '@kiosk/shared-types';
-import { formatPhone } from '@kiosk/utilities';
 import { adminOrder } from '@kiosk/validation';
 import type { Metadata } from 'next';
-import { load } from '@/lib/api';
+import Link from 'next/link';
+import { load, whoAmI } from '@/lib/api';
 import { flagTone, ksh, ORDER, payment, tone, when, words } from '@/lib/format';
 import { Act } from '@/ui/act';
 import { Chip, Facts, Head, Section, Table } from '@/ui/parts';
+import { History, OpenCase, Record, TicketLines } from '@/ui/record';
 
 export const metadata: Metadata = { title: 'Order' };
 const LEAVES = { kiosk_rider: 'KIOSK rider', own_staff: 'Business’s own staff', pickup: 'Customer collects' };
 
 export default async function Order({ params }: PageProps<'/orders/[id]'>) {
   const { id } = await params;
-  const o = await load(`/orders/${id}`, adminOrder);
+  const [o, me] = await Promise.all([load(`/orders/${id}`, adminOrder), whoAmI()]);
+  const may = (s: (typeof me.sections)[number]) => me.sections.includes(s);
   const [status, statusTone] = ORDER[o.status];
   const [paid, paidTone] = payment(o.paymentMethod, o.paymentStatus);
   const failed = FAIL_REASONS.find((r) => r.key === o.failReason)?.label ?? o.failReason;
   return (
     <>
-      <Head title={`Order #${o.number}`} note={`Placed ${when(o.placedAt)} · ${o.business}`}>
+      <Head title={`Order #${o.number}`} note={`Placed ${when(o.placedAt)} · ${o.business} · ID ${o.id}`}>
+        <OpenCase me={me} kind="order" id={o.id} name={`#${o.number}`} />
         {o.proofPhoto && <Act action="order.photo" id={o.id} label="See delivery photo" />}
         {o.canUnassign && (
           <Act
@@ -82,8 +85,11 @@ export default async function Order({ params }: PageProps<'/orders/[id]'>) {
               <Facts
                 rows={[
                   ['Items', ksh(o.subtotal)],
-                  ['Discount', ksh(-o.discount)],
-                  ['Delivery', ksh(o.deliveryFee)],
+                  [`Discount${o.code ? ` (${o.code})` : ''}`, ksh(-o.discount)],
+                  [
+                    'Delivery',
+                    `${ksh(o.deliveryFee)}${o.surge ? `, ${ksh(o.surge)} of it for busy times` : ''}`,
+                  ],
                   ['Service fee', ksh(o.serviceFee)],
                   ...(o.credit ? [['KIOSK credit used', ksh(-o.credit)] as [string, string]] : []),
                   ['Customer pays', <strong key="t">{ksh(o.total)}</strong>],
@@ -127,11 +133,39 @@ export default async function Order({ params }: PageProps<'/orders/[id]'>) {
             <div className="card">
               <Facts
                 rows={[
-                  ['Customer', o.customer],
-                  ['Phone', o.customerPhone ? formatPhone(o.customerPhone) : 'Hidden'],
-                  ['Estate', o.estate],
-                  ['Business', o.business],
-                  ['Rider', o.rider],
+                  [
+                    'Customer',
+                    may('customers') ? (
+                      <Link key="c" className="link" href={`/customers/${o.customerId}`}>
+                        {o.customer}
+                      </Link>
+                    ) : (
+                      o.customer
+                    ),
+                  ],
+                  ['Phone', o.customerPhone ?? 'Hidden'],
+                  ['Delivered to', o.address ?? o.estate],
+                  [
+                    'Business',
+                    may('businesses') ? (
+                      <Link key="b" className="link" href={`/businesses/${o.businessId}`}>
+                        {o.business}
+                      </Link>
+                    ) : (
+                      o.business
+                    ),
+                  ],
+                  [
+                    'Rider',
+                    o.riderId && may('riders') ? (
+                      <Link key="r" className="link" href={`/riders/${o.riderId}`}>
+                        {o.rider}
+                      </Link>
+                    ) : (
+                      o.rider
+                    ),
+                  ],
+                  ['Riders who said no', o.declinedBy],
                   ['Leaves by', o.deliveryMode ? LEAVES[o.deliveryMode] : 'Not decided'],
                   ['Distance', o.distanceKm === null ? '–' : `${o.distanceKm} km`],
                 ]}
@@ -170,8 +204,42 @@ export default async function Order({ params }: PageProps<'/orders/[id]'>) {
               ))}
             </ol>
           </Section>
+          <Section title="Refunds">
+            <Table
+              cols={['When', 'Reason', '#Amount', 'Status']}
+              count={o.refunds.length}
+              empty="No refunds."
+            >
+              {o.refunds.map((r) => (
+                <tr key={r.id}>
+                  <td className="whitespace-nowrap">{when(r.at)}</td>
+                  <td>{r.reason}</td>
+                  <td className="num">{ksh(r.amount)}</td>
+                  <td>
+                    <Chip tone={tone(r.status)}>{words(r.status)}</Chip>
+                  </td>
+                </tr>
+              ))}
+            </Table>
+          </Section>
+          <Section title="Tickets and cases">
+            <TicketLines rows={o.tickets} me={me} />
+            {o.cases.length > 0 && (
+              <ul className="card mt-3 space-y-1">
+                {o.cases.map((c) => (
+                  <li key={c.id}>
+                    <Record kind="case" id={c.id}>
+                      {c.number}
+                    </Record>{' '}
+                    {c.title} · {words(c.status)}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Section>
         </div>
       </div>
+      <History kind="order" id={o.id} />
     </>
   );
 }

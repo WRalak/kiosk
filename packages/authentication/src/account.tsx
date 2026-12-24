@@ -2,7 +2,18 @@ import { formatPhone } from '@kiosk/utilities';
 import { meResponse, okResponse } from '@kiosk/validation';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { Bell, FileText, Globe, LogOut, MessageCircle, Phone, Shield, Signal, Trash2 } from '@kiosk/ui/icons';
+import {
+  Bell,
+  FileText,
+  Globe,
+  LogOut,
+  MessageCircle,
+  Phone,
+  Shield,
+  Signal,
+  Tag,
+  Trash2,
+} from '@kiosk/ui/icons';
 import { useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { t } from '@kiosk/ui/i18n';
@@ -54,6 +65,10 @@ export function AccountRest() {
       setOpen(null);
     },
   });
+  const offers = useMutation({
+    mutationFn: (marketing: boolean) => api('POST', '/v1/me/consents', meResponse, { marketing }),
+    onSuccess: setMe,
+  });
   const logout = useMutation({
     // Leave this phone even if the server can't be reached; the token goes either way.
     mutationFn: () => api('POST', '/v1/auth/logout', okResponse).catch(() => {}),
@@ -78,6 +93,20 @@ export function AccountRest() {
               push.reset();
               setOpen('push');
             }}
+          />
+        )}
+        {signedIn && APP === 'customer' && (
+          <MenuRow
+            icon={Tag}
+            label={t('account.offers')}
+            note={t('account.offersNote')}
+            end={
+              <Toggle
+                on={offers.isPending ? offers.variables : Boolean(me?.marketing)}
+                label={t('account.offers')}
+                onChange={(on) => offers.mutate(on)}
+              />
+            }
           />
         )}
         <MenuRow

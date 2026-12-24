@@ -1,4 +1,3 @@
-import { formatPhone } from '@kiosk/utilities';
 import { adminCustomers } from '@kiosk/validation';
 import type { Metadata } from 'next';
 import { load } from '@/lib/api';
@@ -34,7 +33,7 @@ export default async function Customers({ searchParams }: PageProps<'/customers'
             <td>
               <Who name={c.name} href={`/customers/${c.id}`} />
             </td>
-            <td className="whitespace-nowrap">{formatPhone(c.phone)}</td>
+            <td className="whitespace-nowrap">{c.phone}</td>
             <td>{c.estate}</td>
             <td className="num">{whole(c.orders)}</td>
             <td className="num">{ksh(c.spent)}</td>

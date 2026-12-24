@@ -30,7 +30,11 @@ export const BEATS = {
   money: { label: 'Payout preparation and daily money work', every: MINUTE },
   monitor: { label: 'This monitor', every: MINUTE },
   reconcile: { label: 'Ledger check', every: HOUR },
+  messages: { label: 'Messages to many people', every: 30_000 },
 } as const;
+/** Left by backup.sh and restore.sh in the database they worked on. */
+export const MARKS = { backup: 'mark:backup', restore: 'mark:restore' } as const;
+export const BACKUP_LATE = 13 * HOUR;
 export type Beat = keyof typeof BEATS;
 export const beat = (name: Beat, at = Date.now()) =>
   Counter.updateOne({ id: `beat:${name}` }, { $set: { value: at } }, { upsert: true });
@@ -136,6 +140,7 @@ export async function findProblems(now = new Date()): Promise<Finding[]> {
     beats,
     apps,
     sos,
+    backup,
   ] = await Promise.all([
     faults('server', 15 * MINUTE),
     faults('sms', 15 * MINUTE),
@@ -170,9 +175,10 @@ export async function findProblems(now = new Date()): Promise<Finding[]> {
     Job.count({ ...live, status: 'accepted', acceptedAt: before(45 * MINUTE) }),
     Order.count({ ...live, status: 'on_the_way', updatedAt: before(3 * HOUR) }),
     // The monitor's own marks are for the console: it can't notice that it has stopped itself.
-    Counter.find({ id: { $in: ['beat:payments', 'beat:money'] } }),
+    Counter.find({ id: { $in: ['beat:payments', 'beat:money', 'beat:messages'] } }),
     appWeek(now, 2),
     Ticket.count({ kind: 'safety', status: 'open' }),
+    Counter.findById(MARKS.backup),
   ]);
 
   const out: Finding[] = [];
@@ -193,6 +199,13 @@ export async function findProblems(now = new Date()): Promise<Finding[]> {
     title: 'A rider asked for help',
     detail: `${n(sos, 'request is', 'requests are')} open. Call them now, then close it in Support`,
     section: 'support',
+  });
+  add(Boolean(backup) && now.getTime() - backup!.value > BACKUP_LATE, {
+    key: 'backup',
+    level: 'critical',
+    title: 'Backups have stopped',
+    detail: 'The last one is over 13 hours old. They should run every 6',
+    section: 'health',
   });
   add(money > 0, {
     key: 'money',
@@ -269,7 +282,7 @@ export async function findProblems(now = new Date()): Promise<Finding[]> {
     level: 'warning',
     title: 'Someone may be attacking sign-in',
     detail: `${refused} attempts refused in an hour. The audit log says why`,
-    section: 'compliance',
+    section: 'audit',
   });
   add(server >= 5, {
     key: 'server',

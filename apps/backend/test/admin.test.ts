@@ -112,7 +112,7 @@ describe('approvals', () => {
         expect(res.status, `${role} ${kind}`).toBe(roles.includes(role) ? 200 : 403);
       }
     }
-    expect(await AuditLog.count({ outcome: 'denied' })).toBe(7);
+    expect(await AuditLog.count({ outcome: 'denied' })).toBe(9);
   });
 
   it('approves a business: the role opens, the owner gets an SMS, and it is audited', async () => {
@@ -123,7 +123,7 @@ describe('approvals', () => {
     const list = await session.get('/v1/admin/applications?role=business').expect(200);
     const [application] = list.body.applications;
     expect(application).toMatchObject({
-      applicant: { name: 'Wanjiku Kamau', phone: '254722000001' },
+      applicant: { name: 'Wanjiku Kamau', phone: '0722 ••• 001' },
       business: { name: 'Mama Wanjiku Kiosk', kraPin: 'A123456789B' },
     });
 

@@ -255,6 +255,40 @@ export const languageConfig = z.strictObject({
     .default(['en', 'sw']),
 });
 
+/** When one person's word isn't enough. Deleting an account and handing over data always need two people. */
+export const approvalConfig = z.strictObject({
+  /** A refund, returned payment, credit or matched payment above this needs a second person. */
+  refundOver: amount(5000),
+  /** The same for ledger corrections and answers about unconfirmed payouts. 0 means every one. */
+  correctionOver: amount(0),
+  /** Publishing prices, commission and other rates that move money. */
+  pricing: flag(true),
+  /** Making someone a super admin, changing a role, or bringing a closed staff account back. */
+  staff: flag(true),
+  /** A message to more people than this. */
+  messageOver: z.number().int().min(0).max(1_000_000).default(500),
+  /** A request nobody has answered after this long is dropped. */
+  expireHours: z.number().int().min(1).max(168).default(24),
+});
+
+/** Switches staff can throw. Each one is checked by the API where it matters. */
+export const featureConfig = z.strictObject({
+  /** Off stops new orders everywhere, for an emergency. Orders already placed carry on. */
+  ordering: flag(true),
+  /** What customers are told while ordering is off. */
+  orderingNote: z.string().trim().min(3).max(160).default('KIOSK is taking a short break. Try again soon.'),
+  businessApplications: flag(true),
+  riderApplications: flag(true),
+});
+
+export const messagingConfig = z.strictObject({
+  /** Promotions one person can get in seven days. Outages and service messages aren't counted. */
+  promotionsPerWeek: z.number().int().min(0).max(20).default(2),
+  /** Nothing but outages goes out between these times, on that country's clock. */
+  quietFrom: timeOfDay.default('20:00'),
+  quietTo: timeOfDay.default('08:00'),
+});
+
 export const CONFIG = {
   delivery: deliveryConfig,
   serviceFee: serviceFeeConfig,
@@ -271,6 +305,9 @@ export const CONFIG = {
   subscriptions: subscriptionConfig,
   catalog: catalogConfig,
   languages: languageConfig,
+  approvals: approvalConfig,
+  features: featureConfig,
+  messaging: messagingConfig,
 } as const;
 export type ConfigKey = keyof typeof CONFIG;
 export type ConfigOf<K extends ConfigKey> = z.output<(typeof CONFIG)[K]>;
@@ -291,7 +328,25 @@ export const CONFIG_LABELS: Record<ConfigKey, string> = {
   subscriptions: 'Business subscriptions',
   catalog: 'Categories',
   languages: 'Languages',
+  approvals: 'Second approvals',
+  features: 'Switches',
+  messaging: 'Message limits',
 };
+/** These move money, so publishing them needs a second person while `approvals.pricing` is on. */
+export const FINANCIAL_KEYS: readonly ConfigKey[] = [
+  'delivery',
+  'serviceFee',
+  'riderPay',
+  'deliveryMargin',
+  'referral',
+  'loyalty',
+  'promotions',
+  'refunds',
+  'settlements',
+  'costs',
+  'ads',
+  'subscriptions',
+];
 
 /** Launch commission by category; anything not listed is 5%. */
 export const LAUNCH_COMMISSION: Partial<Record<(typeof CATEGORY_KEYS)[number], number>> = {

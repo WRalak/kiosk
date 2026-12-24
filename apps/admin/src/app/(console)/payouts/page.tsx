@@ -1,4 +1,3 @@
-import { hasPower } from '@kiosk/shared-types';
 import { adminPayouts } from '@kiosk/validation';
 import type { Metadata } from 'next';
 import { load, whoAmI } from '@/lib/api';
@@ -19,7 +18,7 @@ const STATUS = {
 export default async function Payouts({ searchParams }: PageProps<'/payouts'>) {
   const query = listQuery(await searchParams);
   const [d, me] = await Promise.all([load(`/payouts${search(query)}`, adminPayouts), whoAmI()]);
-  const may = hasPower(me.role, 'payouts');
+  const may = me.powers.includes('payouts');
   const sendable = d.rows.filter((p) => p.status === 'waiting');
   const reason = { name: 'reason', label: 'Reason', type: 'textarea', max: 300 } as const;
   return (

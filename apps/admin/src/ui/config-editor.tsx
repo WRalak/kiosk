@@ -9,12 +9,14 @@ import {
   type PaymentMethod,
 } from '@kiosk/shared-types';
 import { fromLocal, MARGIN_KEYS, marginTable, subsidyCovers, type MarginConfigs } from '@kiosk/utilities';
-import { CONFIG, type ConfigKey } from '@kiosk/validation';
+import { CONFIG, type ConfigKey, type previewResponse } from '@kiosk/validation';
+import type { z } from 'zod';
 import { useRouter } from 'next/navigation';
 import { useId, useState, useTransition, type FormEvent } from 'react';
 import { run } from '@/lib/actions';
-import { BY_ESTATE, DAYS, EMPTY_OK, FIELD, NEW_ROW } from '@/lib/config';
+import { BY_ESTATE, changes, DAYS, EMPTY_OK, FIELD, NEW_ROW } from '@/lib/config';
 import { inMoney, words } from '@/lib/format';
+import { outcome } from '@/lib/outcome';
 import { useZones } from './country';
 import { Margins } from './margins';
 import { toast } from './toast';
@@ -55,18 +57,31 @@ function preview(name: ConfigKey, draft: Json, pricing: Pricing | undefined) {
   };
 }
 
+type Check = z.output<typeof previewResponse>;
 /** Builds the form from the current value and checks it with the same rules the API uses. */
-export function ConfigEditor({ name, value, pricing }: { name: ConfigKey; value: Json; pricing?: Pricing }) {
-  const [draft, setDraft] = useState<Json>(value);
-  const [from, setFrom] = useState('');
-  const [note, setNote] = useState('');
+export function ConfigEditor({
+  name,
+  value,
+  pricing,
+  saved,
+}: {
+  name: ConfigKey;
+  value: Json;
+  pricing?: Pricing;
+  /** A draft to carry on with. */
+  saved?: { id: string; value: Json; from: string; note: string } | undefined;
+}) {
+  const [draft, setDraft] = useState<Json>(saved?.value ?? value);
+  const [from, setFrom] = useState(saved?.from ?? '');
+  const [note, setNote] = useState(saved?.note ?? '');
+  const [check, setCheck] = useState<Check | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, start] = useTransition();
   const router = useRouter();
   const [acceptLoss, setAcceptLoss] = useState(false);
   const margins = preview(name, draft, pricing);
-  const save = (e: FormEvent) => {
-    e.preventDefault();
+  /** Checks the form here, then hands the values on. */
+  const withValues = (work: (value: Json) => Promise<void>) => {
     const checked = CONFIG[name].safeParse(draft);
     if (!checked.success)
       return setErrors(
@@ -76,20 +91,42 @@ export function ConfigEditor({ name, value, pricing }: { name: ConfigKey; value:
         ),
       );
     setErrors([]);
-    start(async () => {
-      const result = await run('settings.set', name, {
-        value: checked.data,
-        ...(from && { effectiveFrom: fromLocal(from.slice(0, 10), from.slice(11, 16)).toISOString() }),
-        ...(note && { note }),
-        ...(margins?.losing.length && { acceptLoss }),
-      });
-      if (!result.ok) return setErrors([result.message, ...Object.values(result.fields ?? {}).flat()]);
-      toast(from ? 'Scheduled' : 'Saved. It applies to new orders from now.');
-      router.push('/settings');
+    start(() => work(checked.data as Json));
+  };
+  const when = from ? { effectiveFrom: fromLocal(from.slice(0, 10), from.slice(11, 16)).toISOString() } : {};
+  const fail = (r: { message: string; fields?: Record<string, string[]> }) =>
+    setErrors([r.message, ...Object.values(r.fields ?? {}).flat()]);
+  const look = (e: FormEvent) => {
+    e.preventDefault();
+    withValues(async (value) => {
+      const answer = await run('settings.preview', name, { value, ...when });
+      if (!answer.ok) return fail(answer);
+      setCheck(answer.data as Check);
     });
   };
+  const publish = () =>
+    withValues(async (value) => {
+      const answer = await run('settings.set', name, {
+        value,
+        ...when,
+        note,
+        ...((margins?.losing.length || check?.losing.length) && { acceptLoss }),
+      });
+      if (!answer.ok) return fail(answer);
+      toast(outcome(answer.data, from ? 'Scheduled' : 'Published. It applies to new orders from now.'));
+      if (saved && !(answer.data as { waiting?: string }).waiting) await run('draft.discard', saved.id, {});
+      router.push('/settings');
+    });
+  const keep = () =>
+    withValues(async (value) => {
+      const answer = await run('draft.save', undefined, { key: name, value, ...when, reason: note });
+      if (!answer.ok) return fail(answer);
+      if (saved) await run('draft.discard', saved.id, {});
+      toast('Draft saved. Nothing has changed yet.');
+      router.push('/settings');
+    });
   return (
-    <form onSubmit={save} className="card space-y-5">
+    <form onSubmit={look} className="card space-y-5">
       <Fields
         path={name}
         value={draft}
@@ -97,6 +134,7 @@ export function ConfigEditor({ name, value, pricing }: { name: ConfigKey; value:
           setDraft(v as Json);
           // Agreeing to one set of losses isn't agreeing to the next.
           setAcceptLoss(false);
+          setCheck(null);
         }}
       />
       {margins && (
@@ -142,13 +180,16 @@ export function ConfigEditor({ name, value, pricing }: { name: ConfigKey; value:
             type="datetime-local"
             className="field"
             value={from}
-            onChange={(e) => setFrom(e.target.value)}
+            onChange={(e) => {
+              setFrom(e.target.value);
+              setCheck(null);
+            }}
           />
           <p className="mt-1 text-xs text-muted">{`Leave empty to start now. ${here().name} time.`}</p>
         </div>
         <div>
           <label className="label" htmlFor="note">
-            Why (kept in the history)
+            Reason (kept in the history)
           </label>
           <input
             id="note"
@@ -166,9 +207,63 @@ export function ConfigEditor({ name, value, pricing }: { name: ConfigKey; value:
           ))}
         </ul>
       )}
-      <button className="btn btn-navy" disabled={busy || Boolean(margins?.losing.length && !acceptLoss)}>
-        {busy ? 'Saving…' : 'Save new version'}
-      </button>
+      {check && (
+        <section aria-label="Preview" className="rounded-xl border border-navy-mid bg-navy-tint p-4">
+          <h2 className="mb-2">What will change</h2>
+          {check.changes.length ? (
+            <ul className="list-disc space-y-1 pl-5 font-semibold">
+              {changes(value, draft).map((c) => (
+                <li key={c}>{c}</li>
+              ))}
+            </ul>
+          ) : (
+            <p>Nothing. These are the values in force.</p>
+          )}
+          {check.losing.length > 0 && !margins?.losing.length && (
+            <label className="mt-3 flex items-center gap-2.5 font-semibold text-red">
+              <input
+                type="checkbox"
+                className="size-4.5 accent-navy"
+                checked={acceptLoss}
+                onChange={(e) => setAcceptLoss(e.target.checked)}
+              />
+              {`These deliveries would lose money: ${check.losing.join('; ')}. I accept that.`}
+            </label>
+          )}
+          <p className="mt-2 text-[13px]">
+            {check.needsSecond
+              ? 'This needs a second person. Nothing changes until they approve it.'
+              : 'It takes effect as soon as it starts.'}{' '}
+            Orders already placed keep their figures.
+          </p>
+        </section>
+      )}
+      <div className="flex flex-wrap gap-2">
+        {check && check.changes.length > 0 ? (
+          <button
+            type="button"
+            className="btn btn-navy"
+            onClick={publish}
+            disabled={
+              busy ||
+              note.trim().length < 3 ||
+              Boolean((margins?.losing.length || check.losing.length) && !acceptLoss)
+            }
+          >
+            {busy ? 'Working…' : check.needsSecond ? 'Ask for approval' : from ? 'Schedule it' : 'Publish'}
+          </button>
+        ) : (
+          <button className="btn btn-navy" disabled={busy}>
+            {busy ? 'Working…' : 'See what will change'}
+          </button>
+        )}
+        <button type="button" className="btn" onClick={keep} disabled={busy}>
+          Save as a draft
+        </button>
+        {check && note.trim().length < 3 && (
+          <p className="self-center text-[13px] text-muted">Give a reason before you publish.</p>
+        )}
+      </div>
     </form>
   );
 }

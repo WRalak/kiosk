@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   COUNTRY_CODES,
+  ADMIN_POWER_KEYS,
   ADMIN_ROLES,
   ADMIN_SECTIONS,
   CATEGORY_KEYS,
@@ -21,11 +22,15 @@ export const adminUser = z.object({
   name: z.string(),
   role: z.enum(ADMIN_ROLES),
   sections: z.array(z.enum(ADMIN_SECTIONS)),
+  powers: z.array(z.enum(ADMIN_POWER_KEYS)),
   /** The countries this person may work in. */
   countries: z.array(z.enum(COUNTRY_CODES)),
 });
 /** With the country being looked at, which every page of the console needs. */
 export const adminMe = adminUser.extend({
+  /** Problems open now that this person may see, and requests waiting for a second person. */
+  alerts: z.number().int(),
+  requests: z.number().int(),
   country: z.enum(COUNTRY_CODES),
   zones: z.array(z.object({ estate: z.string(), lng: z.number(), lat: z.number() })),
 });

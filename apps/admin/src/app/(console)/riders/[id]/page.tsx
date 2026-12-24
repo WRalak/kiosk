@@ -1,22 +1,30 @@
-import { hasPower } from '@kiosk/shared-types';
-import { formatPhone } from '@kiosk/utilities';
-import { adminRider } from '@kiosk/validation';
+import { adminRider, adminRiderRecord } from '@kiosk/validation';
 import type { Metadata } from 'next';
 import { load, whoAmI } from '@/lib/api';
 import { ksh, tone, when, whole, words } from '@/lib/format';
 import { Act } from '@/ui/act';
 import { Documents } from '@/ui/documents';
 import { Chip, Facts, Head, Section, Stat, Stats, Table } from '@/ui/parts';
+import { CaseLines, History, OpenCase, PayoutLines, REASON, Record, Reveal, TicketLines } from '@/ui/record';
 
 export const metadata: Metadata = { title: 'Rider' };
 
 export default async function Rider({ params }: PageProps<'/riders/[id]'>) {
   const { id } = await params;
-  const [r, me] = await Promise.all([load(`/riders/${id}`, adminRider), whoAmI()]);
+  const [r, more, me] = await Promise.all([
+    load(`/riders/${id}`, adminRider),
+    load(`/riders/${id}/record`, adminRiderRecord),
+    whoAmI(),
+  ]);
   return (
     <>
-      <Head title={r.name} note={[words(r.vehicle), r.plate, r.estate].filter(Boolean).join(' · ')}>
-        {hasPower(me.role, 'cash') && r.cashInHand > 0 && (
+      <Head
+        title={r.name}
+        note={[words(r.vehicle), r.plate, r.estate, `ID ${r.id}`].filter(Boolean).join(' · ')}
+      >
+        <Reveal me={me} kind="rider" id={r.id} name={r.name} />
+        <OpenCase me={me} kind="rider" id={r.id} name={r.name} />
+        {me.powers.includes('cash') && r.cashInHand > 0 && (
           <Act
             action="rider.cash"
             id={r.id}
@@ -32,7 +40,7 @@ export default async function Rider({ params }: PageProps<'/riders/[id]'>) {
             done="Cash recorded"
           />
         )}
-        {hasPower(me.role, 'suspend') && (
+        {me.powers.includes('suspend') && (
           <Act
             action="rider.suspend"
             id={r.id}
@@ -43,7 +51,7 @@ export default async function Rider({ params }: PageProps<'/riders/[id]'>) {
             note={
               r.suspended ? undefined : 'They get no new jobs. A delivery in progress can still be finished.'
             }
-            fields={[{ name: 'reason', label: 'Reason', type: 'textarea', max: 300 }]}
+            fields={[REASON]}
           />
         )}
       </Head>
@@ -69,10 +77,17 @@ export default async function Rider({ params }: PageProps<'/riders/[id]'>) {
           <div className="card">
             <Facts
               rows={[
-                ['Phone', formatPhone(r.phone)],
+                ['Phone', r.phone],
+                ['Emergency contact', more.hasEmergencyContact ? 'Given' : 'Not given'],
                 ['Deliveries', whole(r.drops)],
                 ['On time', r.onTimePct === null ? '–' : `${r.onTimePct}%`],
                 ['Rating', r.rating ?? '–'],
+                [
+                  'Last 30 days',
+                  `${whole(more.month.delivered)} delivered, ${whole(more.month.failed)} failed, ${whole(more.month.trips)} trips`,
+                ],
+                ['Earned, 30 days', ksh(more.month.earned)],
+                ['Online, 30 days', `${more.month.hoursOnline.toFixed(1)} h`],
               ]}
             />
           </div>
@@ -81,7 +96,7 @@ export default async function Rider({ params }: PageProps<'/riders/[id]'>) {
           <Documents kind="rider" id={r.id} list={r.documentList} editable />
         </Section>
       </div>
-      <Section title="Recent jobs">
+      <Section title="Recent trips">
         <Table cols={['When', '#Drops', '#Pay', 'Status']} count={r.recent.length} empty="No jobs yet.">
           {r.recent.map((j) => (
             <tr key={j.id}>
@@ -95,6 +110,61 @@ export default async function Rider({ params }: PageProps<'/riders/[id]'>) {
           ))}
         </Table>
       </Section>
+      <div className="grid items-start gap-x-5 lg:grid-cols-2">
+        <Section title="Failed deliveries">
+          <Table cols={['When', 'Order', 'Why']} count={more.failures.length} empty="None.">
+            {more.failures.map((f) => (
+              <tr key={f.orderId}>
+                <td className="whitespace-nowrap">{when(f.at)}</td>
+                <td>
+                  <Record kind="order" id={f.orderId}>
+                    #{f.number}
+                  </Record>
+                </td>
+                <td>{f.why}</td>
+              </tr>
+            ))}
+          </Table>
+        </Section>
+        <Section title="Online and offline" note="Newest first, kept for 180 days.">
+          <div className="max-h-80 overflow-y-auto">
+            <Table cols={['When', 'Status']} count={more.shifts.length} empty="Not online yet.">
+              {more.shifts.map((x, i) => (
+                <tr key={i}>
+                  <td className="whitespace-nowrap">{when(x.at)}</td>
+                  <td>
+                    <Chip tone={tone(x.status)}>{words(x.status)}</Chip>
+                  </td>
+                </tr>
+              ))}
+            </Table>
+          </div>
+        </Section>
+        <Section
+          title="Payouts"
+          note={me.sections.includes('payouts') ? undefined : 'Shown to Finance only.'}
+        >
+          <PayoutLines rows={more.payouts} />
+        </Section>
+        <Section title="Cash">
+          <Table cols={['When', 'What', '#Amount']} count={more.cash.length} empty="No cash yet.">
+            {more.cash.map((x, i) => (
+              <tr key={i}>
+                <td className="whitespace-nowrap">{when(x.at)}</td>
+                <td>{x.what}</td>
+                <td className="num">{ksh(x.amount)}</td>
+              </tr>
+            ))}
+          </Table>
+        </Section>
+        <Section title="Tickets and complaints">
+          <TicketLines rows={more.tickets} me={me} />
+        </Section>
+        <Section title="Cases">
+          <CaseLines rows={more.cases} />
+        </Section>
+      </div>
+      <History kind="rider" id={r.id} />
     </>
   );
 }

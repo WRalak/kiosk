@@ -1,10 +1,14 @@
-import { formatPhone } from '@kiosk/utilities';
-import { adminTickets } from '@kiosk/validation';
+import { LIMIT_LABELS, PRIORITIES, TICKET_TOPICS } from '@kiosk/shared-types';
+import { adminTicket, adminTickets } from '@kiosk/validation';
 import Link from 'next/link';
-import { load } from '@/lib/api';
-import { ago, listQuery, search, words } from '@/lib/format';
+import { load, whoAmI } from '@/lib/api';
+import { ago, ksh, listQuery, minutes, ORDER, PRIORITY, search, when, whole, words } from '@/lib/format';
 import { Act } from './act';
-import { Chip, Filters, Head, Pager, Stat, Stats } from './parts';
+import { Chip, Facts, Filters, Head, Pager, Section, Stat, Stats, Table } from './parts';
+import { History, OpenCase, options, Record, Reveal } from './record';
+
+type Kind = 'support' | 'disputes';
+const STAGE = { open: 'yellow', pending: 'navy', escalated: 'red' } as const;
 
 export async function Tickets({
   section,
@@ -12,90 +16,237 @@ export async function Tickets({
   note,
   params,
 }: {
-  section: 'support' | 'disputes';
+  section: Kind;
   title: string;
   note: string;
   params: Record<string, string | string[] | undefined>;
 }) {
   const query = listQuery(params, 'open');
   const d = await load(`/${section}${search(query)}`, adminTickets);
-  const action = `ticket.${section}` as const;
   return (
     <>
       <Head title={title} note={note} />
       <Stats>
-        <Stat label="Open" value={d.open} />
-        <Stat label="Resolved today" value={d.resolvedToday} />
+        <Stat label="Open" value={whole(d.open)} />
+        <Stat label="Resolved today" value={whole(d.resolvedToday)} />
       </Stats>
       <Filters
         path={`/${section}`}
         query={query}
-        searchable={false}
+        placeholder="Name, phone or words"
         views={[
           ['open', 'Open'],
+          ['mine', 'Mine'],
+          ['unassigned', 'Nobody’s yet'],
+          ['urgent', 'Urgent and high'],
+          ['pending', 'Waiting for them'],
+          ['escalated', 'Escalated'],
           ['resolved', 'Resolved'],
           ['every', 'All'],
         ]}
       />
-      {!d.rows.length && <p className="card py-10 text-center text-muted">Nothing here.</p>}
-      <div className="space-y-3">
+      <Table
+        cols={['From', 'Message', 'Order', 'Priority', 'Handled by', 'Age', 'Status']}
+        count={d.rows.length}
+        empty="Nothing here."
+      >
         {d.rows.map((t) => (
-          <article key={t.id} className="card">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <h2>{t.from}</h2>
-                <p className="text-[13px] text-muted">
-                  {`${words(t.role)} · ${formatPhone(t.phone)} · ${ago(t.at)} ago`}
-                  {t.orderId && (
-                    <>
-                      {' · '}
-                      <Link className="link" href={`/orders/${t.orderId}`}>
-                        #{t.order}
-                      </Link>
-                    </>
-                  )}
-                </p>
-              </div>
-              <div className="flex gap-2">
-                <Chip tone={t.owner ? 'navy' : 'orange'}>{t.owner ?? 'Nobody yet'}</Chip>
-                <Chip tone={t.status === 'open' ? 'yellow' : 'green'}>{words(t.status)}</Chip>
-              </div>
-            </div>
-            <p className="my-3 whitespace-pre-wrap">{t.message}</p>
-            {t.reply && (
-              <p className="mb-3 rounded-xl bg-surface p-3">
-                <strong>KIOSK: </strong>
-                {t.reply}
-              </p>
-            )}
+          <tr key={t.id}>
+            <td>
+              <Link className="font-bold hover:underline" href={`/${section}/${t.id}`}>
+                {t.from}
+              </Link>
+              <div className="text-xs whitespace-nowrap text-muted">{`${words(t.role)} · ${t.phone}`}</div>
+            </td>
+            <td className="max-w-md">
+              <span className="line-clamp-2">{t.message}</span>
+              {t.topic && <span className="text-xs text-muted">{words(t.topic)}</span>}
+            </td>
+            <td>
+              {t.orderId ? (
+                <Link className="link" href={`/orders/${t.orderId}`}>
+                  #{t.order}
+                </Link>
+              ) : (
+                '–'
+              )}
+            </td>
+            <td>
+              <Chip tone={PRIORITY[t.priority]}>{words(t.priority)}</Chip>
+            </td>
+            <td>{t.owner ?? <span className="font-semibold text-orange-text">Nobody yet</span>}</td>
+            <td className="whitespace-nowrap">{ago(t.at)}</td>
+            <td>
+              <Chip tone={t.status === 'resolved' ? 'green' : STAGE[t.stage]}>
+                {t.status === 'resolved'
+                  ? 'Resolved'
+                  : t.stage === 'pending'
+                    ? 'Waiting for them'
+                    : words(t.stage)}
+              </Chip>
+            </td>
+          </tr>
+        ))}
+      </Table>
+      <Pager path={`/${section}`} query={query} total={d.total} pageSize={d.pageSize} />
+    </>
+  );
+}
+
+const DID: Record<string, string> = {
+  reply: 'KIOSK replied',
+  note: 'Staff note',
+  message: 'They wrote',
+};
+const text = (label: string, note?: string, max = 300) =>
+  ({ name: 'text', label, type: 'textarea', max, ...(note && { note }) }) as const;
+
+export async function TicketPage({ section, id }: { section: Kind; id: string }) {
+  const [t, me] = await Promise.all([load(`/${section}/${id}`, adminTicket), whoAmI()]);
+  const action = `ticket.${section}` as const;
+  const may = (s: (typeof me.sections)[number]) => me.sections.includes(s);
+  const open = t.status === 'open';
+  const waited = (at: string) => (Date.parse(at) - Date.parse(t.at)) / 60_000;
+  return (
+    <>
+      <Head title={`${t.person.name}: ${words(t.kind)}`} note={`Opened ${when(t.at)} · ID ${t.id}`}>
+        {open && !t.owner && <Act action={action} id={t.id} label="Take it" fixed={{ action: 'take' }} />}
+        {open && (
+          <>
+            <Act
+              action={action}
+              id={t.id}
+              label="Reply"
+              kind="navy"
+              fixed={{ action: 'reply' }}
+              title={`Reply to ${t.person.name}`}
+              fields={[text('Message', 'Sent to their phone.', 400)]}
+              done="Sent"
+            />
+            <Act
+              action={action}
+              id={t.id}
+              label="Resolve"
+              kind="green"
+              fixed={{ action: 'resolve' }}
+              title="How was this resolved?"
+              fields={[text('Outcome', 'They get this too.')]}
+              done="Resolved"
+            />
+          </>
+        )}
+        {!open && (
+          <Act
+            action={action}
+            id={t.id}
+            label="Open it again"
+            fixed={{ action: 'reopen' }}
+            title="Open this ticket again?"
+            fields={[text('Why')]}
+          />
+        )}
+      </Head>
+      <div className="mb-5 flex flex-wrap gap-2">
+        <Chip tone={open ? STAGE[t.stage] : 'green'}>
+          {open ? (t.stage === 'pending' ? 'Waiting for them' : words(t.stage)) : 'Resolved'}
+        </Chip>
+        <Chip tone={PRIORITY[t.priority]}>{words(t.priority)} priority</Chip>
+        {t.topic && <Chip>{words(t.topic)}</Chip>}
+        <Chip tone={t.owner ? 'navy' : 'orange'}>{t.owner?.name ?? 'Nobody yet'}</Chip>
+        {t.reopened > 0 && <Chip tone="orange">{`Opened again ${t.reopened}×`}</Chip>}
+      </div>
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div>
+          <Section title="Conversation">
+            <ol className="space-y-2">
+              <li className="card">
+                <p className="text-xs text-muted">{`${t.person.name} · ${when(t.at)}`}</p>
+                <p className="mt-1 whitespace-pre-wrap">{t.message}</p>
+              </li>
+              {t.events.map((e, i) => (
+                <li
+                  key={i}
+                  className={`card ${e.kind === 'reply' ? 'bg-navy-tint' : e.kind === 'note' ? 'border-dashed' : 'py-2'}`}
+                >
+                  <p className="text-xs text-muted">{`${DID[e.kind] ?? words(e.kind)} · ${e.by} · ${when(e.at)}`}</p>
+                  {e.text && <p className="mt-1 whitespace-pre-wrap">{e.text}</p>}
+                </li>
+              ))}
+            </ol>
             {t.outcome && (
-              <p className="mb-3 text-[13px]">
+              <p className="card mt-2 border-green">
                 <strong>Outcome: </strong>
                 {t.outcome}
               </p>
             )}
-            {t.status === 'open' && (
-              <div className="flex flex-wrap gap-2">
-                {!t.owner && <Act action={action} id={t.id} label="Take it" fixed={{ action: 'take' }} />}
+          </Section>
+          <div className="flex flex-wrap gap-2">
+            <Act
+              action={action}
+              id={t.id}
+              label="Add a staff note"
+              fixed={{ action: 'note' }}
+              title="Note for staff"
+              fields={[text('Note', 'The customer never sees this.', 1000)]}
+            />
+            {open && (
+              <>
                 <Act
                   action={action}
                   id={t.id}
-                  label="Reply"
-                  kind="navy"
-                  fixed={{ action: 'reply' }}
-                  title={`Reply to ${t.from}`}
+                  label="Assign"
+                  fixed={{ action: 'assign' }}
+                  title="Who handles this?"
                   fields={[
                     {
-                      name: 'text',
-                      label: 'Message',
-                      type: 'textarea',
-                      max: 400,
-                      note: 'Sent to their phone.',
+                      name: 'to',
+                      label: 'Person',
+                      type: 'select',
+                      options: t.staff.map((s) => [s.id, s.name]),
+                      value: t.owner?.id ?? t.staff[0]?.id ?? '',
                     },
                   ]}
-                  done="Sent"
                 />
-                {section === 'support' && (
+                <Act
+                  action={action}
+                  id={t.id}
+                  label="Sort"
+                  fixed={{ action: 'sort' }}
+                  title="Priority and topic"
+                  fields={[
+                    {
+                      name: 'priority',
+                      label: 'Priority',
+                      type: 'select',
+                      options: options(PRIORITIES),
+                      value: t.priority,
+                    },
+                    {
+                      name: 'topic',
+                      label: 'Topic',
+                      type: 'select',
+                      options: [['', 'Not sorted'], ...options(TICKET_TOPICS)],
+                      value: t.topic ?? '',
+                      empty: 'null',
+                    },
+                  ]}
+                />
+                {t.stage !== 'pending' && (
+                  <Act action={action} id={t.id} label="Waiting for them" fixed={{ action: 'pending' }} />
+                )}
+                {t.stage !== 'escalated' && (
+                  <Act
+                    action={action}
+                    id={t.id}
+                    label="Escalate"
+                    kind="red"
+                    fixed={{ action: 'escalate' }}
+                    title="Escalate this?"
+                    note="Managers see it first on their list."
+                    fields={[text('What you need from them')]}
+                  />
+                )}
+                {section === 'support' && t.kind === 'support' && (
                   <Act
                     action={action}
                     id={t.id}
@@ -104,30 +255,120 @@ export async function Tickets({
                     done="Moved to disputes"
                   />
                 )}
-                <Act
-                  action={action}
-                  id={t.id}
-                  label="Resolve"
-                  kind="green"
-                  fixed={{ action: 'resolve' }}
-                  title="How was this resolved?"
-                  fields={[
-                    {
-                      name: 'text',
-                      label: 'Outcome',
-                      type: 'textarea',
-                      max: 300,
-                      note: 'They get this too.',
-                    },
+              </>
+            )}
+            {t.caseId ? (
+              <Record kind="case" id={t.caseId}>
+                See the case
+              </Record>
+            ) : (
+              <OpenCase
+                me={me}
+                kind={t.order ? 'order' : 'customer'}
+                id={t.order?.id ?? t.person.accountId}
+                name={t.order ? `#${t.order.number}` : t.person.name}
+                ticketId={t.id}
+              />
+            )}
+          </div>
+        </div>
+        <div>
+          <Section title="Who wrote">
+            <div className="card">
+              <Facts
+                rows={[
+                  [
+                    'Name',
+                    may('customers') ? (
+                      <Link key="n" className="link" href={`/customers/${t.person.accountId}`}>
+                        {t.person.name}
+                      </Link>
+                    ) : (
+                      t.person.name
+                    ),
+                  ],
+                  ['Wrote as', words(t.person.role)],
+                  ['Phone', t.person.phone],
+                  ['Joined', t.person.since ? when(t.person.since) : '–'],
+                  ['Orders', whole(t.person.orders)],
+                  ['Tickets', whole(t.person.tickets)],
+                  ...(t.person.limits.length
+                    ? [
+                        ['Stopped from', t.person.limits.map((l) => LIMIT_LABELS[l]).join(', ')] as [
+                          string,
+                          string,
+                        ],
+                      ]
+                    : []),
+                  ...(t.person.record
+                    ? [
+                        [
+                          'Record',
+                          <Record key="r" kind={t.person.record.kind} id={t.person.record.id}>
+                            {words(t.person.record.kind)}
+                          </Record>,
+                        ] as [string, React.ReactNode],
+                      ]
+                    : []),
+                ]}
+              />
+              <div className="mt-3">
+                <Reveal me={me} kind="customer" id={t.person.accountId} name={t.person.name} />
+              </div>
+            </div>
+          </Section>
+          {t.order && (
+            <Section title="Order">
+              <div className="card">
+                <Facts
+                  rows={[
+                    [
+                      'Number',
+                      <Record key="o" kind="order" id={t.order.id}>
+                        #{t.order.number}
+                      </Record>,
+                    ],
+                    ['Status', ORDER[t.order.status][0]],
+                    ['Total', ksh(t.order.total)],
+                    ['Payment', words(t.order.payment)],
+                    [
+                      'Business',
+                      may('businesses') ? (
+                        <Record key="b" kind="business" id={t.order.business.id}>
+                          {t.order.business.name}
+                        </Record>
+                      ) : (
+                        t.order.business.name
+                      ),
+                    ],
+                    ...(t.order.riderId && may('riders')
+                      ? [
+                          [
+                            'Rider',
+                            <Record key="r" kind="rider" id={t.order.riderId}>
+                              Open their record
+                            </Record>,
+                          ] as [string, React.ReactNode],
+                        ]
+                      : []),
                   ]}
-                  done="Resolved"
                 />
               </div>
-            )}
-          </article>
-        ))}
+            </Section>
+          )}
+          <Section title="Times">
+            <div className="card">
+              <Facts
+                rows={[
+                  ['First reply after', t.firstReplyAt ? minutes(waited(t.firstReplyAt)) : 'Not yet'],
+                  ['Resolved after', t.resolvedAt ? minutes(waited(t.resolvedAt)) : 'Not yet'],
+                ]}
+              />
+            </div>
+          </Section>
+        </div>
       </div>
-      <Pager path={`/${section}`} query={query} total={d.total} pageSize={d.pageSize} />
+      <History kind="ticket" id={t.id} />
     </>
   );
 }

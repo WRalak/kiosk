@@ -1,6 +1,6 @@
-import { PAYMENT_METHODS, PAYMENT_PROVIDERS } from '@kiosk/shared-types';
+import { PAYMENT_METHODS, PAYMENT_PROVIDERS, PRIORITIES, TICKET_TOPICS } from '@kiosk/shared-types';
 import { sql } from 'drizzle-orm';
-import { boolean, index, pgTable, text, uniqueIndex, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import { boolean, index, integer, pgTable, text, uniqueIndex, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { anything, country, currency, money, recordId, ref, rules, stamps, when } from '../database/columns';
 import { model, type Doc } from '../database/model';
 import { adminUsers } from './admin';
@@ -105,9 +105,25 @@ export const tickets = pgTable(
     owner: text(),
     reply: text(),
     resolvedBy: text(),
+    /** Where an open ticket is: new, waiting for them to answer, or passed up. */
+    stage: text({ enum: ['open', 'pending', 'escalated'] })
+      .notNull()
+      .default('open'),
+    priority: text({ enum: PRIORITIES }).notNull().default('normal'),
+    topic: text({ enum: TICKET_TOPICS }),
+    ownerId: ref((): AnyPgColumn => adminUsers.id),
+    firstReplyAt: when(),
+    resolvedAt: when(),
+    reopened: integer().notNull().default(0),
     ...stamps,
   },
-  (t) => [...rules('tickets', t), index().on(t.accountId), index().on(t.status, t.createdAt.desc())],
+  (t) => [
+    ...rules('tickets', t),
+    index().on(t.accountId),
+    index().on(t.orderId),
+    index().on(t.status, t.createdAt.desc()),
+    index().on(t.ownerId),
+  ],
 );
 export const Ticket = model(tickets);
 export type TicketDoc = Doc<typeof tickets>;

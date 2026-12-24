@@ -207,7 +207,9 @@ describe('the monitor', () => {
       alerts: { webhook: true, phones: 1, heartbeat: false },
     });
     const overview = await boss.get('/v1/admin/overview').expect(200);
-    expect(overview.body.attention).toContainEqual(expect.objectContaining({ section: 'health' }));
+    expect(overview.body.alerts).toContainEqual(
+      expect.objectContaining({ section: 'health', level: 'critical' }),
+    );
     const support = await (await createAdmin(deps, 'support')).signIn(app);
     await support.get('/v1/admin/health').expect(403);
   });

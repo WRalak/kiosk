@@ -80,12 +80,16 @@ describe('the backend’s shape', () => {
     const history = MODELS.filter((m) => m.options.appendOnly);
     expect(history.map((m) => m.name).sort()).toEqual([
       'audit_logs',
+      'case_events',
       'commission_rules',
       'config_versions',
+      'consents',
       'credit_moves',
       'ledger_entries',
       'point_moves',
+      'role_access',
       'stock_moves',
+      'ticket_events',
     ]);
     for (const model of history) {
       await expect(model.updateOne({}, { $set: { id: newId() } })).rejects.toThrow(/can’t be/);

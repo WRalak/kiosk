@@ -1,7 +1,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { addUp, localDay, rows, type Filter } from '../database/model';
 import * as t from '../models';
-import { aheadBy, localTime } from '@kiosk/utilities';
+import { aheadBy, localTime, maskPhone } from '@kiosk/utilities';
 import { CATEGORIES } from '@kiosk/shared-types';
 import { REPORTS, type Profitability, type ReportFilters, type ReportKey } from '@kiosk/validation';
 import { AuditLog } from '../models/admin';
@@ -491,7 +491,7 @@ const BUILD: Record<ReportKey, (f: ReportFilters, r: Range) => Promise<Table>> =
         kenyaTime(p.createdAt),
         'in',
         p.mpesaReceipt ?? '',
-        p.phone ?? '',
+        maskPhone(p.phone),
         p.amount,
         orders.find((o) => p.orderId === o.id)?.number ?? (p.riderId ? 'Rider cash' : 'Unmatched'),
         p.returned ? 'returned' : p.status,

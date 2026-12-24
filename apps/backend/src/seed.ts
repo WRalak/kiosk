@@ -348,18 +348,25 @@ export async function seed(vault: Vault): Promise<AdminLogin[]> {
   ]);
 
   return Promise.all(
-    ADMIN_ROLES.map(async (role) => {
+    [
+      ...ADMIN_ROLES.map((role) => ({
+        role,
+        name: ADMIN_ROLE_LABELS[role],
+        email: `${role.replace('_', '.')}@kiosk.co.ke`,
+      })),
+      // Large changes need two people, so one owner alone couldn't try them out.
+      { role: 'super_admin' as const, name: 'Second Super Admin', email: 'second.admin@kiosk.co.ke' },
+    ].map(async ({ role, name, email }) => {
       const password = randomBytes(12).toString('base64url');
       const secret = newTotpSecret();
-      const email = `${role.replace('_', '.')}@kiosk.co.ke`;
       await AdminUser.create({
         email,
-        name: ADMIN_ROLE_LABELS[role],
+        name,
         role,
         passwordHash: await hashPassword(password),
         totpSecret: vault.encrypt(secret),
       });
-      return { role: ADMIN_ROLE_LABELS[role], email, password, secret };
+      return { role: name, email, password, secret };
     }),
   );
 }

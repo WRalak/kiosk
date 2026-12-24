@@ -209,6 +209,8 @@ export const shared = {
   'period.today': 'Today',
   'period.week': 'Last 7 days',
   'period.month': 'Last 30 days',
+  'account.offers': 'Offers and news',
+  'account.offersNote': 'At most a few a week. Order updates come either way.',
   'account.notifications': 'Notifications',
   'account.notificationsOn': 'On',
   'account.notificationsOff': 'Off: order updates come by SMS',

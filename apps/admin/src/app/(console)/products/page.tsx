@@ -4,6 +4,7 @@ import { load } from '@/lib/api';
 import { ksh, listQuery, search } from '@/lib/format';
 import { Act } from '@/ui/act';
 import { Chip, Filters, Head, Pager, Table } from '@/ui/parts';
+import { REASON } from '@/ui/record';
 
 export const metadata: Metadata = { title: 'Products' };
 
@@ -51,10 +52,20 @@ export default async function Products({ searchParams }: PageProps<'/products'>)
                     id={p.id}
                     label="Prescription only"
                     fixed={{ action: 'prescription' }}
+                    title={`Mark ${p.name} as prescription only?`}
+                    note="Customers must show a prescription."
+                    fields={[REASON]}
                   />
                 )}
                 {!p.ageRestricted && (
-                  <Act action="product.act" id={p.id} label="Mark 18+" fixed={{ action: 'age' }} />
+                  <Act
+                    action="product.act"
+                    id={p.id}
+                    label="Mark 18+"
+                    fixed={{ action: 'age' }}
+                    title={`Mark ${p.name} as 18+?`}
+                    fields={[REASON]}
+                  />
                 )}
                 {p.blocked ? (
                   <Act
@@ -63,6 +74,8 @@ export default async function Products({ searchParams }: PageProps<'/products'>)
                     label="Show again"
                     kind="green"
                     fixed={{ action: 'show' }}
+                    title={`Show ${p.name} again?`}
+                    fields={[REASON]}
                   />
                 ) : (
                   <Act
@@ -73,10 +86,18 @@ export default async function Products({ searchParams }: PageProps<'/products'>)
                     fixed={{ action: 'hide' }}
                     title={`Hide ${p.name}?`}
                     note="Customers stop seeing it. The business can’t bring it back by itself."
+                    fields={[REASON]}
                   />
                 )}
                 {p.reports > 0 && (
-                  <Act action="product.act" id={p.id} label="It’s fine" fixed={{ action: 'dismiss' }} />
+                  <Act
+                    action="product.act"
+                    id={p.id}
+                    label="It’s fine"
+                    fixed={{ action: 'dismiss' }}
+                    title="Clear the reports?"
+                    fields={[REASON]}
+                  />
                 )}
               </div>
             </td>

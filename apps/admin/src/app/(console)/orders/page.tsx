@@ -23,10 +23,18 @@ export default async function Orders({ searchParams }: PageProps<'/orders'>) {
         views={[
           ['all', 'All'],
           ['new', 'New'],
+          ['unpaid', 'Waiting for payment'],
+          ['paid', 'Paid'],
+          ['accepted', 'Accepted'],
           ['preparing', 'Preparing'],
+          ['ready', 'Ready'],
+          ['assigned', 'Rider assigned'],
           ['on_the_way', 'On the way'],
           ['delivered', 'Delivered'],
+          ['completed', 'Completed'],
           ['cancelled', 'Cancelled'],
+          ['failed', 'Failed'],
+          ['disputed', 'Disputed'],
           ['problem', 'Problem'],
           ['below_cost', 'Rider pay over fee'],
         ]}

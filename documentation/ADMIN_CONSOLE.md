@@ -129,7 +129,7 @@ Left out, and why:
 | ACCT-05 verify a phone by hand | A number is only proved by its code. Staff doing it by hand would be a way into someone’s account                    |
 | SUP-03 see the app as the user | Staff can never act as a user                                                                                        |
 | ACCT-07, 08 restore or merge   | Moves orders, credit and consent between people. Needs a decision by the owner first                                 |
-| GAR-07 hand over a business    | Also moves money owed and tax details. Needs a decision by the owner first                                           |
+| GAR-07 hand over a business    | It moves money owed and tax details. The owner decided on 24 December 2026 to leave it out                           |
 | ACCT-09 app version per phone  | The device is shown. The apps don’t send their version with a sign-in. System shows versions for all phones together |
 | COMM-04, 05, 06                | Editable automatic messages, a what’s-new note and a banner need changes in the three apps                           |
 | DATA-05 storage per account    | Sizes of photos aren’t kept                                                                                          |

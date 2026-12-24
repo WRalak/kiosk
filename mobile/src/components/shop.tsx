@@ -1,11 +1,6 @@
-import {
-  adsResponse,
-  formatKsh,
-  okResponse,
-  type AdPlacement,
-  type BusinessCard,
-  type Category,
-} from '@kiosk/shared';
+import type { Category } from '@kiosk/shared-types';
+import { formatKsh } from '@kiosk/utilities';
+import { adsResponse, okResponse, type AdPlacement, type BusinessCard } from '@kiosk/validation';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { Motorbike, Clock, Star, Store } from '@/components/icons';

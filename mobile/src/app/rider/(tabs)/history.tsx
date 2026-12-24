@@ -1,4 +1,5 @@
-import { formatKsh, riderHistoryResponse } from '@kiosk/shared';
+import { formatKsh } from '@kiosk/utilities';
+import { riderHistoryResponse } from '@kiosk/validation';
 import { History as HistoryIcon } from '@/components/icons';
 import { Fragment } from 'react';
 import { Bones, NoRows, Notice, rowsOf } from '@/components/states';

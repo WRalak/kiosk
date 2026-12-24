@@ -1,4 +1,4 @@
-import type { DocumentType } from '@kiosk/shared';
+import type { DocumentType } from '@kiosk/shared-types';
 import { Check, Clock, Motorbike } from '@/components/icons';
 import { AccountRest, AccountTop } from '@/components/account';
 import { Menu, MenuRow, Screen } from '@/components/ui';

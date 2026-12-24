@@ -1,4 +1,5 @@
-import { businessProduct, formatKsh, type BusinessProduct } from '@kiosk/shared';
+import { formatKsh } from '@kiosk/utilities';
+import { businessProduct, type BusinessProduct } from '@kiosk/validation';
 import { useRouter } from 'expo-router';
 import { Boxes, Package, Plus, Tag } from '@/components/icons';
 import { memo, useState } from 'react';

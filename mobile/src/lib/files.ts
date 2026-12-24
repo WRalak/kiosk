@@ -1,4 +1,4 @@
-import { uploadResponse } from '@kiosk/shared';
+import { uploadResponse } from '@kiosk/validation';
 import * as DocumentPicker from 'expo-document-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';

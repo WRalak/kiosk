@@ -1,4 +1,5 @@
-import { formatKsh, paymentStatusResponse } from '@kiosk/shared';
+import { formatKsh } from '@kiosk/utilities';
+import { paymentStatusResponse } from '@kiosk/validation';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Check } from '@/components/icons';
 import { View } from 'react-native';

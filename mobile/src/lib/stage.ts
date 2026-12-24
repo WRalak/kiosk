@@ -1,4 +1,5 @@
-import type { Role, Tracking } from '@kiosk/shared';
+import type { Role } from '@kiosk/shared-types';
+import type { Tracking } from '@kiosk/validation';
 import { t, type Key } from '@/i18n';
 
 /** The same moment, said the way each person needs it. */

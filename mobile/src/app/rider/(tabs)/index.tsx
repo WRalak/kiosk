@@ -1,4 +1,4 @@
-import { formatKsh } from '@kiosk/shared';
+import { formatKsh } from '@kiosk/utilities';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { MapPin } from '@/components/icons';

@@ -1,4 +1,4 @@
-import { errorResponse, refreshResponse } from '@kiosk/shared';
+import { errorResponse, refreshResponse } from '@kiosk/validation';
 import type { z } from 'zod';
 import { API_URL } from './config';
 

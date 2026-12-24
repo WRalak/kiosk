@@ -1,4 +1,5 @@
-import { formatKsh, rewardsResponse } from '@kiosk/shared';
+import { formatKsh } from '@kiosk/utilities';
+import { rewardsResponse } from '@kiosk/validation';
 import { useRouter } from 'expo-router';
 import { Banknote, Gift, MapPin, ReceiptText } from '@/components/icons';
 import { AccountRest, AccountTop } from '@/components/account';

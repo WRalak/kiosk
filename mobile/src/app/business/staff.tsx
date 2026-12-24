@@ -1,4 +1,6 @@
-import { formatPhone, normalisePhone, STAFF_ACCESS, staffResponse, type StaffRole } from '@kiosk/shared';
+import { STAFF_ACCESS, type StaffRole } from '@kiosk/shared-types';
+import { formatPhone } from '@kiosk/utilities';
+import { normalisePhone, staffResponse } from '@kiosk/validation';
 import { Plus } from '@/components/icons';
 import { useState } from 'react';
 import { View } from 'react-native';

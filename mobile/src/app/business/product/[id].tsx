@@ -1,4 +1,4 @@
-import { businessProduct, okResponse, productBody, type BusinessProduct } from '@kiosk/shared';
+import { businessProduct, okResponse, productBody, type BusinessProduct } from '@kiosk/validation';
 import { useMutation } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Camera, Plus, Trash2 } from '@/components/icons';

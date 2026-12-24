@@ -1,4 +1,5 @@
-import { customerOrder, formatKsh, okResponse, type CustomerOrder } from '@kiosk/shared';
+import { formatKsh } from '@kiosk/utilities';
+import { customerOrder, okResponse, type CustomerOrder } from '@kiosk/validation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Check, Phone, Shield, Star } from '@/components/icons';

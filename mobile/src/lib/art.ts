@@ -1,4 +1,4 @@
-import type { Category, PhotoSize } from '@kiosk/shared';
+import type { Category, PhotoSize } from '@kiosk/shared-types';
 import type { ImageSource } from 'expo-image';
 import { API_URL } from './config';
 

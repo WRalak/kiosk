@@ -1,4 +1,5 @@
-import { cashInResponse, formatKsh } from '@kiosk/shared';
+import { formatKsh } from '@kiosk/utilities';
+import { cashInResponse } from '@kiosk/validation';
 import { useRouter } from 'expo-router';
 import { CircleCheck } from '@/components/icons';
 import { useEffect, useState } from 'react';

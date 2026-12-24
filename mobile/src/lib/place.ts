@@ -1,4 +1,4 @@
-import { coordinates } from '@kiosk/shared';
+import { coordinates } from '@kiosk/validation';
 import * as Location from 'expo-location';
 
 /** Asks for the location once, after a tap. The answer says why there isn't one. */

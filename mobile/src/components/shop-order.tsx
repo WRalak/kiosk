@@ -1,4 +1,6 @@
-import { formatKsh, type businessOrderSummary, type OrderStatus } from '@kiosk/shared';
+import type { OrderStatus } from '@kiosk/shared-types';
+import { formatKsh } from '@kiosk/utilities';
+import type { businessOrderSummary } from '@kiosk/validation';
 import { useRouter } from 'expo-router';
 import { Lock } from '@/components/icons';
 import { Pressable, View } from 'react-native';

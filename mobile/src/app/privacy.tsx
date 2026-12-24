@@ -1,4 +1,4 @@
-import { logoutOthersResponse } from '@kiosk/shared';
+import { logoutOthersResponse } from '@kiosk/validation';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';

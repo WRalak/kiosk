@@ -1,4 +1,4 @@
-import { ROLES, type Role } from '@kiosk/shared';
+import { ROLES, type Role } from '@kiosk/shared-types';
 import { useMutation } from '@tanstack/react-query';
 import { Redirect, useRouter } from 'expo-router';
 import { Motorbike, Search, Store } from '@/components/icons';

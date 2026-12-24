@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { formatKsh, okResponse, refundsResponse } from '@kiosk/shared';
+import { formatKsh } from '@kiosk/utilities';
+import { okResponse, refundsResponse } from '@kiosk/validation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';

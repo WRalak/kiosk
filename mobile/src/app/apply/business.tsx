@@ -1,13 +1,6 @@
-import {
-  businessApplication,
-  CATEGORY_KEYS,
-  DELIVERY_MODES,
-  ESTATES,
-  formatPhone,
-  meResponse,
-  type Category,
-  type Estate,
-} from '@kiosk/shared';
+import { CATEGORY_KEYS, DELIVERY_MODES, ESTATES, type Category, type Estate } from '@kiosk/shared-types';
+import { formatPhone } from '@kiosk/utilities';
+import { businessApplication, meResponse } from '@kiosk/validation';
 import { useMutation } from '@tanstack/react-query';
 import { Redirect, useRouter } from 'expo-router';
 import { Navigation } from '@/components/icons';

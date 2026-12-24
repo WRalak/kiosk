@@ -1,4 +1,5 @@
-import { businessHome, businessResponse, formatKsh } from '@kiosk/shared';
+import { formatKsh } from '@kiosk/utilities';
+import { businessHome, businessResponse } from '@kiosk/validation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { Boxes } from '@/components/icons';

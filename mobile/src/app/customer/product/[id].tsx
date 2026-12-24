@@ -1,4 +1,5 @@
-import { formatKsh, okResponse } from '@kiosk/shared';
+import { formatKsh } from '@kiosk/utilities';
+import { okResponse } from '@kiosk/validation';
 import { useMutation } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Store } from '@/components/icons';

@@ -1,4 +1,4 @@
-import { formatKsh } from '@kiosk/shared';
+import { formatKsh } from '@kiosk/utilities';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { t } from '@/i18n';

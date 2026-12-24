@@ -1,0 +1,134 @@
+import type { ConfigKey } from '@kiosk/validation';
+
+/** Plain names for the fields of a rate or rule. Anything missing falls back to its key. */
+export const FIELD: Record<string, string> = {
+  mode: 'How delivery is priced',
+  bands: 'Bands',
+  upToKm: 'Up to (km)',
+  fee: 'Fee (KSh)',
+  perKmBeyond: 'Each km past the last band (KSh)',
+  maxKm: 'Furthest delivery (km)',
+  minimumFee: 'Smallest fee (KSh)',
+  zoneExtra: 'Extra for an estate (KSh)',
+  surge: 'Surge pricing',
+  on: 'Switched on',
+  percent: 'Percent added',
+  maxPercent: 'Most that can be added (%)',
+  freeOver: 'Free delivery from this item total (KSh, 0 = off)',
+  upTo: 'Item total up to (KSh, empty = no limit)',
+  waived: 'Waive the fee for everyone',
+  zoneFees: 'Fee from an estate, used when pricing by estate (KSh)',
+  firstDrop: 'First delivery of a trip',
+  minimum: 'Never less than (KSh)',
+  pay: 'Rider earns (KSh)',
+  extraDrop: 'Each extra delivery on the same trip',
+  base: 'For each extra delivery (KSh)',
+  perKm: 'Each km after that (KSh)',
+  includedItems: 'Items included',
+  perExtraItem: 'Each item after that (KSh)',
+  maxForItems: 'Most added for items (KSh)',
+  failedDrop: 'Failed delivery (KSh)',
+  includedKm: 'Kilometres included',
+  zoneBonus: 'Bonus for an estate (KSh)',
+  peak: 'Peak times',
+  from: 'From (24-hour)',
+  to: 'To (24-hour)',
+  bonusPerDrop: 'Bonus per delivery (KSh)',
+  cancelled: 'Cancelled after the rider accepted (KSh)',
+  freeWaitMinutes: 'Free waiting time (minutes)',
+  perWaitMinute: 'Each waiting minute after that (KSh)',
+  dailyBonus: 'Daily bonus',
+  drops: 'Deliveries in a day (0 = off)',
+  amount: 'Amount (KSh)',
+  cashLimit: 'Most cash a rider may hold (KSh, 0 = no limit)',
+  cashOnDelivery: 'Allow cash on delivery',
+  cashMaxOrder: 'Largest cash order (KSh, 0 = no limit)',
+  cashBlockAfterFails: 'Failed cash deliveries before M-Pesa only (0 = off)',
+  minimumOrder: 'Smallest order (KSh, 0 = none)',
+  referrerReward: 'Reward for the person who invites (KSh)',
+  friendReward: 'Reward for the friend (KSh)',
+  maxPerMonth: 'Most rewards per person a month',
+  shillingsPerPoint: 'Shillings of items per point',
+  pointValue: 'What a point is worth (KSh)',
+  minimumRedeem: 'Fewest points to redeem',
+  expiryDays: 'Days before points expire',
+  maxDaysLong: 'Longest promotion (days)',
+  windowDays: 'Days to ask for a refund',
+  serviceFeeRefundable: 'Refunds can include the service fee',
+  businessDay: 'Day businesses are paid',
+  businessTime: 'Time business payouts are prepared',
+  riderTime: 'Time rider payouts are prepared',
+  minimumPayout: 'Smallest payout (KSh)',
+  automatic: 'Prepare payouts on schedule',
+  twoPeople: 'One person prepares, another approves',
+  collectionPercent: 'What Safaricom charges to collect a payment (%)',
+  payoutFee: 'What Safaricom charges per payout (KSh)',
+  deliveriesPerPayout: 'Deliveries in a usual rider payout',
+  operatingPerDelivery: 'Other cost of each delivery (KSh)',
+  operatingPerKm: 'Other cost of each km (KSh)',
+  minimumMargin: 'Least KIOSK must make on a delivery (KSh)',
+  subsidy: 'Promotional delivery subsidy',
+  budget: 'Budget (KSh)',
+  period: 'Budget starts again',
+  maxPerOrder: 'Most on one order (KSh)',
+  perDay: 'Price per day (KSh)',
+  featured_store: 'Featured store',
+  search: 'Sponsored search',
+  featured_product: 'Featured product',
+  home_banner: 'Home banner',
+  category: 'Category promotion',
+  free: 'Free',
+  growth: 'Growth',
+  pro: 'Business Pro',
+  enterprise: 'Enterprise',
+  name: 'Name',
+  price: 'Price a month (KSh, empty = agreed)',
+  benefits: 'What it includes',
+};
+export const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+export const ABOUT: Partial<Record<ConfigKey, string>> = {
+  delivery: 'What customers pay for delivery. Riders’ pay is set separately.',
+  serviceFee: 'Added to each order and shown before checkout.',
+  riderPay: 'What riders earn. It doesn’t depend on the fee the customer paid.',
+  checkout: 'Payment methods and order limits.',
+  referral: 'Paid once the friend’s first order is delivered.',
+  loyalty: 'Points turn into KIOSK credit, never cash.',
+  promotions: 'Limits for codes made by KIOSK and by businesses.',
+  refunds: 'When customers can ask for money back.',
+  settlements: 'When payouts are prepared. A person always approves before money moves.',
+  deliveryMargin:
+    'A delivery that makes less than the minimum is refused, unless this budget covers the difference.',
+  costs: 'From your own Safaricom tariff and running costs. Used to work out what each delivery makes.',
+  ads: 'Keep this off until adverts are ready to sell.',
+  subscriptions: 'Keep this off until the benefits listed in each plan are ready.',
+};
+/** The empty row for each list, so a new one has the right shape. */
+export const NEW_ROW: Record<string, unknown> = {
+  'delivery.bands': { upToKm: 10, fee: 0 },
+  'serviceFee.bands': { upTo: null, fee: 0 },
+  'riderPay.firstDrop.bands': { upToKm: 10, pay: 0 },
+  'riderPay.peak': { from: '17:00', to: '20:00', bonusPerDrop: 0 },
+};
+/** Fields that may be left empty. */
+export const EMPTY_OK = new Set(['upTo', 'price']);
+/** Settings that hold an amount for some estates. */
+export const BY_ESTATE = new Set(['zoneFees', 'zoneExtra', 'zoneBonus']);
+
+const flat = (value: unknown, path: string[] = []): [string, string][] => {
+  if (value !== null && typeof value === 'object')
+    return Object.entries(value).flatMap(([k, v]) =>
+      flat(v, [
+        ...path,
+        Array.isArray(value) ? `${Number(k) + 1}` : (FIELD[k]?.replace(/ \(.*\)$/, '') ?? k),
+      ]),
+    );
+  const text = value === true ? 'on' : value === false ? 'off' : value === null ? 'none' : String(value);
+  return [[path.join(' › '), text]];
+};
+/** What is different between two versions, in words. */
+export function changes(before: unknown, after: unknown): string[] {
+  const [a, b] = [new Map(flat(before)), new Map(flat(after))];
+  return [...new Set([...a.keys(), ...b.keys()])].flatMap((k) =>
+    a.get(k) === b.get(k) ? [] : [`${k}: ${a.get(k) ?? 'not set'} → ${b.get(k) ?? 'removed'}`],
+  );
+}

@@ -1,4 +1,4 @@
-import { isWithinHours } from '@kiosk/shared';
+import { isWithinHours } from '@kiosk/utilities';
 
 /** Kenya is UTC+3 all year, so these don't depend on the phone's time zone or language data. */
 const OFFSET = 3 * 3_600_000;

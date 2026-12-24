@@ -1,4 +1,5 @@
-import type { CustomerOrder, OrderStatus } from '@kiosk/shared';
+import type { OrderStatus } from '@kiosk/shared-types';
+import type { CustomerOrder } from '@kiosk/validation';
 import type { Key } from '@/i18n';
 
 export type Tone = 'green' | 'orange' | 'sand' | 'red';

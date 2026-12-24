@@ -1,4 +1,5 @@
-import { businessPromotions, formatKsh, promotionBody, type businessPromotion } from '@kiosk/shared';
+import { formatKsh } from '@kiosk/utilities';
+import { businessPromotions, promotionBody, type businessPromotion } from '@kiosk/validation';
 import { useState } from 'react';
 import { View } from 'react-native';
 import type { z } from 'zod';

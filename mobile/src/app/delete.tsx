@@ -1,4 +1,5 @@
-import { deleteAccountResponse, formatPhone, normalisePhone } from '@kiosk/shared';
+import { formatPhone } from '@kiosk/utilities';
+import { deleteAccountResponse, normalisePhone } from '@kiosk/validation';
 import { useMutation } from '@tanstack/react-query';
 import { Redirect, useRouter } from 'expo-router';
 import { useState } from 'react';

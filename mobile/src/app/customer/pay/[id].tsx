@@ -1,10 +1,6 @@
-import {
-  formatKsh,
-  formatPhone,
-  MPESA_WAIT_SECONDS,
-  paymentStatusResponse,
-  type PaymentStatusResponse,
-} from '@kiosk/shared';
+import { MPESA_WAIT_SECONDS } from '@kiosk/shared-types';
+import { formatKsh, formatPhone } from '@kiosk/utilities';
+import { paymentStatusResponse, type PaymentStatusResponse } from '@kiosk/validation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { CircleAlert, Phone } from '@/components/icons';

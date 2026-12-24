@@ -1,4 +1,4 @@
-import { meResponse } from '@kiosk/shared';
+import { meResponse } from '@kiosk/validation';
 import { focusManager, onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import { type ErrorBoundaryProps, Stack, usePathname } from 'expo-router';

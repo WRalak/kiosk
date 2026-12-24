@@ -1,4 +1,4 @@
-import { tracking, type Tracking } from '@kiosk/shared';
+import { tracking, type Tracking } from '@kiosk/validation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { io, type Socket } from 'socket.io-client';

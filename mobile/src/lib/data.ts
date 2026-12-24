@@ -1,16 +1,5 @@
-import {
-  addressesResponse,
-  businessesResponse,
-  categoriesResponse,
-  customerOrder,
-  customerOrdersResponse,
-  ESTATE_CENTRES,
-  okResponse,
-  productsResponse,
-  storefrontResponse,
-  type BusinessCard,
-  type Estate,
-} from '@kiosk/shared';
+import { ESTATE_CENTRES, type Estate } from '@kiosk/shared-types';
+import { addressesResponse, businessesResponse, categoriesResponse, customerOrder, customerOrdersResponse, okResponse, productsResponse, storefrontResponse, type BusinessCard } from '@kiosk/validation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useSession } from '@/stores/session';

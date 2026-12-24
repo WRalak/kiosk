@@ -1,4 +1,5 @@
-import { FAIL_REASONS, riderJob } from '@kiosk/shared';
+import { FAIL_REASONS } from '@kiosk/shared-types';
+import { riderJob } from '@kiosk/validation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';

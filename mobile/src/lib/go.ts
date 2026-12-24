@@ -1,4 +1,5 @@
-import { meResponse, type Me, type Role } from '@kiosk/shared';
+import type { Role } from '@kiosk/shared-types';
+import { meResponse, type Me } from '@kiosk/validation';
 import type { Href } from 'expo-router';
 import { useSession } from '@/stores/session';
 import { api } from './api';

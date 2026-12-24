@@ -1,12 +1,6 @@
-import {
-  businessesResponse,
-  CATEGORIES,
-  formatKsh,
-  productsResponse,
-  type BusinessCard,
-  type CatalogQuery,
-  type Category,
-} from '@kiosk/shared';
+import { CATEGORIES, type Category } from '@kiosk/shared-types';
+import { formatKsh } from '@kiosk/utilities';
+import { businessesResponse, productsResponse, type BusinessCard, type CatalogQuery } from '@kiosk/validation';
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Search, ListFilter, X } from '@/components/icons';

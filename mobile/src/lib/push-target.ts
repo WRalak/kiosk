@@ -1,4 +1,4 @@
-import { ROLES, type Role } from '@kiosk/shared';
+import { ROLES, type Role } from '@kiosk/shared-types';
 
 /**
  * Where a notification may lead: a plain page inside one of the three roles, or the privacy page. Anything

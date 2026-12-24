@@ -1,11 +1,5 @@
-import {
-  FAIL_REASONS,
-  FAIL_REASON_KEYS,
-  PAYMENT_STATUSES,
-  productBody,
-  STOCK_REASONS,
-  type Tracking,
-} from '@kiosk/shared';
+import { FAIL_REASONS, FAIL_REASON_KEYS, PAYMENT_STATUSES, STOCK_REASONS } from '@kiosk/shared-types';
+import { productBody, type Tracking } from '@kiosk/validation';
 import { describe, expect, it, vi } from 'vitest';
 import { problems } from '../src/lib/check';
 import { t, type Key } from '../src/i18n';

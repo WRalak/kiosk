@@ -1,4 +1,5 @@
-import { formatKsh, okResponse, riderJob, type RiderJob } from '@kiosk/shared';
+import { formatKsh } from '@kiosk/utilities';
+import { okResponse, riderJob, type RiderJob } from '@kiosk/validation';
 import { useRouter } from 'expo-router';
 import { Briefcase, MapPin, Store } from '@/components/icons';
 import type { ReactNode } from 'react';

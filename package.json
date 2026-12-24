@@ -3,9 +3,8 @@
   "private": true,
   "type": "module",
   "workspaces": [
-    "shared",
-    "backend",
-    "admin-web",
+    "packages/*",
+    "apps/*",
     "mobile"
   ],
   "engines": {
@@ -20,12 +19,12 @@
     "test": "vitest run",
     "build": "npm run build --workspaces --if-present",
     "ci": "npm run typecheck && npm run lint && npm test && npm run build",
-    "db:up": "docker compose up -d --wait",
-    "db:down": "docker compose down",
+    "db:up": "docker compose -f infrastructure/local.compose.yml up -d --wait",
+    "db:down": "docker compose -f infrastructure/local.compose.yml down",
     "dev": "npm run dev:backend",
     "dev:backend": "npm run dev -w @kiosk/backend",
     "dev:mobile": "npm run dev -w @kiosk/mobile",
-    "dev:admin": "npm run dev -w @kiosk/admin-web",
+    "dev:admin": "npm run dev -w @kiosk/admin",
     "env:setup": "node scripts/env.mjs setup",
     "env:check": "tsx scripts/env.mjs check",
     "seed": "npm run seed -w @kiosk/backend --",

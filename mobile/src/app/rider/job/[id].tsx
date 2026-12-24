@@ -1,4 +1,5 @@
-import { formatKsh, okResponse, riderJob, type RiderJob } from '@kiosk/shared';
+import { formatKsh } from '@kiosk/utilities';
+import { okResponse, riderJob, type RiderJob } from '@kiosk/validation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Check, Navigation, Phone, Store } from '@/components/icons';

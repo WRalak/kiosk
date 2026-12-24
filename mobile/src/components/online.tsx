@@ -1,4 +1,4 @@
-import { riderResponse } from '@kiosk/shared';
+import { riderResponse } from '@kiosk/validation';
 import * as Location from 'expo-location';
 import { MapPin } from '@/components/icons';
 import { useState } from 'react';

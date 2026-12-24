@@ -1,4 +1,6 @@
-import { formatPhone, OTP_RESEND_SECONDS, requestOtpResponse, verifyOtpResponse } from '@kiosk/shared';
+import { OTP_RESEND_SECONDS } from '@kiosk/shared-types';
+import { formatPhone } from '@kiosk/utilities';
+import { requestOtpResponse, verifyOtpResponse } from '@kiosk/validation';
 import { useMutation } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';

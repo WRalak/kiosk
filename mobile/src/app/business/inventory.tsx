@@ -1,9 +1,5 @@
-import {
-  adjustStockResponse,
-  STOCK_REASONS,
-  stockHistoryResponse,
-  type BusinessProduct,
-} from '@kiosk/shared';
+import { STOCK_REASONS } from '@kiosk/shared-types';
+import { adjustStockResponse, stockHistoryResponse, type BusinessProduct } from '@kiosk/validation';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Pick } from '@/components/form';

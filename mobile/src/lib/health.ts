@@ -1,4 +1,4 @@
-import { appStartBody, okResponse } from '@kiosk/shared';
+import { appStartBody, okResponse } from '@kiosk/validation';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import { AppState, Platform } from 'react-native';

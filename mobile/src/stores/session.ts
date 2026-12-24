@@ -1,4 +1,5 @@
-import type { Me, Role } from '@kiosk/shared';
+import type { Role } from '@kiosk/shared-types';
+import type { Me } from '@kiosk/validation';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';

@@ -1,4 +1,4 @@
-import type { Role } from '@kiosk/shared';
+import type { Role } from '@kiosk/shared-types';
 import { Redirect, useRouter } from 'expo-router';
 import { Motorbike } from '@/components/icons';
 import { Pressable, View } from 'react-native';

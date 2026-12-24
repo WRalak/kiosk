@@ -1,4 +1,5 @@
-import { AD_PLACEMENTS, formatKsh, growResponse, type AdPlacement } from '@kiosk/shared';
+import { formatKsh } from '@kiosk/utilities';
+import { AD_PLACEMENTS, growResponse, type AdPlacement } from '@kiosk/validation';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Pick } from '@/components/form';

@@ -1,4 +1,6 @@
-import { formatPhone, meResponse, okResponse, type Role } from '@kiosk/shared';
+import type { Role } from '@kiosk/shared-types';
+import { formatPhone } from '@kiosk/utilities';
+import { meResponse, okResponse } from '@kiosk/validation';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import {

@@ -1,4 +1,4 @@
-import type { Role } from '@kiosk/shared';
+import type { Role } from '@kiosk/shared-types';
 import {
   focusManager,
   onlineManager,

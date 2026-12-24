@@ -1,11 +1,5 @@
-import {
-  ESTATES,
-  meResponse,
-  REQUIRED_DOCUMENTS,
-  riderApplication,
-  VEHICLES,
-  type Estate,
-} from '@kiosk/shared';
+import { ESTATES, REQUIRED_DOCUMENTS, VEHICLES, type Estate } from '@kiosk/shared-types';
+import { meResponse, riderApplication } from '@kiosk/validation';
 import { useMutation } from '@tanstack/react-query';
 import { Redirect, useRouter } from 'expo-router';
 import { useState } from 'react';

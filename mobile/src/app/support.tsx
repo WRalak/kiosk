@@ -1,4 +1,4 @@
-import { okResponse } from '@kiosk/shared';
+import { okResponse } from '@kiosk/validation';
 import { useMutation } from '@tanstack/react-query';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { CircleCheck } from '@/components/icons';

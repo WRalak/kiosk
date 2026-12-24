@@ -1,4 +1,5 @@
-import { roleColors, type Role } from '@kiosk/shared';
+import { roleColors } from '@kiosk/design-tokens';
+import type { Role } from '@kiosk/shared-types';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import type { LucideIcon } from 'lucide-react-native';
 import { Pressable, Text, View } from 'react-native';

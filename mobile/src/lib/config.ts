@@ -1,4 +1,4 @@
-import { PLACEHOLDER_PHONE } from '@kiosk/shared';
+import { PLACEHOLDER_PHONE } from '@kiosk/shared-types';
 
 // Everything here is built into the app, where anyone can read it. Never put a secret in an EXPO_PUBLIC_ setting.
 export const API_URL = (process.env.EXPO_PUBLIC_API_URL || 'http://localhost:8787').replace(/\/$/, '');

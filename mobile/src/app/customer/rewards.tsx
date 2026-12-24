@@ -1,4 +1,5 @@
-import { formatKsh, rewardsResponse, type Rewards } from '@kiosk/shared';
+import { formatKsh } from '@kiosk/utilities';
+import { rewardsResponse, type Rewards } from '@kiosk/validation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Redirect } from 'expo-router';
 import { Share2 } from '@/components/icons';

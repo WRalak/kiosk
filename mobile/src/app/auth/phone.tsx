@@ -1,4 +1,5 @@
-import { normalisePhone, OTP_RESEND_SECONDS, requestOtpResponse } from '@kiosk/shared';
+import { OTP_RESEND_SECONDS } from '@kiosk/shared-types';
+import { normalisePhone, requestOtpResponse } from '@kiosk/validation';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { Lock } from '@/components/icons';

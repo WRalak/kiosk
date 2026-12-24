@@ -1,4 +1,4 @@
-import { formatKsh } from '@kiosk/shared';
+import { formatKsh } from '@kiosk/utilities';
 import { useRouter } from 'expo-router';
 import { ShoppingBasket, Tag } from '@/components/icons';
 import { Fragment, useState } from 'react';

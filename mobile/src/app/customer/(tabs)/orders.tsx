@@ -1,5 +1,5 @@
-import type { customerOrderSummary } from '@kiosk/shared';
-import { formatKsh } from '@kiosk/shared';
+import type { customerOrderSummary } from '@kiosk/validation';
+import { formatKsh } from '@kiosk/utilities';
 import { useRouter } from 'expo-router';
 import { ReceiptText } from '@/components/icons';
 import { memo, useState } from 'react';

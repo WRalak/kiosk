@@ -1,4 +1,4 @@
-import { formatKsh } from '@kiosk/shared';
+import { formatKsh } from '@kiosk/utilities';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ChevronLeft, Heart, Plus, Store, Tag } from '@/components/icons';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';

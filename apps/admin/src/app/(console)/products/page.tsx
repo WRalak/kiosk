@@ -1,0 +1,89 @@
+import { adminProducts } from '@kiosk/validation';
+import type { Metadata } from 'next';
+import { load } from '@/lib/api';
+import { ksh, listQuery, search } from '@/lib/format';
+import { Act } from '@/ui/act';
+import { Chip, Filters, Head, Pager, Table } from '@/ui/parts';
+
+export const metadata: Metadata = { title: 'Products' };
+
+export default async function Products({ searchParams }: PageProps<'/products'>) {
+  const query = listQuery(await searchParams, 'flagged');
+  const data = await load(`/products${search(query)}`, adminProducts);
+  return (
+    <>
+      <Head title="Products" note="Listings flagged by customers or automatic checks" />
+      <Filters
+        path="/products"
+        query={query}
+        views={[
+          ['flagged', 'Flagged'],
+          ['prescription', 'Prescription only'],
+          ['age', 'Age restricted'],
+          ['hidden', 'Hidden by KIOSK'],
+          ['every', 'All'],
+        ]}
+      />
+      <Table
+        cols={['Product', 'Business', '#Price', 'Why it’s here', '#Reports', 'Action']}
+        count={data.rows.length}
+        empty="Nothing to check."
+      >
+        {data.rows.map((p) => (
+          <tr key={p.id}>
+            <td className="font-bold">{p.name}</td>
+            <td>{p.business}</td>
+            <td className="num">{ksh(p.price)}</td>
+            <td>
+              {p.reason}
+              <div className="mt-1 flex gap-1">
+                {p.prescription && <Chip tone="navy">Prescription</Chip>}
+                {p.ageRestricted && <Chip tone="navy">18+</Chip>}
+                {p.blocked && <Chip tone="red">Hidden</Chip>}
+              </div>
+            </td>
+            <td className="num">{p.reports}</td>
+            <td>
+              <div className="flex flex-wrap gap-2">
+                {!p.prescription && (
+                  <Act
+                    action="product.act"
+                    id={p.id}
+                    label="Prescription only"
+                    fixed={{ action: 'prescription' }}
+                  />
+                )}
+                {!p.ageRestricted && (
+                  <Act action="product.act" id={p.id} label="Mark 18+" fixed={{ action: 'age' }} />
+                )}
+                {p.blocked ? (
+                  <Act
+                    action="product.act"
+                    id={p.id}
+                    label="Show again"
+                    kind="green"
+                    fixed={{ action: 'show' }}
+                  />
+                ) : (
+                  <Act
+                    action="product.act"
+                    id={p.id}
+                    label="Hide"
+                    kind="red"
+                    fixed={{ action: 'hide' }}
+                    title={`Hide ${p.name}?`}
+                    note="Customers stop seeing it. The business can’t bring it back by itself."
+                  />
+                )}
+                {p.reports > 0 && (
+                  <Act action="product.act" id={p.id} label="It’s fine" fixed={{ action: 'dismiss' }} />
+                )}
+              </div>
+            </td>
+          </tr>
+        ))}
+      </Table>
+      <Pager path="/products" query={query} total={data.total} pageSize={data.pageSize} />
+    </>
+  );
+}

@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { address, coordinates, ESTATES, okResponse } from '@kiosk/shared';
+import { ESTATES } from '@kiosk/shared-types';
+import { address, coordinates, okResponse } from '@kiosk/validation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import * as Location from 'expo-location';
 import { useLocalSearchParams, useRouter } from 'expo-router';

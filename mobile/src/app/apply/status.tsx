@@ -1,4 +1,4 @@
-import { meResponse } from '@kiosk/shared';
+import { meResponse } from '@kiosk/validation';
 import { useMutation } from '@tanstack/react-query';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { message } from '@/components/states';

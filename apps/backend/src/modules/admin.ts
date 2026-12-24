@@ -1,0 +1,177 @@
+import { ADMIN_ACCESS, ADMIN_SECTIONS, REQUIRED_DOCUMENTS, type DocumentType } from '@kiosk/shared-types';
+import {
+  adminSignInBody,
+  adminSignInResponse,
+  adminUser,
+  applicationsQuery,
+  applicationsResponse,
+  decisionBody,
+  decisionResponse,
+  objectId,
+  okResponse,
+} from '@kiosk/validation';
+import { z } from 'zod';
+import type { Deps } from '../app';
+import { notFound } from '../http/errors';
+import type { Api } from '../http/route';
+import { adminOf, checkSection, guards } from '../middleware/auth';
+import { AdminSession, type AdminUserDoc } from '../models/admin';
+import { Account, RoleGrant } from '../models/identity';
+import { Business, Rider } from '../models/marketplace';
+import { adminSignIn } from '../services/admin-auth';
+import { decide } from '../services/applications';
+import { audit } from '../services/audit';
+
+const toUser = (u: AdminUserDoc): z.input<typeof adminUser> => ({
+  id: String(u._id),
+  email: u.email,
+  name: u.name,
+  role: u.role,
+  sections: [...ADMIN_ACCESS[u.role]],
+});
+const sectionFor = (role: 'business' | 'rider') => (role === 'business' ? 'approvals' : 'riders');
+
+export function adminRoutes(api: Api, deps: Deps): void {
+  const { service, adminSignedIn } = guards(deps);
+  const common = { tag: 'Admin', security: 'admin' } as const;
+
+  api.route({
+    ...common,
+    method: 'post',
+    path: '/v1/admin/auth/sign-in',
+    summary: 'Staff sign-in: email, password and authenticator code',
+    use: [service],
+    body: adminSignInBody,
+    response: adminSignInResponse,
+    handler: async ({ body }, req) => {
+      const { token, expiresAt, user } = await adminSignIn(deps, body, req.ip);
+      return { token, expiresAt: expiresAt.toISOString(), user: toUser(user) };
+    },
+  });
+
+  api.route({
+    ...common,
+    method: 'post',
+    path: '/v1/admin/auth/sign-out',
+    summary: 'End this staff session',
+    use: adminSignedIn,
+    response: okResponse,
+    handler: async (_input, req) => {
+      const { user, tokenHash } = adminOf(req);
+      await AdminSession.deleteOne({ tokenHash });
+      await audit({
+        actor: user.email,
+        actorRole: user.role,
+        action: 'Signed out',
+        target: 'admin console',
+        ip: req.ip,
+        outcome: 'ok',
+      });
+      return { ok: true as const };
+    },
+  });
+
+  api.route({
+    ...common,
+    method: 'get',
+    path: '/v1/admin/me',
+    summary: 'The signed-in staff member',
+    use: adminSignedIn,
+    response: adminUser,
+    handler: async (_input, req) => toUser(adminOf(req).user),
+  });
+
+  api.route({
+    ...common,
+    method: 'get',
+    path: '/v1/admin/open/:section',
+    summary: 'Checks one section for pages that load no data of their own. A refusal is audited.',
+    use: adminSignedIn,
+    params: z.object({ section: z.enum(ADMIN_SECTIONS) }),
+    response: okResponse,
+    handler: async ({ params }, req) => {
+      await checkSection(req, params.section);
+      return { ok: true as const };
+    },
+  });
+
+  api.route({
+    ...common,
+    method: 'get',
+    path: '/v1/admin/applications',
+    summary: 'Business or rider applications, oldest first',
+    use: adminSignedIn,
+    query: applicationsQuery,
+    response: applicationsResponse,
+    handler: async ({ query }, req) => {
+      await checkSection(req, sectionFor(query.role));
+      const grants = await RoleGrant.find(query).sort({ updatedAt: 1 }).limit(200);
+      const [accounts, businesses, riders] = await Promise.all([
+        Account.find({ _id: { $in: grants.map((g) => g.accountId) } }),
+        Business.find({ _id: { $in: grants.flatMap((g) => g.businessId ?? []) } }),
+        Rider.find({ _id: { $in: grants.flatMap((g) => g.riderId ?? []) } }),
+      ]);
+      return {
+        applications: grants.map((g) => {
+          const account = accounts.find((a) => a._id.equals(g.accountId));
+          const business = businesses.find((b) => b._id.equals(g.businessId));
+          const rider = riders.find((r) => r._id.equals(g.riderId));
+          const sent = (business ?? rider)?.documents.map((d) => d.type as DocumentType) ?? [];
+          const needed: readonly DocumentType[] =
+            REQUIRED_DOCUMENTS[business ? 'business' : rider?.vehicle === 'bicycle' ? 'bicycle' : 'rider'];
+          return {
+            id: String(g._id),
+            subjectId: String(g.businessId ?? g.riderId),
+            documents: sent,
+            missing: needed.filter((t) => !sent.includes(t)),
+            note: g.note ?? null,
+            role: query.role,
+            status: g.status,
+            submittedAt: g.updatedAt.toISOString(),
+            applicant: { name: account?.name ?? '', phone: account?.phone ?? '' },
+            business: business
+              ? {
+                  ...business.toObject(),
+                  till: `${business.tillKind === 'paybill' ? 'Paybill' : 'Till'} ${business.till}`,
+                }
+              : null,
+            rider: rider
+              ? { vehicle: rider.vehicle, plate: rider.plate ?? null, estate: rider.estate }
+              : null,
+          };
+        }),
+      };
+    },
+  });
+
+  api.route({
+    ...common,
+    method: 'post',
+    path: '/v1/admin/applications/:id/decision',
+    summary: 'Approve or reject an application',
+    use: adminSignedIn,
+    params: z.object({ id: objectId }),
+    body: decisionBody,
+    response: decisionResponse,
+    handler: async ({ params, body }, req) => {
+      const { user } = adminOf(req);
+      const grant = await RoleGrant.findById(params.id);
+      if (!grant || grant.role === 'customer') throw notFound('Application not found.');
+      await checkSection(req, sectionFor(grant.role));
+      const status = await decide(deps, params.id, body, user._id, (target, session) =>
+        audit(
+          {
+            actor: user.email,
+            actorRole: user.role,
+            action: `${body.decision === 'approve' ? 'Approved' : 'Rejected'} ${grant.role} application`,
+            target,
+            ip: req.ip,
+            outcome: 'ok',
+          },
+          session,
+        ),
+      );
+      return { id: params.id, status };
+    },
+  });
+}

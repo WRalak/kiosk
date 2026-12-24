@@ -17,7 +17,7 @@ const FILES = {
       `mobile/assets/fonts/Satoshi-${w}.otf`,
     ]),
   ),
-  'Fonts/WEB/fonts/Satoshi-Variable.woff2': 'admin-web/src/fonts/Satoshi-Variable.woff2',
+  'Fonts/WEB/fonts/Satoshi-Variable.woff2': 'apps/admin/src/fonts/Satoshi-Variable.woff2',
 };
 
 /** One file out of a zip, found through the list at the zip's end. */

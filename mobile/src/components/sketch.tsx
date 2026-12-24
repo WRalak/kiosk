@@ -1,4 +1,4 @@
-import { COAST, ESTATE_CENTRES } from '@kiosk/shared';
+import { COAST, ESTATE_CENTRES } from '@kiosk/shared-types';
 import { useState } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, G, Path, Text as SvgText } from 'react-native-svg';

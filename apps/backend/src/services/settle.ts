@@ -1,0 +1,232 @@
+import { percentOf } from '@kiosk/utilities';
+import type { ClientSession, Types } from 'mongoose';
+import { ApiError, notFound } from '../http/errors';
+import { Order, Rider, type OrderDoc } from '../models/marketplace';
+import { Refund } from '../models/payments';
+import { lockPayee, post, type Posting } from './ledger';
+import { rewardOrder, takeBackPoints } from './rewards';
+
+const fundedBy = (order: OrderDoc, funder: 'business' | 'kiosk') =>
+  order.promotions.reduce((sum, p) => sum + (p.funder === funder ? p.amount : 0), 0);
+
+/** One place for how an order's money is shared. Dashboards, statements and the ledger all use it. */
+export function split(order: OrderDoc) {
+  const businessDiscount = fundedBy(order, 'business');
+  const kioskDiscount = fundedBy(order, 'kiosk');
+  const commissionable = order.subtotal - businessDiscount;
+  const ownDelivery = order.deliveryMode === 'own_staff' ? order.deliveryFee : 0;
+  return {
+    productSales: order.subtotal,
+    businessDiscount,
+    kioskDiscount,
+    commissionable,
+    commission: order.commission,
+    /** A business delivering with its own staff keeps the delivery fee. */
+    ownDelivery,
+    kioskDelivery: order.deliveryFee - ownDelivery,
+    serviceFee: order.serviceFee,
+    businessNet: commissionable - order.commission + ownDelivery,
+  };
+}
+
+/** Changes a rider's cash and the ledger together. */
+export async function moveRiderCash(riderId: Types.ObjectId, change: number, session: ClientSession) {
+  const moved = await Rider.updateOne(
+    { _id: riderId, ...(change < 0 && { cashInHand: { $gte: -change } }) },
+    { $inc: { cashInHand: change } },
+    { session },
+  );
+  if (!moved.modifiedCount)
+    throw new ApiError(409, 'CASH_CHANGED', 'That is more cash than this rider is holding.');
+}
+
+/** Shares out a delivered order's money. Runs in the transaction that marks it delivered. */
+export async function settleOrder(order: OrderDoc, session: ClientSession): Promise<void> {
+  const s = split(order);
+  const { businessId, customerId: accountId } = order;
+  const riderId = order.riderId ?? undefined;
+  const mpesa = order.paymentMethod === 'mpesa';
+  const byRider = !mpesa && order.deliveryMode === 'kiosk_rider';
+  const base = { orderId: order._id, reference: order.number, simulated: order.review };
+  const rows: Posting[] = [
+    {
+      ...base,
+      key: `money:${order._id}`,
+      type: 'customer_payment',
+      // Cash taken by the business's own staff stays with it, so it comes off what KIOSK owes them.
+      debit: mpesa ? 'customer_deposits' : byRider ? 'rider_cash' : 'business_payable',
+      credit: 'order_clearing',
+      amount: order.total,
+      accountId,
+      ...(byRider ? { riderId } : { businessId }),
+    },
+    {
+      ...base,
+      key: `promo:${order._id}`,
+      type: 'promotion',
+      debit: 'promotion_cost',
+      credit: 'order_clearing',
+      amount: s.kioskDiscount,
+      businessId,
+    },
+    {
+      ...base,
+      key: `credit:${order._id}`,
+      type: 'credit_used',
+      debit: 'customer_credit',
+      credit: 'order_clearing',
+      amount: order.credit,
+      accountId,
+    },
+    {
+      ...base,
+      key: `sale:${order._id}`,
+      type: 'sale',
+      debit: 'order_clearing',
+      credit: 'business_payable',
+      amount: s.commissionable + s.ownDelivery,
+      businessId,
+      meta: { businessDiscount: s.businessDiscount, ownDelivery: s.ownDelivery },
+    },
+    {
+      ...base,
+      key: `commission:${order._id}`,
+      type: 'commission',
+      debit: 'business_payable',
+      credit: 'commission_revenue',
+      amount: s.commission,
+      businessId,
+      meta: { pct: order.commissionPct, on: s.commissionable },
+    },
+    {
+      ...base,
+      key: `delivery:${order._id}`,
+      type: 'delivery_fee',
+      debit: 'order_clearing',
+      credit: 'delivery_revenue',
+      amount: s.kioskDelivery,
+      businessId,
+      riderId,
+    },
+    {
+      ...base,
+      key: `service:${order._id}`,
+      type: 'service_fee',
+      debit: 'order_clearing',
+      credit: 'service_fee_revenue',
+      amount: s.serviceFee,
+      businessId,
+    },
+  ];
+  await lockPayee(businessId, session);
+  await post(rows, 'system:orders', session);
+  if (byRider && riderId) {
+    await lockPayee(riderId, session);
+    if (order.total) await moveRiderCash(riderId, order.total, session);
+  }
+  await rewardOrder(order, session);
+}
+
+export async function refundable(
+  order: OrderDoc,
+  serviceFeeRefundable: boolean,
+  session: ClientSession,
+): Promise<number> {
+  const earlier = await Refund.find({
+    orderId: order._id,
+    kind: { $ne: 'overpayment' },
+    status: { $ne: 'declined' },
+  }).session(session);
+  const keep = order.status === 'delivered' && !serviceFeeRefundable ? order.serviceFee : 0;
+  return Math.max(0, order.total - keep) - earlier.reduce((sum, r) => sum + r.amount, 0);
+}
+
+/**
+ * Works out who carries a refund and books it as owed to the customer. A business gives back its share of
+ * the goods and KIOSK gives back the commission it took on them; anything else is KIOSK's loss.
+ */
+export async function approveRefund(
+  refundId: Types.ObjectId | string,
+  choice: { borneBy: 'business' | 'kiosk'; amount?: number | undefined },
+  decidedBy: { _id: Types.ObjectId; email: string },
+  session: ClientSession,
+) {
+  const refund = await Refund.findOne({ _id: refundId, status: 'requested' }).session(session);
+  if (!refund) {
+    if (await Refund.exists({ _id: refundId }))
+      throw new ApiError(409, 'ALREADY_DECIDED', 'Already decided.');
+    throw notFound('Refund not found.');
+  }
+  const order = await Order.findById(refund.orderId).session(session).orFail();
+  const complaint = refund.kind === 'complaint';
+  const amount = choice.amount ?? refund.amount;
+  if (amount > refund.amount) throw new ApiError(400, 'TOO_MUCH', 'That is more than was asked for.');
+  if (!complaint && amount !== refund.amount)
+    throw new ApiError(400, 'FULL_ONLY', 'Nothing was delivered for this money, so all of it goes back.');
+
+  let businessPart = 0;
+  let commissionBack = 0;
+  const common = {
+    type: 'refund' as const,
+    credit: 'refunds_payable' as const,
+    orderId: order._id,
+    accountId: order.customerId,
+    reference: order.number,
+    simulated: order.review,
+  };
+  const rows: Posting[] = [];
+  if (!complaint) rows.push({ ...common, key: `refund:${refund._id}`, debit: 'customer_deposits', amount });
+  else {
+    if (choice.borneBy === 'business') {
+      const goods = split(order).commissionable;
+      const earlier = await Refund.find({
+        orderId: order._id,
+        status: { $in: ['approved', 'paid'] },
+      }).session(session);
+      const left = goods - earlier.reduce((sum, r) => sum + r.businessPart, 0);
+      businessPart = Math.min(amount, Math.max(0, left));
+      commissionBack =
+        percentOf(left, order.commissionPct) - percentOf(left - businessPart, order.commissionPct);
+      await lockPayee(order.businessId, session);
+    }
+    const { businessId } = order;
+    rows.push(
+      {
+        ...common,
+        key: `refund:${refund._id}:business`,
+        debit: 'business_payable',
+        amount: businessPart - commissionBack,
+        businessId,
+      },
+      {
+        ...common,
+        key: `refund:${refund._id}:commission`,
+        debit: 'commission_revenue',
+        amount: commissionBack,
+        businessId,
+      },
+      { ...common, key: `refund:${refund._id}:loss`, debit: 'refund_loss', amount: amount - businessPart },
+    );
+  }
+  await post(rows, decidedBy.email, session);
+  refund.set({
+    status: 'approved',
+    amount,
+    decidedBy: decidedBy._id,
+    borneBy: complaint ? choice.borneBy : undefined,
+    businessPart,
+    commissionBack,
+  });
+  await refund.save({ session });
+  if (complaint) await takeBackPoints(order, amount, session);
+  const everything = (
+    await Refund.find({
+      orderId: order._id,
+      status: { $in: ['approved', 'paid'] },
+      kind: { $ne: 'overpayment' },
+    }).session(session)
+  ).reduce((sum, r) => sum + r.amount, 0);
+  if (everything >= order.total)
+    await Order.updateOne({ _id: order._id }, { $set: { paymentStatus: 'refunded' } }, { session });
+  return { refund, order };
+}

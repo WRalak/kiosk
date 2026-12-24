@@ -1,4 +1,5 @@
-import { formatKsh, payoutOrders } from '@kiosk/shared';
+import { formatKsh } from '@kiosk/utilities';
+import { payoutOrders } from '@kiosk/validation';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { View } from 'react-native';
 import { PayoutCard, signed, StatementLines } from '@/components/money';

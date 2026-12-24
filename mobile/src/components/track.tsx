@@ -1,4 +1,5 @@
-import type { Role, Tracking } from '@kiosk/shared';
+import type { Role } from '@kiosk/shared-types';
+import type { Tracking } from '@kiosk/validation';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { t } from '@/i18n';

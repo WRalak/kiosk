@@ -1,4 +1,4 @@
-import { REQUIRED_DOCUMENTS, type DocumentType } from '@kiosk/shared';
+import { REQUIRED_DOCUMENTS, type DocumentType } from '@kiosk/shared-types';
 import { useMutation } from '@tanstack/react-query';
 import { Camera, Check, FileText } from '@/components/icons';
 import { View } from 'react-native';

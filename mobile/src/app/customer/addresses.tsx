@@ -1,4 +1,4 @@
-import { ESTATES } from '@kiosk/shared';
+import { ESTATES } from '@kiosk/shared-types';
 import { useRouter } from 'expo-router';
 import { MapPin, Pencil } from '@/components/icons';
 import { useSignIn } from '@/components/guest';

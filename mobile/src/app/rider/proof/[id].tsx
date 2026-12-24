@@ -1,4 +1,4 @@
-import { riderJob } from '@kiosk/shared';
+import { riderJob } from '@kiosk/validation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Camera } from '@/components/icons';

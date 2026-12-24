@@ -1,4 +1,5 @@
-import { formatKsh, formatPhone, riderEarnings } from '@kiosk/shared';
+import { formatKsh, formatPhone } from '@kiosk/utilities';
+import { riderEarnings } from '@kiosk/validation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';

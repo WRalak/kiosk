@@ -1,4 +1,4 @@
-import { crashBody, okResponse } from '@kiosk/shared';
+import { crashBody, okResponse } from '@kiosk/validation';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { api } from './api';

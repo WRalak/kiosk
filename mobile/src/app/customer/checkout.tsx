@@ -1,4 +1,5 @@
-import { customerOrder, formatKsh, formatPhone, normalisePhone, paymentStatusResponse } from '@kiosk/shared';
+import { formatKsh, formatPhone } from '@kiosk/utilities';
+import { customerOrder, normalisePhone, paymentStatusResponse } from '@kiosk/validation';
 import { onlineManager, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Redirect, useRouter } from 'expo-router';
 import { MapPin, Store } from '@/components/icons';

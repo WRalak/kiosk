@@ -1,4 +1,4 @@
-import { colors, radius, sizes } from '@kiosk/shared';
+import { colors, radius, sizes } from '@kiosk/design-tokens';
 import { Image, type ImageProps } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { Check, ChevronLeft, ChevronRight, Minus, Plus, type LucideIcon } from '@/components/icons';

@@ -1,4 +1,5 @@
-import { businessesResponse, CATEGORY_KEYS } from '@kiosk/shared';
+import { CATEGORY_KEYS } from '@kiosk/shared-types';
+import { businessesResponse } from '@kiosk/validation';
 import { useIsFetching, useQueryClient } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
 import { MapPin, Search, Store } from '@/components/icons';

@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import type { catalogProduct, customerOrder, quoteBody } from '@kiosk/shared';
+import type { catalogProduct, customerOrder, quoteBody } from '@kiosk/validation';
 
 export type CatalogProduct = z.output<typeof catalogProduct>;
 

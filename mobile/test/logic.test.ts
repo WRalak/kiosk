@@ -1,4 +1,4 @@
-import type { CustomerOrder } from '@kiosk/shared';
+import type { CustomerOrder } from '@kiosk/validation';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { t } from '../src/i18n';

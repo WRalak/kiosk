@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { formatKsh, type BusinessStatement, type PayoutView } from '@kiosk/shared';
+import { formatKsh } from '@kiosk/utilities';
+import type { BusinessStatement, PayoutView } from '@kiosk/validation';
 import { View } from 'react-native';
 import { t } from '@/i18n';
 import { clock, dayName } from '@/lib/time';

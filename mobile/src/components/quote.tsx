@@ -1,4 +1,5 @@
-import { formatKsh, quoteResponse } from '@kiosk/shared';
+import { formatKsh } from '@kiosk/utilities';
+import { quoteResponse } from '@kiosk/validation';
 import { keepPreviousData } from '@tanstack/react-query';
 import type { z } from 'zod';
 import { t } from '@/i18n';

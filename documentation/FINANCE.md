@@ -4,7 +4,7 @@ All amounts are whole Kenyan shillings. Every price and rate below is a **launch
 change in the console (Settings → Rates and rules). A change is checked, audited, starts at a chosen time and keeps
 every earlier version. Orders keep the amounts they were placed with.
 
-The calculations live in one place, [`shared/src/finance.ts`](../shared/src/finance.ts), and are run
+The calculations live in one place, [`packages/utilities/src/finance.ts`](../packages/utilities/src/finance.ts), and are run
 by the API. The app and console only show the results.
 
 ## Income

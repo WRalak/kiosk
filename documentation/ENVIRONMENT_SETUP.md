@@ -30,12 +30,12 @@ Write `NAME=value` with no spaces around `=`. Never paste a filled file into a c
 
 ## Which file
 
-| Program                   | Development      | Staging                                                             | Production                                                             |
-| ------------------------- | ---------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Backend                   | `backend/.env`   | `/srv/kiosk/api.env`, from `deploy/api.staging.env.example`         | `/srv/kiosk/api.env`, from `deploy/api.production.env.example`         |
-| Staff console and website | `admin-web/.env` | `/srv/kiosk/console.env`, from `deploy/console.staging.env.example` | `/srv/kiosk/console.env`, from `deploy/console.production.env.example` |
-| Phone app                 | `mobile/.env`    | Expo's `preview` environment, from `mobile/.env.staging.example`    | Expo's `production` environment, from `mobile/.env.production.example` |
-| Server and backups        | –                | `/srv/kiosk/deploy.env` and `backup.env`                            | The same two, on the production server                                 |
+| Program                   | Development         | Staging                                                                     | Production                                                                     |
+| ------------------------- | ------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Backend                   | `apps/backend/.env` | `/srv/kiosk/api.env`, from `infrastructure/api.staging.env.example`         | `/srv/kiosk/api.env`, from `infrastructure/api.production.env.example`         |
+| Staff console and website | `apps/admin/.env`   | `/srv/kiosk/console.env`, from `infrastructure/console.staging.env.example` | `/srv/kiosk/console.env`, from `infrastructure/console.production.env.example` |
+| Each phone app            | `apps/<app>/.env`   | Expo's `preview` environment, from `apps/<app>/.env.staging.example`        | Expo's `production` environment, from `apps/<app>/.env.production.example`     |
+| Server and backups        | –                   | `/srv/kiosk/deploy.env` and `backup.env`                                    | The same two, on the production server                                         |
 
 Staging and production are two servers. **Nothing is shared between them**: different database, bucket, M-Pesa app, SMS
 key and secrets. KIOSK enforces two parts of this: live M-Pesa is refused outside production, and production refuses the
@@ -130,7 +130,9 @@ None of these reaches a browser, except the phone, the email and `LIVE_URL`, whi
 
 `STANDALONE` is set inside the Dockerfile only. `NODE_ENV` is set by the tools; don't set it yourself.
 
-## Phone app
+## Phone apps
+
+`<app>` is `customer`, `business` or `rider`. Each has the same settings in its own file, but its own `EAS_PROJECT_ID`.
 
 **All of these can be read by anyone who has the app.** That is normal for these values, and why no secret belongs here.
 
@@ -232,8 +234,9 @@ To try their simulator, use the sandbox app's key with `AT_USERNAME=sandbox`.
 
 The backend sends through Expo, so it needs no Firebase key. The app needs these once:
 
-1. `cd mobile && eas login && eas init` prints `EAS_PROJECT_ID`.
-2. At <https://console.firebase.google.com>, create a project and add an **Android** app named `co.ke.kiosk.app`. Download
+1. `cd apps/customer && eas login && eas init` prints `EAS_PROJECT_ID`. Repeat in `apps/business` and `apps/rider`.
+2. At <https://console.firebase.google.com>, create a project and add three **Android** apps: `ke.kiosk.customer`,
+   `ke.kiosk.business` and `ke.kiosk.rider`. Staging builds end in `.staging` and need their own. Download
    `google-services.json`. Git ignores it.
 3. Give the file to Expo for each environment that you build:
 
@@ -249,7 +252,7 @@ eas env:set --name GOOGLE_SERVICES_JSON --value ./google-services.json --type fi
 ### Maps
 
 iPhones use Apple's map and need no key. For Android, at <https://console.cloud.google.com>, turn on **Maps SDK for
-Android** and make a key. Restrict it to that one API and to the Android app `co.ke.kiosk.app` with your signing
+Android** and make a key. Restrict it to that one API and to the three Android apps, `ke.kiosk.customer`, `.business` and `.rider`, with your signing
 certificate's SHA-1. The key is visible inside the app, so this restriction is what protects it. Mapbox isn't used.
 
 ### Photos and documents (Cloudflare R2 or S3)
@@ -294,7 +297,7 @@ Also point an uptime service at `https://api.your-domain/health/ready`.
 | `STORAGE_*`                                                      | `S3_*`                                                                                                  |
 | `SENTRY_DSN`                                                     | Not used. Errors are on the System health page                                                          |
 | Analytics keys                                                   | No analytics or tracking service. The privacy policy says so                                            |
-| `API_BASE_URL`, `FRONTEND_URL`, `ADMIN_URL`, `MOBILE_APP_SCHEME` | `DARAJA_CALLBACK_BASE_URL`, `CORS_ORIGINS`, and `scheme` in `mobile/app.json`                           |
+| `API_BASE_URL`, `FRONTEND_URL`, `ADMIN_URL`, `MOBILE_APP_SCHEME` | `DARAJA_CALLBACK_BASE_URL`, `CORS_ORIGINS`, and `scheme` in each `app.json`                             |
 
 ## If a secret gets out
 

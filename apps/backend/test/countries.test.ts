@@ -13,7 +13,8 @@ import { AuditLog } from '../src/models/admin';
 import { CountryState, Fault } from '../src/models/ops';
 import { Payment, Ticket } from '../src/models/payments';
 import { seed } from '../src/seed';
-import { forgetCountries } from '../src/services/countries';
+import { configAt } from '../src/services/config';
+import { forgetCountries, stillNeeded } from '../src/services/countries';
 import {
   Airtel,
   createGateways,
@@ -151,7 +152,7 @@ describe('countries', () => {
     const admin = await (await createAdmin(deps, 'super_admin')).signIn(app);
     const abroad = { 'X-Country': 'UG' };
     const refused = await admin.post('/v1/admin/countries/open', { open: true }).set(abroad).expect(409);
-    for (const words of ['Sign the legal check', 'Set these in UGX', 'payment provider', 'delivery zone'])
+    for (const words of ['Sign the legal check', 'Set these in UGX', 'way to pay by phone', 'delivery zone'])
       expect(refused.body.error.message).toContain(words);
     await admin.post('/v1/admin/countries/check', { check: 'legal', note: 'ok' }).set(abroad).expect(400);
     for (const check of ['payments', 'legal', 'tax', 'operations', 'languages'])
@@ -172,6 +173,17 @@ describe('countries', () => {
     const still = await admin.post('/v1/admin/countries/open', { open: true }).set(abroad).expect(409);
     expect(still.body.error.message).not.toContain('Sign the');
     expect(still.body.error.message).toContain('Set these in UGX');
+    // A way to pay that is switched on but has no provider keeps it shut too.
+    const providers = () => inCountry('UG', () => stillNeeded(deps));
+    await inCountry('UG', async () =>
+      ConfigVersion.create({
+        key: 'checkout',
+        value: { ...(await configAt('checkout')), methods: ['airtel'] },
+        effectiveFrom: new Date(0),
+        by: 'test',
+      }),
+    );
+    expect((await providers()).join()).toContain('payment provider for: airtel');
     await request(app).get('/v1/market').set(abroad).expect(403);
     await admin.post('/v1/admin/countries/open', { open: false }).expect(409);
     // Kenya got no Kampala zone from this, and every signature is on record.
@@ -183,6 +195,9 @@ describe('countries', () => {
     const { user, signIn: enter } = await createAdmin(deps, 'operations');
     const staff = await enter(app);
     await staff.get('/v1/admin/zones').expect(200);
+    const { body: me } = await staff.get('/v1/admin/me').expect(200);
+    expect(me).toMatchObject({ country: 'KE', countries: ['KE'] });
+    expect(me.zones.length).toBeGreaterThan(5);
     await staff.get('/v1/admin/zones').set('X-Country', 'UG').expect(403);
     await staff.get('/v1/admin/countries').expect(403);
     const boss = await (await createAdmin(deps, 'super_admin')).signIn(app);

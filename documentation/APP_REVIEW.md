@@ -1,6 +1,7 @@
 # Store review
 
-Reviewers must be able to try all three roles without an SMS or real money.
+The three apps are reviewed separately, and each reviewer must be able to finish without an SMS or real money. One login works
+in all three.
 
 ## Set up the review login
 
@@ -14,7 +15,7 @@ REVIEW_LOGINS=[{"phone":"07XXXXXXXX","code":"XXXXXX","expiresAt":"2027-01-31T00:
 2. Restart the API and prepare the test shop:
 
 ```bash
-cd backend && node --env-file=.env dist/setup.js
+cd apps/backend && node --env-file=.env dist/setup.js
 ```
 
 This gives the login all three roles and its own shop, **KIOSK Review Shop**. Customers never see that shop, reviewers
@@ -24,24 +25,28 @@ see no real one, payments are always simulated, no SMS is sent, and nothing coun
 
 ## Notes to paste for the reviewer
 
-> KIOSK is a local shopping and delivery app for Mombasa, Kenya. One account can be a customer, a business and a rider.
+> KIOSK is a local shopping and delivery service for Mombasa, Kenya. There are three apps: KIOSK for customers, KIOSK
+> Business for shops and KIOSK Rider for riders. The same login opens all three.
 >
-> **Sign in:** tap "I already have an account", enter the phone number and code given in the sign-in fields. No SMS is
+> **Sign in:** tap "I already have an account" (or "Register or sign in" in the other two), enter the phone number and code given in the sign-in fields. No SMS is
 > needed.
 >
-> **Customer:** open KIOSK Review Shop, add an item, go to checkout, choose M-Pesa and place the order. This login never
+> **KIOSK:** open KIOSK Review Shop, add an item, go to checkout, choose M-Pesa and place the order. This login never
 > uses real money: tap "Paid" in the test panel.
 >
-> **Business:** Account → Switch role → Business. Accept the order, then mark it as preparing and ready, delivered by a
+> **KIOSK Business:** accept the order, then mark it as preparing and ready, delivered by a
 > KIOSK rider.
 >
-> **Rider:** Switch role → Rider. Go online and accept the job. Location is optional. Confirm the pickup, then enter
-> the 4-digit PIN shown on the order in the customer role.
+> **KIOSK Rider:** go online and accept the job. Location is optional. Confirm the pickup, then enter
+> the 4-digit PIN shown on the order in KIOSK.
 >
-> **Location** is used only while the app is open, when setting an address or while online as a rider.
+> **Location** is used only while the app is open, when setting an address or a shop's place, or while online as a rider.
 > **Payments** are for physical goods and their delivery, so in-app purchase does not apply (guideline 3.1.3(e)).
 > **Delete account:** Account → Delete account, or /delete-account on our website. Please leave this
-> until last: it ends the review login.
+> until last: it closes the account in all three apps.
+
+Paste only the paragraphs for the app being sent, and keep the first two in each. The business and rider apps need an order
+to show anything: place one in KIOSK with the review login just before you submit, or tell the reviewer how.
 
 If a reviewer deletes the account, change the number in `REVIEW_LOGINS` and run the setup again.
 
@@ -49,6 +54,7 @@ If a reviewer deletes the account, change the number in `REVIEW_LOGINS` and run 
 
 | Question                          | Answer                                                                                                                                                                          |
 | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Why three apps?                   | They are for different people with different work, permissions and pages. None is a copy of another (guideline 4.3)                                                             |
 | Why a phone number, not an email? | Riders and shops call the customer about the delivery. People can browse without an account                                                                                     |
 | Sign in with Apple?               | Not needed: there is no other third-party sign-in                                                                                                                               |
 | Alcohol, medicine                 | 18+ items ask for confirmation. Prescription items can't be ordered. Set the age rating to match                                                                                |

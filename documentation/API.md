@@ -1,6 +1,6 @@
 # API
 
-[`backend/openapi.json`](../backend/openapi.json) describes every route with its request, response and access. It is
+[`apps/backend/openapi.json`](../apps/backend/openapi.json) describes every route with its request, response and access. It is
 generated from the code, and CI fails if it is out of date. Open it in any OpenAPI viewer.
 
 ## Signing in
@@ -20,6 +20,7 @@ ends the session. `POST /v1/auth/logout` ends this session and `POST /v1/auth/lo
 
 | Path                                                   | Who                                                                                            |
 | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `/v1/market`                                           | Anyone: this country's neighbourhoods, categories, languages and ways to pay                   |
 | `/v1/catalog/*`                                        | Anyone                                                                                         |
 | `/v1/me/*`                                             | Any signed-in person                                                                           |
 | `POST /v1/app-starts`                                  | Anyone: how the app opened and how its last run went. Counts only                              |
@@ -29,6 +30,7 @@ ends the session. `POST /v1/auth/logout` ends this session and `POST /v1/auth/lo
 | `/v1/rider/*`                                          | Approved riders, for their own jobs                                                            |
 | `/v1/admin/*`                                          | The console only: a service token **and** a staff session, then the role's sections and powers |
 | `/v1/payments/mpesa/{callback,result,timeout}/:secret` | Safaricom                                                                                      |
+| `/v1/payments/hooks/:provider/:country/:secret`        | Airtel, MTN and Paystack. Only a hint: KIOSK asks the provider before it believes anything     |
 
 Ids of the customer, business and rider come from the session. Bodies are strict, so sending `price`, `status`,
 `businessId` or any other unknown field is refused.
@@ -53,11 +55,33 @@ Ids of the customer, business and rider come from the session. Bodies are strict
 The app sends `X-Device-Id`, a random UUID it makes for itself, while nobody is signed in. It is optional, only helps spot
 abuse, and never proves who someone is.
 
+## Country
+
+Send `X-Country: KE` (or `UG`, `TZ`, `RW`, `GH`, `NG`) while nobody is signed in. After signing in, the person's own country
+is used whatever the header says. A country that isn't open answers 403 with `COUNTRY_CLOSED`. The console sends the country
+its user chose, and the API refuses one they don't work in.
+
+Money is always a whole number of the smallest coin that counts there: `1240` is KSh 1,240, or GH₵ 12.40.
+
 ## Placing an order
 
 `POST /v1/customer/orders/quote` returns every line of the total. `POST /v1/customer/orders` works it out again from the
 database. The `expectedTotal` it takes is only used to refuse the order if the price has changed. Send a new
 `clientKey` for each checkout and the same one when retrying: a repeat returns the first order.
+
+`POST /v1/payments/start` begins a payment by any method of the country except cash. It answers with a prompt to wait for, or
+a `checkoutUrl` to open. Neither means paid: ask `GET /v1/payments/:orderId/status`.
+
+## Newer parts
+
+| Path                                                        | What it does                                                                     |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| `/v1/customer/groups`, `/:code`, `/:code/items`, `/close`   | Ordering together. Others see names and choices, never phone numbers             |
+| `/v1/business/day?day=2027-01-05`                           | One day: KIOSK orders, counter sales, cash that should be in the drawer          |
+| `/v1/business/counter-sales`, `/:id/void`                   | Sales at the counter. They are the shop's own records and never touch the ledger |
+| `/v1/business/branches`, `/:id/open`                        | More shops with the same owner. Staff approve each one                           |
+| `PUT /v1/rider/emergency-contact`, `POST /v1/rider/sos`     | Safety. Opens an urgent ticket and messages the rider's own contact              |
+| `/v1/admin/countries`, `/check`, `/open`, `/v1/admin/zones` | Signing a country's checks, opening it, adding neighbourhoods                    |
 
 ## Live updates
 
@@ -67,5 +91,5 @@ fallback.
 
 ## Photos
 
-`/v1/photos/product/:owner/:name?size=small` is at most 480 pixels, for lists; `large`, the default, is at most 1080. Both
+`/v1/photos/product/:owner/:name?size=small` is at most 480 pixels, for lists; `tiny`, 240, is for data saver; `large`, the default, is at most 1080. All
 are WebP, made once and kept beside the original, which is never served. They can be cached for a week.

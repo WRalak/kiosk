@@ -15,7 +15,9 @@ export function dayName(at: Date | string | number, now = Date.now()): string {
   if (diff === 1) return 'Tomorrow';
   if (diff === -1) return 'Yesterday';
   const d = localTime(at);
-  return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+  // Most of a year away, "Fri 24 Dec" could be taken for this week.
+  const year = Math.abs(diff) > 300 ? ` ${d.getUTCFullYear()}` : '';
+  return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}${year}`;
 }
 
 /** Half-hour delivery times on one day (0 is today), while the business is open and at least 45 minutes away. */

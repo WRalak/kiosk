@@ -141,7 +141,7 @@ function Detail({ group: g }: { group: Group }) {
             <Button
               kind="green"
               label={t('group.checkout', { total: formatMoney(g.total) })}
-              disabled={!store || !products}
+              disabled={!store || !products || !g.total}
               busy={close.isPending}
               onPress={() => close.mutate()}
             />

@@ -18,3 +18,9 @@ describe('time', () => {
     expect(slotDays('07:00', '21:00', evening)[0]).toBe(1);
   });
 });
+
+it('gives the year of a day about a year away', () => {
+  const now = Date.parse('2026-12-24T09:00:00Z');
+  expect(dayName('2027-12-24T09:00:00Z', now)).toBe('Fri 24 Dec 2027');
+  expect(dayName('2027-01-02T09:00:00Z', now)).toBe('Sat 2 Jan');
+});

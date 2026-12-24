@@ -1,29 +1,37 @@
 # KIOSK
 
-**Your Neighbourhood. Everything Delivered.** A local commerce and delivery marketplace for Kenya, starting in Mombasa.
+**Africa's Neighbourhood Commerce Platform.** Your neighbourhood. Everything delivered. It starts in Mombasa, Kenya, and is
+built so that other countries can follow one at a time.
 
-> **Not production-ready.** It passes its automated tests, but no real phone, real M-Pesa money or real Mombasa delivery
-> has been through it. [LAUNCH_READINESS](docs/LAUNCH_READINESS.md) lists what must pass first.
+> **Not production-ready.** It passes its automated tests, but no real phone, real mobile money or real delivery has been
+> through it. [LAUNCH_READINESS](documentation/LAUNCH_READINESS.md) lists what must pass first.
 
-| Folder      | What it is                                                                                         |
-| ----------- | -------------------------------------------------------------------------------------------------- |
-| `mobile`    | One Expo app with customer, business and rider roles                                               |
-| `admin-web` | Next.js console for KIOSK staff, and the public pages (privacy, terms, support, delete account)    |
-| `backend`   | Express 5 + MongoDB API. The only place that decides roles, permissions, prices and payment status |
-| `shared`    | Types, Zod schemas, prices and rates, design tokens, access tables                                 |
-| `design`    | Exported screens and prototypes, read only                                                         |
+Three phone apps and one console share one API, one database, one sign-in and one ledger.
 
-| Document                                                                                     | For                                                                |
-| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| [FINANCE](docs/FINANCE.md)                                                                   | How KIOSK earns, pays and counts money                             |
-| [LAUNCH_READINESS](docs/LAUNCH_READINESS.md)                                                 | **What must pass before launch. KIOSK isn't production-ready yet** |
-| [GO_LIVE_FINANCE](docs/GO_LIVE_FINANCE.md)                                                   | **The checklist before taking real money**                         |
-| [DEPLOYMENT](docs/DEPLOYMENT.md)                                                             | Servers, every setting, first deployment                           |
-| [RELEASE](docs/RELEASE.md), [STORE](docs/STORE.md), [APP_REVIEW](docs/APP_REVIEW.md)         | Getting the app into the stores                                    |
-| [MOBILE_SECURITY](docs/MOBILE_SECURITY.md), [MOBILE_PERFORMANCE](docs/MOBILE_PERFORMANCE.md) | What was found in the app, what was fixed, and how fast it is      |
-| [RUNBOOK](docs/RUNBOOK.md)                                                                   | What to do when something goes wrong                               |
-| [API](docs/API.md)                                                                           | Using the API                                                      |
-| [ARCHITECTURE](docs/ARCHITECTURE.md), [DECISIONS](docs/DECISIONS.md)                         | How it works, and why it works that way                            |
+| Folder           | What it is                                                                                          |
+| ---------------- | --------------------------------------------------------------------------------------------------- |
+| `apps/customer`  | KIOSK, the shopping app (`ke.kiosk.customer`)                                                       |
+| `apps/business`  | KIOSK Business, for shops and their staff (`ke.kiosk.business`)                                     |
+| `apps/rider`     | KIOSK Rider (`ke.kiosk.rider`)                                                                      |
+| `apps/admin`     | Next.js console for KIOSK staff, and the public pages (privacy, terms, support, delete account)     |
+| `apps/backend`   | Express 5 + MongoDB API. The only place that decides roles, permissions, prices and payment status  |
+| `packages`       | What the apps share: types and countries, validation, API client, sign-in, screens, design, helpers |
+| `infrastructure` | Docker images, server set-up, backups and settings to copy                                          |
+| `design`         | Exported screens and prototypes, read only                                                          |
+
+| Document                                                                                                            | For                                                                |
+| ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| [LAUNCH_READINESS](documentation/LAUNCH_READINESS.md)                                                               | **What must pass before launch. KIOSK isn't production-ready yet** |
+| [GO_LIVE_FINANCE](documentation/GO_LIVE_FINANCE.md)                                                                 | **The checklist before taking real money**                         |
+| [EXPANSION](documentation/EXPANSION.md)                                                                             | Countries, payment providers, and opening the next one             |
+| [LANGUAGES](documentation/LANGUAGES.md)                                                                             | Kiswahili, what a person must still approve, adding a language     |
+| [ENVIRONMENT_SETUP](documentation/ENVIRONMENT_SETUP.md)                                                             | Every setting, and where to get it                                 |
+| [DEPLOYMENT](documentation/DEPLOYMENT.md)                                                                           | Servers and the first deployment                                   |
+| [RELEASE](documentation/RELEASE.md), [STORE](documentation/STORE.md), [APP_REVIEW](documentation/APP_REVIEW.md)     | Getting the three apps into the stores                             |
+| [FINANCE](documentation/FINANCE.md)                                                                                 | How KIOSK earns, pays and counts money                             |
+| [MOBILE_SECURITY](documentation/MOBILE_SECURITY.md), [MOBILE_PERFORMANCE](documentation/MOBILE_PERFORMANCE.md)      | What was found in the apps, what was fixed, and how fast they are  |
+| [RUNBOOK](documentation/RUNBOOK.md)                                                                                 | What to do when something goes wrong                               |
+| [API](documentation/API.md), [ARCHITECTURE](documentation/ARCHITECTURE.md), [DECISIONS](documentation/DECISIONS.md) | How it works, and why it works that way                            |
 
 ## Run the API locally
 
@@ -37,9 +45,9 @@ npm run seed
 npm run dev
 ```
 
-`env:setup` makes the three `.env` files and KIOSK's own development secrets. To use Atlas instead of Docker, put its
-address in `MONGODB_URI` in `backend/.env` and skip `db:up`. `npm run env:check` says what is missing or wrong. Every
-setting is explained in [ENVIRONMENT_SETUP](docs/ENVIRONMENT_SETUP.md).
+`env:setup` makes the five `.env` files and KIOSK's own development secrets. To use Atlas instead of Docker, put its
+address in `MONGODB_URI` in `apps/backend/.env` and skip `db:up`. `npm run env:check` says what is missing or wrong. Every
+setting is explained in [ENVIRONMENT_SETUP](documentation/ENVIRONMENT_SETUP.md).
 
 The API listens on <http://localhost:8787>; check it at `/health/ready`.
 
@@ -55,6 +63,7 @@ deletes everything first. It refuses to run in production.
 | ------------ | --------------------------- |
 | 0712 345 678 | Customer (Amina)            |
 | 0722 000 001 | Owner of Mama Wanjiku Kiosk |
+| 0722 000 002 | Owner of Swahili Bites      |
 | 0798 551 220 | Rider (Kevin)               |
 | 0711 000 003 | All three roles             |
 
@@ -85,16 +94,26 @@ npm run admin:create -w @kiosk/backend -- --email you@example.com --name "Your N
 
 Roles: `super_admin`, `operations`, `finance`, `support`, `verification`, `rider_ops`.
 
-Money and data rules are in [`docs/DECISIONS.md`](docs/DECISIONS.md).
+Money and data rules are in [`documentation/DECISIONS.md`](documentation/DECISIONS.md).
 
-## Run the mobile app
+## Run the phone apps
+
+Each has its own command, so you can run one or all three beside the API:
 
 ```bash
-npm run dev:mobile
+npm run dev:customer
+```
+
+```bash
+npm run dev:business
+```
+
+```bash
+npm run dev:rider
 ```
 
 Press `i` for the iOS Simulator, `a` for an Android emulator or `w` for a browser. On a real phone, set
-`EXPO_PUBLIC_API_URL` to your computer's address on the network.
+`EXPO_PUBLIC_API_URL` in that app's `.env` to your computer's address on the network.
 
 ## Run the admin console
 
@@ -119,8 +138,8 @@ position "Live · simulated". Finish it as Kevin with the PIN that it prints. Pr
 
 ## Put it on a server
 
-See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). What is and isn't ready is in
-[docs/LAUNCH_READINESS.md](docs/LAUNCH_READINESS.md).
+See [documentation/DEPLOYMENT.md](documentation/DEPLOYMENT.md). What is and isn't ready is in
+[documentation/LAUNCH_READINESS.md](documentation/LAUNCH_READINESS.md).
 
 ## Checks
 
@@ -131,4 +150,4 @@ npm run ci
 This runs the type check, lint, tests and build. Tests start their own MongoDB replica set and download MongoDB on
 first use; set `MONGOMS_SYSTEM_BINARY` to use an installed `mongod` instead.
 
-After changing a route or schema, run `npm run openapi` and commit `backend/openapi.json`. CI fails if it is out of date.
+After changing a route or schema, run `npm run openapi` and commit `apps/backend/openapi.json`. CI fails if it is out of date.

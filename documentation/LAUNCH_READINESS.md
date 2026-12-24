@@ -1,8 +1,9 @@
 # Launch readiness
 
 **KIOSK is not production-ready.** The code is built and passes its automated tests, with payments simulated. 9 of the 15
-launch gates still need real accounts, phones, money or a server. Checked on 23 December 2026.
-The app has its own reports: [MOBILE_SECURITY.md](MOBILE_SECURITY.md) and [MOBILE_PERFORMANCE.md](MOBILE_PERFORMANCE.md).
+launch gates still need real accounts, phones, money or a server. Checked on 24 December 2026,
+for Kenya only: no other country is open or ready ([EXPANSION.md](EXPANSION.md)).
+The apps have their own reports: [MOBILE_SECURITY.md](MOBILE_SECURITY.md) and [MOBILE_PERFORMANCE.md](MOBILE_PERFORMANCE.md).
 
 - **PASS**: done, and the evidence is in the table.
 - **FAIL**: tried, and it doesn't work.
@@ -49,6 +50,10 @@ Launch only when all 15 say PASS.
 | Database       | MongoDB, with migrations                                                    | PASS    | The brief said PostgreSQL. MongoDB was specified first and stays                            |
 | Infrastructure | Redis                                                                       | N/A     | One API process, with limits kept in MongoDB                                                |
 | Infrastructure | Database down, API killed, bad version deployed                             | PASS    | Tried on a test server: clear errors, and it recovers by itself                             |
+| Countries      | Money, records and staff of one country kept from another                   | PASS    | Tests                                                                                       |
+| Payments       | Airtel Money and cards in Kenya                                             | BLOCKED | Built from the providers' documents, tried only against stand-ins. Off until keys exist     |
+| Language       | Kiswahili                                                                   | BLOCKED | Drafted. No native speaker has read it: [LANGUAGES.md](LANGUAGES.md)                        |
+| Pictures       | Photographs of real shops, food and riders                                  | BLOCKED | Drawings are used until they are taken                                                      |
 | App            | Android release build                                                       | PASS    | Compiles on GitHub and runs on an emulator. Signed with a test key, so not for the store    |
 | App            | iOS release build                                                           | PASS    | Compiles on GitHub with Xcode 26.6 and stays open on a simulator. Only opening it was tried |
 | App            | Signed builds for the stores                                                | BLOCKED | Expo, Apple and Google accounts                                                             |
@@ -76,7 +81,7 @@ These stop the tests below from starting.
 
 ## 1. Phones
 
-Use a preview build ([RELEASE.md](RELEASE.md)), not a browser or simulator. Include a cheap Android phone and a slow
+Use a staging build ([RELEASE.md](RELEASE.md)), not a browser or simulator. Include a cheap Android phone and a slow
 connection.
 
 | Test                                                                                          | Android | iPhone |
@@ -91,14 +96,16 @@ connection.
 | Largest text size, and TalkBack or VoiceOver through one order                                | [ ]     | [ ]    |
 | Two hours online as a rider: battery, heat and live position                                  | [ ]     | [ ]    |
 
-## 2. Switching roles
+## 2. Three apps on one phone
 
 On both phones, with one account that has all three roles:
 
-- [ ] Customer → shop → rider and back. Each opens its own screens with nothing left over from the last one.
-- [ ] Switch with an order open in another role. Its notification opens the right role.
-- [ ] A role that is pending, rejected or suspended can't be opened.
-- [ ] Sign out and in again: the last role opens.
+- [ ] Install all three. Each has its own icon and name, and opens its own pages.
+- [ ] Sign in to each. Signing out of one leaves the other two signed in; deleting the account closes all three.
+- [ ] A notification opens the app it is for.
+- [ ] A role that is pending, rejected or suspended shows why, and opens nothing else.
+- [ ] A Kiswahili speaker from the coast uses each app in Kiswahili for a day and writes down every wrong or odd word.
+- [ ] Data saver on, with a cheap phone and a weak 3G signal: one whole order.
 
 ## 3. Real money
 
@@ -131,7 +138,7 @@ can be much longer. A 2 km line that is a 6 km ride pays the rider 75. This is t
 ## 5. Not checked, and not a blocker by itself
 
 - Two of Expo's 20 project checks need internet access the build machine didn't have. Run `npx expo-doctor` in
-  `mobile` before the store build.
+  each phone app's folder before the store build.
 - Store screenshots must come from the real phones ([STORE.md](STORE.md)).
 - The API runs as one process, because live tracking keeps its connections in memory
   ([DEPLOYMENT.md](DEPLOYMENT.md)).
@@ -139,13 +146,13 @@ can be much longer. A 2 km line that is a 6 km ride pays the rider 75. This is t
 
 ## Sign-off
 
-| Part           | Passed on | By  | Evidence |
-| -------------- | --------- | --- | -------- |
-| Android        |           |     |          |
-| iPhone         |           |     |          |
-| Role switching |           |     |          |
-| Payments       |           |     |          |
-| Settlements    |           |     |          |
-| Rider payouts  |           |     |          |
-| Refunds        |           |     |          |
-| Economics      |           |     |          |
+| Part          | Passed on | By  | Evidence |
+| ------------- | --------- | --- | -------- |
+| Android       |           |     |          |
+| iPhone        |           |     |          |
+| Three apps    |           |     |          |
+| Payments      |           |     |          |
+| Settlements   |           |     |          |
+| Rider payouts |           |     |          |
+| Refunds       |           |     |          |
+| Economics     |           |     |          |

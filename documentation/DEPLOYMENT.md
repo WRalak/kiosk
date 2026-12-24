@@ -46,7 +46,7 @@ ufw allow OpenSSH && ufw allow 80,443/tcp && ufw allow 443/udp && ufw --force en
 2. Copy the `deploy` folder to `/srv/kiosk` on the server, and make the four settings files there:
 
 ```bash
-rsync -a deploy/ root@your-server:/srv/kiosk/
+rsync -a infrastructure/ root@your-server:/srv/kiosk/
 ```
 
 ```bash
@@ -107,6 +107,17 @@ Go back one version:
 
 Migrations only add, are recorded, and are skipped when already done. A database from before commission rules existed
 takes the new launch rates; to keep each business's old rate, run `dist/migrate.js --keep-rates` first.
+
+## Moving from the single app and single country
+
+The old combined app was never in a store, so nothing on a phone has to move. On a server or computer that already ran it:
+
+1. `npm run env:setup` copies `backend/.env`, `admin-web/.env` and `mobile/.env` to their new places. It never overwrites.
+2. Take a backup, then run `npm run migrate` (`deploy.sh` does it for you). It marks existing records as Kenya's (history stays exactly as written and counts as Kenya's), gives the
+   Mombasa estates their city and county, and adds the new indexes. Amounts, orders and ledger entries aren't changed.
+3. Deploy the API and console first, then the apps. The old web and app addresses for a role no longer exist.
+
+Going back: the older API ignores the new fields, so `deploy.sh --back` works as long as no second country has been opened.
 
 ## Limits to know about
 

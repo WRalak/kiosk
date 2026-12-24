@@ -99,10 +99,26 @@ The decisions left these open. **Each is a starting value to confirm**, and all 
 | Riders see jobs within 8 km of where they are, or of their home estate if they don't share location |                                                                                                                             |
 | 300 requests a minute per session, or per device before signing in                                  | Kenyan mobile networks put many people behind one address                                                                   |
 | Shops give a separate phone number, shown only to customers who order there                         | The owner's own number is their login                                                                                       |
-| Staff reorder and hide categories. A new category or estate needs a code change                     | Both have fixed pictures, map positions and rules                                                                           |
+| Staff reorder and hide categories. Staff add estates; a new category needs a code change            | A category has a fixed picture and rules                                                                                    |
 | Android without a Google Maps key, and the web version, draw a simple map                           | Google's map would crash                                                                                                    |
 | `0800 720 000` is the support number from the designs, shown until you set `SUPPORT_PHONE`          | **Placeholder. Production refuses it**                                                                                      |
 | Satoshi for all text, instead of Inter and Plus Jakarta Sans in the designs                         | The owner's choice. Its licence allows apps and websites but not repositories, so `npm install` downloads it from Fontshare |
 | Code lifetime, tries and request limits are not settings                                            | They are security rules, and a setting could weaken them by accident                                                        |
 | Live M-Pesa is refused unless `KIOSK_ENV` is production                                             | Anyone can sign in elsewhere with the public test code                                                                      |
 | The privacy policy and terms are a first draft                                                      | **A lawyer should read them before launch**                                                                                 |
+
+## Three apps, and more than one country
+
+| Decision                                                                 | Why                                                                                                                      |
+| ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| Three apps, one account, one API                                         | Asked for. The old app was never released, so there are no installs to move                                              |
+| One database for all countries, with the country on every record         | Several databases would need several ledgers, backups and migrations before the second country has a customer            |
+| The country is added to every query in one place, not by each query      | One forgotten filter would mix two currencies                                                                            |
+| A country opens only when five checks are signed and a provider works    | Asked for. A signature is a person's name in the audit log, not a setting                                                |
+| Other countries start with no prices of their own and can't open so      | Kenyan prices in another currency would be nonsense                                                                      |
+| Provider adapters exist only for APIs with public documents              | Tigo Pesa and Vodacom M-Pesa in Tanzania have none we could build from honestly, so they can't be switched on            |
+| Outside Kenya, refunds and payouts are paid by bank and recorded by hand | No payout provider has been chosen there                                                                                 |
+| Counter sales stay out of the ledger                                     | That money never passes through KIOSK, and no commission is taken on it                                                  |
+| A group order has one payer                                              | Splitting a payment needs several confirmations before an order can be accepted                                          |
+| WhatsApp sharing opens WhatsApp with a message written                   | It needs no account with Meta and sends nothing by itself. Shared text never has a PIN, a full address or a phone number |
+| Money rules, the law, privacy and safety stay in English until approved  | Asked for: no unreviewed translation of these                                                                            |

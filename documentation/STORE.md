@@ -1,51 +1,34 @@
 # Store listing
 
-## Text
+Each app has its own page in each store. The words are in its folder: `store.config.json` for Apple, which
+`eas metadata:push` sends, and `store/listing.md` for Google Play.
 
-**Name:** KIOSK
-
-**Subtitle (iOS, 30):** Food, shopping and delivery
-
-**Short description (Google Play, 80):** Order from shops near you in Mombasa. Pay by M-Pesa or cash. Track your rider.
-
-**Description:**
-
-> Your Neighbourhood. Everything Delivered.
->
-> Order food, groceries, medicine, gas and household things from shops near you in Mombasa.
->
-> • See which shops are open, how far they are and what delivery costs before you order
-> • Pay by M-Pesa, or in cash when it arrives
-> • Follow your rider on the map
-> • Give your delivery PIN only when your order is in your hands
->
-> SELL ON KIOSK
-> Put your products in front of the neighbourhood, take orders, keep stock and see every shilling of your sales,
-> commission and payouts.
->
-> RIDE WITH KIOSK
-> Go online when you like, see what a job pays before you accept it, and get paid to M-Pesa.
->
-> Businesses and riders are checked by our team before they start.
-
-**Keywords (iOS, 100):** `delivery,mombasa,food,groceries,mpesa,shop,duka,rider,boda,gas,pharmacy,order,kenya,market`
-
-**Category:** Food & Drink (Apple), Food & Drink (Google). **Second (Apple):** Shopping.
+| App            | Apple name     | Apple category       | For                         |
+| -------------- | -------------- | -------------------- | --------------------------- |
+| KIOSK          | KIOSK          | Food & Drink         | Anyone ordering             |
+| KIOSK Business | KIOSK Business | Business             | Shop owners and their staff |
+| KIOSK Rider    | KIOSK Rider    | Business, Navigation | People who deliver          |
 
 **Addresses:** privacy `/privacy`, terms `/terms`, support `/support-kiosk`, deletion `/delete-account`, on your public
 domain.
 
 ## Pictures
 
-| File                                   | State                                                                                                                                                   |
-| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| App icon, splash, notification icon    | Ready, in `mobile/assets`                                                                                                                               |
-| Google Play feature graphic 1024 × 500 | Ready, `store/play-feature-1024x500.png`                                                                                                                |
-| Phone screenshots                      | **To do**, from the preview build on a real iPhone (6.9") and Android phone. Suggested: home, shop, checkout, live tracking, business orders, rider job |
+| File                                   | State                                                                                                                                                                              |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| App icon, splash, notification icon    | Ready, in each app's `assets`                                                                                                                                                      |
+| Google Play feature graphic 1024 × 500 | Ready, each app's `store/play-feature-1024x500.png`                                                                                                                                |
+| Phone screenshots                      | **To do**, from the staging build on a real iPhone (6.9") and Android phone. Suggested: home, shop, checkout and tracking; orders, products and day summary; job, map and earnings |
 
-Tablet screenshots aren't needed: the iOS app is for iPhone only.
+The drawings of shops and food in the apps are stand-ins. **Photographs of real Mombasa shops, food and riders are still
+needed**, taken with their written permission.
+
+Tablet screenshots aren't needed: the iOS apps are for iPhone only.
 
 ## Apple: App Privacy
+
+The list is for all three. Only the business and rider apps take photos, and only the customer and rider apps ask for precise
+location while in use; the business app asks once, for the shop's place. Leave out what an app doesn't have.
 
 No tracking. All of these are linked to the person and used only for **App Functionality**, matching the privacy
 manifest in `app.json`:

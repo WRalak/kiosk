@@ -2,20 +2,23 @@
 
 ```mermaid
 flowchart LR
-  App[Mobile app<br/>customer, business, rider] -->|HTTPS + Socket.IO| API[API<br/>Express]
+  C[KIOSK<br/>customers] -->|HTTPS + Socket.IO| API[API<br/>Express]
+  B[KIOSK Business] --> API
+  R[KIOSK Rider] --> API
   Staff[Staff browser] -->|sealed cookie| Console[Console and public site<br/>Next.js]
   Console -->|service token + staff session| API
   Staff -.->|live positions| API
   API --> DB[(MongoDB<br/>replica set)]
   API --> Files[(Private S3 bucket)]
   API <-->|STK, query, B2C, B2B| Daraja[Safaricom Daraja]
+  API <-->|collections| More[Airtel, MTN, Paystack<br/>when their keys are set]
   API --> SMS[Africa's Talking]
   API --> Push[Expo push]
 ```
 
 ## Requests
 
-`Api.route()` (`backend/src/http/route.ts`) defines each endpoint once. It validates the request, runs the
+`Api.route()` (`apps/backend/src/http/route.ts`) defines each endpoint once. It validates the request, runs the
 handler, parses the response and generates the OpenAPI entry. Response parsing drops anything the schema doesn't
 list, so a hash or PIN can't leak by accident. Request bodies are strict: unknown fields such as `status` or
 `businessId` are refused.
@@ -42,7 +45,7 @@ and a refused page really answers 403.
 ## Money
 
 - **Prices** come from versioned settings (`configVersions`, `commissionRules`) through the functions in
-  `shared/src/finance.ts`. A new version has a start date; an order stores the amounts and the rule it used.
+  `packages/utilities/src/finance.ts`. A new version has a start date; an order stores the amounts and the rule it used.
 - **The ledger** (`ledgerEntries`) holds balanced pairs and refuses edits and deletes. `settleOrder()` books a delivered
   order in the same transaction that marks it delivered. Balances are sums over the ledger, never a stored number.
 - **Payouts** lock the payee, take the balance and any cash held, and move through prepared → sending → paid, failed or
@@ -78,26 +81,52 @@ an order writes the order, stock, stock log and offer budgets in one transaction
 checkout, so a double tap returns the same order. `moveOrder()` is the only code that changes an order's status, and
 its filter makes sure two people acting at once can't both succeed.
 
-## Mobile app
+## Countries
 
-- One Expo Router app. `/customer`, `/business` and `/rider` are separate route trees, and each layout sends anyone
-  whose active role differs to their own home. This is only for convenience: the API checks the role on every request.
-- TanStack Query holds everything the server owns, including addresses and favourites. Every key starts with the
-  active role, and switching role clears the old role's entries. Zustand holds the session, the basket and the chosen
-  estate or address. Both sign-in keys are in `expo-secure-store`.
+- `packages/shared-types/src/countries.ts` holds the fixed facts of each country: currency, clock, phone numbers, ways to
+  pay, emergency numbers and what the law asks. Prices, categories, languages and zones are settings that staff change.
+- `here()` answers "which country?" everywhere. The API sets it for each request from the signed-in person or the
+  `X-Country` header; the apps set it from the phone number; the console from a switch in its menu.
+- `apps/backend/src/country.ts` stamps every record with its country and adds it to every query. Code that forgets still
+  reads and writes only its own country, so shillings and cedis can't meet in one sum. Records from before are Kenya's.
+- Money is a whole number of the currency's smallest coin that counts: shillings in Kenya, pesewas in Ghana.
+- A country other than Kenya answers 403 until it is opened. [EXPANSION.md](EXPANSION.md) says how.
+
+## Phone apps
+
+- Three Expo apps, each with its own id, icon, permissions, settings and store page. They share packages, never pages. A
+  test reads each app's code and fails if it opens another's page or calls another's part of the API. This is only
+  tidiness: the API checks the role on every request, whichever app sends it.
+- One account works in all three. Each app asks for its own role when it signs in, and keeps its own session.
+- TanStack Query holds everything the server owns. Zustand holds the session, the basket, the chosen place and the
+  phone's settings (country, language, data saver). Both sign-in keys are in `expo-secure-store`.
 - The basket sends product ids, options and quantities. Totals on screen come from the API's quote, and checkout sends
   the total the customer saw only so the API can refuse if it has changed.
 - "Paid" is shown only when the payment status route says so.
-- `Loaded` in `src/components/states.tsx` gives each list its loading, empty, error and offline states.
-- Wording lives in `src/i18n/en.ts` under typed keys, ready for Kiswahili.
+- `Loaded` in `packages/ui/src/states.tsx` gives each list its loading, empty, error and offline states.
+- Words live in `words.ts` files with typed keys, and Kiswahili beside them in `words.sw.ts`.
+  [LANGUAGES.md](LANGUAGES.md) says which are held back.
 - Pages that refresh themselves use `usePolled`, which stops while another tab is showing. Lists use `ListScreen`, which
   draws only what is near the screen.
-- `src/lib/saved.ts` keeps public shop pages and a rider's delivery in hand for a day, so they open without a connection.
-  Nothing else the server owns is written to the phone.
+- **Data saver** asks for 240-pixel pictures, draws the map instead of downloading it, and asks for news a third as
+  often.
+- `packages/api-client/src/saved.ts` keeps public shop pages, neighbourhoods and a rider's delivery in hand for a day, so
+  they open without a connection. Nothing else the server owns is written to the phone.
 - Orders, payments and money are never sent again by the app itself: the person taps again, and the same `clientKey`
   returns the same order. Only "I've picked up the order" waits for a signal and goes by itself, because it moves no
   money and the server takes it once.
 - The web version exists for checking screens. It keeps the token in the browser, so it is not for release.
+
+## Paying
+
+One path for every provider, in `apps/backend/src/services/gateways.ts`:
+
+1. A `Gateway` does two things: `start` a payment and `check` one. It never says "paid" by itself.
+2. The provider's message is answered at once and treated only as a hint. KIOSK then asks the provider, and marks the
+   order paid only if the answer has the right amount **and** the right currency.
+3. A provider without keys isn't there. Outside production the apps offer a labelled test payment; production offers nothing.
+4. Money from people arrives through any of them. Money **to** people goes through M-Pesa in Kenya; elsewhere staff pay by
+   bank and record it, until a payout provider is added.
 
 ## M-Pesa
 
@@ -113,6 +142,9 @@ its filter makes sure two people acting at once can't both succeed.
 
 | Addition                                                                            | Why                                                                                                                            |
 | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `countries`, `country` on every record                                              | Which countries are open, who signed each check, and keeping their money apart                                                 |
+| `zones`, address `street`, `building`, `house`, `directions`, `phone`               | Neighbourhoods staff can add, and addresses the way people give them                                                           |
+| `groupbaskets`, `counterSales`, `businesses.parentId`, `riders.emergency`           | Ordering together, sales at the counter, branches, rider safety                                                                |
 | `adminSessions`                                                                     | Staff sessions live in the API, so they can be revoked                                                                         |
 | `adminUsers.failedAttempts`, `lockedUntil`, `lastTotpStep`                          | The lockout, and using each authenticator code once                                                                            |
 | `rateLimits`                                                                        | Sign-in limits that hold across several API servers                                                                            |

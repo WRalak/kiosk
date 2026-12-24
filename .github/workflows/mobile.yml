@@ -92,10 +92,10 @@ jobs:
           npm run env:setup -- --secrets
           npm run db:up
           npm run measure -w @kiosk/backend
-          uri=$(sed -n 's/^MONGODB_URI=//p' apps/backend/.env)
+          uri=$(sed -n 's/^DATABASE_URL=//p' apps/backend/.env)
           uri=$(node -e 'const u=new URL(process.argv[1]);u.pathname+="_measure";console.log(String(u))' "$uri")
           cd apps/backend
-          MONGODB_URI="$uri" PORT=8788 nohup npx tsx --env-file=.env src/server.ts > "$RUNNER_TEMP/api.log" 2>&1 &
+          DATABASE_URL="$uri" PORT=8788 nohup npx tsx --env-file=.env src/server.ts > "$RUNNER_TEMP/api.log" 2>&1 &
           for _ in $(seq 30); do curl -sf localhost:8788/health && break; sleep 1; done
       - id: built
         uses: actions/cache/restore@v4

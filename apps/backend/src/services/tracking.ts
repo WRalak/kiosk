@@ -1,7 +1,6 @@
 import type { Server as HttpServer } from 'node:http';
 import { distanceKm } from '@kiosk/utilities';
 import { coordinates, type Tracking } from '@kiosk/validation';
-import { Types } from 'mongoose';
 import { Server, type Socket } from 'socket.io';
 import { z } from 'zod';
 import type { Deps } from '../app';
@@ -37,7 +36,7 @@ export const silent: Live = { emit: () => undefined, drop: () => undefined };
 export async function trackingOf(order: OrderDoc): Promise<Tracking> {
   const [business, job, rider] = await Promise.all([
     Business.findById(order.businessId).orFail(),
-    Job.findOne({ 'drops.orderId': order._id, status: { $in: ['accepted', 'picked_up'] } }),
+    Job.findOne({ 'drops.orderId': order.id, status: { $in: ['accepted', 'picked_up'] } }),
     order.riderId ? Rider.findById(order.riderId) : null,
   ]);
   const centre = await centres();
@@ -45,7 +44,7 @@ export async function trackingOf(order: OrderDoc): Promise<Tracking> {
   const drop = dropOf(order, centre);
   const to = ([lng, lat]: number[]) => ({ lng: lng!, lat: lat! });
   const base = {
-    orderId: String(order._id),
+    orderId: String(order.id),
     number: order.number,
     status: order.status,
     pickup: to(pickup),
@@ -78,14 +77,14 @@ export async function trackingOf(order: OrderDoc): Promise<Tracking> {
   if (collected)
     for (const d of job.drops) {
       if (d.status !== 'waiting') continue;
-      const here = d.orderId.equals(order._id);
+      const here = d.orderId === order.id;
       go(d.location.coordinates, !here);
       if (here) break;
     }
   else go(pickup);
   const arrived = Boolean(at && distanceKm(at, goal) <= NEAR_KM);
   const whole = Math.max(distanceKm(pickup, drop), 0.1);
-  const last = await LocationPing.findOne({ jobId: job._id }).sort({ at: -1 });
+  const last = await LocationPing.findOne({ jobId: job.id }).sort({ at: -1 });
   return {
     ...base,
     stage: collected ? (arrived ? 'arrived' : 'on_the_way') : arrived ? 'collecting' : 'to_pickup',
@@ -101,12 +100,12 @@ export async function trackingOf(order: OrderDoc): Promise<Tracking> {
   };
 }
 
-const orderRoom = (id: Types.ObjectId | string) => `order:${id}`;
+const orderRoom = (id: string | string) => `order:${id}`;
 /** Riders have a room of their own for each order, so one who hands a job back stops hearing about it at once. */
-const riderRoom = (id: Types.ObjectId | string, riderId: Types.ObjectId) => `order:${id}:rider:${riderId}`;
+const riderRoom = (id: string | string, riderId: string) => `order:${id}:rider:${riderId}`;
 const ridersRoom = () => `admin:riders:${countryNow()}`;
 
-export async function broadcastOrder(deps: Deps, orderId: Types.ObjectId): Promise<void> {
+export async function broadcastOrder(deps: Deps, orderId: string): Promise<void> {
   const order = await Order.findById(orderId);
   if (!order) return;
   const tracking = await trackingOf(order);
@@ -118,7 +117,7 @@ export async function broadcastOrder(deps: Deps, orderId: Types.ObjectId): Promi
 /** Saves a rider's position and tells everyone allowed to follow it. */
 export async function moveRider(
   deps: Deps,
-  riderId: Types.ObjectId,
+  riderId: string,
   at: { lng: number; lat: number },
   simulated = false,
 ): Promise<void> {
@@ -127,12 +126,12 @@ export async function moveRider(
   // Offline riders are never tracked. The time filter drops anything faster than the app should send.
   const rider = await Rider.findOneAndUpdate(
     {
-      _id: riderId,
+      id: riderId,
       status: { $ne: 'offline' },
       $or: [{ lastSeenAt: { $exists: false } }, { lastSeenAt: { $lte: new Date(now.getTime() - THROTTLE) } }],
     },
     { $set: { lastLocation: location, lastSeenAt: now } },
-    { returnDocument: 'after' },
+    {},
   );
   if (!rider) return;
   const job = await activeJob(riderId);
@@ -143,13 +142,13 @@ export async function moveRider(
     simulated,
   });
   if (!job) return;
-  await LocationPing.create({ riderId, jobId: job._id, location, at: now, simulated });
+  await LocationPing.create({ riderId, jobId: job.id, location, at: now, simulated });
   if (
     job.status === 'accepted' &&
     !job.arrivedAt &&
     distanceKm(location.coordinates, job.pickup.coordinates) <= NEAR_KM
   )
-    await Job.updateOne({ _id: job._id, arrivedAt: { $exists: false } }, { $set: { arrivedAt: now } });
+    await Job.updateOne({ id: job.id, arrivedAt: { $exists: false } }, { $set: { arrivedAt: now } });
   await broadcastJob(deps, job);
 }
 
@@ -164,22 +163,22 @@ async function person(deps: Deps, socket: Socket) {
   const auth = token.parse(socket.handshake.auth);
   if (auth.kind !== 'app') return null;
   // The key is checked once, when connecting. It is swapped often, so after that the session itself is looked up.
-  const { sessionId } = socket.data as { sessionId?: Types.ObjectId };
+  const { sessionId } = socket.data as { sessionId?: string };
   const now = new Date();
   const session = await Session.findOne({
     ...(sessionId
-      ? { _id: sessionId }
+      ? { id: sessionId }
       : { tokenHash: deps.vault.hash('session', auth.token), accessExpiresAt: { $gt: now } }),
     expiresAt: { $gt: now },
   });
   const account = session && (await acrossCountries(() => Account.findById(session.accountId).exec()));
   if (!session || !account || account.deletion) return null;
-  Object.assign(socket.data as object, { sessionId: session._id, country: account.country });
+  Object.assign(socket.data as object, { sessionId: session.id, country: account.country });
   return {
-    sessionId: session._id,
-    accountId: account._id,
+    sessionId: session.id,
+    accountId: account.id,
     role: session.activeRole,
-    ...(await inCountry(account.country, () => openRole(account._id, session.activeRole))),
+    ...(await inCountry(account.country, () => openRole(account.id, session.activeRole))),
   };
 }
 
@@ -187,7 +186,7 @@ async function person(deps: Deps, socket: Socket) {
  * The admin session cookie never reaches browser scripts, so the console's server asks for one of these
  * instead. It opens a live connection within a minute and nothing else.
  */
-export const makeTicket = (deps: Deps, userId: Types.ObjectId): string => {
+export const makeTicket = (deps: Deps, userId: string): string => {
   const claim = `${userId}.${countryNow()}.${Date.now() + 60_000}`;
   return `${claim}.${deps.vault.hash('live-ticket', claim)}`;
 };
@@ -208,17 +207,17 @@ async function staffMember(deps: Deps, socket: Socket) {
 }
 
 export async function mayFollow(deps: Deps, socket: Socket, orderId: string): Promise<boolean> {
-  if (!Types.ObjectId.isValid(orderId)) return false;
+  if (!/^[0-9a-f]{24}$/.test(orderId)) return false;
   const who = await person(deps, socket);
   if (!who) return false;
   const order = await Order.findById(orderId);
   if (!order) return false;
-  if (who.role === 'customer') return order.customerId.equals(who.accountId);
+  if (who.role === 'customer') return order.customerId === who.accountId;
   if (who.role === 'business')
     return (
-      order.businessId.equals(who.staff!.businessId) && STAFF_ACCESS[who.staff!.staffRole].includes('orders')
+      order.businessId === who.staff!.businessId && STAFF_ACCESS[who.staff!.staffRole].includes('orders')
     );
-  return Boolean(order.riderId?.equals(who.riderId!));
+  return Boolean(order.riderId === who.riderId!);
 }
 
 export function attachSockets(server: HttpServer, deps: Deps): Server {

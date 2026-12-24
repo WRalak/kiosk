@@ -1,87 +1,95 @@
 import {
+  ADMIN_SECTIONS,
   COUNTRY_CODES,
   FAULT_KINDS,
-  LAUNCH_CHECKS,
   INCIDENT_LEVELS,
-  ADMIN_SECTIONS,
   ROLES,
+  type LaunchCheck,
 } from '@kiosk/shared-types';
-import { model, Schema } from 'mongoose';
+import { sql } from 'drizzle-orm';
+import { boolean, index, integer, pgTable, text, unique, uniqueIndex } from 'drizzle-orm/pg-core';
+import { list, recordId, rules, stamps, when } from '../database/columns';
+import { model } from '../database/model';
 
 /** Something that broke. Kept two weeks, with numbers that could be a phone or a code taken out. */
-const faultSchema = new Schema(
+export const faults = pgTable(
+  'faults',
   {
-    kind: { type: String, enum: FAULT_KINDS, required: true },
+    id: recordId(),
+    kind: text({ enum: FAULT_KINDS }).notNull(),
     /** Groups repeats of one problem. */
-    message: { type: String, required: true },
-    detail: { type: String },
+    message: text().notNull(),
+    detail: text(),
     /** Search the log for it. */
-    requestId: { type: String },
-    version: { type: String },
-    at: { type: Date, required: true, default: () => new Date(), expires: 14 * 86_400 },
+    requestId: text(),
+    version: text(),
+    at: when()
+      .notNull()
+      .$defaultFn(() => new Date()),
   },
-  { versionKey: false },
+  (t) => [...rules('faults', t), index().on(t.kind, t.at.desc())],
 );
-faultSchema.index({ kind: 1, at: -1 });
-export const Fault = model('Fault', faultSchema);
+export const Fault = model(faults, { expires: ['at', 14 * 86_400] });
 
 /** One day of one version of one app, added up from what phones report. Nothing about whose they are. */
-const appDaySchema = new Schema(
+export const appStarts = pgTable(
+  'app_starts',
   {
-    day: { type: Date, required: true, expires: 90 * 86_400 },
-    app: { type: String, enum: ROLES, default: null },
-    platform: { type: String, enum: ['android', 'ios'], required: true },
-    version: { type: String, required: true },
-    starts: { type: Number, required: true, default: 0 },
-    broke: { type: Number, required: true, default: 0 },
-    timed: { type: Number, required: true, default: 0 },
-    within3s: { type: Number, required: true, default: 0 },
-    requests: { type: Number, required: true, default: 0 },
-    failures: { type: Number, required: true, default: 0 },
+    id: recordId(),
+    day: when().notNull(),
+    app: text({ enum: ROLES }),
+    platform: text({ enum: ['android', 'ios'] }).notNull(),
+    version: text().notNull(),
+    starts: integer().notNull().default(0),
+    broke: integer().notNull().default(0),
+    timed: integer().notNull().default(0),
+    within3s: integer().notNull().default(0),
+    requests: integer().notNull().default(0),
+    failures: integer().notNull().default(0),
   },
-  { versionKey: false, collection: 'appStarts' },
+  (t) => [
+    ...rules('app_starts', t),
+    unique('app_starts_one_a_day').on(t.day, t.app, t.platform, t.version).nullsNotDistinct(),
+  ],
 );
-appDaySchema.index({ day: 1, app: 1, platform: 1, version: 1 }, { unique: true, name: 'one_a_day' });
-export const AppDay = model('AppDay', appDaySchema);
+export const AppDay = model(appStarts, { expires: ['day', 90 * 86_400] });
 
 /** A problem that needs a person. Opened and closed by the monitor. */
-const incidentSchema = new Schema(
+export const incidents = pgTable(
+  'incidents',
   {
-    key: { type: String, required: true },
-    level: { type: String, enum: INCIDENT_LEVELS, required: true },
-    title: { type: String, required: true },
-    detail: { type: String, required: true },
-    section: { type: String, enum: ADMIN_SECTIONS, required: true },
-    open: { type: Boolean, required: true, default: true },
-    openedAt: { type: Date, required: true },
-    closedAt: { type: Date, expires: 90 * 86_400 },
-    toldAt: { type: Date },
+    id: recordId(),
+    key: text().notNull(),
+    level: text({ enum: INCIDENT_LEVELS }).notNull(),
+    title: text().notNull(),
+    detail: text().notNull(),
+    section: text({ enum: ADMIN_SECTIONS }).notNull(),
+    open: boolean().notNull().default(true),
+    openedAt: when().notNull(),
+    closedAt: when(),
+    toldAt: when(),
   },
-  { versionKey: false },
+  (t) => [
+    ...rules('incidents', t),
+    uniqueIndex('incidents_one_open')
+      .on(t.key)
+      .where(sql`${t.open}`),
+    index().on(t.openedAt.desc()),
+  ],
 );
-incidentSchema.index({ key: 1 }, { unique: true, partialFilterExpression: { open: true }, name: 'one_open' });
-incidentSchema.index({ openedAt: -1 });
-export const Incident = model('Incident', incidentSchema);
+export const Incident = model(incidents, { expires: ['closedAt', 90 * 86_400] });
 
 /** Whether a country is open, and who signed for each thing that had to be right first. */
-const countrySchema = new Schema(
+export const countries = pgTable(
+  'countries',
   {
-    _id: { type: String, enum: COUNTRY_CODES, required: true },
-    open: { type: Boolean, required: true, default: false },
-    checks: [
-      new Schema(
-        {
-          check: { type: String, enum: LAUNCH_CHECKS, required: true },
-          note: { type: String, required: true },
-          by: { type: String, required: true },
-          at: { type: Date, required: true },
-        },
-        { _id: false },
-      ),
-    ],
-    openedAt: { type: Date },
-    openedBy: { type: String },
+    id: text({ enum: COUNTRY_CODES }).primaryKey(),
+    open: boolean().notNull().default(false),
+    checks: list<{ check: LaunchCheck; note: string; by: string; at: Date }>('at'),
+    openedAt: when(),
+    openedBy: text(),
+    ...stamps,
   },
-  { timestamps: true, versionKey: false },
+  (t) => rules('countries', t),
 );
-export const CountryState = model('CountryState', countrySchema, 'countries');
+export const CountryState = model(countries);

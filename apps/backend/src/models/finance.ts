@@ -1,48 +1,68 @@
-import { CATEGORY_KEYS, CURRENCY_CODES, here, PAYMENT_PROVIDERS } from '@kiosk/shared-types';
+import { CATEGORY_KEYS, PAYMENT_PROVIDERS } from '@kiosk/shared-types';
 import { AD_PLACEMENTS, CONFIG_KEYS, PLANS } from '@kiosk/validation';
-import { model, Schema } from 'mongoose';
-import { countryField, perCountry } from '../country';
-import { appendOnly, ksh } from './types';
-
-const ref = (name: string, required = true) => ({ type: Schema.Types.ObjectId, ref: name, required });
+import { sql } from 'drizzle-orm';
+import { boolean, index, integer, pgTable, text, uniqueIndex, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import {
+  anything,
+  country,
+  created,
+  currency,
+  decimal,
+  money,
+  recordId,
+  ref,
+  rules,
+  signed,
+  stamps,
+  when,
+} from '../database/columns';
+import { model, type Doc } from '../database/model';
+import { accounts } from './identity';
+import { businesses, orders, products, riders } from './marketplace';
+import { payments, refunds } from './payments';
 
 /** One version of one group of settings. The newest that has started is in force. */
-const configVersionSchema = new Schema(
+export const configVersions = pgTable(
+  'config_versions',
   {
-    ...countryField,
-    key: { type: String, enum: CONFIG_KEYS, required: true },
-    value: { type: Schema.Types.Mixed, required: true },
-    effectiveFrom: { type: Date, required: true },
-    note: { type: String },
-    by: { type: String, required: true },
+    id: recordId(),
+    country: country(),
+    key: text({ enum: CONFIG_KEYS }).notNull(),
+    value: anything().notNull(),
+    effectiveFrom: when().notNull(),
+    note: text(),
+    by: text().notNull(),
+    ...created,
   },
-  { timestamps: { createdAt: true, updatedAt: false }, collection: 'configVersions' },
+  (t) => [...rules('config_versions', t), index().on(t.country, t.key, t.effectiveFrom.desc(), t.id.desc())],
 );
-configVersionSchema.index({ country: 1, key: 1, effectiveFrom: -1, _id: -1 });
-appendOnly(configVersionSchema, 'Settings history');
-perCountry(configVersionSchema);
-export const ConfigVersion = model('ConfigVersion', configVersionSchema);
+export const ConfigVersion = model(configVersions, { appendOnly: 'Settings history' });
 
 /** A commission rate for everyone, one category or one business. Rates are added, never edited. */
-const commissionRuleSchema = new Schema(
+export const commissionRules = pgTable(
+  'commission_rules',
   {
-    ...countryField,
-    category: { type: String, enum: CATEGORY_KEYS },
-    businessId: ref('Business', false),
-    pct: { type: Number, required: true, min: 0, max: 100 },
-    kind: { type: String, enum: ['standard', 'promotional'], required: true, default: 'standard' },
-    effectiveFrom: { type: Date, required: true },
+    id: recordId(),
+    country: country(),
+    category: text({ enum: CATEGORY_KEYS }),
+    businessId: ref((): AnyPgColumn => businesses.id),
+    pct: decimal().notNull(),
+    kind: text({ enum: ['standard', 'promotional'] })
+      .notNull()
+      .default('standard'),
+    effectiveFrom: when().notNull(),
     /** Only promotional rates end; then the standard one applies again. */
-    effectiveTo: { type: Date },
-    note: { type: String },
-    by: { type: String, required: true },
+    effectiveTo: when(),
+    note: text(),
+    by: text().notNull(),
+    ...created,
   },
-  { timestamps: { createdAt: true, updatedAt: false }, collection: 'commissionRules' },
+  (t) => [
+    ...rules('commission_rules', t, { pct_range: sql`pct between 0 and 100` }),
+    index().on(t.effectiveFrom.desc(), t.id.desc()),
+  ],
 );
-commissionRuleSchema.index({ effectiveFrom: -1, _id: -1 });
-appendOnly(commissionRuleSchema, 'Commission history');
-perCountry(commissionRuleSchema);
-export const CommissionRule = model('CommissionRule', commissionRuleSchema);
+export const CommissionRule = model(commissionRules, { appendOnly: 'Commission history' });
 
 export const LEDGER_ACCOUNTS = {
   mpesa: 'asset',
@@ -78,7 +98,7 @@ export const LEDGER_ACCOUNTS = {
 /** Where payouts leave from. */
 export const PAID_FROM = ['mpesa', 'airtel', 'mtn', 'paystack', 'bank'] as const;
 export type LedgerAccount = keyof typeof LEDGER_ACCOUNTS;
-const ACCOUNTS = Object.keys(LEDGER_ACCOUNTS) as LedgerAccount[];
+const ACCOUNTS = Object.keys(LEDGER_ACCOUNTS) as [LedgerAccount, ...LedgerAccount[]];
 
 export const LEDGER_TYPES = [
   'customer_payment',
@@ -108,229 +128,241 @@ export type LedgerType = (typeof LEDGER_TYPES)[number];
  * Double-entry book. Each row moves one amount from a credit account to a debit account, so debits and
  * credits are equal by construction. Mistakes are fixed with a reversing row.
  */
-const ledgerSchema = new Schema(
+export const ledgerEntries = pgTable(
+  'ledger_entries',
   {
-    ...countryField,
+    id: recordId(),
+    country: country(),
     /** Built from what happened (for example `sale:<order>`), so nothing can be posted twice. */
-    key: { type: String, required: true, unique: true },
-    type: { type: String, enum: LEDGER_TYPES, required: true },
-    debit: { type: String, enum: ACCOUNTS, required: true },
-    credit: { type: String, enum: ACCOUNTS, required: true },
-    amount: ksh({ min: 1 }),
-    currency: { type: String, enum: CURRENCY_CODES, required: true, default: () => here().currency.code },
-    status: { type: String, enum: ['posted'], required: true, default: 'posted' },
-    at: { type: Date, required: true },
+    key: text().notNull().unique(),
+    type: text({ enum: LEDGER_TYPES }).notNull(),
+    debit: text({ enum: ACCOUNTS }).notNull(),
+    credit: text({ enum: ACCOUNTS }).notNull(),
+    amount: money().notNull(),
+    currency: currency(),
+    status: text({ enum: ['posted'] })
+      .notNull()
+      .default('posted'),
+    at: when().notNull(),
     /** A staff email, or `system:<process>`. */
-    actor: { type: String, required: true },
-    reference: { type: String, required: true },
-    orderId: ref('Order', false),
-    businessId: ref('Business', false),
-    riderId: ref('Rider', false),
-    accountId: ref('Account', false),
-    reverses: ref('LedgerEntry', false),
+    actor: text().notNull(),
+    reference: text().notNull(),
+    orderId: ref((): AnyPgColumn => orders.id),
+    businessId: ref((): AnyPgColumn => businesses.id),
+    riderId: ref((): AnyPgColumn => riders.id),
+    accountId: ref((): AnyPgColumn => accounts.id),
+    reverses: ref((): AnyPgColumn => ledgerEntries.id).unique(),
     /** Test money: kept out of every report and payout. */
-    simulated: { type: Boolean, required: true, default: false },
-    meta: { type: Schema.Types.Mixed },
+    simulated: boolean().notNull().default(false),
+    meta: anything().$type<Record<string, unknown>>(),
   },
-  { collection: 'ledgerEntries', versionKey: false },
+  (t) => [
+    ...rules('ledger_entries', t, {
+      amount_positive: sql`amount > 0`,
+      two_accounts: sql`debit <> credit`,
+    }),
+    index().on(t.country, t.at.desc()),
+    index().on(t.businessId, t.at.desc()),
+    index().on(t.riderId, t.at.desc()),
+    index().on(t.orderId),
+    index().on(t.debit),
+    index().on(t.credit),
+  ],
 );
-ledgerSchema.index({ at: -1 });
-ledgerSchema.index({ businessId: 1, at: -1 }, { sparse: true });
-ledgerSchema.index({ riderId: 1, at: -1 }, { sparse: true });
-ledgerSchema.index({ orderId: 1 }, { sparse: true });
-ledgerSchema.index(
-  { reverses: 1 },
-  { unique: true, partialFilterExpression: { reverses: { $exists: true } } },
-);
-appendOnly(ledgerSchema, 'The ledger');
-perCountry(ledgerSchema);
-export const LedgerEntry = model('LedgerEntry', ledgerSchema);
+export const LedgerEntry = model(ledgerEntries, { appendOnly: 'The ledger' });
 
 const OPEN_PAYOUT = ['waiting', 'sending', 'unknown', 'failed'] as const;
-const payoutSchema = new Schema(
+export const payouts = pgTable(
+  'payouts',
   {
-    ...countryField,
-    payeeType: { type: String, enum: ['business', 'rider', 'customer'], required: true },
-    payeeId: { type: Schema.Types.ObjectId, required: true },
-    refundId: ref('Refund', false),
+    id: recordId(),
+    country: country(),
+    payeeType: text({ enum: ['business', 'rider', 'customer'] }).notNull(),
+    /** A business, a rider or an account, as `payeeType` says. The one link the database can't check. */
+    payeeId: text().notNull(),
+    refundId: ref((): AnyPgColumn => refunds.id).unique(),
     /** Unmatched money going back to its sender. */
-    paymentId: ref('Payment', false),
-    periodFrom: { type: Date },
-    periodTo: { type: Date, required: true },
-    gross: ksh(),
+    paymentId: ref((): AnyPgColumn => payments.id).unique(),
+    periodFrom: when(),
+    periodTo: when().notNull(),
+    gross: money().notNull(),
     /** Cash a rider still holds is kept back from their pay. */
-    deductions: ksh({ default: 0 }),
-    net: ksh({ min: 1 }),
-    channel: { type: String, enum: ['b2c', 'till', 'paybill'], required: true },
+    deductions: money().notNull().default(0),
+    net: money().notNull(),
+    channel: text({ enum: ['b2c', 'till', 'paybill'] }).notNull(),
     /** Whose account the money leaves. Only M-Pesa is sent by KIOSK itself; a person sends the rest and records it. */
-    provider: { type: String, enum: [...PAYMENT_PROVIDERS, 'bank'], required: true, default: 'mpesa' },
-    currency: { type: String, enum: CURRENCY_CODES, required: true, default: () => here().currency.code },
-    destination: { type: String, required: true },
-    status: {
-      type: String,
-      enum: [...OPEN_PAYOUT, 'paid', 'cancelled'],
-      required: true,
-      default: 'waiting',
-    },
-    preparedBy: { type: String, required: true },
-    approvedBy: { type: String },
+    provider: text({ enum: [...PAYMENT_PROVIDERS, 'bank'] })
+      .notNull()
+      .default('mpesa'),
+    currency: currency(),
+    destination: text().notNull(),
+    status: text({ enum: [...OPEN_PAYOUT, 'paid', 'cancelled'] })
+      .notNull()
+      .default('waiting'),
+    preparedBy: text().notNull(),
+    approvedBy: text(),
     /** Sent to Safaricom with each try, so the same try can never pay twice. */
-    requestId: { type: String },
-    conversationId: { type: String },
-    mpesaRef: { type: String },
-    failure: { type: String },
-    attempts: { type: Number, required: true, default: 0 },
-    sentAt: { type: Date },
-    paidAt: { type: Date },
-    simulated: { type: Boolean, required: true, default: false },
+    requestId: text(),
+    conversationId: text(),
+    mpesaRef: text().unique(),
+    failure: text(),
+    attempts: integer().notNull().default(0),
+    sentAt: when(),
+    paidAt: when(),
+    simulated: boolean().notNull().default(false),
+    ...stamps,
   },
-  { timestamps: true },
+  (t) => [
+    ...rules('payouts', t, { net_positive: sql`net > 0`, adds_up: sql`net = gross - deductions` }),
+    // At most one payout on its way to each payee.
+    uniqueIndex('payouts_one_open')
+      .on(t.payeeId)
+      .where(
+        sql`${t.status} in ('waiting', 'sending', 'unknown', 'failed') and ${t.payeeType} in ('business', 'rider')`,
+      ),
+    index().on(t.requestId),
+    index().on(t.status, t.createdAt.desc()),
+    index().on(t.payeeType, t.payeeId, t.createdAt.desc()),
+  ],
 );
-// At most one payout on its way to each payee.
-payoutSchema.index(
-  { payeeId: 1 },
-  {
-    unique: true,
-    partialFilterExpression: { status: { $in: [...OPEN_PAYOUT] }, payeeType: { $in: ['business', 'rider'] } },
-    name: 'one_open',
-  },
-);
-payoutSchema.index(
-  { refundId: 1 },
-  { unique: true, partialFilterExpression: { refundId: { $exists: true } } },
-);
-payoutSchema.index(
-  { paymentId: 1 },
-  { unique: true, partialFilterExpression: { paymentId: { $exists: true } } },
-);
-payoutSchema.index(
-  { mpesaRef: 1 },
-  { unique: true, partialFilterExpression: { mpesaRef: { $exists: true } } },
-);
-payoutSchema.index({ requestId: 1 }, { sparse: true });
-payoutSchema.index({ status: 1, createdAt: -1 });
-payoutSchema.index({ payeeType: 1, payeeId: 1, createdAt: -1 });
-perCountry(payoutSchema);
-export const Payout = model('Payout', payoutSchema);
-export type PayoutDoc = InstanceType<typeof Payout>;
+export const Payout = model(payouts);
+export type PayoutDoc = Doc<typeof payouts>;
 
-const referralSchema = new Schema(
+export const referrals = pgTable(
+  'referrals',
   {
-    ...countryField,
-    referrerId: { ...ref('Account'), index: true },
-    friendId: { ...ref('Account'), unique: true },
+    id: recordId(),
+    country: country(),
+    referrerId: ref((): AnyPgColumn => accounts.id).notNull(),
+    friendId: ref((): AnyPgColumn => accounts.id)
+      .notNull()
+      .unique(),
     /** Keyed hash: one referral per phone, even if the account is deleted and made again. */
-    phoneHash: { type: String, required: true, unique: true },
-    status: {
-      type: String,
-      enum: ['waiting', 'rewarded', 'held', 'refused'],
-      required: true,
-      default: 'waiting',
-    },
-    reason: { type: String },
-    orderId: ref('Order', false),
-    rewardedAt: { type: Date },
+    phoneHash: text().notNull().unique(),
+    status: text({ enum: ['waiting', 'rewarded', 'held', 'refused'] })
+      .notNull()
+      .default('waiting'),
+    reason: text(),
+    orderId: ref((): AnyPgColumn => orders.id),
+    rewardedAt: when(),
+    ...stamps,
   },
-  { timestamps: true },
+  (t) => [...rules('referrals', t, { two_people: sql`referrer_id <> friend_id` }), index().on(t.referrerId)],
 );
-perCountry(referralSchema);
-export const Referral = model('Referral', referralSchema);
+export const Referral = model(referrals);
 
 /** KIOSK credit: spent on orders, never paid out as cash. */
-const creditMoveSchema = new Schema(
+export const creditMoves = pgTable(
+  'credit_moves',
   {
-    ...countryField,
-    key: { type: String, required: true, unique: true },
-    accountId: { ...ref('Account'), index: true },
-    change: { type: Number, required: true, validate: Number.isSafeInteger },
-    kind: { type: String, enum: ['referral', 'loyalty', 'order', 'returned', 'goodwill'], required: true },
-    orderId: ref('Order', false),
+    id: recordId(),
+    country: country(),
+    key: text().notNull().unique(),
+    accountId: ref((): AnyPgColumn => accounts.id).notNull(),
+    change: signed().notNull(),
+    kind: text({ enum: ['referral', 'loyalty', 'order', 'returned', 'goodwill'] }).notNull(),
+    orderId: ref((): AnyPgColumn => orders.id),
+    ...created,
   },
-  { timestamps: { createdAt: true, updatedAt: false }, collection: 'creditMoves' },
+  (t) => [...rules('credit_moves', t), index().on(t.accountId)],
 );
-appendOnly(creditMoveSchema, 'Credit history');
-perCountry(creditMoveSchema);
-export const CreditMove = model('CreditMove', creditMoveSchema);
+export const CreditMove = model(creditMoves, { appendOnly: 'Credit history' });
 
 /** Points are kept in lots, so the oldest are used first and each lot expires on its own date. */
-const pointLotSchema = new Schema(
+export const pointLots = pgTable(
+  'point_lots',
   {
-    ...countryField,
-    accountId: ref('Account'),
-    orderId: { ...ref('Order'), unique: true },
-    earned: { type: Number, required: true, min: 1, validate: Number.isSafeInteger },
-    remaining: { type: Number, required: true, min: 0, validate: Number.isSafeInteger },
-    expiresAt: { type: Date, required: true },
+    id: recordId(),
+    country: country(),
+    accountId: ref((): AnyPgColumn => accounts.id).notNull(),
+    orderId: ref((): AnyPgColumn => orders.id)
+      .notNull()
+      .unique(),
+    earned: integer().notNull(),
+    remaining: integer().notNull(),
+    expiresAt: when().notNull(),
+    ...stamps,
   },
-  { timestamps: true, collection: 'pointLots' },
+  (t) => [
+    ...rules('point_lots', t, {
+      earned_positive: sql`earned > 0`,
+      remaining_range: sql`remaining between 0 and earned`,
+    }),
+    index().on(t.accountId, t.expiresAt),
+  ],
 );
-pointLotSchema.index({ accountId: 1, expiresAt: 1 });
-perCountry(pointLotSchema);
-export const PointLot = model('PointLot', pointLotSchema);
+export const PointLot = model(pointLots);
 
-const pointMoveSchema = new Schema(
+export const pointMoves = pgTable(
+  'point_moves',
   {
-    ...countryField,
-    accountId: { ...ref('Account'), index: true },
-    change: { type: Number, required: true, validate: Number.isSafeInteger },
-    kind: { type: String, enum: ['earned', 'redeemed', 'expired', 'refunded'], required: true },
-    orderId: ref('Order', false),
+    id: recordId(),
+    country: country(),
+    accountId: ref((): AnyPgColumn => accounts.id).notNull(),
+    change: integer().notNull(),
+    kind: text({ enum: ['earned', 'redeemed', 'expired', 'refunded'] }).notNull(),
+    orderId: ref((): AnyPgColumn => orders.id),
+    ...created,
   },
-  { timestamps: { createdAt: true, updatedAt: false }, collection: 'pointMoves' },
+  (t) => [...rules('point_moves', t), index().on(t.accountId)],
 );
-appendOnly(pointMoveSchema, 'Points history');
-perCountry(pointMoveSchema);
-export const PointMove = model('PointMove', pointMoveSchema);
+export const PointMove = model(pointMoves, { appendOnly: 'Points history' });
 
-const campaignSchema = new Schema(
+export const campaigns = pgTable(
+  'campaigns',
   {
-    ...countryField,
-    businessId: { ...ref('Business'), index: true },
-    productId: ref('Product', false),
-    placement: { type: String, enum: AD_PLACEMENTS, required: true },
-    title: { type: String, required: true },
-    startsAt: { type: Date, required: true },
-    endsAt: { type: Date, required: true },
+    id: recordId(),
+    country: country(),
+    businessId: ref((): AnyPgColumn => businesses.id).notNull(),
+    productId: text().references((): AnyPgColumn => products.id, { onDelete: 'set null' }),
+    placement: text({ enum: AD_PLACEMENTS }).notNull(),
+    title: text().notNull(),
+    startsAt: when().notNull(),
+    endsAt: when().notNull(),
     /** Paid up front from the business's KIOSK balance. */
-    budget: ksh({ min: 1 }),
-    status: {
-      type: String,
-      enum: ['review', 'approved', 'refused', 'stopped'],
-      required: true,
-      default: 'review',
-    },
-    note: { type: String },
-    impressions: { type: Number, required: true, default: 0 },
-    clicks: { type: Number, required: true, default: 0 },
+    budget: money().notNull(),
+    status: text({ enum: ['review', 'approved', 'refused', 'stopped'] })
+      .notNull()
+      .default('review'),
+    note: text(),
+    impressions: integer().notNull().default(0),
+    clicks: integer().notNull().default(0),
     /** Its money has been booked as earned. */
-    settled: { type: Boolean, required: true, default: false },
+    settled: boolean().notNull().default(false),
+    ...stamps,
   },
-  { timestamps: true },
+  (t) => [
+    ...rules('campaigns', t, { budget_positive: sql`budget > 0` }),
+    index().on(t.businessId),
+    index().on(t.status, t.placement, t.startsAt, t.endsAt),
+  ],
 );
-campaignSchema.index({ status: 1, placement: 1, startsAt: 1, endsAt: 1 });
-perCountry(campaignSchema);
-export const Campaign = model('Campaign', campaignSchema);
+export const Campaign = model(campaigns);
 
 /** One view or click per person per hour, so refreshing a screen can't inflate the numbers. */
-const adEventSchema = new Schema(
-  {
-    key: { type: String, required: true, unique: true },
-    at: { type: Date, required: true, expires: 7 * 86_400 },
-  },
-  { collection: 'adEvents' },
+export const adEvents = pgTable(
+  'ad_events',
+  { id: recordId(), key: text().notNull().unique(), at: when().notNull() },
+  (t) => [index().on(t.at)],
 );
-export const AdEvent = model('AdEvent', adEventSchema);
+export const AdEvent = model(adEvents, { expires: ['at', 7 * 86_400] });
 
-const subscriptionSchema = new Schema(
+export const subscriptions = pgTable(
+  'subscriptions',
   {
-    ...countryField,
-    businessId: { ...ref('Business'), unique: true },
-    plan: { type: String, enum: PLANS, required: true, default: 'free' },
-    price: ksh({ default: 0 }),
-    renewsAt: { type: Date },
-    status: { type: String, enum: ['active', 'cancelling'], required: true, default: 'active' },
+    id: recordId(),
+    country: country(),
+    businessId: ref((): AnyPgColumn => businesses.id)
+      .notNull()
+      .unique(),
+    plan: text({ enum: PLANS }).notNull().default('free'),
+    price: money().notNull().default(0),
+    renewsAt: when(),
+    status: text({ enum: ['active', 'cancelling'] })
+      .notNull()
+      .default('active'),
+    ...stamps,
   },
-  { timestamps: true },
+  (t) => rules('subscriptions', t),
 );
-perCountry(subscriptionSchema);
-export const Subscription = model('Subscription', subscriptionSchema);
+export const Subscription = model(subscriptions);

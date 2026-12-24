@@ -83,13 +83,13 @@ The decisions left these open. **Each is a starting value to confirm**, and all 
 
 ## Chosen while preparing for production
 
-| Decision                                                                            | Why                                                             |
-| ----------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| MongoDB stays, although the readiness brief says PostgreSQL                         | It is what was specified first and what every rule is tested on |
-| No Redis                                                                            | Limits and locks live in MongoDB, and one API process is enough |
-| A new section, System health, for super admins and operations                       | They are the ones who can act on it                             |
-| A payment Safaricom confirms late is accepted even after KIOSK had marked it failed | The customer's money has left. STK Query is still what decides  |
-| A payout reported as sent without a receipt counts as unknown                       | A person must look before anything is paid twice                |
+| Decision                                                                            | Why                                                                                          |
+| ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| PostgreSQL holds everything, since 24 December 2026                                 | The owner chose it before launch: [ADR 14](ARCHITECTURE_DECISION_RECORDS/0014-postgresql.md) |
+| No Redis                                                                            | Limits and locks live in PostgreSQL, and one API process is enough                           |
+| A new section, System health, for super admins and operations                       | They are the ones who can act on it                                                          |
+| A payment Safaricom confirms late is accepted even after KIOSK had marked it failed | The customer's money has left. STK Query is still what decides                               |
+| A payout reported as sent without a receipt counts as unknown                       | A person must look before anything is paid twice                                             |
 
 ## Chosen in the architecture review
 

@@ -1,7 +1,8 @@
 import type { AdminRole } from '@kiosk/shared-types';
 import { randomUUID } from 'node:crypto';
-import mongoose from 'mongoose';
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { DocOf } from '../src/database/model';
+import { transaction } from '../src/db';
 import { createApp, type Deps } from '../src/app';
 import { AdminUser, AuditLog } from '../src/models/admin';
 import { Address, Counter } from '../src/models/commerce';
@@ -17,14 +18,12 @@ let app: ReturnType<typeof createApp>;
 let amina: Client;
 let hassan: Client;
 let kevin: Client;
-let shop: InstanceType<typeof Business>;
+let shop: DocOf<typeof Business>;
 let addressId: string;
 let samosa: string;
 
 const set = (key: Parameters<typeof saveConfig>[0], value: object) =>
-  mongoose.connection.transaction((s) =>
-    saveConfig(key, value, new Date(), 'boss@kiosk.co.ke', undefined, s),
-  );
+  transaction((s) => saveConfig(key, value, new Date(), 'boss@kiosk.co.ke', undefined, s));
 const subsidy = (over: object = {}, minimumMargin = 0) =>
   set('deliveryMargin', {
     minimumMargin,
@@ -35,13 +34,13 @@ const staff = async (role: AdminRole) => {
   await AdminUser.deleteMany({ role });
   return (await createAdmin(deps, role)).signIn(app);
 };
-const spent = async () => (await Counter.findById(/^subsidy:/))?.value ?? 0;
+const spent = async () => (await Counter.findOne({ id: /^subsidy:/ }))?.value ?? 0;
 
 /** Moves the customer due north of the shop, so the distance is known. */
 const liveAt = async (km: number) => {
   const [lng, lat] = shop.location!.coordinates as [number, number];
   await Address.updateOne(
-    { _id: addressId },
+    { id: addressId },
     { $set: { location: { type: 'Point', coordinates: [lng, lat + km / 111.195] } } },
   );
 };
@@ -50,7 +49,7 @@ beforeEach(async () => {
   deps = testDeps();
   app = createApp(deps);
   await seed(deps.vault);
-  await Business.updateMany({}, { opensAt: '00:00', closesAt: '23:59' });
+  await Business.updateMany({}, { $set: { opensAt: '00:00', closesAt: '23:59' } });
   shop = await Business.findOne({ name: /Swahili/ }).orFail();
   addressId = (await Address.findOne().orFail()).id;
   samosa = (await Product.findOne({ name: 'Beef Samosa ×3' }).orFail()).id;
@@ -142,9 +141,7 @@ describe('accepting an order', () => {
     // The customer is told what to do, not what KIOSK earns.
     expect(quote.text).not.toMatch(/margin|subsid|KSh/i);
     expect((await tryPlace()).status).toBe(409);
-    expect(
-      await Order.countDocuments({ customerId: amina.me.id, status: 'pending', 'economics.fee': 60 }),
-    ).toBe(0);
+    expect(await Order.count({ customerId: amina.me.id, status: 'pending', 'economics.fee': 60 })).toBe(0);
     await tryPlace({ fulfilment: 'pickup', addressId: undefined }).then((r) => expect(r.status).toBe(201));
   });
 
@@ -204,7 +201,7 @@ describe('after the order', () => {
     // 75 for the first and 40 for one at the same door: 115 against 120 in fees.
     expect((await ride(orders)).earnings).toBe(115);
     expect(await spent()).toBe(0);
-    expect(await LedgerEntry.countDocuments({ type: 'delivery_subsidy' })).toBe(0);
+    expect(await LedgerEntry.count({ type: 'delivery_subsidy' })).toBe(0);
   });
 
   it('gives it all back when the order is cancelled or the shop delivers', async () => {
@@ -219,7 +216,7 @@ describe('after the order', () => {
   });
 
   it('won’t send a KIOSK rider for an order that was never costed', async () => {
-    await Business.updateOne({ _id: shop._id }, { deliveryModes: ['own_staff'] });
+    await Business.updateOne({ id: shop.id }, { $set: { deliveryModes: ['own_staff'] } });
     const { id, doc } = await place();
     expect(doc.economics).toBeUndefined();
     expect((await ready(id)).body.error.code).toBe('OWN_DELIVERY');
@@ -243,7 +240,7 @@ describe('changing prices', () => {
       riderPay: 90,
       margin: -30,
     });
-    expect(await AuditLog.countDocuments({ target: /accepting a loss on: 0 to 2 km/ })).toBe(1);
+    expect(await AuditLog.count({ target: /accepting a loss on: 0 to 2 km/ })).toBe(1);
   });
 
   it('saves without a warning when every distance pays for itself', async () => {

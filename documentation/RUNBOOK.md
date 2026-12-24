@@ -51,13 +51,13 @@ Payments taken while the API is down aren't lost: it asks Safaricom about each o
 
 ## Getting data back
 
-`backup.sh` runs every 6 hours, so up to 6 hours can be lost. If you use a managed MongoDB, also turn on its
+`backup.sh` runs every 6 hours, so up to 6 hours can be lost. If you use a managed PostgreSQL, also turn on its
 point-in-time recovery and prefer that.
 
 Practise this each month. It opens the backup next to the live database, checks the ledger, and removes the copy:
 
 ```bash
-cd /srv/kiosk && ./restore.sh backups/kiosk-<time>.archive.gz.gpg
+cd /srv/kiosk && ./restore.sh backups/kiosk-<time>.dump.gpg
 ```
 
 For real:
@@ -66,10 +66,10 @@ For real:
 2. Restore and keep the copy. It prints the new database's name. The live database isn't touched:
 
 ```bash
-cd /srv/kiosk && ./restore.sh backups/kiosk-<time>.archive.gz.gpg --keep
+cd /srv/kiosk && ./restore.sh backups/kiosk-<time>.dump.gpg --keep
 ```
 
-3. Put that name in `MONGODB_URI` in `api.env`, and start: `docker compose --env-file deploy.env up -d --wait`
+3. Put that name in `DATABASE_URL` in `api.env`, let the API's own user in if it has one (`restore.sh` prints how), and start: `docker compose --env-file deploy.env up -d --wait`
 4. Payments made after the backup exist at Safaricom but not here. Compare the statement line by line **before**
    approving any payout, and match or refund what is missing.
 

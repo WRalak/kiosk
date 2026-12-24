@@ -8,8 +8,7 @@ GitHub draws them; so does any Mermaid viewer.
 | [system-context.md](system-context.md)           | Who uses KIOSK and what it depends on                |
 | [containers.md](containers.md)                   | The programs that run, and how they talk             |
 | [backend-modules.md](backend-modules.md)         | The parts of the backend, and which way they depend  |
-| [database-today.md](database-today.md)           | The collections that run now                         |
-| [database.md](database.md)                       | The relational design, in 11 parts                   |
+| [database.md](database.md)                       | The 45 tables, in seven parts                        |
 | [authentication.md](authentication.md)           | Phone sign-in, staff sign-in, and swapping keys      |
 | [mpesa-payment.md](mpesa-payment.md)             | An M-Pesa payment, with everything that can go wrong |
 | [order-lifecycle.md](order-lifecycle.md)         | Every step an order can take                         |

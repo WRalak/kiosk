@@ -5,7 +5,7 @@ Why KIOSK is built the way it is, and what would change each answer. Decisions a
 
 | #                                           | Decision                                           |
 | ------------------------------------------- | -------------------------------------------------- |
-| [0001](0001-keep-mongodb.md)                | Keep MongoDB; keep a relational design ready       |
+| [0001](0001-keep-mongodb.md)                | Keep MongoDB for launch. **Replaced by 14**        |
 | [0002](0002-express-not-nestjs.md)          | Express with one small route helper, not NestJS    |
 | [0003](0003-modular-monolith.md)            | One backend, in separable parts                    |
 | [0004](0004-no-redis-or-queue.md)           | No Redis and no BullMQ                             |
@@ -18,3 +18,4 @@ Why KIOSK is built the way it is, and what would change each answer. Decisions a
 | [0011](0011-own-error-list.md)              | An error list of its own, not Sentry               |
 | [0012](0012-straight-line-distance.md)      | Straight-line distance, with no routing service    |
 | [0013](0013-keep-order-states.md)           | Keep the order states, and map the brief's to them |
+| [0014](0014-postgresql.md)                  | PostgreSQL, with Drizzle                           |

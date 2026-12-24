@@ -1,11 +1,12 @@
+import { DatabaseError } from '../src/database/client';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app';
 import { Counter } from '../src/models/commerce';
 import { Job } from '../src/models/delivery';
 import { LedgerEntry } from '../src/models/finance';
-import { OtpCode } from '../src/models/identity';
-import { Order } from '../src/models/marketplace';
+import { Account, OtpCode } from '../src/models/identity';
+import { Business, Order, Rider } from '../src/models/marketplace';
 import { AppDay, Fault, Incident } from '../src/models/ops';
 import { Payment } from '../src/models/payments';
 import { clean } from '../src/services/faults';
@@ -31,6 +32,22 @@ afterEach(() => vi.useRealTimers());
 
 const smsDown = async () => {
   for (let i = 0; i < 3; i++) await deps.report('sms', new Error('No credit'), { message: 'SMS failed' });
+};
+
+const shopAndCustomer = async () => {
+  const { id: customerId } = await Account.create({ phone: '254712345670' });
+  const { id } = await Business.create({
+    name: 'Shop',
+    category: 'kiosks',
+    estate: 'Nyali',
+    landmark: 'x',
+    opensAt: '08:00',
+    closesAt: '20:00',
+    till: '5123456',
+    kraPin: 'A123456789B',
+    deliveryModes: ['kiosk_rider'],
+  });
+  return { id, customerId };
 };
 
 describe('failures', () => {
@@ -63,9 +80,9 @@ describe('failures', () => {
 
   it('says to try again, at once, when the database is away', async () => {
     const app = createApp(deps);
-    const away = Object.assign(new Error('connect ECONNREFUSED 10.0.0.5'), {
-      name: 'MongoServerSelectionError',
-    });
+    const away = new DatabaseError(
+      Object.assign(new Error('connect ECONNREFUSED 10.0.0.5'), { code: 'ECONNREFUSED' }) as never,
+    );
     vi.spyOn(OtpCode, 'findOne').mockRejectedValueOnce(away);
     const res = await request(app).post('/v1/auth/otp').send({ phone: '0712345678' }).expect(503);
     expect(res.headers['retry-after']).toBe('30');
@@ -82,7 +99,7 @@ describe('failures', () => {
       { source: 'console', message: 'Page broke' },
       { 'X-Service-Token': deps.env.ADMIN_SERVICE_TOKEN },
     );
-    expect((await Fault.find().sort({ _id: 1 })).map((f) => f.kind)).toEqual(['app', 'app', 'console']);
+    expect((await Fault.find().sort({ id: 1 })).map((f) => f.kind)).toEqual(['app', 'app', 'console']);
     for (let i = 0; i < 7; i++) await send({ source: 'app', message: 'again' }).expect(200);
     await send({ source: 'app', message: 'again' }).expect(429);
   });
@@ -92,7 +109,7 @@ describe('the monitor', () => {
   it('is quiet when nothing is wrong', async () => {
     await runMonitor(deps);
     expect(told).toEqual([]);
-    expect(await Incident.countDocuments()).toBe(0);
+    expect(await Incident.count()).toBe(0);
   });
 
   it('tells people once, reminds them, and says when it is over', async () => {
@@ -117,7 +134,7 @@ describe('the monitor', () => {
     await smsDown();
     await runMonitor(deps);
     expect(deps.sent).toHaveLength(1);
-    expect(await Incident.countDocuments({ open: true })).toBe(1);
+    expect(await Incident.count({ open: true })).toBe(1);
   });
 
   it('notices work that has stopped', async () => {
@@ -142,8 +159,8 @@ describe('the monitor', () => {
   });
 
   it('notices orders nobody answers and deliveries nobody takes', async () => {
-    const id = 'a'.repeat(24);
-    const order = await createOrder(id, id);
+    const { id, customerId } = await shopAndCustomer();
+    const order = await createOrder(id, customerId);
     const job = await Job.create({
       businessId: id,
       pickup: { type: 'Point', coordinates: [39.7, -4] },
@@ -154,16 +171,17 @@ describe('the monitor', () => {
     });
     expect(await keys()).toEqual([]);
     const old = { $set: { updatedAt: minutes(-20), createdAt: minutes(-20) } };
-    await Order.collection.updateOne({ _id: order._id }, old);
-    await Job.collection.updateOne({ _id: job._id }, old);
+    await Order.updateOne({ id: order.id }, old);
+    await Job.updateOne({ id: job.id }, old);
     expect(await keys()).toEqual(['no-rider', 'not-accepted']);
   });
 
   it('notices a rider who accepted a job and never collected it', async () => {
-    const id = 'a'.repeat(24);
+    const { id, customerId } = await shopAndCustomer();
+    const rider = await Rider.create({ accountId: customerId, vehicle: 'motorbike', estate: 'Nyali' });
     const trip = {
       businessId: id,
-      riderId: id,
+      riderId: rider.id,
       pickup: { type: 'Point' as const, coordinates: [39.7, -4] },
       estate: 'Nyali',
       drops: [],
@@ -173,7 +191,7 @@ describe('the monitor', () => {
     };
     const job = await Job.create({ ...trip, acceptedAt: minutes(-40) });
     expect(await keys()).toEqual([]);
-    await Job.updateOne({ _id: job._id }, { acceptedAt: minutes(-46) });
+    await Job.updateOne({ id: job.id }, { $set: { acceptedAt: minutes(-46) } });
     expect(await keys()).toEqual(['not-collected']);
   });
 
@@ -197,9 +215,9 @@ describe('the monitor', () => {
 
 describe('the ledger check', () => {
   it('finds money that was never booked', async () => {
-    const id = 'b'.repeat(24);
+    const { id, customerId } = await shopAndCustomer();
     expect(await reconcile()).toEqual([]);
-    const order = await createOrder(id, id, { status: 'delivered', deliveredAt: new Date() });
+    const order = await createOrder(id, customerId, { status: 'delivered', deliveredAt: new Date() });
     await Payment.create({
       amount: 160,
       checkoutRequestId: 'ws_1',
@@ -216,8 +234,8 @@ describe('the ledger check', () => {
   });
 
   it('finds an order marked paid by anything but a confirmed payment, and money left in the middle', async () => {
-    const id = 'c'.repeat(24);
-    const order = await createOrder(id, id, { paymentMethod: 'mpesa', paymentStatus: 'paid' });
+    const { id, customerId } = await shopAndCustomer();
+    const order = await createOrder(id, customerId, { paymentMethod: 'mpesa', paymentStatus: 'paid' });
     await LedgerEntry.create({
       key: 'x',
       type: 'sale',
@@ -226,7 +244,7 @@ describe('the ledger check', () => {
       amount: 50,
       reference: 'x',
       actor: 'test',
-      orderId: order._id,
+      orderId: order.id,
       at: new Date(),
     });
     expect((await reconcile()).map((m) => m.title)).toEqual([
@@ -267,14 +285,14 @@ describe('how the app does on people’s phones', () => {
         failedRequests: 5,
       },
     ]);
-    const [day, ...more] = await AppDay.find().lean();
+    const [day, ...more] = await AppDay.find();
     expect(more).toHaveLength(0);
     expect(Object.keys(day!).sort()).toEqual([
-      '_id',
       'app',
       'broke',
       'day',
       'failures',
+      'id',
       'platform',
       'requests',
       'starts',
@@ -283,7 +301,7 @@ describe('how the app does on people’s phones', () => {
       'within3s',
     ]);
     expect(await keys()).not.toContain('app-crashes');
-    await AppDay.updateOne({}, { starts: 1000, broke: 20 });
+    await AppDay.updateOne({}, { $set: { starts: 1000, broke: 20 } });
     expect(await keys()).toContain('app-crashes');
   });
 });

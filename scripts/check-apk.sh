@@ -22,7 +22,7 @@ if grep -q 'application-debuggable' "$work/badging"; then no 'can be debugged'; 
 if grep -E 'usesCleartextTraffic.*=true' "$work/manifest"; then no 'allows unencrypted connections'; fi
 if ! grep -qE 'allowBackup.*=false' "$work/manifest"; then no 'lets the phone back up its data'; fi
 # Names of the server's settings, and the shapes of keys.
-if grep -rlaE 'MPESA_(CONSUMER|PASSKEY|INITIATOR)|DARAJA_|SESSION_PEPPER|ADMIN_SERVICE_TOKEN|ADMIN_SESSION_SECRET|mongodb(\+srv)?://|S3_SECRET|-----BEGIN [A-Z ]*PRIVATE KEY' \
+if grep -rlaE 'MPESA_(CONSUMER|PASSKEY|INITIATOR)|DARAJA_|SESSION_PEPPER|ADMIN_SERVICE_TOKEN|ADMIN_SESSION_SECRET|postgres(ql)?://|S3_SECRET|-----BEGIN [A-Z ]*PRIVATE KEY' \
   "$work/apk"; then no 'has a server setting or key inside'; fi
 ls -l "$apk" | awk '{printf "Size: %.1f MB\n", $5/1048576}'
 rm -rf "$work"

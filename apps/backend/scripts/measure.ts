@@ -8,13 +8,13 @@ import { createServer } from 'node:http';
 import { gzipSync } from 'node:zlib';
 import type { AddressInfo } from 'node:net';
 import { CATEGORY_KEYS, ESTATE_CENTRES, MOMBASA_ESTATES } from '@kiosk/shared-types';
-import mongoose from 'mongoose';
 import { createApp, createDeps } from '../src/app';
-import { connectDb, disconnectDb } from '../src/db';
+import { connectDb, disconnectDb, migrateDb } from '../src/db';
 import { loadEnv } from '../src/env';
 import { createLogger } from '../src/logger';
 import { Business, Product } from '../src/models/marketplace';
 import { clearDatabase, seed } from '../src/seed';
+import { createDatabase } from './postgres';
 
 const SHOPS = 500;
 const PER_SHOP = 30;
@@ -23,12 +23,14 @@ const TIMES = 40;
 
 const env = loadEnv({ ...process.env, LOG_LEVEL: 'silent' });
 if (env.KIOSK_ENV !== 'development') throw new Error('Only for development.');
-const uri = new URL(env.MONGODB_URI);
+const uri = new URL(env.DATABASE_URL);
 uri.pathname = `${uri.pathname}_measure`;
+await createDatabase(uri.toString());
+await migrateDb(uri.toString());
 await connectDb(uri.toString());
 const deps = createDeps(env, createLogger(env));
 
-if ((await Business.countDocuments()) < SHOPS) {
+if ((await Business.count()) < SHOPS) {
   await clearDatabase();
   await seed(deps.vault);
   const words = ['Unga', 'Milk', 'Bread', 'Rice', 'Sugar', 'Chicken', 'Soap', 'Tea', 'Juice', 'Beans'];
@@ -40,23 +42,26 @@ if ((await Business.countDocuments()) < SHOPS) {
       category: CATEGORY_KEYS[i % CATEGORY_KEYS.length]!,
       estate,
       landmark: 'Near the stage',
-      location: { type: 'Point', coordinates: [centre[0] + (i % 17) / 2000, centre[1] + (i % 13) / 2000] },
+      location: {
+        type: 'Point' as const,
+        coordinates: [centre[0] + (i % 17) / 2000, centre[1] + (i % 13) / 2000],
+      },
       opensAt: '06:00',
       closesAt: '22:00',
       open: true,
-      deliveryModes: ['kiosk_rider'],
+      deliveryModes: ['kiosk_rider' as const],
       till: '5123456',
       kraPin: 'A123456789B',
-      status: 'active',
+      status: 'active' as const,
       rating: 3 + (i % 20) / 10,
       ratingCount: i,
     };
   });
-  const saved = await Business.insertMany(shops);
+  const saved = await Business.create(shops);
   for (const [at, shop] of saved.entries())
-    await Product.insertMany(
+    await Product.create(
       Array.from({ length: at === 0 ? BIG_SHOP : PER_SHOP }, (_, i) => ({
-        businessId: shop._id,
+        businessId: shop.id,
         name: `${words[i % words.length]} ${at}-${i}`,
         description: 'A plain description of an ordinary product, about as long as most shops write.',
         section: `Section ${i % 8}`,
@@ -66,7 +71,7 @@ if ((await Business.countDocuments()) < SHOPS) {
     );
 }
 
-const big = (await Business.findOne({ name: 'Test Shop 0' }).orFail())._id;
+const big = (await Business.findOne({ name: 'Test Shop 0' }).orFail()).id;
 const server = createServer(createApp(deps)).listen(0);
 const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 const near = 'near=39.7165,-4.0219';
@@ -82,9 +87,7 @@ const paths: [string, string][] = [
 ];
 const ms = (n: number) => `${n.toFixed(0)} ms`.padStart(8);
 const kb = (n: number) => `${(n / 1024).toFixed(1)} KB`.padStart(10);
-console.log(
-  `${mongoose.connection.name}: ${await Business.countDocuments()} shops, ${await Product.countDocuments()} products`,
-);
+console.log(`${uri.pathname.slice(1)}: ${await Business.count()} shops, ${await Product.count()} products`);
 console.log(`${'Request'.padEnd(34)}  middle     95%       sent    if zipped`);
 for (const [label, path] of paths) {
   // Each request is its own device, so the per-device limit isn't what gets measured.

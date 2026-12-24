@@ -1,7 +1,9 @@
+import './models';
+import { run } from './database/client';
+import { MODELS } from './database/model';
 import { ADMIN_ROLES, ADMIN_ROLE_LABELS, ESTATE_CENTRES } from '@kiosk/shared-types';
 import type { Category, Estate, StaffRole } from '@kiosk/shared-types';
 import { randomBytes } from 'node:crypto';
-import mongoose from 'mongoose';
 import { AdminUser } from './models/admin';
 import { Address, Promotion } from './models/commerce';
 import { Account, RoleGrant } from './models/identity';
@@ -235,7 +237,7 @@ async function person(phone: string, name: string) {
   const found = await Account.findOne({ phone });
   if (found) return found;
   const account = await Account.create({ phone, name });
-  await RoleGrant.create({ accountId: account._id, role: 'customer', status: 'approved' });
+  await RoleGrant.create({ accountId: account.id, role: 'customer', status: 'approved' });
   return account;
 }
 
@@ -245,7 +247,7 @@ export async function seed(vault: Vault): Promise<AdminLogin[]> {
 
   const amina = await person('254712345678', 'Amina Hassan');
   await Address.create({
-    accountId: amina._id,
+    accountId: amina.id,
     label: 'Home',
     estate: 'Bamburi',
     landmark: 'Near Mama Njeri’s gate, blue gate',
@@ -278,7 +280,7 @@ export async function seed(vault: Vault): Promise<AdminLogin[]> {
     });
     const products = await Product.create(
       shop.products.map(([name, section, price, stock, extra]) => ({
-        businessId: business._id,
+        businessId: business.id,
         name,
         section,
         price,
@@ -292,23 +294,23 @@ export async function seed(vault: Vault): Promise<AdminLogin[]> {
       ...(shop.staff ?? []),
     ] as const) {
       const account = await person(phone, name);
-      await Staff.create({ businessId: business._id, accountId: account._id, staffRole });
+      await Staff.create({ businessId: business.id, accountId: account.id, staffRole });
       await RoleGrant.create({
-        accountId: account._id,
+        accountId: account.id,
         role: 'business',
         status: 'approved',
-        businessId: business._id,
+        businessId: business.id,
         staffRole,
       });
-      await Account.updateOne({ _id: account._id }, { $set: { activeRole: 'business' } });
+      await Account.updateOne({ id: account.id }, { $set: { activeRole: 'business' } });
     }
     if (shop.name === 'Mama Wanjiku Kiosk')
       await Promotion.create({
-        businessId: business._id,
+        businessId: business.id,
         name: '10% off cooking oil',
         type: 'percent',
         value: 10,
-        productIds: products.filter((p) => p.name.startsWith('Cooking oil')).map((p) => p._id),
+        productIds: products.filter((p) => p.name.startsWith('Cooking oil')).map((p) => p.id),
         startsAt,
         endsAt: days(7),
       });
@@ -316,9 +318,9 @@ export async function seed(vault: Vault): Promise<AdminLogin[]> {
 
   for (const [phone, name, vehicle, plate, estate, rating, onTimePct] of RIDERS) {
     const account = await person(phone, name);
-    const rider = await Rider.create({ accountId: account._id, vehicle, plate, estate, rating, onTimePct });
-    await RoleGrant.create({ accountId: account._id, role: 'rider', status: 'approved', riderId: rider._id });
-    await Account.updateOne({ _id: account._id }, { $set: { activeRole: 'rider' } });
+    const rider = await Rider.create({ accountId: account.id, vehicle, plate, estate, rating, onTimePct });
+    await RoleGrant.create({ accountId: account.id, role: 'rider', status: 'approved', riderId: rider.id });
+    await Account.updateOne({ id: account.id }, { $set: { activeRole: 'rider' } });
   }
   await Account.updateOne({ phone: '254711000003' }, { $set: { activeRole: 'customer' } });
 
@@ -365,10 +367,6 @@ export async function seed(vault: Vault): Promise<AdminLogin[]> {
 export const isEmpty = async () => !(await Account.exists({})) && !(await AdminUser.exists({}));
 
 export async function clearDatabase(): Promise<void> {
-  // Every collection, not only the ones this script has models for. The driver's own call, because the audit
-  // log refuses deletes through its model.
-  const found = await mongoose.connection.db!.collections();
-  await Promise.all(
-    found.filter((c) => !/^(system\.|migrations$)/.test(c.collectionName)).map((c) => c.deleteMany({})),
-  );
+  // Emptying whole tables is the one thing that history allows, and the API's own database user may not do it.
+  await run(`truncate ${MODELS.map((m) => m.name).join(', ')}`);
 }

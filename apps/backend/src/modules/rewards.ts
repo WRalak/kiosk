@@ -20,8 +20,8 @@ export function rewardRoutes(api: Api, deps: Deps): void {
   } as const;
 
   const show = async (req: Request) => {
-    const account = await Account.findById(auth(req).account._id).orFail();
-    const accountId = account._id;
+    const account = await Account.findById(auth(req).account.id).orFail();
+    const accountId = account.id;
     const [referral, loyalty, points, code, used, ordered, invited, rewarded, credits, moves] =
       await Promise.all([
         configAt('referral'),
@@ -30,8 +30,8 @@ export function rewardRoutes(api: Api, deps: Deps): void {
         referralCode(account),
         Referral.exists({ friendId: accountId }),
         Order.exists({ customerId: accountId }),
-        Referral.countDocuments({ referrerId: accountId }),
-        Referral.countDocuments({ referrerId: accountId, status: 'rewarded' }),
+        Referral.count({ referrerId: accountId }),
+        Referral.count({ referrerId: accountId, status: 'rewarded' }),
         CreditMove.find({ accountId }).sort({ createdAt: -1 }).limit(30),
         PointMove.find({ accountId }).sort({ createdAt: -1 }).limit(30),
       ]);
@@ -62,7 +62,7 @@ export function rewardRoutes(api: Api, deps: Deps): void {
         .sort((a, b) => b.m.createdAt.getTime() - a.m.createdAt.getTime())
         .slice(0, 30)
         .map(({ m, unit }) => ({
-          id: String(m._id),
+          id: String(m.id),
           unit,
           change: m.change,
           kind: m.kind,
@@ -86,7 +86,7 @@ export function rewardRoutes(api: Api, deps: Deps): void {
     body: useReferralBody,
     handler: async ({ body }, req) => {
       const { account } = auth(req);
-      await consume(`referral:${account._id}`, 10, 3600);
+      await consume(`referral:${account.id}`, 10, 3600);
       await useReferral(deps, account, body.code);
       return show(req);
     },
@@ -98,7 +98,7 @@ export function rewardRoutes(api: Api, deps: Deps): void {
     summary: 'Turn points into KIOSK credit',
     body: redeemBody,
     handler: async ({ body }, req) => {
-      await redeemPoints(auth(req).account._id, body.points);
+      await redeemPoints(auth(req).account.id, body.points);
       return show(req);
     },
   });

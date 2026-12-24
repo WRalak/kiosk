@@ -1,7 +1,7 @@
 # Deployment
 
 Three things run: the **API** (one Node process), the **console and public site** (one Next.js process) and
-**MongoDB**. Files go to an S3-compatible bucket. The mobile app is built by EAS; see [RELEASE.md](RELEASE.md).
+**PostgreSQL**. Files go to an S3-compatible bucket. The mobile app is built by EAS; see [RELEASE.md](RELEASE.md).
 
 | Address             | Goes to                                                                           |
 | ------------------- | --------------------------------------------------------------------------------- |
@@ -30,7 +30,7 @@ For each of staging and production you need an Ubuntu 24.04 server with 2 GB of 
 too), and three DNS **A** records pointing at it: `api.`, `admin.` and the site itself. HTTPS certificates are fetched
 and renewed by themselves once those names work.
 
-For production, use a managed MongoDB such as Atlas, in a paid tier with backups, that accepts only this server's
+For production, use a managed PostgreSQL, on a paid plan with point-in-time recovery, that accepts only this server's
 address. The database in `compose.yml` is one machine: fine for staging, a single point of failure for real money.
 
 1. Install Docker and open only the web and SSH ports:

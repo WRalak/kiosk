@@ -1,112 +1,113 @@
-import { CURRENCY_CODES, here, PAYMENT_METHODS, PAYMENT_PROVIDERS } from '@kiosk/shared-types';
-import { model, Schema } from 'mongoose';
-import { countryField, perCountry } from '../country';
-import { ksh } from './types';
+import { PAYMENT_METHODS, PAYMENT_PROVIDERS } from '@kiosk/shared-types';
+import { sql } from 'drizzle-orm';
+import { boolean, index, pgTable, text, uniqueIndex, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import { anything, country, currency, money, recordId, ref, rules, stamps, when } from '../database/columns';
+import { model, type Doc } from '../database/model';
+import { adminUsers } from './admin';
+import { accounts } from './identity';
+import { orders, riders } from './marketplace';
 
-const ref = (name: string, required = true) => ({ type: Schema.Types.ObjectId, ref: name, required });
-
-const paymentSchema = new Schema(
+export const payments = pgTable(
+  'payments',
   {
-    ...countryField,
+    id: recordId(),
+    country: country(),
     /** Missing when money arrived that matches no order; staff match it in the admin console. */
-    orderId: ref('Order', false),
+    orderId: ref((): AnyPgColumn => orders.id),
     /** Set when a rider is handing in cash by M-Pesa. */
-    riderId: ref('Rider', false),
-    provider: { type: String, enum: PAYMENT_PROVIDERS, required: true, default: 'mpesa' },
-    method: { type: String, enum: PAYMENT_METHODS, required: true, default: 'mpesa' },
-    currency: { type: String, enum: CURRENCY_CODES, required: true, default: () => here().currency.code },
-    phone: { type: String },
-    amount: ksh(),
+    riderId: ref((): AnyPgColumn => riders.id),
+    provider: text({ enum: PAYMENT_PROVIDERS }).notNull().default('mpesa'),
+    method: text({ enum: PAYMENT_METHODS }).notNull().default('mpesa'),
+    currency: currency(),
+    phone: text(),
+    amount: money().notNull(),
     /** What the provider calls this payment. */
-    checkoutRequestId: { type: String, required: true, unique: true },
+    checkoutRequestId: text().notNull().unique(),
     /** The provider's own page, for cards, bank transfers and USSD. */
-    checkoutUrl: { type: String },
-    merchantRequestId: { type: String },
-    mpesaReceipt: { type: String },
-    status: {
-      type: String,
-      enum: ['pending', 'confirmed', 'failed', 'expired'],
-      required: true,
-      default: 'pending',
-    },
-    resultCode: { type: String },
-    rawCallback: { type: Schema.Types.Mixed },
-    verifiedAt: { type: Date },
-    lastCheckedAt: { type: Date },
+    checkoutUrl: text(),
+    merchantRequestId: text(),
+    mpesaReceipt: text().unique(),
+    status: text({ enum: ['pending', 'confirmed', 'failed', 'expired'] })
+      .notNull()
+      .default('pending'),
+    resultCode: text(),
+    rawCallback: anything(),
+    verifiedAt: when(),
+    lastCheckedAt: when(),
     /** Staff sent it back to whoever paid it. */
-    returned: { type: Boolean },
+    returned: boolean(),
     /** No money moves. Development, staging and store reviewers only. */
-    simulated: { type: Boolean, required: true, default: false },
-    simulatedOutcome: { type: String, enum: ['paid', 'wrong_pin'] },
+    simulated: boolean().notNull().default(false),
+    simulatedOutcome: text({ enum: ['paid', 'wrong_pin'] }),
+    ...stamps,
   },
-  { timestamps: true },
+  (t) => [
+    ...rules('payments', t),
+    // One prompt at a time per order.
+    uniqueIndex('payments_one_pending')
+      .on(t.orderId)
+      .where(sql`${t.status} = 'pending'`),
+    index().on(t.orderId, t.createdAt.desc()),
+    index().on(t.status, t.createdAt),
+    index().on(t.country, t.createdAt.desc()),
+  ],
 );
-paymentSchema.index(
-  { mpesaReceipt: 1 },
-  { unique: true, partialFilterExpression: { mpesaReceipt: { $exists: true } } },
-);
-// One prompt at a time per order.
-paymentSchema.index(
-  { orderId: 1 },
-  {
-    unique: true,
-    partialFilterExpression: { status: 'pending', orderId: { $exists: true } },
-    name: 'one_pending',
-  },
-);
-paymentSchema.index({ orderId: 1, createdAt: -1 });
-paymentSchema.index({ status: 1, createdAt: 1 });
-perCountry(paymentSchema);
-export const Payment = model('Payment', paymentSchema);
-export type PaymentDoc = InstanceType<typeof Payment>;
+export const Payment = model(payments);
+export type PaymentDoc = Doc<typeof payments>;
 
-const refundSchema = new Schema(
+export const refunds = pgTable(
+  'refunds',
   {
-    ...countryField,
-    orderId: { ...ref('Order'), index: true },
-    amount: ksh(),
-    reason: { type: String, required: true },
-    status: {
-      type: String,
-      enum: ['requested', 'approved', 'declined', 'paid'],
-      required: true,
-      default: 'requested',
-    },
+    id: recordId(),
+    country: country(),
+    orderId: ref((): AnyPgColumn => orders.id).notNull(),
+    amount: money().notNull(),
+    reason: text().notNull(),
+    status: text({ enum: ['requested', 'approved', 'declined', 'paid'] })
+      .notNull()
+      .default('requested'),
     /** Complaints are about delivered orders. The others return money for goods that were never delivered. */
-    kind: {
-      type: String,
-      enum: ['complaint', 'cancelled', 'overpayment'],
-      required: true,
-      default: 'complaint',
-    },
-    borneBy: { type: String, enum: ['business', 'kiosk'] },
+    kind: text({ enum: ['complaint', 'cancelled', 'overpayment'] })
+      .notNull()
+      .default('complaint'),
+    borneBy: text({ enum: ['business', 'kiosk'] }),
     /** What the business said about it. */
-    businessView: { type: String, enum: ['agrees', 'disagrees'] },
-    businessPart: ksh({ default: 0 }),
-    commissionBack: ksh({ default: 0 }),
-    decidedBy: ref('AdminUser', false),
-    note: { type: String },
+    businessView: text({ enum: ['agrees', 'disagrees'] }),
+    businessPart: money().notNull().default(0),
+    commissionBack: money().notNull().default(0),
+    decidedBy: ref((): AnyPgColumn => adminUsers.id),
+    note: text(),
+    ...stamps,
   },
-  { timestamps: true },
+  (t) => [...rules('refunds', t), index().on(t.orderId), index().on(t.status, t.createdAt.desc())],
 );
-perCountry(refundSchema);
-export const Refund = model('Refund', refundSchema);
+export const Refund = model(refunds);
+export type RefundDoc = Doc<typeof refunds>;
 
-const ticketSchema = new Schema(
+export const tickets = pgTable(
+  'tickets',
   {
-    ...countryField,
-    accountId: { ...ref('Account'), index: true },
-    orderId: ref('Order', false),
-    message: { type: String, required: true },
-    kind: { type: String, enum: ['support', 'dispute', 'safety'], required: true, default: 'support' },
-    role: { type: String, enum: ['customer', 'business', 'rider'], required: true, default: 'customer' },
-    status: { type: String, enum: ['open', 'resolved'], required: true, default: 'open' },
-    outcome: { type: String },
-    owner: { type: String },
-    reply: { type: String },
-    resolvedBy: { type: String },
+    id: recordId(),
+    country: country(),
+    accountId: ref((): AnyPgColumn => accounts.id).notNull(),
+    orderId: ref((): AnyPgColumn => orders.id),
+    message: text().notNull(),
+    kind: text({ enum: ['support', 'dispute', 'safety'] })
+      .notNull()
+      .default('support'),
+    role: text({ enum: ['customer', 'business', 'rider'] })
+      .notNull()
+      .default('customer'),
+    status: text({ enum: ['open', 'resolved'] })
+      .notNull()
+      .default('open'),
+    outcome: text(),
+    owner: text(),
+    reply: text(),
+    resolvedBy: text(),
+    ...stamps,
   },
-  { timestamps: true },
+  (t) => [...rules('tickets', t), index().on(t.accountId), index().on(t.status, t.createdAt.desc())],
 );
-perCountry(ticketSchema);
-export const Ticket = model('Ticket', ticketSchema);
+export const Ticket = model(tickets);
+export type TicketDoc = Doc<typeof tickets>;

@@ -1,3 +1,6 @@
+import { sql } from 'drizzle-orm';
+import { addUp } from '../database/model';
+import * as t from '../models';
 import { formatMoney } from '@kiosk/utilities';
 import { Payout, LedgerEntry } from '../models/finance';
 import { Order, Rider } from '../models/marketplace';
@@ -48,7 +51,7 @@ export async function reconcile(days = 7, now = new Date()): Promise<Mismatch[]>
     await missing(
       payments.map((p) => ({
         name: p.mpesaReceipt ?? p.checkoutRequestId,
-        keys: p.riderId ? [`cash-in:${p._id}`, `cash-in-extra:${p._id}`] : [`payment:${p._id}`],
+        keys: p.riderId ? [`cash-in:${p.id}`, `cash-in-extra:${p.id}`] : [`payment:${p.id}`],
       })),
     ),
   );
@@ -59,7 +62,7 @@ export async function reconcile(days = 7, now = new Date()): Promise<Mismatch[]>
     await missing(
       delivered
         .filter((o) => o.total + o.credit > 0)
-        .map((o) => ({ name: o.number, keys: [`money:${o._id}`, `credit:${o._id}`] })),
+        .map((o) => ({ name: o.number, keys: [`money:${o.id}`, `credit:${o.id}`] })),
     ),
   );
 
@@ -70,50 +73,40 @@ export async function reconcile(days = 7, now = new Date()): Promise<Mismatch[]>
     createdAt: { $gte: since },
   });
   const backed = new Set(
-    (
-      await Payment.distinct('orderId', { orderId: { $in: paid.map((o) => o._id) }, status: 'confirmed' })
-    ).map(String),
+    (await Payment.distinct('orderId', { orderId: { $in: paid.map((o) => o.id) }, status: 'confirmed' })).map(
+      String,
+    ),
   );
   list(
     'orders marked paid with no confirmed payment',
-    paid.filter((o) => !backed.has(String(o._id))).map((o) => o.number),
+    paid.filter((o) => !backed.has(String(o.id))).map((o) => o.number),
   );
 
-  const unsettled = await LedgerEntry.aggregate<{ _id: string; left: number }>([
-    { $match: { $or: [{ debit: 'order_clearing' }, { credit: 'order_clearing' }], at: { $gte: since } } },
-    {
-      $group: {
-        _id: '$orderId',
-        left: {
-          $sum: {
-            $cond: [{ $eq: ['$credit', 'order_clearing'] }, '$amount', { $multiply: ['$amount', -1] }],
-          },
-        },
-      },
-    },
-    { $match: { left: { $ne: 0 } } },
-  ]);
+  const left = sql`sum(case when ${t.ledgerEntries.credit} = 'order_clearing' then 1 else -1 end * ${t.ledgerEntries.amount})`;
+  const unsettled = await LedgerEntry.totals<{ id: string; left: number }>(
+    { id: sql`${t.ledgerEntries.orderId}`, left },
+    { $or: [{ debit: 'order_clearing' }, { credit: 'order_clearing' }], at: { $gte: since } },
+    sql`group by 1 having ${left} <> 0`,
+  );
   list(
     'orders whose money wasn’t fully shared out',
-    (await Order.find({ _id: { $in: unsettled.map((u) => u._id) } }).select('number')).map((o) => o.number),
+    (await Order.find({ id: { $in: unsettled.map((u) => u.id) } }).select('number')).map((o) => o.number),
   );
 
   const same = (what: string, ledger: number, records: number) => {
     if (ledger !== records)
       found.push({ title: what, detail: `Ledger ${formatMoney(ledger)}, records ${formatMoney(records)}` });
   };
-  const [held] = await Rider.aggregate<{ sum: number }>([
-    { $group: { _id: null, sum: { $sum: '$cashInHand' } } },
-  ]);
+  const [held] = await Rider.totals<{ sum: number }>({ sum: addUp(t.riders.cashInHand) }, {});
   const [cash, transit, waiting] = await Promise.all([
     balance('rider_cash'),
     balance('payouts_in_transit'),
-    Payout.aggregate<{ sum: number }>([
-      { $match: { status: { $in: ['waiting', 'sending', 'unknown', 'failed'] } } },
-      { $group: { _id: null, sum: { $sum: '$net' } } },
-    ]),
+    Payout.totals<{ sum: number }>(
+      { sum: addUp(t.payouts.net) },
+      { status: { $in: ['waiting', 'sending', 'unknown', 'failed'] } },
+    ),
   ]);
-  same('Cash held by riders doesn’t agree', cash, held?.sum ?? 0);
-  same('Payouts on their way don’t agree', transit, waiting[0]?.sum ?? 0);
+  same('Cash held by riders doesn’t agree', cash, held!.sum);
+  same('Payouts on their way don’t agree', transit, waiting[0]!.sum);
   return found;
 }

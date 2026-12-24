@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { ADMIN_ACCESS, ADMIN_ROLES, hasPower, type AdminPower, type AdminSection } from '@kiosk/shared-types';
 import { REPORTS } from '@kiosk/validation';
-import mongoose from 'mongoose';
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { DocOf } from '../src/database/model';
+import { transaction } from '../src/db';
 import { createApp } from '../src/app';
 import { AdminUser, AuditLog } from '../src/models/admin';
 import { Address } from '../src/models/commerce';
@@ -20,8 +21,8 @@ import { createAdmin, settled, signIn, testDeps, type Client, type TestDeps } fr
 let deps: TestDeps;
 let app: ReturnType<typeof createApp>;
 let amina: Client;
-let shop: InstanceType<typeof Business>;
-let kevin: InstanceType<typeof Rider>;
+let shop: DocOf<typeof Business>;
+let kevin: DocOf<typeof Rider>;
 type Admin = Awaited<ReturnType<Awaited<ReturnType<typeof createAdmin>>['signIn']>>;
 const admin = async (role: (typeof ADMIN_ROLES)[number]): Promise<Admin> => {
   await AdminUser.deleteOne({ email: `${role}@kiosk.co.ke` });
@@ -35,7 +36,7 @@ beforeEach(async () => {
   app = createApp(deps);
   await seed(deps.vault);
   await AdminUser.deleteMany({});
-  await Business.updateMany({}, { opensAt: '00:00', closesAt: '23:59' });
+  await Business.updateMany({}, { $set: { opensAt: '00:00', closesAt: '23:59' } });
   shop = await Business.findOne({ name: /Swahili/ }).orFail();
   kevin = await Rider.findOne({ plate: 'KMFA 123B' }).orFail();
   amina = await signIn(app, '0712345678');
@@ -56,12 +57,12 @@ const place = async (extra: object = {}) => {
     .expect(201);
   return Order.findById(res.body.id).orFail();
 };
-const deliver = async (order: { _id: unknown }) => {
+const deliver = async (order: { id: unknown }) => {
   await Order.updateOne(
-    { _id: order._id },
-    { $set: { status: 'on_the_way', deliveryMode: 'kiosk_rider', riderId: kevin._id } },
+    { id: order.id },
+    { $set: { status: 'on_the_way', deliveryMode: 'kiosk_rider', riderId: kevin.id } },
   );
-  return mongoose.connection.transaction((s) => completeOrder({ _id: order._id }, ['on_the_way'], s));
+  return transaction((s) => completeOrder({ id: order.id }, ['on_the_way'], s));
 };
 const payNow = async (order: { id: string }) => {
   await amina.call('post', '/v1/payments/start', { orderId: order.id }).expect(200);
@@ -151,10 +152,10 @@ describe('what each role can open', () => {
     const session = await admin(role);
     for (const [section, path] of PAGES) {
       const allowed = ADMIN_ACCESS[role].includes(section);
-      const before = await AuditLog.countDocuments({ outcome: 'denied' });
+      const before = await AuditLog.count({ outcome: 'denied' });
       const { status } = await session.get(`/v1/admin/${path}`);
       expect([path, status]).toEqual([path, allowed ? (path.includes(none) ? 404 : 200) : 403]);
-      expect(await AuditLog.countDocuments({ outcome: 'denied' })).toBe(before + (allowed ? 0 : 1));
+      expect(await AuditLog.count({ outcome: 'denied' })).toBe(before + (allowed ? 0 : 1));
     }
   });
 
@@ -194,7 +195,7 @@ describe('finance', () => {
     await boss.post('/v1/admin/expenses', { ...cost, paidOn }).expect(200);
     // The same form twice is one expense.
     await boss.post('/v1/admin/expenses', { ...cost, paidOn }).expect(409);
-    await mongoose.connection.transaction(async (s) => {
+    await transaction(async (s) => {
       await LedgerEntry.create(
         [
           {
@@ -203,7 +204,7 @@ describe('finance', () => {
             debit: 'rider_cost',
             credit: 'rider_payable',
             amount: 150,
-            riderId: kevin._id,
+            riderId: kevin.id,
             at: new Date(),
             actor: 'test',
             reference: 'trip',
@@ -252,7 +253,7 @@ describe('finance', () => {
     expect((await undo('customer_payment')).body.error.code).toBe('USE_ITS_PAGE');
     expect((await undo('commission')).status).toBe(200);
     expect((await undo('commission')).status).toBe(409);
-    expect(await balance('business_payable', { businessId: shop._id })).toBe(600);
+    expect(await balance('business_payable', { businessId: shop.id })).toBe(600);
     const range = { from: new Date(0), to: new Date(Date.now() + 1000) };
     expect((await profitabilityOf({}, range)).commission).toBe(0);
     const { body } = await boss.get('/v1/admin/ledger?type=correction').expect(200);
@@ -263,7 +264,7 @@ describe('finance', () => {
 
   it('exports CSV and Excel, with formulas in names made harmless', async () => {
     const boss = await admin('super_admin');
-    await Business.updateOne({ _id: shop._id }, { name: '=HYPERLINK("http://x")' });
+    await Business.updateOne({ id: shop.id }, { $set: { name: '=HYPERLINK("http://x")' } });
     await deliver(await place());
     const csv = await boss.get('/v1/admin/reports/commission').expect(200);
     const text = Buffer.from(csv.body.base64, 'base64').toString();
@@ -293,7 +294,7 @@ describe('payouts and refunds', () => {
     const ids = [rows[0].id];
     const both = await Promise.all([1, 2].map(() => boss.post('/v1/admin/payouts/approve', { ids })));
     expect(both.map((r) => r.body.results[0].status).sort()).toEqual(['paid', 'refused']);
-    expect(await AuditLog.countDocuments({ action: 'Approved a payout' })).toBe(1);
+    expect(await AuditLog.count({ action: 'Approved a payout' })).toBe(1);
     expect(await balance('mpesa')).toBe(-540);
   });
 
@@ -304,7 +305,7 @@ describe('payouts and refunds', () => {
     const payout = await Payout.findOne().orFail();
     const resolve = (body: object) => boss.post(`/v1/admin/payouts/${payout.id}/resolve`, body);
     await resolve({ outcome: 'paid', receipt: 'TLK4H7XQ2M' }).expect(409);
-    await Payout.updateOne({ _id: payout._id }, { status: 'unknown' });
+    await Payout.updateOne({ id: payout.id }, { $set: { status: 'unknown' } });
     await resolve({ outcome: 'paid', receipt: 'TLK4H7XQ2M' }).expect(200);
     expect(await Payout.findOne()).toMatchObject({ status: 'paid', mpesaRef: 'TLK4H7XQ2M' });
   });
@@ -325,7 +326,7 @@ describe('payouts and refunds', () => {
     const both = await Promise.all([decide(), decide()]);
     expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
     expect(await Refund.findOne()).toMatchObject({ status: 'paid', amount: 150, businessPart: 150 });
-    expect(await Payout.countDocuments({ payeeType: 'customer' })).toBe(1);
+    expect(await Payout.count({ payeeType: 'customer' })).toBe(1);
     await settled();
     expect(deps.sent.some((s) => s.message.includes('KSh 150 is on its way back'))).toBe(true);
   });
@@ -377,7 +378,7 @@ describe('unmatched M-Pesa money', () => {
       verifiedAt: new Date(),
     });
     await LedgerEntry.create({
-      key: `payment:${payment._id}`,
+      key: `payment:${payment.id}`,
       type: 'customer_payment',
       debit: 'mpesa',
       credit: 'unmatched_receipts',
@@ -398,7 +399,7 @@ describe('unmatched M-Pesa money', () => {
     const right = await arrive(725);
     const both = await Promise.all([match(right), match(right)]);
     expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
-    expect((await Order.findById(order._id).orFail()).paymentStatus).toBe('paid');
+    expect((await Order.findById(order.id).orFail()).paymentStatus).toBe('paid');
     expect(await balance('customer_deposits')).toBe(725);
     expect((await match(await arrive(725))).body.error.code).toBe('ORDER_CLOSED');
   });
@@ -456,7 +457,7 @@ describe('running the marketplace', () => {
       { name: 'Tusker Lager 500ml', reports: 1, reason: 'Shouldn’t be sold' },
     ]);
     await ops.post(`/v1/admin/products/${beer.id}`, { action: 'hide' }).expect(200);
-    expect(await Product.findById(beer._id)).toMatchObject({ blocked: true, available: false, reports: 0 });
+    expect(await Product.findById(beer.id)).toMatchObject({ blocked: true, available: false, reports: 0 });
   });
 
   it('counts in a rider’s cash once', async () => {
@@ -465,31 +466,37 @@ describe('running the marketplace', () => {
     const body = { key: randomUUID(), amount: 700 };
     const both = await Promise.all([1, 2].map(() => ops.post(`/v1/admin/riders/${kevin.id}/cash`, body)));
     expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
-    expect((await Rider.findById(kevin._id).orFail()).cashInHand).toBe(25);
+    expect((await Rider.findById(kevin.id).orFail()).cashInHand).toBe(25);
     await ops.post(`/v1/admin/riders/${kevin.id}/cash`, { key: randomUUID(), amount: 26 }).expect(409);
   });
 
   it('gives goodwill credit once, as KIOSK’s cost', async () => {
     const ops = await admin('operations');
-    const { _id } = await Account.findOne({ phone: '254712345678' }).orFail();
+    const { id } = await Account.findOne({ phone: '254712345678' }).orFail();
     const body = { key: randomUUID(), amount: 100, reason: 'Late order' };
-    await ops.post(`/v1/admin/customers/${_id}/credit`, body).expect(200);
-    await ops.post(`/v1/admin/customers/${_id}/credit`, body).expect(409);
-    expect((await Account.findById(_id).orFail()).credit).toBe(100);
+    await ops.post(`/v1/admin/customers/${id}/credit`, body).expect(200);
+    await ops.post(`/v1/admin/customers/${id}/credit`, body).expect(409);
+    expect((await Account.findById(id).orFail()).credit).toBe(100);
     expect(await balance('refund_loss')).toBe(100);
   });
 
   it('shows documents only to the staff who check them, and records each look', async () => {
     await Business.updateOne(
-      { _id: shop._id },
-      { documents: [{ type: 'national_id', fileKey: `document/${none}/${randomUUID()}.jpg` }] },
+      { id: shop.id },
+      {
+        $set: {
+          documents: [
+            { type: 'national_id', fileKey: `document/${none}/${randomUUID()}.jpg`, verified: false },
+          ],
+        },
+      },
     );
     const path = `/v1/admin/documents/business/${shop.id}/link`;
     for (const role of ['operations', 'finance', 'support', 'rider_ops'] as const)
       await (await admin(role)).post(path, { type: 'national_id' }).expect(403);
     const { body } = await (await admin('verification')).post(path, { type: 'national_id' }).expect(200);
     expect(body.url).toContain('signature=');
-    expect(await AuditLog.countDocuments({ action: 'Viewed a national id' })).toBe(1);
+    expect(await AuditLog.count({ action: 'Viewed a national id' })).toBe(1);
   });
 
   it('answers a ticket and passes it on as a dispute', async () => {
@@ -546,14 +553,14 @@ describe('settings', () => {
     expect(saved.body.commission.byCategory).toContainEqual({ category: 'restaurants', pct: 7.5 });
     const after = await place();
     expect(after).toMatchObject({ commissionPct: 7.5, serviceFee: 30 });
-    expect(await Order.findById(before._id)).toMatchObject({ commissionPct: 10, serviceFee: 15 });
+    expect(await Order.findById(before.id)).toMatchObject({ commissionPct: 10, serviceFee: 15 });
     await send(boss, 'put', '/v1/admin/settings/delivery', { value: { bands: [] } }).expect(400);
     await send(boss, 'put', '/v1/admin/settings/delivery', {
       value: {},
       acceptLoss: true,
       effectiveFrom: '2020-01-01T00:00:00.000Z',
     }).expect(400);
-    expect(await AuditLog.countDocuments({ action: /Changed Customer service fee/ })).toBe(1);
+    expect(await AuditLog.count({ action: /Changed Customer service fee/ })).toBe(1);
   });
 
   it('adds staff with one-time details, and ends sessions when a role changes', async () => {
@@ -567,8 +574,8 @@ describe('settings', () => {
     });
     const joyce = await AdminUser.findOne({ email: 'joyce@kiosk.co.ke' }).orFail();
     const support = await admin('support');
-    const { _id } = await AdminUser.findOne({ role: 'support' }).orFail();
-    await send(boss, 'patch', `/v1/admin/staff/${_id}`, { role: 'finance', active: false }).expect(200);
+    const { id } = await AdminUser.findOne({ role: 'support' }).orFail();
+    await send(boss, 'patch', `/v1/admin/staff/${id}`, { role: 'finance', active: false }).expect(200);
     await support.get('/v1/admin/me').expect(401);
     const me = await AdminUser.findOne({ role: 'super_admin' }).orFail();
     await send(boss, 'patch', `/v1/admin/staff/${me.id}`, { role: 'support', active: true }).expect(409);

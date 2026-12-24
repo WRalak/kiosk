@@ -1,3 +1,5 @@
+import { within, type Filter } from '../database/model';
+import { businesses } from '../models/marketplace';
 import { deliveryPrice, distanceKm, isWithinHours } from '@kiosk/utilities';
 import type { BusinessCard, CatalogQuery } from '@kiosk/validation';
 import { Promotion, Zone } from '../models/commerce';
@@ -24,7 +26,7 @@ export async function toCards(
     configAt('delivery'),
     Zone.find({ active: true }),
     Promotion.find({
-      businessId: { $in: businesses.map((b) => b._id) },
+      businessId: { $in: businesses.map((b) => b.id) },
       active: true,
       code: { $exists: false },
       startsAt: { $lte: now },
@@ -36,9 +38,9 @@ export async function toCards(
     const at = b.location?.coordinates;
     const km = near && at ? distanceKm([near.lng, near.lat], at) : null;
     const from = 15 + Math.floor(km ?? 2) * 5;
-    const offer = promos.find((p) => p.businessId?.equals(b._id));
+    const offer = promos.find((p) => p.businessId === b.id);
     return {
-      id: String(b._id),
+      id: String(b.id),
       name: b.name,
       category: b.category,
       estate: b.estate,
@@ -58,21 +60,17 @@ export async function toCards(
 
 /** `review` picks between the real marketplace and the one store reviewers see. */
 export async function searchBusinesses(query: CatalogQuery, review: boolean) {
-  const filter: Record<string, unknown> = { status: 'active', review };
+  const filter: Filter<typeof businesses> = { status: 'active', review };
   if (query.category) filter.category = query.category;
-  if (query.near)
-    filter.location = {
-      $nearSphere: {
-        $geometry: { type: 'Point', coordinates: [query.near.lng, query.near.lat] },
-        $maxDistance: query.within ? query.within * 1000 : RANGE_METRES,
-      },
-    };
+  const at = query.near && ([query.near.lng, query.near.lat] as const);
+  if (at) filter.$sql = within(businesses.location, at, query.within ? query.within * 1000 : RANGE_METRES);
   if (query.q) {
     const pattern = matches(query.q);
     const selling = await Product.distinct('businessId', { name: pattern, available: true });
-    filter.$or = [{ name: pattern }, { _id: { $in: selling } }];
+    filter.$or = [{ name: pattern }, { id: { $in: selling } }];
   }
-  let cards = await toCards(await Business.find(filter).limit(MAX), query.near);
+  const found = Business.find(filter).limit(MAX);
+  let cards = await toCards(await (at ? found.nearest('location', at) : found), query.near);
   if (query.open === 'true') cards = cards.filter((c) => c.openNow);
   if (query.offers === 'true') cards = cards.filter((c) => c.offer);
 
@@ -98,13 +96,13 @@ export async function storefront(business: BusinessDoc, near?: CatalogQuery['nea
   const [[card], promos, sections] = await Promise.all([
     toCards([business], near),
     Promotion.find({
-      businessId: business._id,
+      businessId: business.id,
       active: true,
       code: { $exists: false },
       startsAt: { $lte: now },
       endsAt: { $gt: now },
     }),
-    Product.distinct('section', { businessId: business._id, available: true }),
+    Product.distinct('section', { businessId: business.id, available: true }),
   ]);
   return {
     ...card!,

@@ -89,13 +89,11 @@ async function inspect(deps: Deps, who: Caller, busy: { limit: number; key: stri
   const { used } = await count(`${busy.key}:${who.ip}`, HOUR / 1000);
   if (await knows(deps, who)) return;
 
-  if (
-    (await SignInEvent.countDocuments({ phoneHash, kind: 'wrong_code', at: since(DAY) })) >= WRONG_PER_PHONE
-  )
+  if ((await SignInEvent.count({ phoneHash, kind: 'wrong_code', at: since(DAY) })) >= WRONG_PER_PHONE)
     await refuse(deps, who, 'too many wrong codes for one number', 'phone');
 
   if (deviceHash) {
-    const wrong = await SignInEvent.countDocuments({ deviceHash, kind: 'wrong_code', at: since(DAY) });
+    const wrong = await SignInEvent.count({ deviceHash, kind: 'wrong_code', at: since(DAY) });
     if (wrong >= WRONG_PER_DEVICE) await refuse(deps, who, 'too many wrong codes from one device', 'device');
     const numbers = await SignInEvent.distinct('phoneHash', { deviceHash, kind: 'sent', at: since(DAY) });
     if (numbers.length >= NUMBERS_PER_DEVICE && !numbers.includes(phoneHash))
@@ -106,8 +104,8 @@ async function inspect(deps: Deps, who: Caller, busy: { limit: number; key: stri
   if (deviceHash && (await SignInEvent.exists({ deviceHash, kind: 'verified' }))) return;
   const here = { ipHash, at: since(HOUR) };
   const [sent, verified] = await Promise.all([
-    SignInEvent.countDocuments({ ...here, kind: 'sent' }),
-    SignInEvent.countDocuments({ ...here, kind: 'verified' }),
+    SignInEvent.count({ ...here, kind: 'sent' }),
+    SignInEvent.count({ ...here, kind: 'verified' }),
   ]);
   if (verified < sent * REAL_CROWD)
     await refuse(deps, who, 'busy network, unknown device, and most codes sent there go unused', 'ip');

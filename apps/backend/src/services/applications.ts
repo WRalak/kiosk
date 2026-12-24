@@ -1,6 +1,7 @@
+import type { BusinessDoc, RiderDoc } from '../models/marketplace';
 import { REQUIRED_DOCUMENTS } from '@kiosk/shared-types';
 import type { ApplicationInput } from '@kiosk/validation';
-import mongoose, { type ClientSession, type Types } from 'mongoose';
+import { isDuplicate, transaction, type Tx } from '../db';
 import type { Deps } from '../app';
 import { ApiError, notFound } from '../http/errors';
 import { Account, RoleGrant } from '../models/identity';
@@ -12,7 +13,7 @@ type Files = { type: string; fileKey: string; verified: boolean }[];
 type Details<R> = Omit<Extract<ApplicationInput, { role: R }>, 'documents'>;
 
 export async function apply(
-  accountId: Types.ObjectId,
+  accountId: string,
   { documents: files, ...input }: ApplicationInput,
   review: boolean,
   storage: Storage,
@@ -21,7 +22,7 @@ export async function apply(
   for (const f of files) await attachFile(storage, f.key, 'document', accountId);
   const documents = files.map((f) => ({ type: f.type, fileKey: f.key, verified: false }));
   try {
-    await mongoose.connection.transaction(async (session) => {
+    await transaction(async (session) => {
       const existing = await RoleGrant.findOne({ accountId, role: input.role }).session(session);
       if (existing?.status === 'pending')
         throw new ApiError(409, 'ALREADY_PENDING', 'Your application is already in review.');
@@ -42,7 +43,7 @@ export async function apply(
       );
     });
   } catch (err) {
-    if ((err as { code?: number }).code === 11000)
+    if (isDuplicate(err))
       throw new ApiError(409, 'ALREADY_PENDING', 'Your application is already in review.');
     throw err;
   }
@@ -52,9 +53,9 @@ async function saveBusiness(
   input: Details<'business'>,
   documents: Files,
   review: boolean,
-  previousId: Types.ObjectId | null | undefined,
-  session: ClientSession,
-): Promise<Types.ObjectId> {
+  previousId: string | null | undefined,
+  session: Tx,
+): Promise<string> {
   const { role: _role, location, ...details } = input;
   const values = {
     ...details,
@@ -67,19 +68,19 @@ async function saveBusiness(
     ...(documents.length && { documents }),
   };
   if (previousId) {
-    await Business.updateOne({ _id: previousId }, { $set: values }, { session, runValidators: true });
+    await Business.updateOne({ id: previousId }, { $set: values }, { session });
     return previousId;
   }
   const [business] = await Business.create([values], { session });
-  return business!._id;
+  return business!.id;
 }
 
 async function saveRider(
-  accountId: Types.ObjectId,
+  accountId: string,
   input: Details<'rider'>,
   documents: Files,
-  session: ClientSession,
-): Promise<Types.ObjectId> {
+  session: Tx,
+): Promise<string> {
   const rider = await Rider.findOneAndUpdate(
     { accountId },
     {
@@ -91,20 +92,32 @@ async function saveRider(
       },
       ...(!input.plate && { $unset: { plate: 1 } }),
     },
-    { upsert: true, returnDocument: 'after', session, setDefaultsOnInsert: true, runValidators: true },
+    { upsert: true, session },
   );
-  return rider!._id;
+  return rider!.id;
 }
+
+/** Keeps what staff noted about a business's or a rider's documents. */
+export const saveDocuments = (holder: BusinessDoc | RiderDoc, session: Tx) =>
+  ('vehicle' in holder ? Rider : (Business as unknown as typeof Rider)).updateOne(
+    { id: holder.id },
+    { $set: { documents: holder.documents } },
+    { session },
+  );
 
 /** Staff have looked at the files by the time they approve, so they are marked checked. */
 async function checkDocuments(
-  grant: { role: string; businessId?: Types.ObjectId | null; riderId?: Types.ObjectId | null },
-  session: ClientSession,
+  grant: { role: string; businessId?: string | undefined; riderId?: string | undefined },
+  session: Tx,
 ) {
   const holder =
     grant.role === 'business'
-      ? await Business.findById(grant.businessId).session(session).orFail()
-      : await Rider.findById(grant.riderId).session(session).orFail();
+      ? await Business.findById(grant.businessId ?? '')
+          .session(session)
+          .orFail()
+      : await Rider.findById(grant.riderId ?? '')
+          .session(session)
+          .orFail();
   const needed: readonly string[] =
     'vehicle' in holder
       ? REQUIRED_DOCUMENTS[holder.vehicle === 'bicycle' ? 'bicycle' : 'rider']
@@ -112,7 +125,7 @@ async function checkDocuments(
   if (needed.some((type) => !holder.documents.some((d) => d.type === type)))
     throw new ApiError(409, 'DOCUMENTS_MISSING', 'Some documents haven’t been sent. Reject and say which.');
   for (const d of holder.documents) d.verified = true;
-  await holder.save({ session });
+  await saveDocuments(holder, session);
 }
 
 type Decision = { decision: 'approve' } | { decision: 'reject'; note: string };
@@ -123,15 +136,15 @@ type Decision = { decision: 'approve' } | { decision: 'reject'; note: string };
  */
 export async function decide(
   deps: Deps,
-  grantId: string | Types.ObjectId,
+  grantId: string,
   decision: Decision,
-  decidedBy: Types.ObjectId | undefined,
-  record: (target: string, session: ClientSession) => Promise<void>,
+  decidedBy: string | undefined,
+  record: (target: string, session: Tx) => Promise<void>,
 ): Promise<'approved' | 'rejected'> {
   const status = decision.decision === 'approve' ? 'approved' : 'rejected';
-  const { accountId, label, app } = await mongoose.connection.transaction(async (session) => {
+  const { accountId, label, app } = await transaction(async (session) => {
     const grant = await RoleGrant.findOneAndUpdate(
-      { _id: grantId, status: 'pending', role: { $in: ['business', 'rider'] } },
+      { id: grantId, status: 'pending', role: { $in: ['business', 'rider'] } },
       {
         $set: {
           status,
@@ -140,10 +153,10 @@ export async function decide(
           ...(decision.decision === 'reject' && { note: decision.note }),
         },
       },
-      { returnDocument: 'after', session },
+      { session },
     );
     if (!grant) {
-      if (await RoleGrant.exists({ _id: grantId }).session(session))
+      if (await RoleGrant.exists({ id: grantId }, { session }))
         throw new ApiError(409, 'ALREADY_DECIDED', 'This application has already been decided.');
       throw notFound('Application not found.');
     }
@@ -152,19 +165,19 @@ export async function decide(
     let name = 'rider role';
     if (grant.role === 'business') {
       const business = await Business.findOneAndUpdate(
-        { _id: grant.businessId },
+        { id: grant.businessId },
         { $set: { status: status === 'approved' ? 'active' : 'pending' } },
-        { returnDocument: 'after', session },
+        { session },
       ).orFail();
       name = business.name;
       if (status === 'approved')
         await Staff.updateOne(
-          { businessId: business._id, accountId: grant.accountId },
+          { businessId: business.id, accountId: grant.accountId },
           { $set: { staffRole: 'owner', active: true } },
           { upsert: true, session },
         );
     }
-    await record(`${name} (${grant.role} application ${grant._id})`, session);
+    await record(`${name} (${grant.role} application ${grant.id})`, session);
     return {
       accountId: grant.accountId,
       label: name,

@@ -4,12 +4,13 @@ The apps' figures are in [MOBILE_PERFORMANCE.md](MOBILE_PERFORMANCE.md). **Nothi
 
 ## Measured
 
-| What                                                   | Result                                      | Where           |
-| ------------------------------------------------------ | ------------------------------------------- | --------------- |
-| 95% of catalogue answers                               | Within 53 ms, 508 shops and 15,394 products | One computer    |
-| On a slow connection (50 kbit/s, 0.8 s there and back) | List of shops 1.5 s, menu 1.9 s, 2.8 KB     | Browser, slowed |
-| Requests in 15 idle seconds on Home                    | 0                                           | The same        |
-| First page of the app                                  | 1.4–2.0 s                                   | Emulator        |
+| What                                                      | Result                                                                                                  | Where                                      |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| 95% of catalogue answers                                  | Within 55 ms, 508 shops and 15,394 products                                                             | One computer                               |
+| 25 people ordering at the same moment, each tapping twice | Half within 0.2 s, 95% within 0.6 s, slowest 1.4 s. No double order, no deadlock, and the ledger agreed | One computer, which also ran the 25 people |
+| On a slow connection (50 kbit/s, 0.8 s there and back)    | List of shops 1.5 s, menu 1.9 s, 2.8 KB                                                                 | Browser, slowed                            |
+| Requests in 15 idle seconds on Home                       | 0                                                                                                       | The same                                   |
+| First page of the app                                     | 1.4–2.0 s                                                                                               | Emulator                                   |
 
 ## How it stays quick
 
@@ -36,8 +37,8 @@ The numbers in the fourth column are estimates, not measurements.
 
 1. **A bigger server and a bigger database** come first. They need no change.
 2. **A worker**: the same image, only for timed work. Each task already claims its run.
-3. **Several API processes**: Socket.IO needs a shared adapter, which brings Redis or MongoDB's own. Everything else already works with several.
-4. **Reading reports from a second member** of the replica set.
+3. **Several API processes**: Socket.IO needs a shared adapter, which brings Redis or one that uses PostgreSQL. Everything else already works with several.
+4. **Reading reports from a read-only copy** of the database.
 5. **Taking out live tracking** as its own program.
 
 Don't start any of these before System health shows the need. A load test on the production server, before launch, will say how far step 1 goes: P1.

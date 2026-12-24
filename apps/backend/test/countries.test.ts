@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { createHmac, randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -48,7 +49,7 @@ beforeEach(() => {
 
 /** Uganda with one shop, opened behind the console's back so the rest can be tried. */
 async function openUganda() {
-  await CountryState.create({ _id: 'UG', open: true });
+  await CountryState.create({ id: 'UG', open: true });
   forgetCountries();
   return inCountry('UG', async () => {
     const at = [32.62, 0.35];
@@ -92,7 +93,7 @@ async function openUganda() {
       status: 'active',
     });
     const product = await Product.create({
-      businessId: business._id,
+      businessId: business.id,
       name: 'Matooke',
       section: 'Food',
       price: 15_000,
@@ -143,10 +144,6 @@ describe('countries', () => {
     await request(app).get(`/v1/catalog/businesses/${business.id}`).expect(404);
     expect(await Business.findById(business.id)).toBeNull();
     expect(await acrossCountries(() => Business.findById(business.id).exec())).not.toBeNull();
-    // Records from before there were countries are Kenya's.
-    await Order.collection.insertOne({ number: 'K-old' });
-    expect(await Order.exists({ number: 'K-old' })).toBeTruthy();
-    expect(await inCountry('UG', async () => Order.exists({ number: 'K-old' }))).toBeNull();
   });
 
   it('opens a country only when everything is signed, priced and able to take money', async () => {
@@ -188,8 +185,8 @@ describe('countries', () => {
     await request(app).get('/v1/market').set(abroad).expect(403);
     await admin.post('/v1/admin/countries/open', { open: false }).expect(409);
     // Kenya got no Kampala zone from this, and every signature is on record.
-    expect(await Zone.exists({ estate: 'Ntinda' })).toBeNull();
-    expect(await inCountry('UG', async () => AuditLog.countDocuments({ action: /^Signed/ }))).toBe(5);
+    expect(await Zone.exists({ estate: 'Ntinda' })).toBe(false);
+    expect(await inCountry('UG', async () => AuditLog.count({ action: /^Signed/ }))).toBe(5);
   });
 
   it('lets staff work only in the countries they were given', async () => {
@@ -274,7 +271,7 @@ describe('paying in another country', () => {
       await wait();
       expect(await paid()).toBe('processing');
     }
-    await vi.waitFor(async () => expect(await Fault.countDocuments({ kind: 'money' })).toBeGreaterThan(0));
+    await vi.waitFor(async () => expect(await Fault.count({ kind: 'money' })).toBeGreaterThan(0));
 
     answers.set(payment.checkoutRequestId!, {
       state: 'confirmed',
@@ -288,7 +285,7 @@ describe('paying in another country', () => {
 
     const entries = await inCountry('UG', async () => LedgerEntry.find({ type: 'customer_payment' }));
     expect(entries.map((e) => [e.debit, e.amount, e.currency])).toEqual([['airtel', total, 'UGX']]);
-    expect(await LedgerEntry.countDocuments({ currency: 'UGX' })).toBe(0);
+    expect(await LedgerEntry.count({ currency: 'UGX' })).toBe(0);
     expect(await inCountry('UG', () => trialBalance())).toMatchObject({ balanced: true });
     // A Kenyan account can't see it, whoever it says it is.
     const amina = await signIn(app, AMINA);
@@ -314,7 +311,7 @@ describe('a payment company that never answers', () => {
   beforeEach(async () => {
     use({ gateways: { 'airtel:KE': airtel } });
     await seed(deps.vault);
-    await Business.updateMany({}, { opensAt: '00:00', closesAt: '23:59' });
+    await Business.updateMany({}, { $set: { opensAt: '00:00', closesAt: '23:59' } });
     await ConfigVersion.create({
       key: 'checkout',
       value: { methods: ['mpesa', 'airtel'] },
@@ -346,13 +343,10 @@ describe('a payment company that never answers', () => {
     expect((await start().expect(409)).body.error.code).toBe('PROMPT_SENT');
     answers.set(payment.checkoutRequestId, { state: 'confirmed', receipt: 'AIRTEL12345' });
     await sweepPayments(deps);
-    await Payment.collection.updateOne(
-      { _id: payment._id },
-      { $set: { createdAt: new Date(Date.now() - 180_000) } },
-    );
+    await Payment.updateOne({ id: payment.id }, { $set: { createdAt: new Date(Date.now() - 180_000) } });
     await sweepPayments(deps);
     expect((await Order.findById(id).orFail()).paymentStatus).toBe('paid');
-    expect(await LedgerEntry.countDocuments({ debit: 'airtel', type: 'customer_payment' })).toBe(1);
+    expect(await LedgerEntry.count({ debit: 'airtel', type: 'customer_payment' })).toBe(1);
   });
 
   it('lets the customer try again at once after a clear no', async () => {
@@ -362,7 +356,7 @@ describe('a payment company that never answers', () => {
     expect((await Order.findById(id).orFail()).paymentStatus).toBe('failed');
     airtel.start.mockResolvedValueOnce({ checkoutRequestId: 'unused' });
     await start().expect(200);
-    expect(await Payment.countDocuments({ orderId: id, status: 'pending' })).toBe(1);
+    expect(await Payment.count({ orderId: id, status: 'pending' })).toBe(1);
   });
 });
 
@@ -559,7 +553,7 @@ describe('ordering together', () => {
     const [amina, juma] = [await signIn(app, AMINA), await signIn(app, '0712000077', 'Juma Said')];
     const business = (await Business.findOne({ name: /Swahili/ }))!;
     const dish = (await Product.findOne({ name: 'Beef Biryani' }))!;
-    const other = (await Product.findOne({ businessId: { $ne: business._id } }))!;
+    const other = (await Product.findOne({ businessId: { $ne: business.id } }))!;
     const { body: group } = await amina
       .call('post', '/v1/customer/groups', { businessId: business.id })
       .expect(201);
@@ -586,7 +580,7 @@ describe('the shop’s day', () => {
     const owner = await signIn(app, OWNER);
     await owner.call('post', '/v1/me/role', { role: 'business' }).expect(200);
     const { body: shop } = await owner.call('get', '/v1/business/me').expect(200);
-    const product = (await Product.findOne({ businessId: shop.id, 'variants.0': { $exists: false } }))!;
+    const product = (await Product.findOne({ businessId: shop.id, $sql: sql`variants = '[]'` }))!;
     return { owner, shop, product };
   };
 
@@ -627,7 +621,7 @@ describe('the shop’s day', () => {
     await owner.call('post', `/v1/business/counter-sales/${sale.id}/void`).expect(409);
     expect((await Product.findById(product.id))!.stock).toBe(product.stock - 2);
     // None of it is KIOSK's money.
-    expect(await LedgerEntry.countDocuments({ 'meta.counter': true })).toBe(0);
+    expect(await LedgerEntry.count({ 'meta.counter': true })).toBe(0);
   });
 
   it('opens a branch only after KIOSK says yes, with its own orders', async () => {
@@ -651,7 +645,7 @@ describe('the shop’s day', () => {
     expect((await owner.call('get', '/v1/business/me')).body.id).toBe(branch.id);
     expect((await owner.call('get', '/v1/business/products')).body.products).toEqual([]);
     // Somebody else's shop is not a branch.
-    const other = (await Business.findOne({ _id: { $nin: [shop.id, branch.id] } }))!;
+    const other = (await Business.findOne({ id: { $nin: [shop.id, branch.id] } }))!;
     await owner.call('post', `/v1/business/branches/${other.id}/open`).expect(404);
   });
 });
@@ -672,10 +666,10 @@ describe('a rider who needs help', () => {
     expect(body.contactTold).toBe(true);
     expect(deps.sent.at(-1)).toMatchObject({ phone: '254733000222' });
     expect(deps.sent.at(-1)!.message).toContain('q=-4,39.7');
-    expect(await Ticket.countDocuments({ kind: 'safety', status: 'open' })).toBe(2);
+    expect(await Ticket.count({ kind: 'safety', status: 'open' })).toBe(2);
     expect(await findProblems()).toContainEqual(expect.objectContaining({ key: 'sos', level: 'critical' }));
     // Nobody else sees who their contact is.
-    expect(await Rider.countDocuments({ 'emergency.phone': '254733000222' })).toBe(1);
-    expect(await Address.countDocuments({ phone: '254733000222' })).toBe(0);
+    expect(await Rider.count({ 'emergency.phone': '254733000222' })).toBe(1);
+    expect(await Address.count({ phone: '254733000222' })).toBe(0);
   });
 });

@@ -1,4 +1,7 @@
-import type { ClientSession, Types } from 'mongoose';
+import { sql } from 'drizzle-orm';
+import { addUp, rows } from '../database/model';
+import * as t from '../models';
+import { type Tx } from '../db';
 import { ApiError, notFound } from '../http/errors';
 import { Counter } from '../models/commerce';
 import { LEDGER_ACCOUNTS, LedgerEntry, type LedgerAccount, type LedgerType } from '../models/finance';
@@ -10,11 +13,11 @@ export interface Posting {
   credit: LedgerAccount;
   amount: number;
   reference: string;
-  orderId?: Types.ObjectId | undefined;
-  businessId?: Types.ObjectId | undefined;
-  riderId?: Types.ObjectId | undefined;
-  accountId?: Types.ObjectId | undefined;
-  reverses?: Types.ObjectId | undefined;
+  orderId?: string | undefined;
+  businessId?: string | undefined;
+  riderId?: string | undefined;
+  accountId?: string | undefined;
+  reverses?: string | undefined;
   simulated?: boolean | undefined;
   meta?: object | undefined;
   /** Only for costs paid before they were recorded. */
@@ -25,28 +28,23 @@ export interface Posting {
  * The only way money is recorded. It always runs inside the transaction that makes the change, and a
  * repeated key aborts that transaction. Zero amounts are skipped.
  */
-export async function post(postings: Posting[], actor: string, session: ClientSession): Promise<void> {
+export async function post(postings: Posting[], actor: string, session: Tx): Promise<void> {
   const at = new Date();
-  const rows = postings.filter((p) => p.amount !== 0).map((p) => ({ at, ...p, actor }));
-  if (rows.length) await LedgerEntry.create(rows, { session, ordered: true });
+  const entries = postings.filter((p) => p.amount !== 0).map((p) => ({ at, ...p, actor }));
+  if (entries.length) await LedgerEntry.create(entries, { session });
 }
 
 /** Undoes one entry with an equal and opposite one. Each entry can be reversed once. */
-export async function reverse(
-  entryId: Types.ObjectId,
-  reason: string,
-  actor: string,
-  session: ClientSession,
-) {
+export async function reverse(entryId: string, reason: string, actor: string, session: Tx) {
   const entry = await LedgerEntry.findById(entryId).session(session);
   if (!entry) throw notFound('Entry not found.');
   if (entry.reverses) throw new ApiError(409, 'IS_REVERSAL', 'That entry is already a correction.');
-  if (await LedgerEntry.exists({ reverses: entry._id }).session(session))
+  if (await LedgerEntry.exists({ reverses: entry.id }, { session }))
     throw new ApiError(409, 'ALREADY_REVERSED', 'That entry has already been reversed.');
   await post(
     [
       {
-        key: `reverse:${entry._id}`,
+        key: `reverse:${entry.id}`,
         type: 'correction',
         debit: entry.credit,
         credit: entry.debit,
@@ -56,7 +54,7 @@ export async function reverse(
         businessId: entry.businessId ?? undefined,
         riderId: entry.riderId ?? undefined,
         accountId: entry.accountId ?? undefined,
-        reverses: entry._id,
+        reverses: entry.id,
         simulated: entry.simulated,
         meta: { reason },
       },
@@ -69,45 +67,34 @@ export async function reverse(
 const debitNormal = (account: LedgerAccount) => ['asset', 'expense'].includes(LEDGER_ACCOUNTS[account]);
 
 /** Balance in the account's natural direction: positive means "we have", "we owe" or "we earned". */
-export async function balance(account: LedgerAccount, match: object = {}, session?: ClientSession) {
-  const query = LedgerEntry.aggregate<{ debit: number; credit: number }>([
-    { $match: { ...match, $or: [{ debit: account }, { credit: account }] } },
-    {
-      $group: {
-        _id: null,
-        debit: { $sum: { $cond: [{ $eq: ['$debit', account] }, '$amount', 0] } },
-        credit: { $sum: { $cond: [{ $eq: ['$credit', account] }, '$amount', 0] } },
-      },
-    },
-  ]);
-  if (session) query.session(session);
-  const [sum] = await query;
-  const net = (sum?.debit ?? 0) - (sum?.credit ?? 0);
+export async function balance(account: LedgerAccount, match: object = {}, session?: Tx) {
+  const side = (column: typeof t.ledgerEntries.debit | typeof t.ledgerEntries.credit) =>
+    addUp(t.ledgerEntries.amount, sql`${column} = ${account}`);
+  const [sum] = await LedgerEntry.totals<{ debit: number; credit: number }>(
+    { debit: side(t.ledgerEntries.debit), credit: side(t.ledgerEntries.credit) },
+    { ...match, $or: [{ debit: account }, { credit: account }] },
+    undefined,
+    session,
+  );
+  const net = sum!.debit - sum!.credit;
   return debitNormal(account) ? net : 0 - net;
 }
 
 /** Every account's balance, and whether the book balances. */
 export async function trialBalance(match: object = {}) {
-  const rows = await LedgerEntry.aggregate<{ _id: LedgerAccount; debit: number; credit: number }>([
-    { $match: match },
-    {
-      $project: {
-        sides: [
-          { account: '$debit', debit: '$amount', credit: 0 },
-          { account: '$credit', debit: 0, credit: '$amount' },
-        ],
-      },
-    },
-    { $unwind: '$sides' },
-    { $group: { _id: '$sides.account', debit: { $sum: '$sides.debit' }, credit: { $sum: '$sides.credit' } } },
-    { $sort: { _id: 1 } },
-  ]);
-  const accounts = rows.map((r) => ({
-    account: r._id,
-    kind: LEDGER_ACCOUNTS[r._id],
+  const found = await rows<{ id: LedgerAccount; debit: number; credit: number }>(sql`
+    select account as id, sum(debited) as debit, sum(credited) as credit
+    from ${t.ledgerEntries},
+      lateral (values (${t.ledgerEntries.debit}, ${t.ledgerEntries.amount}, 0), (${t.ledgerEntries.credit}, 0, ${t.ledgerEntries.amount}))
+        as side (account, debited, credited)
+    where ${LedgerEntry.where(match)}
+    group by 1 order by 1`);
+  const accounts = found.map((r) => ({
+    account: r.id,
+    kind: LEDGER_ACCOUNTS[r.id],
     debit: r.debit,
     credit: r.credit,
-    balance: debitNormal(r._id) ? r.debit - r.credit : r.credit - r.debit,
+    balance: debitNormal(r.id) ? r.debit - r.credit : r.credit - r.debit,
   }));
   const debits = accounts.reduce((n, a) => n + a.debit, 0);
   const credits = accounts.reduce((n, a) => n + a.credit, 0);
@@ -115,5 +102,5 @@ export async function trialBalance(match: object = {}) {
 }
 
 /** Makes changes to one payee's balance take turns, so two at once can't both spend it. */
-export const lockPayee = (id: Types.ObjectId, session: ClientSession) =>
-  Counter.updateOne({ _id: `payee:${id}` }, { $inc: { value: 1 } }, { upsert: true, session });
+export const lockPayee = (id: string, session: Tx) =>
+  Counter.updateOne({ id: `payee:${id}` }, { $inc: { value: 1 } }, { upsert: true, session });

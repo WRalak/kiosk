@@ -1,7 +1,10 @@
+import { sql } from 'drizzle-orm';
+import { addUp } from '../database/model';
+import * as t from '../models';
 import type { AdminSection, FaultKind, IncidentLevel } from '@kiosk/shared-types';
 import type { Role } from '@kiosk/shared-types';
 import type { Deps } from '../app';
-import { dbReady } from '../db';
+import { dbReady, isDuplicate } from '../db';
 import { Counter } from '../models/commerce';
 import { Job } from '../models/delivery';
 import { Payout } from '../models/finance';
@@ -30,7 +33,7 @@ export const BEATS = {
 } as const;
 export type Beat = keyof typeof BEATS;
 export const beat = (name: Beat, at = Date.now()) =>
-  Counter.updateOne({ _id: `beat:${name}` }, { $set: { value: at } }, { upsert: true });
+  Counter.updateOne({ id: `beat:${name}` }, { $set: { value: at } }, { upsert: true });
 
 export interface Finding {
   key: string;
@@ -43,29 +46,35 @@ export interface Finding {
 const share = (part: number, whole: number) => (whole ? Math.round((part / whole) * 1000) / 10 : null);
 /** How the app is doing on people's phones, by version. */
 export async function appWeek(now = new Date(), days = 7) {
-  const rows = await AppDay.aggregate<{
-    _id: { app: Role | null; platform: 'android' | 'ios'; version: string };
+  const rows = await AppDay.totals<{
+    app: Role | null;
+    platform: 'android' | 'ios';
+    version: string;
     starts: number;
     broke: number;
     timed: number;
     within3s: number;
     requests: number;
     failures: number;
-  }>([
-    { $match: { day: { $gte: new Date(now.getTime() - days * 24 * HOUR) } } },
+  }>(
     {
-      $group: {
-        _id: { app: '$app', platform: '$platform', version: '$version' },
-        ...Object.fromEntries(
-          ['starts', 'broke', 'timed', 'within3s', 'requests', 'failures'].map((k) => [k, { $sum: `$${k}` }]),
-        ),
-      },
+      app: sql`${t.appStarts.app}`,
+      platform: sql`${t.appStarts.platform}`,
+      version: sql`${t.appStarts.version}`,
+      starts: addUp(t.appStarts.starts),
+      broke: addUp(t.appStarts.broke),
+      timed: addUp(t.appStarts.timed),
+      within3s: addUp(t.appStarts.within3s),
+      requests: addUp(t.appStarts.requests),
+      failures: addUp(t.appStarts.failures),
     },
-    { $sort: { starts: -1 } },
-    { $limit: 20 },
-  ]);
+    { day: { $gte: new Date(now.getTime() - days * 24 * HOUR) } },
+    sql`group by 1, 2, 3 order by 4 desc limit 20`,
+  );
   return rows.map((r) => ({
-    ...r._id,
+    app: r.app,
+    platform: r.platform,
+    version: r.version,
     starts: r.starts,
     withoutCrash: share(r.starts - r.broke, r.starts),
     startedIn3s: share(r.within3s, r.timed),
@@ -97,7 +106,7 @@ async function everywhere<T extends { title: string; detail: string; key?: strin
 export async function findProblems(now = new Date()): Promise<Finding[]> {
   const since = (ms: number) => new Date(now.getTime() - ms);
   const before = (ms: number) => ({ $lt: since(ms) });
-  const faults = (kind: FaultKind, ms: number) => Fault.countDocuments({ kind, at: { $gte: since(ms) } });
+  const faults = (kind: FaultKind, ms: number) => Fault.count({ kind, at: { $gte: since(ms) } });
   const real = { simulated: false };
   const live = { review: false };
   const payable = { $or: [{ paymentMethod: 'cash' as const }, { paymentStatus: 'paid' as const }] };
@@ -136,34 +145,34 @@ export async function findProblems(now = new Date()): Promise<Finding[]> {
     faults('job', HOUR),
     faults('app', HOUR),
     faults('console', HOUR),
-    Payment.countDocuments({ ...real, status: { $ne: 'pending' }, updatedAt: { $gte: since(30 * MINUTE) } }),
-    Payment.countDocuments({
+    Payment.count({ ...real, status: { $ne: 'pending' }, updatedAt: { $gte: since(30 * MINUTE) } }),
+    Payment.count({
       ...real,
       updatedAt: { $gte: since(30 * MINUTE) },
       $or: [{ status: 'expired' }, { status: 'failed', resultCode: { $nin: THEIR_CHOICE } }],
     }),
-    Payment.countDocuments({ ...real, status: 'pending', createdAt: before(15 * MINUTE) }),
-    Payment.countDocuments({ ...UNMATCHED, createdAt: before(HOUR) }),
-    Payout.countDocuments({ payeeType: 'business', status: { $in: ['failed', 'unknown'] } }),
-    Payout.countDocuments({ payeeType: { $ne: 'business' }, status: { $in: ['failed', 'unknown'] } }),
-    Payout.countDocuments({ status: 'waiting', createdAt: before(24 * HOUR) }),
-    SignInEvent.countDocuments({ kind: 'sent', at: { $gte: since(HOUR), $lt: since(5 * MINUTE) } }),
-    SignInEvent.countDocuments({ kind: 'verified', at: { $gte: since(HOUR) } }),
-    SignInEvent.countDocuments({ kind: 'refused', at: { $gte: since(HOUR) } }),
-    Order.countDocuments({
+    Payment.count({ ...real, status: 'pending', createdAt: before(15 * MINUTE) }),
+    Payment.count({ ...UNMATCHED, createdAt: before(HOUR) }),
+    Payout.count({ payeeType: 'business', status: { $in: ['failed', 'unknown'] } }),
+    Payout.count({ payeeType: { $ne: 'business' }, status: { $in: ['failed', 'unknown'] } }),
+    Payout.count({ status: 'waiting', createdAt: before(24 * HOUR) }),
+    SignInEvent.count({ kind: 'sent', at: { $gte: since(HOUR), $lt: since(5 * MINUTE) } }),
+    SignInEvent.count({ kind: 'verified', at: { $gte: since(HOUR) } }),
+    SignInEvent.count({ kind: 'refused', at: { $gte: since(HOUR) } }),
+    Order.count({
       ...live,
       ...payable,
       status: 'pending',
       updatedAt: { $gte: since(24 * HOUR), $lt: since(15 * MINUTE) },
       scheduledFor: { $exists: false },
     }),
-    Job.countDocuments({ ...live, status: 'offered', createdAt: before(15 * MINUTE) }),
-    Job.countDocuments({ ...live, status: 'accepted', acceptedAt: before(45 * MINUTE) }),
-    Order.countDocuments({ ...live, status: 'on_the_way', updatedAt: before(3 * HOUR) }),
+    Job.count({ ...live, status: 'offered', createdAt: before(15 * MINUTE) }),
+    Job.count({ ...live, status: 'accepted', acceptedAt: before(45 * MINUTE) }),
+    Order.count({ ...live, status: 'on_the_way', updatedAt: before(3 * HOUR) }),
     // The monitor's own marks are for the console: it can't notice that it has stopped itself.
-    Counter.find({ _id: { $in: ['beat:payments', 'beat:money'] } }),
+    Counter.find({ id: { $in: ['beat:payments', 'beat:money'] } }),
     appWeek(now, 2),
-    Ticket.countDocuments({ kind: 'safety', status: 'open' }),
+    Ticket.count({ kind: 'safety', status: 'open' }),
   ]);
 
   const out: Finding[] = [];
@@ -326,9 +335,9 @@ export async function findProblems(now = new Date()): Promise<Finding[]> {
     section: 'orders',
   });
   for (const row of beats) {
-    const known = BEATS[row._id.slice(5) as Beat];
+    const known = BEATS[row.id.slice(5) as Beat];
     add(known !== undefined && now.getTime() - row.value > known.every * 3 + 5 * MINUTE, {
-      key: row._id,
+      key: row.id,
       level: 'critical',
       title: `${known?.label} has stopped`,
       detail: 'Restart the API, and check the log for why',
@@ -377,11 +386,11 @@ async function checkLedger(now: Date): Promise<void> {
   }));
   if (ledgerProblems.length)
     await Counter.updateOne(
-      { _id: 'ledger-problems' },
+      { id: 'ledger-problems' },
       { $set: { value: ledgerProblems.length } },
       { upsert: true },
     );
-  else await Counter.deleteOne({ _id: 'ledger-problems' });
+  else await Counter.deleteOne({ id: 'ledger-problems' });
   await beat('reconcile', now.getTime());
 }
 
@@ -390,14 +399,14 @@ export async function runMonitor(deps: Deps, now = new Date()): Promise<void> {
   // One server at a time.
   const minute = Math.floor(now.getTime() / MINUTE);
   const mine = await Counter.updateOne(
-    { _id: 'monitor-turn', value: { $lt: minute } },
+    { id: 'monitor-turn', value: { $lt: minute } },
     { $set: { value: minute } },
     { upsert: true },
   ).catch((err: { code?: number }) => {
-    if (err.code === 11000) return null;
+    if (isDuplicate(err)) return null;
     throw err;
   });
-  if (!mine || (!mine.modifiedCount && !mine.upsertedCount)) return;
+  if (!mine || (!mine.matchedCount && !mine.upsertedCount)) return;
 
   await checkLedger(now);
   const problems = [...(await everywhere(() => findProblems(now))), ...ledgerProblems];
@@ -408,18 +417,18 @@ export async function runMonitor(deps: Deps, now = new Date()): Promise<void> {
         $set: { level: p.level, title: p.title, detail: p.detail, section: p.section },
         $setOnInsert: { openedAt: now },
       },
-      { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true },
+      { upsert: true },
     ).orFail();
     const due =
       !incident.toldAt ||
       (p.level === 'critical' && now.getTime() - incident.toldAt.getTime() >= REMIND_EVERY);
     if (!due) continue;
-    await Incident.updateOne({ _id: incident._id }, { $set: { toldAt: now } });
+    await Incident.updateOne({ id: incident.id }, { $set: { toldAt: now } });
     await tell(deps, `${incident.toldAt ? 'Still: ' : ''}${p.title}. ${p.detail}.`, p.level === 'critical');
   }
   const over = await Incident.find({ open: true, key: { $nin: problems.map((p) => p.key) } });
   for (const incident of over) {
-    await Incident.updateOne({ _id: incident._id }, { $set: { open: false, closedAt: now } });
+    await Incident.updateOne({ id: incident.id }, { $set: { open: false, closedAt: now } });
     await tell(deps, `Over: ${incident.title}.`, false);
   }
   await beat('monitor', now.getTime());

@@ -46,7 +46,7 @@ export function paymentRoutes(api: Api, deps: Deps): void {
   const common = { tag: 'Payments', security: 'session', use: requireRole('customer') } as const;
   const params = z.object({ orderId: objectId });
   const own = async (orderId: string, req: Request) => {
-    const order = await Order.findOne({ _id: orderId, customerId: auth(req).account._id });
+    const order = await Order.findOne({ id: orderId, customerId: auth(req).account.id });
     if (!order) throw notFound('Order not found.');
     return order;
   };
@@ -64,7 +64,7 @@ export function paymentRoutes(api: Api, deps: Deps): void {
       const order = await own(body.orderId, req);
       const phone = body.phone ? normalisePhone(body.phone) : account.phone;
       if (!phone) throw new ApiError(400, 'BAD_PHONE', `${here().phone.hint}.`);
-      await startPayment(deps, account, order._id, phone, body.method);
+      await startPayment(deps, account, order.id, phone, body.method);
       return paymentStatus(deps, order);
     },
   });
@@ -88,7 +88,7 @@ export function paymentRoutes(api: Api, deps: Deps): void {
     response: paymentStatusResponse,
     handler: async ({ params: p }, req) => {
       const order = await own(p.orderId, req);
-      await payWithCash(deps, auth(req).account, order._id);
+      await payWithCash(deps, auth(req).account, order.id);
       return paymentStatus(deps, order);
     },
   });
@@ -103,7 +103,7 @@ export function paymentRoutes(api: Api, deps: Deps): void {
     response: paymentStatusResponse,
     handler: async ({ params: p, body }, req) => {
       const order = await own(p.orderId, req);
-      await simulateOutcome(deps, { orderId: order._id }, body.outcome);
+      await simulateOutcome(deps, { orderId: order.id }, body.outcome);
       return paymentStatus(deps, order);
     },
   });

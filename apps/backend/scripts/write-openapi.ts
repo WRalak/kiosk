@@ -5,7 +5,7 @@ import { createLogger } from '../src/logger';
 
 const env = loadEnv({
   KIOSK_ENV: 'development',
-  MONGODB_URI: 'mongodb://localhost/unused',
+  DATABASE_URL: 'postgresql://localhost/unused',
   SESSION_PEPPER: 'x'.repeat(32),
   ADMIN_SERVICE_TOKEN: 'x'.repeat(32),
   LOG_LEVEL: 'silent',

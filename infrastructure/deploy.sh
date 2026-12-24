@@ -23,8 +23,10 @@ if [ -n "$old_api" ] && [ "${1:-}" != --back ]; then
   ./backup.sh || { use "$old_api" "$old_console"; echo 'No backup, so nothing was changed' >&2; exit 1; }
 fi
 # Migrations only add, so the version still running keeps working while they run.
+# The API's own user may be one that can't change tables (npm run db:role). Handed over by name, so it never shows.
+export DATABASE_ADMIN_URL="$([ ! -f backup.env ] || (. ./backup.env; printf %s "${DATABASE_ADMIN_URL:-}"))"
 if [ "${1:-}" != --back ]; then
-  if ! { dc run --rm -T api node dist/migrate.js && dc run --rm -T api node dist/setup.js; }; then
+  if ! { dc run --rm -T -e DATABASE_ADMIN_URL api node dist/migrate.js && dc run --rm -T api node dist/setup.js; }; then
     use "$old_api" "$old_console"; echo 'The database step failed. The old version is still running' >&2; exit 1
   fi
 fi

@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
 import { AuditLog } from '../src/models/admin';
 import { Account, RoleGrant, Session } from '../src/models/identity';
-import { Business, Rider, Staff } from '../src/models/marketplace';
+import { Business, Order, Rider, Staff } from '../src/models/marketplace';
 import { purgeDeletedAccounts } from '../src/services/purge';
 import {
   businessForm,
@@ -29,7 +29,7 @@ describe('applying for a role', () => {
     expect(applied.body.roles).toContainEqual(
       expect.objectContaining({ role: 'business', status: 'pending' }),
     );
-    expect((await Business.findOne())!.toObject()).toMatchObject({
+    expect((await Business.findOne())!).toMatchObject({
       status: 'pending',
       open: false,
     });
@@ -53,7 +53,7 @@ describe('applying for a role', () => {
     await user.call('patch', '/v1/me', { roles: [{ role: 'rider', status: 'approved' }] }).expect(400);
     await user.call('post', '/v1/me/role', { role: 'rider' }).expect(403);
     await user.call('post', '/v1/me/role', { role: 'super_admin' }).expect(400);
-    expect(await RoleGrant.countDocuments({ role: { $ne: 'customer' } })).toBe(0);
+    expect(await RoleGrant.count({ role: { $ne: 'customer' } })).toBe(0);
   });
 
   it('creates one application when two arrive together', async () => {
@@ -62,7 +62,7 @@ describe('applying for a role', () => {
       [1, 2, 3].map(() => user.call('post', '/v1/me/applications', businessForm)),
     );
     expect(results.map((r) => r.status).sort()).toEqual([201, 409, 409]);
-    expect(await Business.countDocuments()).toBe(1);
+    expect(await Business.count()).toBe(1);
   });
 
   it('checks the form', async () => {
@@ -82,7 +82,7 @@ describe('applying for a role', () => {
       .post('/v1/me/applications/rider/test-approve')
       .set('Authorization', `Bearer ${user.token}`)
       .expect(403);
-    expect(await RoleGrant.countDocuments({ role: 'rider', status: 'approved' })).toBe(0);
+    expect(await RoleGrant.count({ role: 'rider', status: 'approved' })).toBe(0);
   });
 });
 
@@ -159,10 +159,10 @@ describe('deleting an account', () => {
     await remove(phoneA).expect(200);
     await phoneA.call('get', '/v1/me').expect(401);
     await phoneB.call('get', '/v1/me').expect(401);
-    expect(await Session.countDocuments()).toBe(0);
+    expect(await Session.count()).toBe(0);
     const account = (await Account.findById(phoneA.me.id))!;
     expect(account).toMatchObject({ name: '', phone: `deleted:${phoneA.me.id}` });
-    expect((await Business.findOne())!.toObject()).toMatchObject({ status: 'suspended', open: false });
+    expect((await Business.findOne())!).toMatchObject({ status: 'suspended', open: false });
 
     const again = await signIn(app, '0712000001');
     expect(again.isNew).toBe(true);
@@ -175,13 +175,13 @@ describe('deleting an account', () => {
     const rider = await signIn(app, '0712000003');
     const businessId = (await openRole(owner, businessForm)).roles.find((r) => r.business)!.business!.id;
     await openRole(rider, riderForm);
-    const riderId = (await Rider.findOne())!._id;
+    const riderId = (await Rider.findOne())!.id;
     const order = await createOrder(businessId, customer.me.id, { riderId, status: 'on_the_way' });
     await remove(owner).expect(409);
     await remove(customer, '0712000002').expect(409);
     await remove(rider, '0712000003').expect(409);
     await customer.call('get', '/v1/me').expect(200);
-    await order.updateOne({ status: 'delivered' });
+    await Order.updateOne({ id: order.id }, { $set: { status: 'delivered' } });
     await remove(owner).expect(200);
     await remove(customer, '0712000002').expect(200);
     await remove(rider, '0712000003').expect(200);
@@ -201,9 +201,7 @@ describe('deleting an account', () => {
 
 it('keeps the audit log append-only', async () => {
   const entry = await AuditLog.create({ actor: 'a', action: 'b', target: 'c', outcome: 'ok' });
-  await expect(AuditLog.updateOne({}, { action: 'x' })).rejects.toThrow('can’t be changed');
+  await expect(AuditLog.updateOne({}, { $set: { action: 'x' } })).rejects.toThrow('can’t be changed');
   await expect(AuditLog.deleteMany({})).rejects.toThrow('can’t be changed');
-  await expect(entry.deleteOne()).rejects.toThrow('can’t be changed');
-  entry.action = 'x';
-  await expect(entry.save()).rejects.toThrow('can’t be changed');
+  await expect(AuditLog.deleteOne({ id: entry.id })).rejects.toThrow('can’t be changed');
 });

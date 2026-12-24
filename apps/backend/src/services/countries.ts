@@ -9,7 +9,7 @@ import {
   type PaymentMethod,
 } from '@kiosk/shared-types';
 import type { ConfigKey } from '@kiosk/validation';
-import type { ClientSession } from 'mongoose';
+import { type Tx } from '../db';
 import type { Deps } from '../app';
 import { countryNow, inCountry } from '../country';
 import { ApiError } from '../http/errors';
@@ -26,7 +26,7 @@ export const forgetCountries = (): void => void (known = undefined);
 /** Open countries, home first. Kept for a few seconds, because every request asks. */
 export async function openCountries(): Promise<CountryCode[]> {
   if (!known || Date.now() - known.at > KEEP) {
-    const open = await CountryState.find({ open: true }).distinct('_id');
+    const open = await CountryState.find({ open: true }).distinct('id');
     known = { at: Date.now(), codes: COUNTRY_CODES.filter((c) => c === HOME_COUNTRY || open.includes(c)) };
   }
   return known.codes;
@@ -64,7 +64,7 @@ export async function stillNeeded(deps: Deps): Promise<string[]> {
   const [state, set, zones, checkout] = await Promise.all([
     CountryState.findById(country.code),
     ConfigVersion.distinct('key'),
-    Zone.countDocuments({ active: true }),
+    Zone.count({ active: true }),
     configAt('checkout'),
   ]);
   const signed = new Set(state?.checks.map((c) => c.check));
@@ -83,18 +83,18 @@ export async function stillNeeded(deps: Deps): Promise<string[]> {
   ];
 }
 
-export async function signCheck(check: LaunchCheck, note: string, by: string, session: ClientSession) {
-  const _id = countryNow();
-  await CountryState.updateOne({ _id }, { $setOnInsert: { open: false } }, { upsert: true, session });
-  await CountryState.updateOne({ _id }, { $pull: { checks: { check } } }, { session });
+export async function signCheck(check: LaunchCheck, note: string, by: string, session: Tx) {
+  const id = countryNow();
+  await CountryState.updateOne({ id }, { $setOnInsert: { open: false } }, { upsert: true, session });
+  const { checks } = await CountryState.findById(id).session(session).forUpdate().orFail();
   await CountryState.updateOne(
-    { _id },
-    { $push: { checks: { check, note, by, at: new Date() } } },
+    { id },
+    { $set: { checks: [...checks.filter((c) => c.check !== check), { check, note, by, at: new Date() }] } },
     { session },
   );
 }
 
-export async function setOpen(deps: Deps, open: boolean, by: string, session: ClientSession) {
+export async function setOpen(deps: Deps, open: boolean, by: string, session: Tx) {
   const country = countryNow();
   if (country === HOME_COUNTRY) throw new ApiError(409, 'HOME', 'The home country is always open.');
   if (open) {
@@ -102,7 +102,7 @@ export async function setOpen(deps: Deps, open: boolean, by: string, session: Cl
     if (needed.length) throw new ApiError(409, 'NOT_READY', `Not ready yet. ${needed.join('. ')}.`);
   }
   await CountryState.updateOne(
-    { _id: country },
+    { id: country },
     { $set: { open, ...(open && { openedAt: new Date(), openedBy: by }) } },
     { session, upsert: true },
   );

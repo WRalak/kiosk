@@ -9,6 +9,7 @@ import sharp from 'sharp';
 import request from 'supertest';
 import { io, type Socket } from 'socket.io-client';
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { DocOf } from '../src/database/model';
 import { createApp } from '../src/app';
 import { AdminUser, AuditLog } from '../src/models/admin';
 import { Address } from '../src/models/commerce';
@@ -24,14 +25,14 @@ const folder = join(tmpdir(), `kiosk-test-${randomUUID()}`);
 let deps: TestDeps;
 let app: ReturnType<typeof createApp>;
 let amina: Client, hassan: Client, kevin: Client;
-let shop: InstanceType<typeof Business>;
+let shop: DocOf<typeof Business>;
 let addressId: string;
 
 beforeEach(async () => {
   deps = testDeps({ UPLOAD_DIR: folder });
   app = createApp(deps);
   await seed(deps.vault);
-  await Business.updateMany({}, { opensAt: '00:00', closesAt: '23:59' });
+  await Business.updateMany({}, { $set: { opensAt: '00:00', closesAt: '23:59' } });
   shop = await Business.findOne({ name: /Swahili/ }).orFail();
   addressId = (await Address.findOne().orFail()).id;
   [amina, hassan, kevin] = await Promise.all([
@@ -155,7 +156,7 @@ describe('a delivery', () => {
     await accept(offers[0].id).expect(200);
     await kevin.call('post', `/v1/rider/jobs/${offers[0].id}/pickup`).expect(200);
     const statuses = async () =>
-      (await Order.find({ _id: { $in: [a.id, b.id] } }).sort({ number: 1 })).map((o) => o.status);
+      (await Order.find({ id: { $in: [a.id, b.id] } }).sort({ number: 1 })).map((o) => o.status);
     expect(await statuses()).toEqual(['on_the_way', 'picked_up']);
     await confirm(a.id, a.deliveryPin).expect(200);
     expect(await statuses()).toEqual(['delivered', 'on_the_way']);
@@ -193,8 +194,15 @@ describe('a delivery', () => {
     await move(order.id, { status: 'rejected', reason: 'Out of stock' }).expect(200);
     expect((await see()).customer.phone).toBe('254712345678');
     await Order.updateOne(
-      { _id: order.id },
-      { $set: { 'history.$[].at': new Date(Date.now() - 8 * 86_400_000) } },
+      { id: order.id },
+      {
+        $set: {
+          history: (await Order.findById(order.id).orFail()).history.map((h) => ({
+            ...h,
+            at: new Date(Date.now() - 8 * 86_400_000),
+          })),
+        },
+      },
     );
     const later = await see();
     expect(later.customer).toMatchObject({ phone: null });
@@ -223,7 +231,7 @@ describe('a delivery', () => {
 
   it('gives a job to one rider only, and one job at a time', async () => {
     const mercy = await signIn(app, '0745220117');
-    await Rider.updateMany({}, { estate: 'Nyali' });
+    await Rider.updateMany({}, { $set: { estate: 'Nyali' } });
     const a = await place();
     await ready(a.id);
     await online();
@@ -263,14 +271,17 @@ describe('a delivery', () => {
   it('can be handed back before pickup, and holds back riders with too much cash', async () => {
     const order = await place();
     await ready(order.id);
-    await Rider.updateMany({}, { cashInHand: 4500 });
+    await Rider.updateMany({}, { $set: { cashInHand: 4500 } });
     await online();
     expect((await jobs()).offers).toEqual([]);
-    await Rider.updateMany({}, { cashInHand: 0 });
+    await Rider.updateMany({}, { $set: { cashInHand: 0 } });
     const [offer] = (await jobs()).offers;
     await accept(offer.id).expect(200);
     await kevin.call('post', `/v1/rider/jobs/${offer.id}/release`).expect(200);
-    expect(await Order.findById(order.id).orFail()).toMatchObject({ status: 'ready', riderId: undefined });
+    expect({ riderId: undefined, ...(await Order.findById(order.id).orFail()) }).toMatchObject({
+      status: 'ready',
+      riderId: undefined,
+    });
     expect((await jobs()).offers).toEqual([]);
     expect(await Job.findById(offer.id).orFail()).toMatchObject({ status: 'offered' });
   });
@@ -292,10 +303,16 @@ describe('a delivery', () => {
     expect((await money.get(`/v1/admin/orders/${order.id}`)).body.canUnassign).toBe(false);
     expect((await boss.get(`/v1/admin/orders/${order.id}`)).body.canUnassign).toBe(true);
     await boss.post(path, reason).expect(200);
-    expect(await Order.findById(order.id).orFail()).toMatchObject({ status: 'ready', riderId: undefined });
-    expect(await Job.findById(offer.id).orFail()).toMatchObject({ status: 'offered', riderId: undefined });
+    expect({ riderId: undefined, ...(await Order.findById(order.id).orFail()) }).toMatchObject({
+      status: 'ready',
+      riderId: undefined,
+    });
+    expect({ riderId: undefined, ...(await Job.findById(offer.id).orFail()) }).toMatchObject({
+      status: 'offered',
+      riderId: undefined,
+    });
     expect(await Rider.findOne({ status: 'on_delivery' })).toBeNull();
-    expect(await AuditLog.countDocuments({ action: /Took a job off a rider: Not answering/ })).toBe(1);
+    expect(await AuditLog.count({ action: /Took a job off a rider: Not answering/ })).toBe(1);
     // Back online, it isn't offered to the same rider again.
     await online();
     expect((await jobs()).offers).toEqual([]);
@@ -306,7 +323,7 @@ describe('a delivery', () => {
   });
 
   it('keeps suspended riders out', async () => {
-    await Rider.updateMany({}, { suspended: true });
+    await Rider.updateMany({}, { $set: { suspended: true } });
     const res = await kevin.call('post', '/v1/rider/status', { status: 'online' }).expect(403);
     expect(res.body.error.code).toBe('SUSPENDED');
   });
@@ -405,9 +422,9 @@ describe('running the shop', () => {
     const body = { name: 'Chapati', section: 'Snacks', price: 50 };
     await other.call('put', `/v1/business/products/${mine[0].id}`, body).expect(404);
     await other.call('delete', `/v1/business/products/${mine[0].id}`).expect(200);
-    expect(await Product.exists({ _id: mine[0].id })).toBeTruthy();
+    expect(await Product.exists({ id: mine[0].id })).toBeTruthy();
     await hassan.call('put', `/v1/business/products/${mine[0].id}`, { ...body, blocked: false }).expect(400);
-    await Product.updateOne({ _id: mine[0].id }, { blocked: true, available: false });
+    await Product.updateOne({ id: mine[0].id }, { $set: { blocked: true, available: false } });
     const show = await hassan.call('post', `/v1/business/products/${mine[0].id}/available`, {
       available: true,
     });
@@ -509,12 +526,12 @@ describe('live tracking', () => {
     // Faster than the app sends, and someone who isn't a rider: both ignored.
     expect(await ask(rider, 'rider:location', { lng: 39.6, lat: -4 })).toEqual({ ok: false });
     expect(await ask(customer, 'rider:location', { lng: 39.6, lat: -4 })).toEqual({ ok: false });
-    expect(await LocationPing.countDocuments()).toBe(1);
+    expect(await LocationPing.count()).toBe(1);
 
-    await Rider.updateOne({ plate: 'KMFA 123B' }, { lastSeenAt: new Date(Date.now() - 6000) });
+    await Rider.updateOne({ plate: 'KMFA 123B' }, { $set: { lastSeenAt: new Date(Date.now() - 6000) } });
     const arrived = next(customer);
-    const { _id } = await Rider.findOne({ plate: 'KMFA 123B' }).orFail();
-    await moveRider(deps, _id, { lng: 39.7195, lat: -3.9945 }, true);
+    const { id } = await Rider.findOne({ plate: 'KMFA 123B' }).orFail();
+    await moveRider(deps, id, { lng: 39.7195, lat: -3.9945 }, true);
     expect(await arrived).toMatchObject({ stage: 'arrived', etaMinutes: 0, progress: 1, simulated: true });
 
     const finished = next(customer);
@@ -560,11 +577,11 @@ describe('live tracking', () => {
     await AdminUser.deleteMany({});
     const { user } = await createAdmin(deps, 'rider_ops');
     const { user: verifier } = await createAdmin(deps, 'verification');
-    const yes = await connect({ kind: 'admin', token: makeTicket(deps, user._id) });
+    const yes = await connect({ kind: 'admin', token: makeTicket(deps, user.id) });
     expect(await ask(yes, 'admin:follow')).toEqual({ ok: true });
-    const no = await connect({ kind: 'admin', token: makeTicket(deps, verifier._id) });
+    const no = await connect({ kind: 'admin', token: makeTicket(deps, verifier.id) });
     expect(await ask(no, 'admin:follow')).toEqual({ ok: false });
-    const forged = makeTicket(deps, verifier._id).replace(String(verifier._id), String(user._id));
+    const forged = makeTicket(deps, verifier.id).replace(String(verifier.id), String(user.id));
     await expect(connect({ kind: 'admin', token: forged })).rejects.toThrow('unauthenticated');
   });
 });

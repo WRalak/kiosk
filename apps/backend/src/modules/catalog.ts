@@ -17,7 +17,6 @@ import {
   type catalogProduct,
 } from '@kiosk/validation';
 import type { Request } from 'express';
-import { Types } from 'mongoose';
 import { z } from 'zod';
 import type { Deps } from '../app';
 import { notFound } from '../http/errors';
@@ -33,7 +32,7 @@ import { matches, photo, searchBusinesses, storefront, toCards } from '../servic
 import { isReviewer } from '../services/orders';
 
 const toProduct = (p: ProductDoc, businessName: string): z.input<typeof catalogProduct> => ({
-  id: String(p._id),
+  id: String(p.id),
   businessId: String(p.businessId),
   businessName,
   name: p.name,
@@ -59,7 +58,7 @@ export function catalogRoutes(api: Api, deps: Deps): void {
     return phone !== undefined && isReviewer(deps, phone);
   };
   const find = async (businessId: string, req: Request) => {
-    const business = await Business.findOne({ _id: businessId, status: 'active', review: review(req) });
+    const business = await Business.findOne({ id: businessId, status: 'active', review: review(req) });
     if (!business) throw notFound('Business not found.');
     return business;
   };
@@ -83,13 +82,13 @@ export function catalogRoutes(api: Api, deps: Deps): void {
     response: productsResponse,
     handler: async ({ query }, req) => {
       const businesses = await Business.find({ status: 'active', review: review(req) }).select('name');
-      const names = new Map(businesses.map((b) => [String(b._id), b.name]));
+      const names = new Map(businesses.map((b) => [String(b.id), b.name]));
       const products = await Product.find({
         name: matches(query.q),
         available: true,
-        businessId: { $in: businesses.map((b) => b._id) },
+        businessId: { $in: businesses.map((b) => b.id) },
       })
-        .sort({ name: 1, _id: 1 })
+        .sort({ name: 1, id: 1 })
         .limit(50);
       return { products: products.map((p) => toProduct(p, names.get(String(p.businessId))!)) };
     },
@@ -115,7 +114,7 @@ export function catalogRoutes(api: Api, deps: Deps): void {
     response: productsResponse,
     handler: async ({ params }, req) => {
       const business = await find(params.id, req);
-      const products = await Product.find({ businessId: business._id, available: true }).sort({
+      const products = await Product.find({ businessId: business.id, available: true }).sort({
         section: 1,
         name: 1,
       });
@@ -132,21 +131,21 @@ export function catalogRoutes(api: Api, deps: Deps): void {
     response: reviewsResponse,
     handler: async ({ params }, req) => {
       const business = await find(params.id, req);
-      const orders = await Order.find({ businessId: business._id, rating: { $exists: true } })
+      const orders = await Order.find({ businessId: business.id, rating: { $exists: true } })
         .sort({ ratedAt: -1 })
         .limit(30);
-      const accounts = await Account.find({ _id: { $in: orders.map((o) => o.customerId) } });
+      const accounts = await Account.find({ id: { $in: orders.map((o) => o.customerId) } });
       return {
         reviews: orders.map((o) => ({
           rating: o.rating!,
-          name: accounts.find((a) => a._id.equals(o.customerId))?.name.split(' ')[0] || 'Customer',
+          name: accounts.find((a) => a.id === o.customerId)?.name.split(' ')[0] || 'Customer',
           at: o.ratedAt!.toISOString(),
         })),
       };
     },
   });
 
-  const viewerOf = (req: Request) => String(maybeAuth(req)?.account._id ?? req.ip);
+  const viewerOf = (req: Request) => String(maybeAuth(req)?.account.id ?? req.ip);
   api.route({
     ...common,
     method: 'get',
@@ -161,7 +160,7 @@ export function catalogRoutes(api: Api, deps: Deps): void {
     handler: async ({ query }, req) => {
       const live = await adsFor(deps, query.placement, viewerOf(req), query.category);
       const businesses = await Business.find({
-        _id: { $in: live.map((c) => c.businessId) },
+        id: { $in: live.map((c) => c.businessId) },
         status: 'active',
       });
       const cards = await toCards(businesses, query.near);
@@ -171,7 +170,7 @@ export function catalogRoutes(api: Api, deps: Deps): void {
           return business
             ? [
                 {
-                  id: String(c._id),
+                  id: String(c.id),
                   title: c.title,
                   business,
                   productId: c.productId ? String(c.productId) : null,
@@ -191,7 +190,7 @@ export function catalogRoutes(api: Api, deps: Deps): void {
     params: z.object({ id: objectId }),
     response: okResponse,
     handler: async ({ params }, req) => {
-      await countAd(deps, new Types.ObjectId(params.id), 'clicks', viewerOf(req));
+      await countAd(deps, params.id, 'clicks', viewerOf(req));
       return { ok: true as const };
     },
   });
@@ -234,14 +233,14 @@ export function catalogRoutes(api: Api, deps: Deps): void {
     response: okResponse,
     handler: async ({ params, body }, req) => {
       const { account } = auth(req);
-      await consume(`report:${account._id}`, 20, 86_400);
-      if (!(await Product.exists({ _id: params.id }))) throw notFound('Product not found.');
+      await consume(`report:${account.id}`, 20, 86_400);
+      if (!(await Product.exists({ id: params.id }))) throw notFound('Product not found.');
       const saved = await ProductReport.updateOne(
-        { productId: params.id, accountId: account._id },
+        { productId: params.id, accountId: account.id },
         { $set: body },
         { upsert: true },
       );
-      if (saved.upsertedCount) await Product.updateOne({ _id: params.id }, { $inc: { reports: 1 } });
+      if (saved.upsertedCount) await Product.updateOne({ id: params.id }, { $inc: { reports: 1 } });
       return { ok: true as const };
     },
   });

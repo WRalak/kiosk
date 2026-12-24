@@ -1,15 +1,15 @@
-# 1. Keep MongoDB; keep a relational design ready
+# 1. Keep MongoDB for launch
 
-**Status:** in use · **Reviewed:** 24 December 2026
+**Status:** replaced by [ADR 14](0014-postgresql.md) on 24 December 2026, before launch. KIOSK runs on PostgreSQL. Kept to show why.
 
 ## The question
 
-The architecture brief asks for PostgreSQL with Prisma or Drizzle, and PostGIS. KIOSK runs on MongoDB: 45 collections, written and tested on a
+The architecture brief asks for PostgreSQL with Prisma or Drizzle, and PostGIS. KIOSK runs on MongoDB: 45 record types, written and tested on a
 replica set with real transactions. The first brief named MongoDB.
 
 ## Decision
 
-Launch on MongoDB. Keep [`target-schema.sql`](../database/target-schema.sql) as the design to move to: PostgreSQL accepts it and its rules were attacked.
+Launch on MongoDB, and keep a relational design to move to.
 
 | What PostgreSQL would add            | How KIOSK has it today                                                                                          |
 | ------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
@@ -34,4 +34,4 @@ second database beside this one: two places for money is worse than either.
 
 Any of these is true: an auditor or a bank needs SQL or database-level separation; one country passes about 5,000 orders a
 day; reports slow down orders; or a second team starts to write to the data. The owner may also decide it before launch,
-while there is no real data to move. [DATABASE_DESIGN.md](../DATABASE_DESIGN.md) has the steps.
+while there is no real data to move.

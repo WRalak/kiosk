@@ -1,5 +1,4 @@
 import type { Role } from '@kiosk/shared-types';
-import type { Types } from 'mongoose';
 import type { Deps } from '../app';
 import { Account, Session } from '../models/identity';
 
@@ -42,12 +41,12 @@ export const expoPush =
  */
 export async function notify(
   deps: Deps,
-  accountIds: Types.ObjectId[],
+  accountIds: string[],
   message: Message,
   { to, sms }: { to: Role | 'all'; sms: boolean },
 ): Promise<void> {
   const [accounts, sessions] = await Promise.all([
-    Account.find({ _id: { $in: accountIds }, deletion: { $exists: false } }),
+    Account.find({ id: { $in: accountIds }, deletion: { $exists: false } }),
     Session.find({
       accountId: { $in: accountIds },
       pushToken: { $exists: true },
@@ -67,7 +66,7 @@ export async function notify(
   await Promise.all(
     accounts.map(async (account) => {
       const tokens = new Set(
-        sessions.flatMap((s) => (s.accountId.equals(account._id) ? (s.pushToken ?? []) : [])),
+        sessions.flatMap((s) => (s.accountId === account.id ? (s.pushToken ?? []) : [])),
       );
       if ((await Promise.all([...tokens].map(push))).includes(true)) return;
       // Store reviewers' numbers may belong to nobody, or to somebody else.

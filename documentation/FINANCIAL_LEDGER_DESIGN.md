@@ -48,7 +48,7 @@ Refunds go through `refunds_payable`. The shop gives back its price and KIOSK it
 
 | Promise                                | How it is kept                                                                                                                                         |
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Rows never change                      | The model refuses. So does the database user from `npm run db:role`                                                                                    |
+| Rows never change                      | A trigger in the database refuses, whoever asks. The API's own user from `npm run db:role` hasn't the right either                                     |
 | Nothing is booked twice                | The unique `key`                                                                                                                                       |
 | All of it or none                      | Rows are written in the transaction that makes them true. `post()` can't be called outside one                                                         |
 | One writer                             | Only `services/ledger.ts`: `architecture.test.ts`                                                                                                      |
@@ -56,15 +56,12 @@ Refunds go through `refunds_payable`. The shop gives back its price and KIOSK it
 | Mistakes are undone, not erased        | One reversing row, by finance staff, with a reason. Only for rows that stand alone, such as an expense: undoing half a sale would leave the rest wrong |
 | Someone notices                        | Each hour `services/reconcile.ts` compares the books with orders, payments, refunds, payouts and cash held. It changes nothing; it alerts              |
 
-Balances are sums over the rows, never a number kept somewhere else. `riders.cashInHand` is the one exception, for speed. It changes in the same transaction,
+Balances are sums over the rows, never a number kept somewhere else. `riders.cash_in_hand` is the one exception, for speed. It changes in the same transaction,
 and the hourly check compares it.
 
 ## How it will grow
 
 A balance adds up every row of a shop, which is quick for years. The balance of **all** accounts, for the hourly check and the Ledger page, reads
 everything. At about a million rows (some 120,000 orders) it needs daily totals: a stored sum for each account and day, and only today's rows added
-to it. The design is ready as `account_snapshots` in [target-schema.sql](database/target-schema.sql). It is P2 in the
+to it. It is P2 in the
 [roadmap](SYSTEM_DESIGN_DOCUMENT.md#what-to-do-in-what-order).
-
-The relational design writes a header and lines instead of pairs. There, the database itself checks at the end of each transaction that debits equal
-credits, that all lines share one currency, and that nothing is changed.

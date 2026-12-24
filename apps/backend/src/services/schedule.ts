@@ -14,7 +14,7 @@ const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.sl
 /** True for one server only, once per name. */
 async function claim(name: string): Promise<boolean> {
   const { upsertedCount } = await Counter.updateOne(
-    { _id: ownKey(`ran:${name}`) },
+    { id: ownKey(`ran:${name}`) },
     { $setOnInsert: { value: 1 } },
     { upsert: true },
   );

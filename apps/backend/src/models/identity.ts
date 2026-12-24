@@ -1,135 +1,149 @@
 import { GRANT_STATUSES, LANGUAGE_CODES, ROLES, STAFF_ROLES } from '@kiosk/shared-types';
-import { model, Schema, type InferSchemaType, type Types } from 'mongoose';
-import { countryField, perCountry } from '../country';
+import { sql } from 'drizzle-orm';
+import { boolean, index, integer, pgTable, text, unique, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import { country, money, recordId, ref, rules, stamps, together, when, words } from '../database/columns';
+import { model, type Doc } from '../database/model';
+import { adminUsers } from './admin';
+import { businesses, riders } from './marketplace';
 
-type Doc<S> = InferSchemaType<S> & { _id: Types.ObjectId };
-const ref = (name: string, required = true) => ({ type: Schema.Types.ObjectId, ref: name, required });
-
-const accountSchema = new Schema(
+export const accounts = pgTable(
+  'accounts',
   {
-    ...countryField,
+    id: recordId(),
+    country: country(),
     /** With the country's prefix, such as 254712345678. Replaced by a tombstone when the account is deleted, which frees the number. */
-    phone: { type: String, required: true, unique: true },
-    name: { type: String, default: '' },
-    email: { type: String },
+    phone: text().notNull().unique(),
+    name: text().notNull().default(''),
+    email: text(),
     /** For messages KIOSK sends. The app keeps its own choice. */
-    language: { type: String, enum: LANGUAGE_CODES, required: true, default: 'en' },
+    language: text({ enum: LANGUAGE_CODES }).notNull().default('en'),
     /** KIOSK credit in shillings, for orders only. `creditMoves` explains every change. */
-    credit: { type: Number, required: true, default: 0, min: 0, validate: Number.isSafeInteger },
-    referralCode: { type: String },
+    credit: money().notNull().default(0),
+    referralCode: text().unique(),
     /** For a session that isn't tied to one app. */
-    activeRole: { type: String, enum: ROLES, required: true, default: 'customer' },
-    deletion: new Schema(
-      {
-        requestedAt: { type: Date, required: true },
-        purgeAfter: { type: Date, required: true },
-        purgedAt: { type: Date },
-      },
-      { _id: false },
-    ),
+    activeRole: text({ enum: ROLES }).notNull().default('customer'),
+    'deletion.requestedAt': when(),
+    'deletion.purgeAfter': when(),
+    'deletion.purgedAt': when().$type<Date | undefined>(),
+    ...stamps,
   },
-  { timestamps: true },
+  (t) => [
+    ...rules('accounts', t, { deletion: together(t['deletion.requestedAt'], t['deletion.purgeAfter']) }),
+    index()
+      .on(t['deletion.purgeAfter'])
+      .where(sql`${t['deletion.purgeAfter']} is not null`),
+  ],
 );
-accountSchema.index(
-  { referralCode: 1 },
-  { unique: true, partialFilterExpression: { referralCode: { $exists: true } } },
-);
-accountSchema.index({ 'deletion.purgeAfter': 1 }, { sparse: true });
-perCountry(accountSchema);
-export const Account = model('Account', accountSchema);
-export type AccountDoc = Doc<typeof accountSchema>;
+export const Account = model(accounts);
+export type AccountDoc = Doc<typeof accounts>;
 
-const roleGrantSchema = new Schema(
+export const roleGrants = pgTable(
+  'role_grants',
   {
-    ...countryField,
-    accountId: ref('Account'),
-    role: { type: String, enum: ROLES, required: true },
-    status: { type: String, enum: GRANT_STATUSES, required: true },
-    businessId: ref('Business', false),
-    staffRole: { type: String, enum: STAFF_ROLES },
-    riderId: ref('Rider', false),
-    note: { type: String },
-    decidedBy: ref('AdminUser', false),
-    decidedAt: { type: Date },
+    id: recordId(),
+    country: country(),
+    accountId: ref(() => accounts.id).notNull(),
+    role: text({ enum: ROLES }).notNull(),
+    status: text({ enum: GRANT_STATUSES }).notNull(),
+    businessId: ref((): AnyPgColumn => businesses.id),
+    staffRole: text({ enum: STAFF_ROLES }),
+    riderId: ref((): AnyPgColumn => riders.id),
+    note: text(),
+    decidedBy: ref((): AnyPgColumn => adminUsers.id),
+    decidedAt: when(),
+    ...stamps,
   },
-  { timestamps: true, collection: 'roleGrants' },
+  (t) => [
+    ...rules('role_grants', t),
+    unique().on(t.accountId, t.role),
+    index().on(t.role, t.status, t.updatedAt),
+  ],
 );
-roleGrantSchema.index({ accountId: 1, role: 1 }, { unique: true });
-roleGrantSchema.index({ role: 1, status: 1, updatedAt: 1 });
-perCountry(roleGrantSchema);
-export const RoleGrant = model('RoleGrant', roleGrantSchema);
-export type RoleGrantDoc = Doc<typeof roleGrantSchema>;
+export const RoleGrant = model(roleGrants);
+export type RoleGrantDoc = Doc<typeof roleGrants>;
 
-const otpCodeSchema = new Schema(
-  {
-    phone: { type: String, required: true, unique: true },
-    codeHash: { type: String, required: true },
-    attempts: { type: Number, required: true, default: 0 },
-    expiresAt: { type: Date, required: true, expires: 0 },
-    lastSentAt: { type: Date, required: true },
-  },
-  { timestamps: true, collection: 'otpCodes' },
-);
-export const OtpCode = model('OtpCode', otpCodeSchema);
+export const otpCodes = pgTable('otp_codes', {
+  id: recordId(),
+  phone: text().notNull().unique(),
+  codeHash: text().notNull(),
+  attempts: integer().notNull().default(0),
+  expiresAt: when().notNull(),
+  lastSentAt: when().notNull(),
+  ...stamps,
+});
+export const OtpCode = model(otpCodes, { expires: ['expiresAt', 0] });
 
-const sessionSchema = new Schema(
+export const sessions = pgTable(
+  'sessions',
   {
+    id: recordId(),
     /** The access key now in use. It stops at `accessExpiresAt`; the session itself at `expiresAt`. */
-    tokenHash: { type: String, required: true, unique: true },
-    accessExpiresAt: { type: Date, required: true },
-    refreshHash: { type: String, required: true },
+    tokenHash: text().notNull().unique(),
+    accessExpiresAt: when().notNull(),
+    refreshHash: text().notNull().unique(),
     /** The refresh key that made the current pair, still good until the pair is used: the answer may be lost. */
-    parentHash: { type: String },
-    used: { type: Boolean, required: true, default: false },
+    parentHash: text(),
+    used: boolean().notNull().default(false),
     /** Refresh keys that must never be seen again. One coming back means somebody copied it. */
-    spent: { type: [String], default: [] },
-    accountId: { ...ref('Account'), index: true },
-    activeRole: { type: String, enum: ROLES, required: true },
+    spent: words(),
+    accountId: ref(() => accounts.id).notNull(),
+    activeRole: text({ enum: ROLES }).notNull(),
     /** The app it was started in. Its role is then `activeRole`, and can't be changed. */
-    app: { type: String, enum: ROLES },
-    expiresAt: { type: Date, required: true, expires: 0 },
-    device: { type: String },
+    app: text({ enum: ROLES }),
+    expiresAt: when().notNull(),
+    device: text(),
     /** This app's address for notifications on this phone, so signing out here stops them here. */
-    pushToken: { type: String },
+    pushToken: text(),
+    ...stamps,
   },
-  { timestamps: true },
+  (t) => [
+    ...rules('sessions', t),
+    index().on(t.accountId),
+    index().on(t.parentHash),
+    index().using('gin', t.spent),
+    index().on(t.expiresAt),
+  ],
 );
-sessionSchema.index({ refreshHash: 1 }, { unique: true, sparse: true });
-sessionSchema.index({ parentHash: 1 }, { sparse: true });
-sessionSchema.index({ spent: 1 });
-export const Session = model('Session', sessionSchema);
-export type SessionDoc = Doc<typeof sessionSchema>;
+export const Session = model(sessions, { expires: ['expiresAt', 0] });
+export type SessionDoc = Doc<typeof sessions>;
 
 /**
  * What happened when people signed in, kept to spot abuse. Numbers, devices and addresses are stored only as
- * keyed hashes, and each row deletes itself.
+ * keyed hashes, and each row is deleted when it runs out.
  */
-const signInEventSchema = new Schema(
+export const signInEvents = pgTable(
+  'sign_in_events',
   {
-    kind: { type: String, enum: ['sent', 'verified', 'wrong_code', 'refused'], required: true },
-    phoneHash: { type: String, required: true },
+    id: recordId(),
+    kind: text({ enum: ['sent', 'verified', 'wrong_code', 'refused'] }).notNull(),
+    phoneHash: text().notNull(),
     /** A random id the app makes for itself. Missing on the website. */
-    deviceHash: { type: String },
-    ipHash: { type: String, required: true },
-    reason: { type: String },
-    at: { type: Date, required: true },
-    expiresAt: { type: Date, required: true, expires: 0 },
+    deviceHash: text(),
+    ipHash: text().notNull(),
+    reason: text(),
+    at: when().notNull(),
+    expiresAt: when().notNull(),
   },
-  { collection: 'signInEvents', versionKey: false },
+  (t) => [
+    ...rules('sign_in_events', t),
+    index().on(t.phoneHash, t.at.desc()),
+    index().on(t.deviceHash, t.at.desc()),
+    index().on(t.ipHash, t.at.desc()),
+    index().on(t.kind, t.at.desc()),
+    index().on(t.expiresAt),
+  ],
 );
-signInEventSchema.index({ phoneHash: 1, at: -1 });
-signInEventSchema.index({ deviceHash: 1, at: -1 }, { sparse: true });
-signInEventSchema.index({ ipHash: 1, at: -1 });
-signInEventSchema.index({ kind: 1, at: -1 });
-export const SignInEvent = model('SignInEvent', signInEventSchema);
+export const SignInEvent = model(signInEvents, { expires: ['expiresAt', 0] });
 
 /** Counters shared by every API server, so limits hold however many are running. */
-const rateLimitSchema = new Schema(
+export const rateLimits = pgTable(
+  'rate_limits',
   {
-    key: { type: String, required: true, unique: true },
-    count: { type: Number, required: true },
-    expiresAt: { type: Date, required: true, expires: 0 },
+    id: recordId(),
+    key: text().notNull().unique(),
+    count: integer().notNull(),
+    expiresAt: when().notNull(),
   },
-  { collection: 'rateLimits' },
+  (t) => [index().on(t.expiresAt)],
 );
-export const RateLimit = model('RateLimit', rateLimitSchema);
+export const RateLimit = model(rateLimits, { expires: ['expiresAt', 0] });

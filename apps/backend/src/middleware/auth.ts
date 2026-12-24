@@ -7,7 +7,6 @@ import {
 } from '@kiosk/shared-types';
 import { countryOfPhone, HOME_COUNTRY } from '@kiosk/shared-types';
 import type { Request, RequestHandler } from 'express';
-import type { Types } from 'mongoose';
 import type { Deps } from '../app';
 import { ApiError, forbidden, unauthenticated } from '../http/errors';
 import { AdminSession, AdminUser, type AdminUserDoc } from '../models/admin';
@@ -20,13 +19,13 @@ import { safeEqual } from '../services/crypto';
 
 export interface AuthContext {
   account: AccountDoc;
-  sessionId: Types.ObjectId;
+  sessionId: string;
   activeRole: Role;
   /** The one app this session belongs to, if it was started in one. */
   app?: Role;
   pushToken?: string;
   staff?: StaffContext;
-  riderId?: Types.ObjectId;
+  riderId?: string;
 }
 
 // Kept off the request object, so nothing sent by a client can be mistaken for it.
@@ -74,8 +73,8 @@ export function guards({ env, vault }: Deps) {
     if (!(await openCountries()).includes(country)) throw notOpen(country);
     enterCountry(country);
     // The phone has its new keys, so the ones before them are finished.
-    if (!session.used) await Session.updateOne({ _id: session._id }, { $set: { used: true } });
-    const { _id: sessionId, activeRole, app, pushToken } = session;
+    if (!session.used) await Session.updateOne({ id: session.id }, { $set: { used: true } });
+    const { id: sessionId, activeRole, app, pushToken } = session;
     contexts.set(req, {
       account,
       sessionId,
@@ -104,7 +103,7 @@ export function guards({ env, vault }: Deps) {
       const context = auth(req);
       if (context.activeRole !== role)
         throw new ApiError(403, 'WRONG_ROLE', `Switch to your ${role} role to open this.`);
-      Object.assign(context, await openRole(context.account._id, role));
+      Object.assign(context, await openRole(context.account.id, role));
       next();
     },
   ];

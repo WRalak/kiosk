@@ -99,7 +99,7 @@ describe('someone else’s records', () => {
   });
 
   it('answer like records that don’t exist', async () => {
-    const mine = await createOrder(String((await Business.findOne())!._id), amina.me.id);
+    const mine = await createOrder(String((await Business.findOne())!.id), amina.me.id);
     const calls = routes.filter((r) => /^\/v1\/(customer\/orders|payments)\/\{/.test(r.path) && !r.open);
     expect(calls.length).toBeGreaterThan(4);
     for (const r of calls) {

@@ -1,4 +1,5 @@
 import { OTP_RESEND_SECONDS, TEST_OTP } from '@kiosk/shared-types';
+import { isDuplicate } from '../db';
 import type { Deps } from '../app';
 import { ApiError, tooMany } from '../http/errors';
 import { OtpCode } from '../models/identity';
@@ -39,7 +40,7 @@ export async function requestOtp(deps: Deps, who: Caller): Promise<void> {
     const cutoff = new Date(now.getTime() - OTP_RESEND_SECONDS * 1000);
     await OtpCode.updateOne({ phone, lastSentAt: { $lte: cutoff } }, { $set: fresh }, { upsert: true });
   } catch (err) {
-    if ((err as { code?: number }).code === 11000)
+    if (isDuplicate(err))
       throw tooMany(OTP_RESEND_SECONDS, 'We’ve just sent you a code. Check your messages.');
     throw err;
   }
@@ -66,7 +67,7 @@ export async function checkOtp(deps: Deps, who: Caller, code: string): Promise<v
   const record = await OtpCode.findOneAndUpdate(
     { phone, expiresAt: { $gt: new Date() }, attempts: { $lt: MAX_ATTEMPTS } },
     { $inc: { attempts: 1 } },
-    { returnDocument: 'after' },
+    {},
   );
   if (!record) throw await wrong();
 
@@ -75,7 +76,7 @@ export async function checkOtp(deps: Deps, who: Caller, code: string): Promise<v
     throw await wrong();
 
   // One winner if the same code arrives twice at once.
-  const used = await OtpCode.deleteOne({ _id: record._id, codeHash: record.codeHash });
+  const used = await OtpCode.deleteOne({ id: record.id, codeHash: record.codeHash });
   if (used.deletedCount !== 1) throw await wrong();
   await note(deps, who, 'verified');
 }

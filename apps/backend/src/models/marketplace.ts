@@ -9,353 +9,375 @@ import {
   RIDER_STATUSES,
   STAFF_ROLES,
   VEHICLES,
+  type OrderStatus,
 } from '@kiosk/shared-types';
-import { model, Schema } from 'mongoose';
-import { countryField, perCountry } from '../country';
-import { document, ksh, point } from './types';
+import { sql } from 'drizzle-orm';
+import { boolean, index, integer, pgTable, text, unique, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import {
+  country,
+  decimal,
+  list,
+  money,
+  point,
+  recordId,
+  ref,
+  rules,
+  signed,
+  stamps,
+  together,
+  when,
+  words,
+} from '../database/columns';
+import { model, type Doc } from '../database/model';
+import { commissionRules } from './finance';
+import { accounts } from './identity';
 
-const ref = (name: string, required = true) => ({ type: Schema.Types.ObjectId, ref: name, required });
+export interface Document {
+  type: string;
+  fileKey: string;
+  verified: boolean;
+  expiresAt?: Date | undefined;
+}
+export interface Priced {
+  label: string;
+  price: number;
+}
 
-const businessSchema = new Schema(
+export const businesses = pgTable(
+  'businesses',
   {
-    ...countryField,
-    name: { type: String, required: true },
-    category: { type: String, enum: CATEGORY_KEYS, required: true },
-    estate: { type: String, required: true },
-    landmark: { type: String, required: true },
-    location: { type: point },
-    opensAt: { type: String, required: true },
-    closesAt: { type: String, required: true },
-    open: { type: Boolean, required: true, default: false },
-    minOrder: ksh({ default: 0 }),
-    deliveryModes: { type: [{ type: String, enum: DELIVERY_MODES }], required: true },
-    till: { type: String, required: true },
-    tillKind: { type: String, enum: ['till', 'paybill'], required: true, default: 'till' },
+    id: recordId(),
+    country: country(),
+    name: text().notNull(),
+    category: text({ enum: CATEGORY_KEYS }).notNull(),
+    estate: text().notNull(),
+    landmark: text().notNull(),
+    location: point(),
+    opensAt: text().notNull(),
+    closesAt: text().notNull(),
+    open: boolean().notNull().default(false),
+    minOrder: money().notNull().default(0),
+    deliveryModes: text({ enum: DELIVERY_MODES }).array().notNull(),
+    till: text().notNull(),
+    tillKind: text({ enum: ['till', 'paybill'] })
+      .notNull()
+      .default('till'),
     /** Shown to customers who have an order here. Never the owner's sign-in number unless they choose it. */
-    phone: { type: String },
-    kraPin: { type: String, required: true },
-    status: { type: String, enum: BUSINESS_STATUSES, required: true, default: 'pending' },
+    phone: text(),
+    kraPin: text().notNull(),
+    status: text({ enum: BUSINESS_STATUSES }).notNull().default('pending'),
     /** A photo URL, or `art:<name>` for an illustration that ships with the app. */
-    cover: { type: String },
-    rating: { type: Number, min: 0, max: 5 },
-    ratingCount: { type: Number, required: true, default: 0 },
+    cover: text(),
+    rating: decimal(),
+    ratingCount: integer().notNull().default(0),
     /** Owned by a store-review login: hidden from everyone else. */
-    review: { type: Boolean, required: true, default: false },
-    documents: [document],
+    review: boolean().notNull().default(false),
+    documents: list<Document>('expiresAt'),
     /** The shop this one is a branch of. Each branch has its own stock, staff, till and approval. */
-    parentId: ref('Business', false),
+    parentId: ref((): AnyPgColumn => businesses.id),
     /** Staff have paused payouts, for example during a dispute. */
-    payoutHold: { type: Boolean, required: true, default: false },
+    payoutHold: boolean().notNull().default(false),
+    ...stamps,
   },
-  { timestamps: true },
+  (t) => [
+    ...rules('businesses', t, { rating_range: sql`rating between 0 and 5` }),
+    index().using('gist', t.location),
+    index().on(t.country, t.status, t.category, t.estate),
+    index().on(t.parentId),
+  ],
 );
-businessSchema.index({ location: '2dsphere' });
-businessSchema.index({ status: 1, category: 1, estate: 1 });
-businessSchema.index({ parentId: 1 }, { sparse: true });
-perCountry(businessSchema);
-export const Business = model('Business', businessSchema);
-export type BusinessDoc = InstanceType<typeof Business>;
+export const Business = model(businesses);
+export type BusinessDoc = Doc<typeof businesses>;
 
-const staffSchema = new Schema(
+export const staff = pgTable(
+  'staff',
   {
-    ...countryField,
-    businessId: ref('Business'),
-    accountId: ref('Account'),
-    staffRole: { type: String, enum: STAFF_ROLES, required: true },
-    active: { type: Boolean, required: true, default: true },
+    id: recordId(),
+    country: country(),
+    businessId: ref(() => businesses.id).notNull(),
+    accountId: ref((): AnyPgColumn => accounts.id).notNull(),
+    staffRole: text({ enum: STAFF_ROLES }).notNull(),
+    active: boolean().notNull().default(true),
+    ...stamps,
   },
-  { timestamps: true, collection: 'staff' },
+  (t) => [...rules('staff', t), unique().on(t.businessId, t.accountId), index().on(t.accountId)],
 );
-staffSchema.index({ businessId: 1, accountId: 1 }, { unique: true });
-perCountry(staffSchema);
-export const Staff = model('Staff', staffSchema);
+export const Staff = model(staff);
 
-const riderSchema = new Schema(
+export const riders = pgTable(
+  'riders',
   {
-    ...countryField,
-    accountId: { ...ref('Account'), unique: true },
-    vehicle: { type: String, enum: VEHICLES, required: true },
-    plate: { type: String },
-    estate: { type: String, required: true },
-    status: { type: String, enum: RIDER_STATUSES, required: true, default: 'offline' },
-    lastLocation: { type: point },
-    lastSeenAt: { type: Date },
-    rating: { type: Number, min: 0, max: 5 },
-    onTimePct: { type: Number, min: 0, max: 100 },
-    cashInHand: ksh({ default: 0 }),
-    suspended: { type: Boolean, required: true, default: false },
-    drops: { type: Number, required: true, default: 0 },
-    lateDrops: { type: Number, required: true, default: 0 },
-    documents: [document],
+    id: recordId(),
+    country: country(),
+    accountId: ref((): AnyPgColumn => accounts.id)
+      .notNull()
+      .unique(),
+    vehicle: text({ enum: VEHICLES }).notNull(),
+    plate: text(),
+    estate: text().notNull(),
+    status: text({ enum: RIDER_STATUSES }).notNull().default('offline'),
+    lastLocation: point(),
+    lastSeenAt: when(),
+    rating: decimal(),
+    onTimePct: decimal(),
+    cashInHand: money().notNull().default(0),
+    suspended: boolean().notNull().default(false),
+    drops: integer().notNull().default(0),
+    lateDrops: integer().notNull().default(0),
+    documents: list<Document>('expiresAt'),
     /** Who KIOSK tells if the rider asks for help. */
-    emergency: { type: new Schema({ name: String, phone: String }, { _id: false }) },
-    payoutHold: { type: Boolean, required: true, default: false },
+    'emergency.name': text(),
+    'emergency.phone': text(),
+    payoutHold: boolean().notNull().default(false),
+    ...stamps,
   },
-  { timestamps: true },
+  (t) => [
+    ...rules('riders', t, {
+      rating_range: sql`rating between 0 and 5`,
+      on_time_range: sql`on_time_pct between 0 and 100`,
+      emergency: together(t['emergency.name'], t['emergency.phone']),
+    }),
+    index().on(t.country, t.status, t.lastSeenAt),
+  ],
 );
-riderSchema.index({ lastLocation: '2dsphere' });
-perCountry(riderSchema);
-export const Rider = model('Rider', riderSchema);
+export const Rider = model(riders);
+export type RiderDoc = Doc<typeof riders>;
 
-const priced = new Schema({ label: { type: String, required: true }, price: ksh() }, { _id: false });
-
-const productSchema = new Schema(
+export const products = pgTable(
+  'products',
   {
-    ...countryField,
-    businessId: ref('Business'),
-    name: { type: String, required: true },
-    description: { type: String, default: '' },
-    section: { type: String, required: true },
-    price: ksh(),
-    wasPrice: ksh({ required: false }),
-    variants: [priced],
-    addons: [priced],
-    stock: { type: Number, required: true, min: 0, default: 0 },
-    lowStockAt: { type: Number, required: true, min: 0, default: 0 },
-    available: { type: Boolean, required: true, default: true },
+    id: recordId(),
+    country: country(),
+    businessId: ref(() => businesses.id).notNull(),
+    name: text().notNull(),
+    description: text().notNull().default(''),
+    section: text().notNull(),
+    price: money().notNull(),
+    wasPrice: money(),
+    variants: list<Priced>(),
+    addons: list<Priced>(),
+    stock: integer().notNull().default(0),
+    lowStockAt: integer().notNull().default(0),
+    available: boolean().notNull().default(true),
     /** Hidden by KIOSK staff; the business can't show it again. */
-    blocked: { type: Boolean, required: true, default: false },
+    blocked: boolean().notNull().default(false),
     /** How many people have reported it since staff last looked. */
-    reports: { type: Number, required: true, default: 0 },
-    images: [String],
-    flags: {
-      prescription: { type: Boolean, default: false },
-      ageRestricted: { type: Boolean, default: false },
-    },
+    reports: integer().notNull().default(0),
+    images: words(),
+    'flags.prescription': boolean().notNull().default(false),
+    'flags.ageRestricted': boolean().notNull().default(false),
+    ...stamps,
   },
-  { timestamps: true },
+  (t) => [
+    ...rules('products', t, {
+      stock_left: sql`stock >= 0`,
+      low_stock_at_not_negative: sql`low_stock_at >= 0`,
+    }),
+    index().on(t.businessId, t.section, t.name),
+  ],
 );
-productSchema.index({ businessId: 1, section: 1, name: 1 });
-perCountry(productSchema);
-export const Product = model('Product', productSchema);
-export type ProductDoc = InstanceType<typeof Product>;
+export const Product = model(products);
+export const RUNNING_LOW = sql`${products.stock} <= ${products.lowStockAt}`;
+export type ProductDoc = Doc<typeof products>;
 
-const productReportSchema = new Schema(
+export const productReports = pgTable(
+  'product_reports',
   {
-    ...countryField,
-    productId: ref('Product'),
-    accountId: ref('Account'),
-    reason: { type: String, required: true },
+    id: recordId(),
+    country: country(),
+    productId: text()
+      .notNull()
+      .references(() => products.id, { onDelete: 'cascade' }),
+    accountId: ref((): AnyPgColumn => accounts.id).notNull(),
+    reason: text().notNull(),
+    ...stamps,
   },
-  { timestamps: true, collection: 'productReports' },
+  (t) => [...rules('product_reports', t), unique().on(t.productId, t.accountId)],
 );
-productReportSchema.index({ productId: 1, accountId: 1 }, { unique: true });
-perCountry(productReportSchema);
-export const ProductReport = model('ProductReport', productReportSchema);
+export const ProductReport = model(productReports);
 
-const orderSchema = new Schema(
+/** What was bought, as it was that day. A later change to the product changes nothing here. */
+export interface OrderItem {
+  productId: string;
+  name: string;
+  variant?: string | undefined;
+  addons: Priced[];
+  note?: string | undefined;
+  qty: number;
+  unitPrice: number;
+}
+export interface OrderPromotion {
+  promotionId: string;
+  amount: number;
+  funder: 'business' | 'kiosk';
+}
+
+export const orders = pgTable(
+  'orders',
   {
-    ...countryField,
-    number: { type: String, required: true, unique: true },
-    customerId: ref('Account'),
-    businessId: ref('Business'),
-    items: [
-      new Schema(
-        {
-          productId: ref('Product'),
-          name: { type: String, required: true },
-          variant: { type: String },
-          addons: [priced],
-          note: { type: String },
-          qty: { type: Number, required: true, min: 1 },
-          unitPrice: ksh(),
-        },
-        { _id: false },
-      ),
-    ],
-    subtotal: ksh(),
-    deliveryFee: ksh(),
+    id: recordId(),
+    country: country(),
+    number: text().notNull().unique(),
+    customerId: ref((): AnyPgColumn => accounts.id).notNull(),
+    businessId: ref(() => businesses.id).notNull(),
+    items: list<OrderItem>(),
+    subtotal: money().notNull(),
+    deliveryFee: money().notNull(),
     /** The part of the delivery fee that is surge pricing. */
-    surge: ksh({ default: 0 }),
-    distanceKm: { type: Number, min: 0 },
+    surge: money().notNull().default(0),
+    distanceKm: decimal(),
     /** What KIOSK expected to make on the delivery when it accepted the order. Missing when no KIOSK rider can. */
-    economics: {
-      type: new Schema(
-        {
-          fee: ksh(),
-          riderPay: ksh(),
-          processing: ksh(),
-          operating: ksh(),
-          margin: { type: Number, required: true, validate: Number.isSafeInteger },
-          shortfall: ksh(),
-          minimumMargin: ksh(),
-        },
-        { _id: false },
-      ),
-    },
+    'economics.fee': money(),
+    'economics.riderPay': money(),
+    'economics.processing': money(),
+    'economics.operating': money(),
+    'economics.margin': signed(),
+    'economics.shortfall': money(),
+    'economics.minimumMargin': money(),
     /** Set only when the promotional budget covers part of the delivery. */
-    subsidy: {
-      type: new Schema(
-        {
-          reserved: ksh(),
-          /** What it needed once the trip ended; the rest goes back to the budget. */
-          used: { type: Number, min: 0 },
-          /** Which day's or month's budget it came from. */
-          budget: { type: String, required: true },
-        },
-        { _id: false },
-      ),
-    },
-    serviceFee: ksh({ default: 0 }),
+    'subsidy.reserved': money(),
+    /** What it needed once the trip ended; the rest goes back to the budget. */
+    'subsidy.used': money().$type<number | undefined>(),
+    /** Which day's or month's budget it came from. */
+    'subsidy.budget': text(),
+    serviceFee: money().notNull().default(0),
     /** KIOSK credit used, already taken off `total`. */
-    credit: ksh({ default: 0 }),
+    credit: money().notNull().default(0),
     /** What the customer saves: the sum of `promotions`. */
-    discount: ksh(),
-    promotions: [
-      new Schema(
-        {
-          promotionId: ref('Promotion'),
-          amount: ksh(),
-          funder: { type: String, enum: ['business', 'kiosk'], required: true },
-        },
-        { _id: false },
-      ),
-    ],
-    code: { type: String },
+    discount: money().notNull(),
+    promotions: list<OrderPromotion>(),
+    code: text(),
     /** Fixed when the order is placed, so a later rate change can't alter it. */
-    commissionPct: { type: Number, required: true, default: 0 },
-    commission: ksh({ default: 0 }),
-    commissionRuleId: ref('CommissionRule', false),
+    commissionPct: decimal().notNull().default(0),
+    commission: money().notNull().default(0),
+    commissionRuleId: ref((): AnyPgColumn => commissionRules.id),
     /** Placed by a store reviewer: kept out of the books. */
-    review: { type: Boolean, required: true, default: false },
+    review: boolean().notNull().default(false),
     /** Reasons staff may want to look at this order. */
-    flags: [String],
-    total: ksh(),
-    slot: { type: String, enum: ['now', 'scheduled'], required: true, default: 'now' },
-    scheduledFor: { type: Date },
-    address: {
-      type: new Schema(
-        {
-          label: String,
-          estate: String,
-          city: String,
-          region: String,
-          street: String,
-          landmark: String,
-          building: String,
-          house: String,
-          directions: String,
-          phone: String,
-          location: point,
-        },
-        { _id: false },
-      ),
-    },
-    instructions: { type: String },
-    paymentMethod: { type: String, enum: PAYMENT_METHODS, required: true },
-    paymentStatus: { type: String, enum: PAYMENT_STATUSES, required: true, default: 'unpaid' },
-    paymentStartedAt: { type: Date },
-    status: { type: String, enum: ORDER_STATUSES, required: true, default: 'pending' },
-    history: [
-      new Schema(
-        {
-          status: { type: String, enum: ORDER_STATUSES, required: true },
-          at: { type: Date, required: true },
-        },
-        { _id: false },
-      ),
-    ],
-    deliveryMode: { type: String, enum: DELIVERY_MODES },
-    riderId: ref('Rider', false),
-    /** Never selected by default; never leaves the API. */
-    deliveryPinHash: { type: String, select: false },
-    proofPhotoKey: { type: String },
-    failReason: { type: String },
+    flags: words(),
+    total: money().notNull(),
+    slot: text({ enum: ['now', 'scheduled'] })
+      .notNull()
+      .default('now'),
+    scheduledFor: when(),
+    /** Copied from the customer's address when ordering. Missing for pickup. */
+    'address.label': text(),
+    'address.estate': text(),
+    'address.city': text().$type<string | undefined>(),
+    'address.region': text().$type<string | undefined>(),
+    'address.street': text().$type<string | undefined>(),
+    'address.landmark': text(),
+    'address.building': text().$type<string | undefined>(),
+    'address.house': text().$type<string | undefined>(),
+    'address.directions': text().$type<string | undefined>(),
+    'address.phone': text().$type<string | undefined>(),
+    'address.location': point().$type<ReturnType<typeof point>['_']['data'] | undefined>(),
+    instructions: text(),
+    paymentMethod: text({ enum: PAYMENT_METHODS }).notNull(),
+    paymentStatus: text({ enum: PAYMENT_STATUSES }).notNull().default('unpaid'),
+    paymentStartedAt: when(),
+    status: text({ enum: ORDER_STATUSES }).notNull().default('pending'),
+    history: list<{ status: OrderStatus; at: Date }>('at'),
+    deliveryMode: text({ enum: DELIVERY_MODES }),
+    riderId: ref(() => riders.id),
+    /** Hidden: read only where a PIN is checked, and never leaves the API. */
+    deliveryPinHash: text(),
+    proofPhotoKey: text(),
+    failReason: text(),
     /** Why the business rejected or cancelled it. */
-    closeReason: { type: String },
-    rating: { type: Number, min: 1, max: 5 },
-    ratedAt: { type: Date },
-    deliveredAt: { type: Date },
-    clientKey: { type: String },
-    refundRequests: { type: Number, required: true, default: 0 },
+    closeReason: text(),
+    rating: integer(),
+    ratedAt: when(),
+    deliveredAt: when(),
+    clientKey: text(),
+    refundRequests: integer().notNull().default(0),
     /** The steps the customer, and `arrived` for the shop, have already heard about, so nobody is told twice. */
-    told: { type: [String], default: [] },
+    told: words(),
+    ...stamps,
   },
-  { timestamps: true },
+  (t) => [
+    ...rules('orders', t, {
+      rating_range: sql`rating between 1 and 5`,
+      commission_range: sql`commission_pct between 0 and 100`,
+      adds_up: sql`total = subtotal + delivery_fee + service_fee - discount - credit`,
+      economics: together(
+        t['economics.fee'],
+        t['economics.riderPay'],
+        t['economics.processing'],
+        t['economics.operating'],
+        t['economics.margin'],
+        t['economics.shortfall'],
+        t['economics.minimumMargin'],
+      ),
+      subsidy: together(t['subsidy.reserved'], t['subsidy.budget']),
+    }),
+    unique().on(t.customerId, t.clientKey),
+    index().on(t.businessId, t.createdAt.desc()),
+    index().on(t.customerId, t.createdAt.desc()),
+    index().on(t.riderId, t.createdAt.desc()),
+    index().on(t.country, t.createdAt.desc()),
+    index().on(t.status, t.paymentStatus, t.createdAt),
+    index().on(t.status, t.updatedAt),
+    index()
+      .on(t.deliveredAt.desc())
+      .where(sql`${t.deliveredAt} is not null`),
+  ],
 );
-orderSchema.index({ businessId: 1, createdAt: -1 });
-orderSchema.index({ customerId: 1, createdAt: -1 });
-orderSchema.index(
-  { customerId: 1, clientKey: 1 },
-  { unique: true, partialFilterExpression: { clientKey: { $exists: true } } },
-);
-orderSchema.index({ status: 1, paymentStatus: 1, createdAt: 1 });
-orderSchema.index({ status: 1, updatedAt: 1 });
-orderSchema.index({ riderId: 1, createdAt: -1 });
-orderSchema.index({ deliveredAt: -1 }, { sparse: true });
-perCountry(orderSchema);
-export const Order = model('Order', orderSchema);
-export type OrderDoc = InstanceType<typeof Order>;
+export const Order = model(orders, { hidden: ['deliveryPinHash'] });
+export type OrderDoc = Doc<typeof orders>;
 
 /** A sale made at the counter, outside KIOSK. The shop's own record: none of this money is KIOSK's. */
-const counterSaleSchema = new Schema(
+export const counterSales = pgTable(
+  'counter_sales',
   {
-    ...countryField,
-    businessId: ref('Business'),
-    by: ref('Account'),
-    clientKey: { type: String, required: true },
-    items: [
-      new Schema(
-        {
-          productId: { type: Schema.Types.ObjectId, ref: 'Product' },
-          name: { type: String, required: true },
-          qty: { type: Number, required: true, min: 1 },
-          total: ksh(),
-        },
-        { _id: false },
-      ),
-    ],
-    total: ksh(),
-    method: { type: String, enum: COUNTER_METHODS, required: true },
-    reference: { type: String },
-    note: { type: String },
+    id: recordId(),
+    country: country(),
+    businessId: ref(() => businesses.id).notNull(),
+    by: ref((): AnyPgColumn => accounts.id).notNull(),
+    clientKey: text().notNull(),
+    items: list<{ productId?: string | undefined; name: string; qty: number; total: number }>(),
+    total: money().notNull(),
+    method: text({ enum: COUNTER_METHODS }).notNull(),
+    reference: text(),
+    note: text(),
     /** Undone by mistake or by the customer. It stays in the list, crossed out. */
-    voidedAt: { type: Date },
-    voidedBy: ref('Account', false),
+    voidedAt: when(),
+    voidedBy: ref((): AnyPgColumn => accounts.id),
+    ...stamps,
   },
-  { timestamps: true, collection: 'counterSales' },
+  (t) => [
+    ...rules('counter_sales', t),
+    unique().on(t.businessId, t.clientKey),
+    // One M-Pesa message can't be shown for two sales.
+    unique().on(t.businessId, t.reference),
+    index().on(t.businessId, t.createdAt.desc()),
+  ],
 );
-counterSaleSchema.index({ businessId: 1, createdAt: -1 });
-counterSaleSchema.index({ businessId: 1, clientKey: 1 }, { unique: true });
-/** One M-Pesa message can't be shown for two sales. */
-counterSaleSchema.index(
-  { businessId: 1, reference: 1 },
-  { unique: true, partialFilterExpression: { reference: { $exists: true } } },
-);
-perCountry(counterSaleSchema);
-export const CounterSale = model('CounterSale', counterSaleSchema);
+export const CounterSale = model(counterSales);
 
+export interface GroupItem {
+  productId: string;
+  variant?: string | undefined;
+  addons: string[];
+  note?: string | undefined;
+  qty: number;
+}
 /** People choosing together from one shop. The host takes it all to their own basket, and it goes after a day. */
-const groupSchema = new Schema(
+export const groupBaskets = pgTable(
+  'group_baskets',
   {
-    ...countryField,
-    code: { type: String, required: true, unique: true },
-    hostId: ref('Account'),
-    businessId: ref('Business'),
-    status: { type: String, enum: ['open', 'closed'], required: true, default: 'open' },
-    people: [
-      new Schema(
-        {
-          accountId: ref('Account'),
-          items: [
-            new Schema(
-              {
-                productId: ref('Product'),
-                variant: { type: String },
-                addons: [String],
-                note: { type: String },
-                qty: { type: Number, required: true, min: 1 },
-              },
-              { _id: false },
-            ),
-          ],
-        },
-        { _id: false },
-      ),
-    ],
-    expiresAt: { type: Date, required: true, expires: 0 },
+    id: recordId(),
+    country: country(),
+    code: text().notNull().unique(),
+    hostId: ref((): AnyPgColumn => accounts.id).notNull(),
+    businessId: ref(() => businesses.id).notNull(),
+    status: text({ enum: ['open', 'closed'] })
+      .notNull()
+      .default('open'),
+    people: list<{ accountId: string; items: GroupItem[] }>(),
+    expiresAt: when().notNull(),
+    ...stamps,
   },
-  { timestamps: true },
+  (t) => rules('group_baskets', t),
 );
-perCountry(groupSchema);
-export const GroupBasket = model('GroupBasket', groupSchema);
+export const GroupBasket = model(groupBaskets, { expires: ['expiresAt', 0] });

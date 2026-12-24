@@ -33,7 +33,7 @@ describe('staff sign-in', () => {
     await admin.attempt(app).set('X-Service-Token', 'wrong').expect(401);
     const res = await admin.attempt(app).expect(200);
     expect(res.body.user.sections).toEqual(['overview', 'businesses', 'approvals', 'compliance']);
-    expect(await AuditLog.countDocuments({ outcome: 'failed' })).toBe(3);
+    expect(await AuditLog.count({ outcome: 'failed' })).toBe(3);
   });
 
   it('records the browser’s address, but only on the word of the console', async () => {
@@ -49,7 +49,7 @@ describe('staff sign-in', () => {
         .send({ phone: `07120001${String(n).padStart(2, '0')}` });
     await ask(1).expect(200);
     await ask(2).expect(200);
-    expect(await RateLimit.countDocuments({ key: /^otp-ip/ })).toBe(1);
+    expect(await RateLimit.count({ key: /^otp-ip/ })).toBe(1);
   });
 
   it('accepts each authenticator code once', async () => {
@@ -112,7 +112,7 @@ describe('approvals', () => {
         expect(res.status, `${role} ${kind}`).toBe(roles.includes(role) ? 200 : 403);
       }
     }
-    expect(await AuditLog.countDocuments({ outcome: 'denied' })).toBe(7);
+    expect(await AuditLog.count({ outcome: 'denied' })).toBe(7);
   });
 
   it('approves a business: the role opens, the owner gets an SMS, and it is audited', async () => {
@@ -133,7 +133,15 @@ describe('approvals', () => {
     expect(early.body.error.code).toBe('DOCUMENTS_MISSING');
     await Business.updateMany(
       {},
-      { documents: ['national_id', 'business_permit'].map((type) => ({ type, fileKey: 'x' })) },
+      {
+        $set: {
+          documents: ['national_id', 'business_permit'].map((type) => ({
+            type,
+            fileKey: 'x',
+            verified: false,
+          })),
+        },
+      },
     );
     const both = await Promise.all([1, 2].map(() => session.post(path, { decision: 'approve' })));
     expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
@@ -141,7 +149,7 @@ describe('approvals', () => {
     expect((await Business.findOne())!.documents.every((d) => d.verified)).toBe(true);
     expect(deps.sent.filter((s) => s.message.includes('approved'))).toHaveLength(1);
     expect(
-      await AuditLog.countDocuments({
+      await AuditLog.count({
         actor: 'verification@kiosk.co.ke',
         action: 'Approved business application',
       }),

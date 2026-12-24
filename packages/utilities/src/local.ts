@@ -30,7 +30,8 @@ export const localTime = (at: Date | string | number): Date =>
 /** The other way round: "2026-12-24" and "09:00" there, as a real moment. */
 export const fromLocal = (day: string, time = '00:00:00'): Date =>
   new Date(Date.parse(`${day}T${time.length === 5 ? `${time}:00` : time}Z`) - here().utcOffset * HOUR);
-/** "+03:00", as MongoDB wants it. */
+
+/** "+03:00", as PostgreSQL understands it. */
 export const zoneOffset = (): string => `+${String(here().utcOffset).padStart(2, '0')}:00`;
 
 /** How far that clock is ahead of UTC, in milliseconds. */

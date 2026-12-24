@@ -1,6 +1,6 @@
 /** npm run seed            fills an empty database
  *  npm run seed -- --reset deletes everything first */
-import { connectDb, disconnectDb } from '../src/db';
+import { connectDb, disconnectDb, migrateDb } from '../src/db';
 import { loadEnv } from '../src/env';
 import { clearDatabase, isEmpty, seed } from '../src/seed';
 import { Vault } from '../src/services/crypto';
@@ -10,7 +10,8 @@ if (env.KIOSK_ENV === 'production') {
   console.error('Refusing to seed a production database.');
   process.exit(1);
 }
-await connectDb(env.MONGODB_URI);
+await migrateDb(env.DATABASE_URL);
+await connectDb(env.DATABASE_URL);
 if (process.argv.includes('--reset')) await clearDatabase();
 else if (!(await isEmpty())) {
   console.error(

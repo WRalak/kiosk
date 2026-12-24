@@ -14,7 +14,7 @@ flowchart LR
     API[Backend<br/>Express and Socket.IO, port 8787]
     J[Timed work<br/>in the same process]
   end
-  DB[(MongoDB<br/>replica set)]
+  DB[(PostgreSQL 17)]
   S3[(Private bucket)]
   C & B & R -->|HTTPS, WebSocket| P
   Browser -->|sealed cookie| P

@@ -37,9 +37,9 @@ export function fileRoutes(api: Api, deps: Deps): void {
       if (body.purpose === 'proof' && activeRole !== 'rider') throw notFound();
       if (body.purpose === 'product' && activeRole !== 'business') throw notFound();
       if (body.purpose === 'document' && app === 'customer') throw notFound();
-      await consume(`upload:${account._id}`, 60, 3600);
-      const key = `${body.purpose}/${account._id}/${crypto.randomUUID()}.${EXTENSION[body.contentType]}`;
-      await Upload.create({ ...body, key, accountId: account._id });
+      await consume(`upload:${account.id}`, 60, 3600);
+      const key = `${body.purpose}/${account.id}/${crypto.randomUUID()}.${EXTENSION[body.contentType]}`;
+      await Upload.create({ ...body, key, accountId: account.id });
       return { key, url: await deps.storage.putUrl(key, body.contentType, body.size) };
     },
   });

@@ -11,8 +11,8 @@ import {
   stockHistoryResponse,
   type businessOrderSummary,
 } from '@kiosk/validation';
-import mongoose, { Types } from 'mongoose';
 import { z } from 'zod';
+import { transaction } from '../db';
 import type { Deps } from '../app';
 import { ApiError, notFound } from '../http/errors';
 import type { Api } from '../http/route';
@@ -36,7 +36,7 @@ import { moveStock } from '../services/stock';
 import { toItems, toOrderAddress } from './order-view';
 
 const summary = (o: OrderDoc, customer: AccountDoc | undefined): z.input<typeof businessOrderSummary> => ({
-  id: String(o._id),
+  id: String(o.id),
   number: o.number,
   status: o.status,
   paymentMethod: o.paymentMethod,
@@ -103,7 +103,7 @@ export const VISIBLE = {
 };
 
 export const toBusiness = (b: BusinessDoc, staffRole: StaffRole): z.input<typeof businessResponse> => ({
-  id: String(b._id),
+  id: String(b.id),
   name: b.name,
   category: b.category,
   estate: b.estate,
@@ -150,12 +150,12 @@ export function businessRoutes(api: Api, deps: Deps): void {
       const orders = await Order.find({ businessId: staffOf(req).businessId, ...VISIBLE })
         .sort({ createdAt: -1 })
         .limit(100);
-      const customers = await Account.find({ _id: { $in: orders.map((o) => o.customerId) } });
+      const customers = await Account.find({ id: { $in: orders.map((o) => o.customerId) } });
       return {
         orders: orders.map((o) =>
           summary(
             o,
-            customers.find((c) => c._id.equals(o.customerId)),
+            customers.find((c) => c.id === o.customerId),
           ),
         ),
       };
@@ -172,7 +172,7 @@ export function businessRoutes(api: Api, deps: Deps): void {
     response: businessOrder,
     handler: async ({ params }, req) => {
       const order = await Order.findOne({
-        _id: params.id,
+        id: params.id,
         businessId: staffOf(req).businessId,
         ...VISIBLE,
       });
@@ -193,10 +193,10 @@ export function businessRoutes(api: Api, deps: Deps): void {
     response: businessOrder,
     handler: async ({ params, body }, req) => {
       const { businessId } = staffOf(req);
-      const by = auth(req).account._id;
-      const scope = { _id: params.id, businessId, ...VISIBLE };
+      const by = auth(req).account.id;
+      const scope = { id: params.id, businessId, ...VISIBLE };
       const from = BUSINESS_ORDER_MOVES[body.status];
-      const order = await mongoose.connection.transaction(async (session) => {
+      const order = await transaction(async (session) => {
         switch (body.status) {
           case 'rejected':
           case 'cancelled':
@@ -204,10 +204,13 @@ export function businessRoutes(api: Api, deps: Deps): void {
           case 'ready': {
             // A customer who chose pickup can't be sent a rider, and one who paid for delivery must get it.
             const pickup = body.deliveryMode === 'pickup';
-            const wrong = await Order.exists({
-              ...scope,
-              deliveryMode: pickup ? { $ne: 'pickup' } : 'pickup',
-            }).session(session);
+            const wrong = await Order.exists(
+              {
+                ...scope,
+                deliveryMode: pickup ? { $ne: 'pickup' } : 'pickup',
+              },
+              { session },
+            );
             if (wrong)
               throw new ApiError(
                 409,
@@ -238,7 +241,7 @@ export function businessRoutes(api: Api, deps: Deps): void {
             return moveOrder(scope, from, body.status, session);
         }
       });
-      orderChanged(deps, order._id);
+      orderChanged(deps, order.id);
       return detail(order);
     },
   });
@@ -253,9 +256,9 @@ export function businessRoutes(api: Api, deps: Deps): void {
     response: businessResponse,
     handler: async ({ body }, req) => {
       const b = await Business.findOneAndUpdate(
-        { _id: staffOf(req).businessId, status: 'active' },
+        { id: staffOf(req).businessId, status: 'active' },
         { $set: { open: body.open } },
-        { returnDocument: 'after' },
+        {},
       );
       if (!b) throw new ApiError(409, 'NOT_ACTIVE', 'This business can’t take orders at the moment.');
       return toBusiness(b, staffOf(req).staffRole);
@@ -272,13 +275,13 @@ export function businessRoutes(api: Api, deps: Deps): void {
     body: adjustStockBody,
     response: adjustStockResponse,
     handler: async ({ params, body }, req) => {
-      const stock = await mongoose.connection.transaction((session) =>
+      const stock = await transaction((session) =>
         moveStock(
           {
             ...body,
-            productId: new Types.ObjectId(params.id),
+            productId: params.id,
             businessId: staffOf(req).businessId,
-            by: auth(req).account._id,
+            by: auth(req).account.id,
           },
           session,
         ),
@@ -296,22 +299,22 @@ export function businessRoutes(api: Api, deps: Deps): void {
     response: stockHistoryResponse,
     handler: async (_input, req) => {
       const { businessId } = staffOf(req);
-      const moves = await StockMove.find({ businessId }).sort({ createdAt: -1, _id: -1 }).limit(100);
+      const moves = await StockMove.find({ businessId }).sort({ createdAt: -1, id: -1 }).limit(100);
       const [products, people, staff] = await Promise.all([
-        Product.find({ _id: { $in: moves.map((m) => m.productId) } }).select('name'),
-        Account.find({ _id: { $in: moves.map((m) => m.by) } }).select('name'),
+        Product.find({ id: { $in: moves.map((m) => m.productId) } }).select('name'),
+        Account.find({ id: { $in: moves.map((m) => m.by) } }).select('name'),
         Staff.distinct('accountId', { businessId }),
       ]);
       return {
         moves: moves.map((m) => ({
-          id: String(m._id),
-          product: products.find((p) => p._id.equals(m.productId))?.name ?? 'Removed product',
+          id: String(m.id),
+          product: products.find((p) => p.id === m.productId)?.name ?? 'Removed product',
           change: m.change,
           balance: m.balance,
           reason: m.reason,
           // Someone working on inventory doesn't need to see which customer ordered.
-          by: staff.some((id) => id.equals(m.by))
-            ? (people.find((p) => p._id.equals(m.by))?.name ?? 'Staff')
+          by: staff.some((id) => id === m.by)
+            ? (people.find((p) => p.id === m.by)?.name ?? 'Staff')
             : 'Customer order',
           at: m.createdAt.toISOString(),
         })),

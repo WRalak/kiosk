@@ -69,7 +69,7 @@ export async function setupReviewers(logins: Env['REVIEW_LOGINS']): Promise<numb
     });
     await Product.create(
       REVIEW_PRODUCTS.map(([name, section, price, art]) => ({
-        businessId: shop!._id,
+        businessId: shop!.id,
         name,
         section,
         price,
@@ -86,32 +86,32 @@ export async function setupReviewers(logins: Env['REVIEW_LOGINS']): Promise<numb
     const account = known ?? (await Account.create({ phone, name: 'App Review' }));
     const grant = (role: 'customer' | 'business' | 'rider', ids: object = {}) =>
       RoleGrant.updateOne(
-        { accountId: account._id, role },
+        { accountId: account.id, role },
         { $setOnInsert: { status: 'approved', ...ids } },
         { upsert: true },
       );
     await grant('customer');
-    if (!(await Address.exists({ accountId: account._id })))
+    if (!(await Address.exists({ accountId: account.id })))
       await Address.create({
-        accountId: account._id,
+        accountId: account.id,
         label: 'Home',
         estate: 'Bamburi',
         landmark: 'Test address for app review',
         building: 'House 1',
         location: { type: 'Point', coordinates: ESTATE_CENTRES.Bamburi },
       });
-    if (!(await Staff.exists({ accountId: account._id, businessId: shop._id })))
-      await Staff.create({ businessId: shop._id, accountId: account._id, staffRole: 'owner' });
-    await grant('business', { businessId: shop._id, staffRole: 'owner' });
+    if (!(await Staff.exists({ accountId: account.id, businessId: shop.id })))
+      await Staff.create({ businessId: shop.id, accountId: account.id, staffRole: 'owner' });
+    await grant('business', { businessId: shop.id, staffRole: 'owner' });
     const rider =
-      (await Rider.findOne({ accountId: account._id })) ??
+      (await Rider.findOne({ accountId: account.id })) ??
       (await Rider.create({
-        accountId: account._id,
+        accountId: account.id,
         vehicle: 'motorbike',
         plate: 'KMTE 000R',
         estate: 'Nyali',
       }));
-    await grant('rider', { riderId: rider._id });
+    await grant('rider', { riderId: rider.id });
   }
   return logins.length;
 }

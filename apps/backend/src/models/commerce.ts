@@ -1,144 +1,183 @@
 import { PROMOTION_TYPES, STOCK_REASONS } from '@kiosk/shared-types';
-import { model, Schema } from 'mongoose';
-import { countryField, perCountry } from '../country';
-import { appendOnly, ksh, point } from './types';
+import { sql } from 'drizzle-orm';
+import {
+  bigint,
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  unique,
+  uniqueIndex,
+  type AnyPgColumn,
+} from 'drizzle-orm/pg-core';
+import {
+  country,
+  decimal,
+  money,
+  point,
+  recordId,
+  ref,
+  rules,
+  stamps,
+  uppercase,
+  when,
+  words,
+} from '../database/columns';
+import { model, type Doc } from '../database/model';
+import { accounts } from './identity';
+import { businesses, orders } from './marketplace';
 
-const ref = (name: string, required = true) => ({ type: Schema.Types.ObjectId, ref: name, required });
-
-const promotionSchema = new Schema(
+export const promotions = pgTable(
+  'promotions',
   {
-    ...countryField,
+    id: recordId(),
+    country: country(),
     /** Missing for KIOSK's own promotions, which KIOSK pays for. */
-    businessId: ref('Business', false),
-    name: { type: String, required: true },
+    businessId: ref((): AnyPgColumn => businesses.id),
+    name: text().notNull(),
     /** Missing for offers that apply by themselves. */
-    code: { type: String, uppercase: true },
-    type: { type: String, enum: PROMOTION_TYPES, required: true },
+    code: uppercase(),
+    type: text({ enum: PROMOTION_TYPES }).notNull(),
     /** Percent, shillings off, or the deal price. Unused for buy-one-get-one and free delivery. */
-    value: { type: Number, required: true, min: 0, default: 0 },
-    productIds: [ref('Product')],
-    minSpend: ksh({ default: 0 }),
-    estates: [String],
-    firstOrderOnly: { type: Boolean, required: true, default: false },
-    startsAt: { type: Date, required: true },
-    endsAt: { type: Date, required: true },
-    active: { type: Boolean, required: true, default: true },
-    budget: ksh({ required: false }),
+    value: decimal().notNull().default(0),
+    productIds: words(),
+    minSpend: money().notNull().default(0),
+    estates: words(),
+    firstOrderOnly: boolean().notNull().default(false),
+    startsAt: when().notNull(),
+    endsAt: when().notNull(),
+    active: boolean().notNull().default(true),
+    budget: money(),
     /** The most one order can save. */
-    maxDiscount: ksh({ required: false }),
-    maxUses: { type: Number, min: 1 },
-    perCustomer: { type: Number, min: 1 },
-    spent: ksh({ default: 0 }),
-    redemptions: { type: Number, required: true, default: 0, min: 0 },
+    maxDiscount: money(),
+    maxUses: integer(),
+    perCustomer: integer(),
+    spent: money().notNull().default(0),
+    redemptions: integer().notNull().default(0),
+    ...stamps,
   },
-  { timestamps: true },
+  (t) => [
+    ...rules('promotions', t, {
+      value_not_negative: sql`value >= 0`,
+      redemptions_not_negative: sql`redemptions >= 0`,
+      within_budget: sql`spent <= budget`,
+    }),
+    uniqueIndex('promotions_one_active_code')
+      .on(t.country, t.code)
+      .where(sql`${t.active}`),
+    index().on(t.businessId, t.active),
+  ],
 );
-promotionSchema.index(
-  { country: 1, code: 1 },
-  { unique: true, partialFilterExpression: { code: { $exists: true }, active: true } },
-);
-promotionSchema.index({ businessId: 1, active: 1 });
-perCountry(promotionSchema);
-export const Promotion = model('Promotion', promotionSchema);
-export type PromotionDoc = InstanceType<typeof Promotion>;
+export const Promotion = model(promotions);
+export type PromotionDoc = Doc<typeof promotions>;
 
 /** One row per phone per first-order code. The phone is a keyed hash, so it outlives the account safely. */
-const promotionUseSchema = new Schema(
+export const promotionUses = pgTable(
+  'promotion_uses',
   {
-    ...countryField,
-    promotionId: ref('Promotion'),
-    phoneHash: { type: String, required: true },
-    orderId: ref('Order'),
+    id: recordId(),
+    country: country(),
+    promotionId: ref(() => promotions.id).notNull(),
+    phoneHash: text().notNull(),
+    orderId: ref((): AnyPgColumn => orders.id).notNull(),
+    ...stamps,
   },
-  { timestamps: true, collection: 'promotionUses' },
+  (t) => [...rules('promotion_uses', t), unique().on(t.promotionId, t.phoneHash)],
 );
-promotionUseSchema.index({ promotionId: 1, phoneHash: 1 }, { unique: true });
-perCountry(promotionUseSchema);
-export const PromotionUse = model('PromotionUse', promotionUseSchema);
+export const PromotionUse = model(promotionUses);
 
-const stockMoveSchema = new Schema(
+export const stockMoves = pgTable(
+  'stock_moves',
   {
-    ...countryField,
-    productId: ref('Product'),
-    businessId: ref('Business'),
-    change: { type: Number, required: true },
-    reason: { type: String, enum: [...STOCK_REASONS, 'order', 'counter'], required: true },
-    balance: { type: Number, required: true, min: 0 },
-    by: ref('Account'),
+    id: recordId(),
+    country: country(),
+    /** Not a link: the history stays when the shop deletes the product. */
+    productId: text().notNull(),
+    businessId: ref((): AnyPgColumn => businesses.id).notNull(),
+    change: integer().notNull(),
+    reason: text({ enum: [...STOCK_REASONS, 'order', 'counter'] }).notNull(),
+    balance: integer().notNull(),
+    /** A person with an account, or a member of KIOSK's staff. */
+    by: text().notNull(),
+    ...stamps,
   },
-  { timestamps: true, collection: 'stockMoves' },
+  (t) => [
+    ...rules('stock_moves', t, { balance_not_negative: sql`balance >= 0` }),
+    index().on(t.businessId, t.createdAt.desc()),
+    index().on(t.productId, t.createdAt.desc()),
+  ],
 );
-stockMoveSchema.index({ businessId: 1, createdAt: -1 });
-appendOnly(stockMoveSchema, 'Stock history');
-perCountry(stockMoveSchema);
-export const StockMove = model('StockMove', stockMoveSchema);
+export const StockMove = model(stockMoves, { appendOnly: 'Stock history' });
 
-const addressSchema = new Schema(
+export const addresses = pgTable(
+  'addresses',
   {
-    ...countryField,
-    accountId: { ...ref('Account'), index: true },
-    label: { type: String, required: true },
-    estate: { type: String, required: true },
+    id: recordId(),
+    country: country(),
+    accountId: ref((): AnyPgColumn => accounts.id).notNull(),
+    label: text().notNull(),
+    estate: text().notNull(),
     /** Copied from the estate's zone, so an old address still reads right if zones change. */
-    city: { type: String },
-    region: { type: String },
-    street: { type: String },
+    city: text(),
+    region: text(),
+    street: text(),
     /** How people find it: "opposite the supermarket". The one thing every address must have. */
-    landmark: { type: String, required: true },
-    building: { type: String, default: '' },
-    house: { type: String },
-    directions: { type: String },
+    landmark: text().notNull(),
+    building: text().notNull().default(''),
+    house: text(),
+    directions: text(),
     /** Whoever is at the door, if it isn't the person ordering. */
-    phone: { type: String },
-    location: { type: point },
+    phone: text(),
+    location: point(),
+    ...stamps,
   },
-  { timestamps: true },
+  (t) => [...rules('addresses', t), index().on(t.accountId)],
 );
-perCountry(addressSchema);
-export const Address = model('Address', addressSchema);
+export const Address = model(addresses);
+export type AddressDoc = Doc<typeof addresses>;
 
-const favouriteSchema = new Schema(
+export const favourites = pgTable(
+  'favourites',
   {
-    ...countryField,
-    accountId: ref('Account'),
-    businessId: ref('Business'),
+    id: recordId(),
+    country: country(),
+    accountId: ref((): AnyPgColumn => accounts.id).notNull(),
+    businessId: ref((): AnyPgColumn => businesses.id).notNull(),
+    ...stamps,
   },
-  { timestamps: true },
+  (t) => [...rules('favourites', t), unique().on(t.accountId, t.businessId)],
 );
-favouriteSchema.index({ accountId: 1, businessId: 1 }, { unique: true });
-perCountry(favouriteSchema);
-export const Favourite = model('Favourite', favouriteSchema);
+export const Favourite = model(favourites);
 
-const zoneSchema = new Schema(
+export interface Polygon {
+  type: 'Polygon';
+  coordinates: number[][][];
+}
+export const zones = pgTable(
+  'zones',
   {
-    ...countryField,
-    estate: { type: String, required: true },
-    city: { type: String, required: true, default: 'Mombasa' },
-    region: { type: String, required: true, default: 'Mombasa' },
+    id: recordId(),
+    country: country(),
+    estate: text().notNull(),
+    city: text().notNull().default('Mombasa'),
+    region: text().notNull().default('Mombasa'),
     /** Used for distances when a shop or customer has no GPS point. */
-    centre: { type: [Number] },
-    polygon: {
-      type: new Schema(
-        {
-          type: { type: String, enum: ['Polygon'], required: true },
-          coordinates: { type: [[[Number]]], required: true },
-        },
-        { _id: false },
-      ),
-      required: true,
-    },
-    deliveryFee: ksh(),
-    active: { type: Boolean, required: true, default: true },
+    centre: decimal().array(),
+    polygon: jsonb().$type<Polygon>().notNull(),
+    deliveryFee: money().notNull(),
+    active: boolean().notNull().default(true),
+    ...stamps,
   },
-  { timestamps: true },
+  (t) => [...rules('zones', t), unique().on(t.country, t.estate)],
 );
-zoneSchema.index({ country: 1, estate: 1 }, { unique: true });
-zoneSchema.index({ polygon: '2dsphere' });
-perCountry(zoneSchema);
-export const Zone = model('Zone', zoneSchema);
+export const Zone = model(zones);
+export type ZoneDoc = Doc<typeof zones>;
 
-const counterSchema = new Schema({
-  _id: { type: String, required: true },
-  value: { type: Number, required: true },
+/** Numbers that only one writer may change at a time: order numbers, budgets, work already done. */
+export const counters = pgTable('counters', {
+  id: text().primaryKey(),
+  value: bigint({ mode: 'number' }).notNull(),
 });
-export const Counter = model('Counter', counterSchema);
+export const Counter = model(counters);

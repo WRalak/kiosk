@@ -1,3 +1,4 @@
+import { transaction } from '../db';
 import { here, VEHICLES } from '@kiosk/shared-types';
 import {
   groupBody,
@@ -11,6 +12,7 @@ import {
 import type { Request } from 'express';
 import { randomInt } from 'node:crypto';
 import type { z } from 'zod';
+import type { DocOf } from '../database/model';
 import type { Deps } from '../app';
 import { ApiError, notFound } from '../http/errors';
 import type { Api } from '../http/route';
@@ -65,7 +67,7 @@ export function marketRoutes(api: Api, deps: Deps): void {
 
   // ---- Group orders: friends or neighbours choose together, one person pays ----
   const common = { tag: 'Customer', security: 'session', use: requireRole('customer') } as const;
-  type GroupDoc = InstanceType<typeof GroupBasket>;
+  type GroupDoc = DocOf<typeof GroupBasket>;
   const find = async (code: string) => {
     const group = await GroupBasket.findOne({ code, expiresAt: { $gt: new Date() } });
     if (!group) throw notFound('That group order has ended, or the code is wrong.');
@@ -73,19 +75,19 @@ export function marketRoutes(api: Api, deps: Deps): void {
   };
 
   const view = async (group: GroupDoc, req: Request): Promise<z.input<typeof groupResponse>> => {
-    const me = auth(req).account._id;
+    const me = auth(req).account.id;
     const ids = [group.hostId, ...group.people.map((p) => p.accountId)];
     const [business, people, products] = await Promise.all([
       Business.findById(group.businessId).orFail(),
-      Account.find({ _id: { $in: ids } }).select('name'),
+      Account.find({ id: { $in: ids } }).select('name'),
       Product.find({
-        _id: { $in: group.people.flatMap((p) => p.items.map((i) => i.productId)) },
+        id: { $in: group.people.flatMap((p) => p.items.map((i) => i.productId)) },
         businessId: group.businessId,
       }),
     ]);
     // First names only: a code can reach people who don't know each other.
     const name = (id: (typeof ids)[number]) =>
-      people.find((p) => p._id.equals(id))?.name?.split(' ')[0] || 'Someone';
+      people.find((p) => p.id === id)?.name?.split(' ')[0] || 'Someone';
     const shown = group.people.map((person) => {
       const items = person.items.flatMap((i) => {
         const pick = {
@@ -115,7 +117,7 @@ export function marketRoutes(api: Api, deps: Deps): void {
       });
       return {
         name: name(person.accountId),
-        you: person.accountId.equals(me),
+        you: person.accountId === me,
         items,
         total: items.reduce((n, i) => n + i.total, 0),
       };
@@ -124,7 +126,7 @@ export function marketRoutes(api: Api, deps: Deps): void {
       code: group.code,
       businessId: String(group.businessId),
       businessName: business.name,
-      host: group.hostId.equals(me),
+      host: group.hostId === me,
       hostName: name(group.hostId),
       status: group.status,
       expiresAt: group.expiresAt.toISOString(),
@@ -143,18 +145,18 @@ export function marketRoutes(api: Api, deps: Deps): void {
     response: groupResponse,
     handler: async ({ body }, req) => {
       const { account } = auth(req);
-      await consume(`group:${account._id}`, 10, 3600);
+      await consume(`group:${account.id}`, 10, 3600);
       const business = await Business.exists({
-        _id: body.businessId,
+        id: body.businessId,
         status: 'active',
         review: isReviewer(deps, account.phone),
       });
       if (!business) throw notFound('Business not found.');
       const group = await GroupBasket.create({
         code: newCode(),
-        hostId: account._id,
+        hostId: account.id,
         businessId: body.businessId,
-        people: [{ accountId: account._id, items: [] }],
+        people: [{ accountId: account.id, items: [] }],
         expiresAt: new Date(Date.now() + 86_400_000),
       });
       return view(group, req);
@@ -169,7 +171,7 @@ export function marketRoutes(api: Api, deps: Deps): void {
     response: groupResponse,
     handler: async ({ params }, req) => {
       // Codes are long, but nobody should get to try many.
-      await consume(`group-look:${auth(req).account._id}`, 600, 3600);
+      await consume(`group-look:${auth(req).account.id}`, 600, 3600);
       return view(await find(params.code), req);
     },
   });
@@ -182,30 +184,27 @@ export function marketRoutes(api: Api, deps: Deps): void {
     body: groupItemsBody,
     response: groupResponse,
     handler: async ({ params, body }, req) => {
-      const accountId = auth(req).account._id;
+      const accountId = auth(req).account.id;
       const group = await find(params.code);
       const products = await Product.find({
-        _id: { $in: body.items.map((i) => i.productId) },
+        id: { $in: body.items.map((i) => i.productId) },
         businessId: group.businessId,
       });
       // Refuses anything that shop doesn't sell. Prices are only for show here.
       priceLines(body.items, products);
-      const open = { _id: group._id, status: 'open' as const };
-      const changed = await GroupBasket.updateOne({ ...open, 'people.accountId': accountId }, {
-        $set: { 'people.$.items': body.items },
-      } as never);
-      if (!changed.matchedCount && body.items.length) {
-        const joined = await GroupBasket.updateOne(
-          {
-            ...open,
-            'people.accountId': { $ne: accountId },
-            [`people.${MAX_PEOPLE - 1}`]: { $exists: false },
-          } as never,
-          { $push: { people: { accountId, items: body.items } } } as never,
-        );
-        if (!joined.modifiedCount)
+      // The row is locked, so two people choosing at the same moment can't undo each other.
+      await transaction(async (session) => {
+        const open = await GroupBasket.findOne({ id: group.id, status: 'open' }).session(session).forUpdate();
+        const people = open?.people ?? [];
+        const mine = people.find((p) => p.accountId === accountId);
+        if (!mine && !body.items.length) return;
+        if (!open || (!mine && people.length >= MAX_PEOPLE))
           throw new ApiError(409, 'GROUP_CLOSED', 'This group order is closed or full.');
-      }
+        const items = body.items.map((i) => ({ ...i, addons: i.addons ?? [] }));
+        if (mine) mine.items = items;
+        else people.push({ accountId, items });
+        await GroupBasket.updateOne({ id: open.id }, { $set: { people } }, { session });
+      });
       return view(await find(params.code), req);
     },
   });
@@ -218,9 +217,9 @@ export function marketRoutes(api: Api, deps: Deps): void {
     response: groupResponse,
     handler: async ({ params }, req) => {
       const group = await find(params.code);
-      if (!group.hostId.equals(auth(req).account._id))
+      if (group.hostId !== auth(req).account.id)
         throw new ApiError(403, 'NOT_HOST', 'Only the person who started it can close it.');
-      await GroupBasket.updateOne({ _id: group._id }, { $set: { status: 'closed' } });
+      await GroupBasket.updateOne({ id: group.id }, { $set: { status: 'closed' } });
       return view(await find(params.code), req);
     },
   });
@@ -232,7 +231,7 @@ export function marketRoutes(api: Api, deps: Deps): void {
     params: groupCode,
     response: okResponse,
     handler: async ({ params }, req) => {
-      await GroupBasket.deleteOne({ code: params.code, hostId: auth(req).account._id });
+      await GroupBasket.deleteOne({ code: params.code, hostId: auth(req).account.id });
       return { ok: true as const };
     },
   });

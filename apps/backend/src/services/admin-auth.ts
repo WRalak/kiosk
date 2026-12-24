@@ -43,13 +43,13 @@ export async function adminSignIn(
   // Take one of the five attempts before checking anything, so parallel guesses can't exceed the limit.
   const now = new Date();
   await AdminUser.updateOne(
-    { _id: user._id, lockedUntil: { $lte: now } },
+    { id: user.id, lockedUntil: { $lte: now } },
     { $set: { failedAttempts: 0 }, $unset: { lockedUntil: 1 } },
   );
   const attempt = await AdminUser.findOneAndUpdate(
-    { _id: user._id, failedAttempts: { $lt: MAX_FAILURES }, lockedUntil: { $exists: false } },
+    { id: user.id, failedAttempts: { $lt: MAX_FAILURES }, lockedUntil: { $exists: false } },
     { $inc: { failedAttempts: 1 } },
-    { returnDocument: 'after' },
+    {},
   );
   if (!attempt) return refuse('locked', user.role);
 
@@ -59,14 +59,14 @@ export async function adminSignIn(
   const accepted =
     passwordOk && step !== null
       ? await AdminUser.updateOne(
-          { _id: user._id, lastTotpStep: { $lt: step } },
+          { id: user.id, lastTotpStep: { $lt: step } },
           { $set: { failedAttempts: 0, lastTotpStep: step }, $unset: { lockedUntil: 1 } },
         )
       : null;
-  if (accepted?.modifiedCount !== 1) {
+  if (accepted?.matchedCount !== 1) {
     if (attempt.failedAttempts >= MAX_FAILURES)
       await AdminUser.updateOne(
-        { _id: user._id },
+        { id: user.id },
         { $set: { lockedUntil: new Date(now.getTime() + LOCK_MS) } },
       );
     return refuse(passwordOk ? 'wrong code' : 'wrong password', user.role);
@@ -76,7 +76,7 @@ export async function adminSignIn(
   const expiresAt = new Date(Date.now() + SESSION_MS);
   await AdminSession.create({
     tokenHash: deps.vault.hash('admin-session', token),
-    adminUserId: user._id,
+    adminUserId: user.id,
     expiresAt,
   });
   await audit({

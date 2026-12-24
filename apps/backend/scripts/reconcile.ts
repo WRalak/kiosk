@@ -6,7 +6,7 @@ import { loadEnv } from '../src/env';
 import { reconcile } from '../src/services/reconcile';
 
 const { values } = parseArgs({ options: { days: { type: 'string', default: '30' } } });
-await connectDb(loadEnv(process.env).MONGODB_URI);
+await connectDb(loadEnv(process.env).DATABASE_URL);
 const found = await reconcile(Number(values.days));
 await disconnectDb();
 for (const m of found) console.error(`${m.title}: ${m.detail}`);

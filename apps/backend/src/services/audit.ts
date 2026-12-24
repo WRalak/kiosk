@@ -1,4 +1,4 @@
-import type { ClientSession } from 'mongoose';
+import { type Tx } from '../db';
 import { AuditLog } from '../models/admin';
 
 export interface AuditEntry {
@@ -11,6 +11,6 @@ export interface AuditEntry {
 }
 
 /** Pass the transaction's session so a change and its audit entry are saved together or not at all. */
-export async function audit(entry: AuditEntry, session?: ClientSession): Promise<void> {
-  await AuditLog.create([entry], session ? { session } : {});
+export async function audit(entry: AuditEntry, session?: Tx): Promise<void> {
+  await AuditLog.create({ ...entry }, { session });
 }

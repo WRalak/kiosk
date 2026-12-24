@@ -4,13 +4,13 @@ How KIOSK is put together, as it is in the code. Start with [SYSTEM_DESIGN_DOCUM
 missing. Drawn: [who uses it](diagrams/system-context.md), [the programs](diagrams/containers.md),
 [the backend's parts](diagrams/backend-modules.md).
 
-| Program                       | Folder          | Built with                       | Released by          |
-| ----------------------------- | --------------- | -------------------------------- | -------------------- |
-| KIOSK, for customers          | `apps/customer` | Expo 58, React Native 0.88       | EAS, to both stores  |
-| KIOSK Business                | `apps/business` | the same                         | EAS, its own listing |
-| KIOSK Rider                   | `apps/rider`    | the same                         | EAS, its own listing |
-| Staff console and public site | `apps/admin`    | Next.js 16                       | Its own image        |
-| Backend                       | `apps/backend`  | Express 5, Socket.IO, Mongoose 9 | Its own image        |
+| Program                       | Folder          | Built with                                   | Released by          |
+| ----------------------------- | --------------- | -------------------------------------------- | -------------------- |
+| KIOSK, for customers          | `apps/customer` | Expo 58, React Native 0.88                   | EAS, to both stores  |
+| KIOSK Business                | `apps/business` | the same                                     | EAS, its own listing |
+| KIOSK Rider                   | `apps/rider`    | the same                                     | EAS, its own listing |
+| Staff console and public site | `apps/admin`    | Next.js 16                                   | Its own image        |
+| Backend                       | `apps/backend`  | Express 5, Socket.IO, Drizzle, PostgreSQL 17 | Its own image        |
 
 Each can be released without the others. An older app keeps working because the API only adds: [API_ARCHITECTURE.md](API_ARCHITECTURE.md).
 
@@ -42,7 +42,7 @@ only from these records, never from the request.
 
 `/v1/admin/*` needs the console's service token **and** a staff session, which the API issues after password and
 authenticator checks. The staff identity is never a header the console asserts, so a leaked service token alone
-gives no access. Sections come from `ADMIN_ACCESS`; refusals are written to `auditLogs`.
+gives no access. Sections come from `ADMIN_ACCESS`; refusals are written to `audit_logs`.
 
 The console is a Next.js server. The browser holds only an encrypted, `httpOnly`, `SameSite=strict` cookie; the tokens
 inside it never reach page scripts. Each page and each action asks the API, so the API decides even if a page is wrong,
@@ -50,9 +50,9 @@ and a refused page really answers 403.
 
 ## Money
 
-- **Prices** come from versioned settings (`configVersions`, `commissionRules`) through the functions in
+- **Prices** come from versioned settings (`config_versions`, `commission_rules`) through the functions in
   `packages/utilities/src/finance.ts`. A new version has a start date; an order stores the amounts and the rule it used.
-- **The ledger** (`ledgerEntries`) holds balanced pairs and refuses edits and deletes. `settleOrder()` books a delivered
+- **The ledger** (`ledger_entries`) holds balanced pairs and refuses edits and deletes. `settleOrder()` books a delivered
   order in the same transaction that marks it delivered. Balances are sums over the ledger, never a stored number.
 - **Payouts** lock the payee, take the balance and any cash held, and move through prepared → sending → paid, failed or
   unknown. Each try has its own request id, so clicks, batches and callbacks can repeat safely.
@@ -150,21 +150,21 @@ One path for every provider, in `apps/backend/src/services/gateways.ts`:
 | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | `countries`, `country` on every record                                              | Which countries are open, who signed each check, and keeping their money apart                                                 |
 | `zones`, address `street`, `building`, `house`, `directions`, `phone`               | Neighbourhoods staff can add, and addresses the way people give them                                                           |
-| `groupbaskets`, `counterSales`, `businesses.parentId`, `riders.emergency`           | Ordering together, sales at the counter, branches, rider safety                                                                |
-| `adminSessions`                                                                     | Staff sessions live in the API, so they can be revoked                                                                         |
-| `adminUsers.failedAttempts`, `lockedUntil`, `lastTotpStep`                          | The lockout, and using each authenticator code once                                                                            |
-| `rateLimits`                                                                        | Sign-in limits that hold across several API servers                                                                            |
-| `signInEvents`                                                                      | Sign-in history for spotting abuse, stored as keyed hashes that delete themselves after 7 days, or 90 for a successful sign-in |
+| `group_baskets`, `counter_sales`, `businesses.parent_id`, `riders.emergency`        | Ordering together, sales at the counter, branches, rider safety                                                                |
+| `admin_sessions`                                                                    | Staff sessions live in the API, so they can be revoked                                                                         |
+| `admin_users.failed_attempts`, `lockedUntil`, `lastTotpStep`                        | The lockout, and using each authenticator code once                                                                            |
+| `rate_limits`                                                                       | Sign-in limits that hold across several API servers                                                                            |
+| `sign_in_events`                                                                    | Sign-in history for spotting abuse, stored as keyed hashes that delete themselves after 7 days, or 90 for a successful sign-in |
 | `orders.economics`, `subsidy`                                                       | What the delivery was expected to make, and what was set aside and used from the subsidy budget                                |
 | `promotions` type `free_delivery`, `minSpend`, `estates`, `firstOrderOnly`, `spent` | KARIBU and FREEDEL, and enforcing budgets                                                                                      |
-| `promotionUses`                                                                     | One first-order code per phone, kept as a keyed hash                                                                           |
+| `promotion_uses`                                                                    | One first-order code per phone, kept as a keyed hash                                                                           |
 | `orders.promotions`, `commissionPct`, `commission`                                  | Who funds each discount, and commission fixed at the time of sale                                                              |
-| `orders.clientKey`, `closeReason`, `paymentStartedAt`, `ratedAt`, `refundRequests`  | Double taps, the reason shown to the customer, payment follow-up, reviews, refund limits                                       |
-| `businesses.ratingCount`, `review`                                                  | "312 ratings", and keeping store reviewers apart                                                                               |
+| `orders.client_key`, `closeReason`, `paymentStartedAt`, `ratedAt`, `refundRequests` | Double taps, the reason shown to the customer, payment follow-up, reviews, refund limits                                       |
+| `businesses.rating_count`, `review`                                                 | "312 ratings", and keeping store reviewers apart                                                                               |
 | `payments.simulated`, `resultCode`, `lastCheckedAt`; `orderId` optional             | Test payments, failure messages, polling limits, unmatched money                                                               |
 | `favourites`, `counters`                                                            | Saved shops; order numbers, finished migrations, scheduled runs and the subsidy budget used                                    |
 | `businesses.cover`                                                                  | The storefront picture on shop cards                                                                                           |
-| `accounts.deletion.purgedAt`                                                        | Marks an account whose 30-day purge has run                                                                                    |
+| `accounts.deletion.purged_at`                                                       | Marks an account whose 30-day purge has run                                                                                    |
 
 ## Keys
 

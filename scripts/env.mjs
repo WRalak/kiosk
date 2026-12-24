@@ -129,7 +129,7 @@ async function check() {
   const projects = phones.map(([, e]) => e.EAS_PROJECT_ID).filter(Boolean);
   if (new Set(projects).size < projects.length)
     wrong('EAS_PROJECT_ID must be different in each app: run "eas init" in each folder');
-  const secret = /SECRET|TOKEN|PEPPER|PASSKEY|CREDENTIAL|API_KEY|ACCESS_KEY|CONSUMER_KEY|MONGODB_URI/;
+  const secret = /SECRET|TOKEN|PEPPER|PASSKEY|CREDENTIAL|API_KEY|ACCESS_KEY|CONSUMER_KEY|DATABASE_URL/;
   for (const [from, env] of [
     ['backend', backend],
     ['admin', admin],

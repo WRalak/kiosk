@@ -33,7 +33,7 @@ import { centreOf } from '../services/zones';
 import { audit } from '../services/audit';
 
 const toUser = (u: AdminUserDoc): z.input<typeof adminUser> => ({
-  id: String(u._id),
+  id: String(u.id),
   email: u.email,
   name: u.name,
   role: u.role,
@@ -125,20 +125,20 @@ export function adminRoutes(api: Api, deps: Deps): void {
       await checkSection(req, sectionFor(query.role));
       const grants = await RoleGrant.find(query).sort({ updatedAt: 1 }).limit(200);
       const [accounts, businesses, riders] = await Promise.all([
-        Account.find({ _id: { $in: grants.map((g) => g.accountId) } }),
-        Business.find({ _id: { $in: grants.flatMap((g) => g.businessId ?? []) } }),
-        Rider.find({ _id: { $in: grants.flatMap((g) => g.riderId ?? []) } }),
+        Account.find({ id: { $in: grants.map((g) => g.accountId) } }),
+        Business.find({ id: { $in: grants.flatMap((g) => g.businessId ?? []) } }),
+        Rider.find({ id: { $in: grants.flatMap((g) => g.riderId ?? []) } }),
       ]);
       return {
         applications: grants.map((g) => {
-          const account = accounts.find((a) => a._id.equals(g.accountId));
-          const business = businesses.find((b) => b._id.equals(g.businessId));
-          const rider = riders.find((r) => r._id.equals(g.riderId));
+          const account = accounts.find((a) => a.id === g.accountId);
+          const business = businesses.find((b) => b.id === g.businessId);
+          const rider = riders.find((r) => r.id === g.riderId);
           const sent = (business ?? rider)?.documents.map((d) => d.type as DocumentType) ?? [];
           const needed: readonly DocumentType[] =
             REQUIRED_DOCUMENTS[business ? 'business' : rider?.vehicle === 'bicycle' ? 'bicycle' : 'rider'];
           return {
-            id: String(g._id),
+            id: String(g.id),
             subjectId: String(g.businessId ?? g.riderId),
             documents: sent,
             missing: needed.filter((t) => !sent.includes(t)),
@@ -149,7 +149,7 @@ export function adminRoutes(api: Api, deps: Deps): void {
             applicant: { name: account?.name ?? '', phone: account?.phone ?? '' },
             business: business
               ? {
-                  ...business.toObject(),
+                  ...business,
                   till: `${business.tillKind === 'paybill' ? 'Paybill' : 'Till'} ${business.till}`,
                 }
               : null,
@@ -176,7 +176,7 @@ export function adminRoutes(api: Api, deps: Deps): void {
       const grant = await RoleGrant.findById(params.id);
       if (!grant || grant.role === 'customer') throw notFound('Application not found.');
       await checkSection(req, sectionFor(grant.role));
-      const status = await decide(deps, params.id, body, user._id, (target, session) =>
+      const status = await decide(deps, params.id, body, user.id, (target, session) =>
         audit(
           {
             actor: user.email,

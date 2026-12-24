@@ -1,13 +1,10 @@
 # Database diagrams
 
-- **[What runs today](diagrams/database-today.md)**: 45 MongoDB collections, in four pictures: people, shops and orders, delivery, and money.
-- **[The relational design](diagrams/database.md)**: 92 PostgreSQL tables, in 11 pictures. Not in use.
+**[All 45 tables, in seven pictures](diagrams/database.md)**: people, shops, orders, delivery, money, rewards, and running the platform.
+One picture of everything can't be read, so each shows one area, with the keys that lead to the others. They are written from the code, and CI fails
+if they are out of date. Every column is in [tables.md](database/tables.md). The rules behind them are in [DATABASE_DESIGN.md](DATABASE_DESIGN.md).
 
-One picture of everything can't be read, so each shows one area, with the keys that lead to the others. Every column is in
-[collections.md](database/collections.md) and [tables.md](database/tables.md). The rules behind them are in
-[DATABASE_DESIGN.md](DATABASE_DESIGN.md).
-
-The centre of both, without the details:
+The centre, without the details. Order lines are a list inside the order, and drops a list inside the trip:
 
 ```mermaid
 erDiagram

@@ -1,7 +1,9 @@
-import { aheadBy, localTime, zoneOffset } from '@kiosk/utilities';
+import { sql, type SQL } from 'drizzle-orm';
+import { addUp, localDay, rows, type Filter } from '../database/model';
+import * as t from '../models';
+import { aheadBy, localTime } from '@kiosk/utilities';
 import { CATEGORIES } from '@kiosk/shared-types';
 import { REPORTS, type Profitability, type ReportFilters, type ReportKey } from '@kiosk/validation';
-import { Types } from 'mongoose';
 import { AuditLog } from '../models/admin';
 import { Promotion } from '../models/commerce';
 import { Job } from '../models/delivery';
@@ -18,8 +20,10 @@ import { Business, Order, Rider } from '../models/marketplace';
 import { Payment, Refund } from '../models/payments';
 import { dayStart, toCsv } from './finance';
 
+const l = t.ledgerEntries;
+const DELIVERED = sql`${t.orders.status} = 'delivered'`;
+const howMany = (only: SQL) => sql`count(*) filter (where ${only})`;
 const DAY = 86_400_000;
-const id = (value: string) => new Types.ObjectId(value);
 export const kenyaTime = (d: Date | null | undefined) =>
   d ? localTime(d).toISOString().slice(0, 16).replace('T', ' ') : '';
 const dayOf = (d: Date) => kenyaTime(d).slice(0, 10);
@@ -34,15 +38,15 @@ export function rangeOf(f: ReportFilters): Range {
 }
 
 /** The same filters, applied to orders. Reviewer orders are never real business. */
-async function orderFilter(f: ReportFilters) {
-  const businesses = f.category && (await Business.find({ category: f.category }).distinct('_id'));
+async function orderFilter(f: ReportFilters): Promise<Filter<typeof t.orders>> {
+  const businesses = f.category && (await Business.find({ category: f.category }).distinct('id'));
   return {
     review: { $ne: true },
-    ...(f.businessId && { businessId: id(f.businessId) }),
+    ...(f.businessId && { businessId: f.businessId }),
     ...(businesses && !f.businessId && { businessId: { $in: businesses } }),
-    ...(f.businessId && businesses && { $expr: { $in: ['$businessId', businesses] } }),
-    ...(f.riderId && { riderId: id(f.riderId) }),
-    ...(f.customerId && { customerId: id(f.customerId) }),
+    ...(f.businessId && businesses && { $and: [{ businessId: { $in: businesses } }] }),
+    ...(f.riderId && { riderId: f.riderId }),
+    ...(f.customerId && { customerId: f.customerId }),
     ...(f.estate && { 'address.estate': f.estate }),
     ...(f.paymentMethod && { paymentMethod: f.paymentMethod }),
     ...(f.status && { status: f.status }),
@@ -52,7 +56,10 @@ const narrowed = ({ from: _from, to: _to, ...rest }: ReportFilters) =>
   Object.values(rest).some((v) => v !== undefined);
 
 interface Sum {
-  _id: { type: LedgerType; debit: LedgerAccount; credit: LedgerAccount; category: string | null };
+  type: LedgerType;
+  debit: LedgerAccount;
+  credit: LedgerAccount;
+  category: string | null;
   amount: number;
 }
 
@@ -65,37 +72,28 @@ export async function profitabilityOf(f: ReportFilters, { from, to }: Range): Pr
   const done = { ...orders, status: f.status ?? 'delivered', deliveredAt: { $gte: from, $lt: to } };
   const only = narrowed(f);
   const [[goods], sums] = await Promise.all([
-    Order.aggregate<{ gmv: number; count: number }>([
-      { $match: done },
-      { $group: { _id: null, gmv: { $sum: '$subtotal' }, count: { $sum: 1 } } },
-    ]),
-    LedgerEntry.aggregate<Sum>([
-      { $match: { simulated: { $ne: true }, at: { $gte: from, $lt: to } } },
-      ...(only
-        ? [
-            { $lookup: { from: 'orders', localField: 'orderId', foreignField: '_id', as: 'order' } },
-            { $match: { order: { $elemMatch: orders } } },
-          ]
-        : []),
-      {
-        $group: {
-          _id: { type: '$type', debit: '$debit', credit: '$credit', category: '$meta.category' },
-          amount: { $sum: '$amount' },
-        },
-      },
-    ]),
+    Order.totals<{ gmv: number; count: number }>(
+      { gmv: addUp(t.orders.subtotal), count: sql`count(*)` },
+      done,
+    ),
+    rows<Sum>(sql`
+      select ${l.type} as type, ${l.debit} as debit, ${l.credit} as credit, ${l.meta} ->> 'category' as category,
+        sum(${l.amount}) as amount
+      from ${l} ${only ? sql`join ${t.orders} on ${t.orders.id} = ${l.orderId} and ${Order.where(orders)}` : sql``}
+      where ${LedgerEntry.where({ simulated: false, at: { $gte: from, $lt: to } })}
+      group by 1, 2, 3, 4`),
   ]);
   /** What an account gained, in its natural direction, so corrections and returned commission are included. */
   const net = (account: LedgerAccount) => {
-    const debit = sums.reduce((n, s) => n + (s._id.debit === account ? s.amount : 0), 0);
-    const credit = sums.reduce((n, s) => n + (s._id.credit === account ? s.amount : 0), 0);
+    const debit = sums.reduce((n, s) => n + (s.debit === account ? s.amount : 0), 0);
+    const credit = sums.reduce((n, s) => n + (s.credit === account ? s.amount : 0), 0);
     return ['asset', 'expense'].includes(LEDGER_ACCOUNTS[account]) ? debit - credit : credit - debit;
   };
   const byCategory = new Map<string, number>();
   for (const s of sums) {
-    const sign = Number(s._id.debit === 'operating_expense') - Number(s._id.credit === 'operating_expense');
+    const sign = Number(s.debit === 'operating_expense') - Number(s.credit === 'operating_expense');
     if (sign) {
-      const key = s._id.category ?? 'other';
+      const key = s.category ?? 'other';
       byCategory.set(key, (byCategory.get(key) ?? 0) + sign * s.amount);
     }
   }
@@ -120,8 +118,8 @@ export async function profitabilityOf(f: ReportFilters, { from, to }: Range): Pr
   const netRevenue =
     grossRevenue - deliverySubsidies - processing - promotions - referrals - loyalty - refundLosses;
   return {
-    gmv: goods?.gmv ?? 0,
-    completedOrders: goods?.count ?? 0,
+    gmv: goods!.gmv,
+    completedOrders: goods!.count,
     commission,
     deliveryFees,
     riderPayments,
@@ -141,7 +139,7 @@ export async function profitabilityOf(f: ReportFilters, { from, to }: Range): Pr
     operatingExpenses,
     operatingProfit: netRevenue - operatingExpenses,
     refunds: sums
-      .filter((s) => s._id.type === 'refund' && s._id.credit === 'refunds_payable')
+      .filter((s) => s.type === 'refund' && s.credit === 'refunds_payable')
       .reduce((n, s) => n + s.amount, 0),
   };
 }
@@ -166,8 +164,8 @@ export function buckets({ from, to }: Range, unit: 'day' | 'week' | 'month'): (R
 
 type Cell = string | number | null;
 type Table = Cell[][];
-const names = async (ids: Types.ObjectId[]) =>
-  new Map((await Account.find({ _id: { $in: ids } }).select('name phone')).map((a) => [String(a._id), a]));
+const names = async (ids: string[]) =>
+  new Map((await Account.find({ id: { $in: ids } }).select('name phone')).map((a) => [String(a.id), a]));
 const label = (key: string) => CATEGORIES.find((c) => c.key === key)?.label ?? key;
 const MAX_ROWS = 50_000;
 
@@ -181,8 +179,8 @@ const BUILD: Record<ReportKey, (f: ReportFilters, r: Range) => Promise<Table>> =
       .limit(MAX_ROWS);
     const [people, shops, riders] = await Promise.all([
       names(orders.map((o) => o.customerId)),
-      Business.find({ _id: { $in: orders.map((o) => o.businessId) } }).select('name'),
-      Rider.find({ _id: { $in: orders.flatMap((o) => o.riderId ?? []) } }).select('accountId'),
+      Business.find({ id: { $in: orders.map((o) => o.businessId) } }).select('name'),
+      Rider.find({ id: { $in: orders.flatMap((o) => o.riderId ?? []) } }).select('accountId'),
     ]);
     const riderNames = await names(riders.map((x) => x.accountId));
     return [
@@ -213,13 +211,13 @@ const BUILD: Record<ReportKey, (f: ReportFilters, r: Range) => Promise<Table>> =
         'Reason',
       ],
       ...orders.map((o): Cell[] => {
-        const rider = riders.find((x) => o.riderId?.equals(x._id));
+        const rider = riders.find((x) => o.riderId === x.id);
         return [
           o.number,
           kenyaTime(o.createdAt),
           kenyaTime(o.deliveredAt),
           people.get(String(o.customerId))?.name ?? '',
-          shops.find((b) => b._id.equals(o.businessId))?.name ?? '',
+          shops.find((b) => b.id === o.businessId)?.name ?? '',
           o.address?.estate ?? 'Pickup',
           (rider && riderNames.get(String(rider.accountId))?.name) ?? '',
           o.subtotal,
@@ -244,33 +242,30 @@ const BUILD: Record<ReportKey, (f: ReportFilters, r: Range) => Promise<Table>> =
     ];
   },
   async orders_by_estate(f, r) {
-    const rows = await Order.aggregate<{
-      _id: { day: string; estate: string | null };
+    const found = await Order.totals<{
+      day: string;
+      estate: string | null;
       orders: number;
       delivered: number;
       gmv: number;
       minutes: number | null;
-    }>([
-      { $match: { ...(await orderFilter(f)), createdAt: { $gte: r.from, $lt: r.to } } },
+    }>(
       {
-        $group: {
-          _id: {
-            day: { $dateToString: { date: '$createdAt', format: '%Y-%m-%d', timezone: zoneOffset() } },
-            estate: '$address.estate',
-          },
-          orders: { $sum: 1 },
-          delivered: { $sum: { $cond: [{ $eq: ['$status', 'delivered'] }, 1, 0] } },
-          gmv: { $sum: { $cond: [{ $eq: ['$status', 'delivered'] }, '$subtotal', 0] } },
-          minutes: { $avg: { $divide: [{ $subtract: ['$deliveredAt', '$createdAt'] }, 60_000] } },
-        },
+        day: localDay(t.orders.createdAt),
+        estate: sql`${t.orders['address.estate']}`,
+        orders: sql`count(*)`,
+        delivered: howMany(DELIVERED),
+        gmv: addUp(t.orders.subtotal, DELIVERED),
+        minutes: sql`extract(epoch from avg(${t.orders.deliveredAt} - ${t.orders.createdAt})) / 60`,
       },
-      { $sort: { '_id.day': 1, '_id.estate': 1 } },
-    ]);
+      { ...(await orderFilter(f)), createdAt: { $gte: r.from, $lt: r.to } },
+      sql`group by 1, 2 order by 1, 2`,
+    );
     return [
       ['Day', 'Estate', 'Orders', 'Delivered', 'GMV', 'Average minutes to deliver'],
-      ...rows.map((x): Cell[] => [
-        x._id.day,
-        x._id.estate ?? 'Pickup',
+      ...found.map((x): Cell[] => [
+        x.day,
+        x.estate ?? 'Pickup',
         x.orders,
         x.delivered,
         x.gmv,
@@ -279,8 +274,10 @@ const BUILD: Record<ReportKey, (f: ReportFilters, r: Range) => Promise<Table>> =
     ];
   },
   async businesses(f, r) {
-    const rows = await Order.aggregate<{
-      _id: Types.ObjectId;
+    const reached = (status: string) =>
+      sql`(select min((h ->> 'at')::timestamptz) from jsonb_array_elements(${t.orders.history}) h where h ->> 'status' = ${status})`;
+    const found = await Order.totals<{
+      id: string;
       orders: number;
       rejected: number;
       cancelled: number;
@@ -288,38 +285,21 @@ const BUILD: Record<ReportKey, (f: ReportFilters, r: Range) => Promise<Table>> =
       gmv: number;
       prep: number | null;
       rating: number | null;
-    }>([
-      { $match: { ...(await orderFilter(f)), createdAt: { $gte: r.from, $lt: r.to } } },
+    }>(
       {
-        $addFields: Object.fromEntries(
-          (['accepted', 'ready'] as const).map((s) => [
-            s,
-            {
-              $first: {
-                $map: {
-                  input: { $filter: { input: '$history', cond: { $eq: ['$$this.status', s] } } },
-                  in: '$$this.at',
-                },
-              },
-            },
-          ]),
-        ),
+        id: sql`${t.orders.businessId}`,
+        orders: sql`count(*)`,
+        rejected: howMany(sql`${t.orders.status} = 'rejected'`),
+        cancelled: howMany(sql`${t.orders.status} = 'cancelled'`),
+        delivered: howMany(DELIVERED),
+        gmv: addUp(t.orders.subtotal, DELIVERED),
+        prep: sql`extract(epoch from avg(${reached('ready')} - ${reached('accepted')})) / 60`,
+        rating: sql`avg(${t.orders.rating})`,
       },
-      {
-        $group: {
-          _id: '$businessId',
-          orders: { $sum: 1 },
-          rejected: { $sum: { $cond: [{ $eq: ['$status', 'rejected'] }, 1, 0] } },
-          cancelled: { $sum: { $cond: [{ $eq: ['$status', 'cancelled'] }, 1, 0] } },
-          delivered: { $sum: { $cond: [{ $eq: ['$status', 'delivered'] }, 1, 0] } },
-          gmv: { $sum: { $cond: [{ $eq: ['$status', 'delivered'] }, '$subtotal', 0] } },
-          prep: { $avg: { $divide: [{ $subtract: ['$ready', '$accepted'] }, 60_000] } },
-          rating: { $avg: '$rating' },
-        },
-      },
-      { $sort: { gmv: -1 } },
-    ]);
-    const shops = await Business.find({ _id: { $in: rows.map((x) => x._id) } });
+      { ...(await orderFilter(f)), createdAt: { $gte: r.from, $lt: r.to } },
+      sql`group by 1 order by 6 desc`,
+    );
+    const shops = await Business.find({ id: { $in: found.map((x) => x.id) } });
     return [
       [
         'Business',
@@ -333,8 +313,8 @@ const BUILD: Record<ReportKey, (f: ReportFilters, r: Range) => Promise<Table>> =
         'Average prep minutes',
         'Average rating',
       ],
-      ...rows.map((x): Cell[] => {
-        const b = shops.find((s) => s._id.equals(x._id));
+      ...found.map((x): Cell[] => {
+        const b = shops.find((s) => s.id === x.id);
         return [
           b?.name ?? '',
           label(b?.category ?? ''),
@@ -351,29 +331,26 @@ const BUILD: Record<ReportKey, (f: ReportFilters, r: Range) => Promise<Table>> =
     ];
   },
   async riders(f, r) {
-    const riders = await Rider.find(f.riderId ? { _id: f.riderId } : {});
+    const dropsThat = (status: string) =>
+      sql`sum(jsonb_array_length(jsonb_path_query_array(${t.jobs.drops}, '$[*] ? (@.status == $s)', jsonb_build_object('s', ${status}::text))))`;
+    const riders = await Rider.find(f.riderId ? { id: f.riderId } : {});
     const [people, jobs] = await Promise.all([
       names(riders.map((x) => x.accountId)),
-      Job.aggregate<{ _id: Types.ObjectId; delivered: number; failed: number; km: number }>([
-        { $match: { status: 'completed', review: { $ne: true }, finishedAt: { $gte: r.from, $lt: r.to } } },
+      Job.totals<{ id: string; delivered: number; failed: number; km: number }>(
         {
-          $group: {
-            _id: '$riderId',
-            km: { $sum: '$distanceKm' },
-            ...Object.fromEntries(
-              (['delivered', 'failed'] as const).map((s) => [
-                s,
-                { $sum: { $size: { $filter: { input: '$drops', cond: { $eq: ['$$this.status', s] } } } } },
-              ]),
-            ),
-          },
+          id: sql`${t.jobs.riderId}`,
+          km: sql`sum(${t.jobs.distanceKm})`,
+          delivered: dropsThat('delivered'),
+          failed: dropsThat('failed'),
         },
-      ]),
+        { status: 'completed', review: false, finishedAt: { $gte: r.from, $lt: r.to } },
+        sql`group by 1`,
+      ),
     ]);
     return [
       ['Rider', 'Vehicle', 'Estate', 'Delivered', 'Failed', 'Km', 'On time %', 'Rating', 'Cash held'],
       ...riders.map((x): Cell[] => {
-        const j = jobs.find((y) => y._id.equals(x._id));
+        const j = jobs.find((y) => y.id === x.id);
         return [
           people.get(String(x.accountId))?.name ?? '',
           x.vehicle,
@@ -392,32 +369,28 @@ const BUILD: Record<ReportKey, (f: ReportFilters, r: Range) => Promise<Table>> =
   revenue_weekly: (f, r) => revenue(f, r, 'week'),
   revenue_monthly: (f, r) => revenue(f, r, 'month'),
   async commission(f, r) {
-    const rows = await LedgerEntry.aggregate<{ _id: Types.ObjectId; charged: number; back: number }>([
+    const found = await LedgerEntry.totals<{ id: string; charged: number; back: number }>(
       {
-        $match: {
-          simulated: { $ne: true },
-          at: { $gte: r.from, $lt: r.to },
-          businessId: f.businessId ? id(f.businessId) : { $exists: true },
-          $or: [{ credit: 'commission_revenue' }, { debit: 'commission_revenue' }],
-        },
+        id: sql`${l.businessId}`,
+        charged: addUp(l.amount, sql`${l.credit} = 'commission_revenue'`),
+        back: addUp(l.amount, sql`${l.debit} = 'commission_revenue'`),
       },
       {
-        $group: {
-          _id: '$businessId',
-          charged: { $sum: { $cond: [{ $eq: ['$credit', 'commission_revenue'] }, '$amount', 0] } },
-          back: { $sum: { $cond: [{ $eq: ['$debit', 'commission_revenue'] }, '$amount', 0] } },
-        },
+        simulated: false,
+        at: { $gte: r.from, $lt: r.to },
+        businessId: f.businessId ?? { $exists: true },
+        $or: [{ credit: 'commission_revenue' }, { debit: 'commission_revenue' }],
       },
-      { $sort: { charged: -1 } },
-    ]);
+      sql`group by 1 order by 2 desc`,
+    );
     const shops = await Business.find({
-      _id: { $in: rows.map((x) => x._id) },
+      id: { $in: found.map((x) => x.id) },
       ...(f.category && { category: f.category }),
     });
     return [
       ['Business', 'KRA PIN', 'Category', 'Commission charged', 'Returned on refunds', 'Net commission'],
-      ...rows.flatMap((x): Cell[][] => {
-        const b = shops.find((s) => s._id.equals(x._id));
+      ...found.flatMap((x): Cell[][] => {
+        const b = shops.find((s) => s.id === x.id);
         return b ? [[b.name, b.kraPin, label(b.category), x.charged, x.back, x.charged - x.back]] : [];
       }),
     ];
@@ -467,36 +440,32 @@ const BUILD: Record<ReportKey, (f: ReportFilters, r: Range) => Promise<Table>> =
     ];
   },
   async rider_earnings(f, r) {
-    const rows = await LedgerEntry.aggregate<{
-      _id: Types.ObjectId;
+    const found = await LedgerEntry.totals<{
+      id: string;
       earned: number;
       bonus: number;
       corrections: number;
-    }>([
+    }>(
       {
-        $match: {
-          simulated: { $ne: true },
-          at: { $gte: r.from, $lt: r.to },
-          riderId: f.riderId ? id(f.riderId) : { $exists: true },
-          $or: [{ type: 'rider_earning' }, { type: 'correction', debit: 'rider_payable' }],
-        },
+        id: sql`${l.riderId}`,
+        earned: addUp(l.amount, sql`${l.type} = 'rider_earning'`),
+        bonus: addUp(l.amount, sql`${l.meta} ->> 'bonus' = 'true'`),
+        corrections: addUp(l.amount, sql`${l.type} = 'correction'`),
       },
       {
-        $group: {
-          _id: '$riderId',
-          earned: { $sum: { $cond: [{ $eq: ['$type', 'rider_earning'] }, '$amount', 0] } },
-          bonus: { $sum: { $cond: [{ $eq: ['$meta.bonus', true] }, '$amount', 0] } },
-          corrections: { $sum: { $cond: [{ $eq: ['$type', 'correction'] }, '$amount', 0] } },
-        },
+        simulated: false,
+        at: { $gte: r.from, $lt: r.to },
+        riderId: f.riderId ?? { $exists: true },
+        $or: [{ type: 'rider_earning' }, { type: 'correction', debit: 'rider_payable' }],
       },
-      { $sort: { earned: -1 } },
-    ]);
-    const riders = await Rider.find({ _id: { $in: rows.map((x) => x._id) } });
+      sql`group by 1 order by 2 desc`,
+    );
+    const riders = await Rider.find({ id: { $in: found.map((x) => x.id) } });
     const people = await names(riders.map((x) => x.accountId));
     return [
       ['Rider', 'Earned', 'Of which bonuses', 'Corrections', 'Net'],
-      ...rows.map((x): Cell[] => {
-        const rider = riders.find((y) => y._id.equals(x._id));
+      ...found.map((x): Cell[] => {
+        const rider = riders.find((y) => y.id === x.id);
         return [
           people.get(String(rider?.accountId))?.name ?? '',
           x.earned,
@@ -512,7 +481,7 @@ const BUILD: Record<ReportKey, (f: ReportFilters, r: Range) => Promise<Table>> =
       .sort({ createdAt: 1 })
       .limit(MAX_ROWS);
     const [orders, sent] = await Promise.all([
-      Order.find({ _id: { $in: payments.flatMap((p) => p.orderId ?? []) } }).select('number'),
+      Order.find({ id: { $in: payments.flatMap((p) => p.orderId ?? []) } }).select('number'),
       Payout.find({ paidAt: { $gte: r.from, $lt: r.to } }).sort({ paidAt: 1 }),
     ]);
     const who = await payeeNames(sent);
@@ -524,7 +493,7 @@ const BUILD: Record<ReportKey, (f: ReportFilters, r: Range) => Promise<Table>> =
         p.mpesaReceipt ?? '',
         p.phone ?? '',
         p.amount,
-        orders.find((o) => p.orderId?.equals(o._id))?.number ?? (p.riderId ? 'Rider cash' : 'Unmatched'),
+        orders.find((o) => p.orderId === o.id)?.number ?? (p.riderId ? 'Rider cash' : 'Unmatched'),
         p.returned ? 'returned' : p.status,
         kenyaTime(p.verifiedAt),
         p.simulated ? 'yes' : '',
@@ -545,10 +514,10 @@ const BUILD: Record<ReportKey, (f: ReportFilters, r: Range) => Promise<Table>> =
   async refunds(f, r) {
     const refunds = await Refund.find({ createdAt: { $gte: r.from, $lt: r.to } }).sort({ createdAt: 1 });
     const orders = await Order.find({
-      _id: { $in: refunds.map((x) => x.orderId) },
+      id: { $in: refunds.map((x) => x.orderId) },
       ...(await orderFilter(f)),
     });
-    const shops = await Business.find({ _id: { $in: orders.map((o) => o.businessId) } }).select('name');
+    const shops = await Business.find({ id: { $in: orders.map((o) => o.businessId) } }).select('name');
     return [
       [
         'Asked',
@@ -564,13 +533,13 @@ const BUILD: Record<ReportKey, (f: ReportFilters, r: Range) => Promise<Table>> =
         'Status',
       ],
       ...refunds.flatMap((x): Cell[][] => {
-        const o = orders.find((y) => y._id.equals(x.orderId));
+        const o = orders.find((y) => y.id === x.orderId);
         return o
           ? [
               [
                 kenyaTime(x.createdAt),
                 o.number,
-                shops.find((b) => b._id.equals(o.businessId))?.name ?? '',
+                shops.find((b) => b.id === o.businessId)?.name ?? '',
                 x.reason,
                 x.kind,
                 x.amount,
@@ -586,39 +555,31 @@ const BUILD: Record<ReportKey, (f: ReportFilters, r: Range) => Promise<Table>> =
     ];
   },
   async promotions(f, r) {
-    const rows = await Order.aggregate<{
-      _id: { promotion: Types.ObjectId; funder: string };
+    const found = await rows<{
+      promotion: string;
+      funder: string;
       uses: number;
       amount: number;
       sales: number;
-    }>([
-      {
-        $match: {
-          ...(await orderFilter(f)),
-          status: 'delivered',
-          deliveredAt: { $gte: r.from, $lt: r.to },
-        },
-      },
-      { $unwind: '$promotions' },
-      {
-        $group: {
-          _id: { promotion: '$promotions.promotionId', funder: '$promotions.funder' },
-          uses: { $sum: 1 },
-          amount: { $sum: '$promotions.amount' },
-          sales: { $sum: '$subtotal' },
-        },
-      },
-      { $sort: { amount: -1 } },
-    ]);
-    const promos = await Promotion.find({ _id: { $in: rows.map((x) => x._id.promotion) } });
+    }>(sql`
+      select p ->> 'promotionId' as promotion, p ->> 'funder' as funder, count(*) as uses,
+        sum((p ->> 'amount')::bigint) as amount, sum(${t.orders.subtotal}) as sales
+      from ${t.orders}, jsonb_array_elements(${t.orders.promotions}) p
+      where ${Order.where({
+        ...(await orderFilter(f)),
+        status: 'delivered',
+        deliveredAt: { $gte: r.from, $lt: r.to },
+      })}
+      group by 1, 2 order by 4 desc`);
+    const promos = await Promotion.find({ id: { $in: found.map((x) => x.promotion) } });
     return [
       ['Offer', 'Code', 'Paid for by', 'Delivered orders', 'Given away', 'Sales on those orders'],
-      ...rows.map((x): Cell[] => {
-        const p = promos.find((y) => y._id.equals(x._id.promotion));
+      ...found.map((x): Cell[] => {
+        const p = promos.find((y) => y.id === x.promotion);
         return [
           p?.name ?? 'Free delivery',
           p?.code ?? '',
-          x._id.funder === 'kiosk' ? 'KIOSK' : 'Business',
+          x.funder === 'kiosk' ? 'KIOSK' : 'Business',
           x.uses,
           x.amount,
           x.sales,
@@ -644,7 +605,7 @@ const BUILD: Record<ReportKey, (f: ReportFilters, r: Range) => Promise<Table>> =
         x.status,
         x.reason ?? '',
         kenyaTime(x.rewardedAt),
-        paid.filter((p) => x.orderId && p.orderId?.equals(x.orderId)).reduce((n, p) => n + p.amount, 0),
+        paid.filter((p) => x.orderId && p.orderId === x.orderId).reduce((n, p) => n + p.amount, 0),
       ]),
     ];
   },
@@ -681,7 +642,7 @@ const BUILD: Record<ReportKey, (f: ReportFilters, r: Range) => Promise<Table>> =
       ...(f.riderId && { riderId: f.riderId }),
       ...(f.customerId && { accountId: f.customerId }),
     })
-      .sort({ at: 1, _id: 1 })
+      .sort({ at: 1, id: 1 })
       .limit(MAX_ROWS);
     return [
       [
@@ -700,7 +661,7 @@ const BUILD: Record<ReportKey, (f: ReportFilters, r: Range) => Promise<Table>> =
         'Test',
       ],
       ...rows.map((x): Cell[] => [
-        String(x._id),
+        String(x.id),
         kenyaTime(x.at),
         x.type,
         x.debit,
@@ -786,19 +747,17 @@ async function revenue(f: ReportFilters, r: Range, unit: 'day' | 'week' | 'month
 }
 
 /** Names for a list of payouts, whoever they went to. */
-export async function payeeNames(payouts: { payeeType: string; payeeId: Types.ObjectId }[]) {
+export async function payeeNames(payouts: { payeeType: string; payeeId: string }[]) {
   const ids = (type: string) => payouts.filter((p) => p.payeeType === type).map((p) => p.payeeId);
   const [shops, riders] = await Promise.all([
-    Business.find({ _id: { $in: ids('business') } }).select('name'),
-    Rider.find({ _id: { $in: ids('rider') } }).select('accountId'),
+    Business.find({ id: { $in: ids('business') } }).select('name'),
+    Rider.find({ id: { $in: ids('rider') } }).select('accountId'),
   ]);
   const people = await names([...riders.map((r) => r.accountId), ...ids('customer')]);
-  return (payeeId: Types.ObjectId): string => {
-    const rider = riders.find((r) => r._id.equals(payeeId));
+  return (payeeId: string): string => {
+    const rider = riders.find((r) => r.id === payeeId);
     return (
-      shops.find((b) => b._id.equals(payeeId))?.name ??
-      people.get(String(rider?.accountId ?? payeeId))?.name ??
-      ''
+      shops.find((b) => b.id === payeeId)?.name ?? people.get(String(rider?.accountId ?? payeeId))?.name ?? ''
     );
   };
 }

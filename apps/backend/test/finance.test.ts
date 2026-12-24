@@ -1,6 +1,9 @@
+import { AdminUser } from '../src/models/admin';
 import { randomUUID } from 'node:crypto';
-import mongoose, { Types } from 'mongoose';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { DocOf } from '../src/database/model';
+import { sql } from 'drizzle-orm';
+import { newId, rows, transaction, type Tx } from '../src/db';
 import { createApp, type Deps } from '../src/app';
 import { Address, Promotion } from '../src/models/commerce';
 import { Job } from '../src/models/delivery';
@@ -41,22 +44,22 @@ import { signIn, testDeps, type Client } from './helpers';
 let deps: Deps;
 let app: ReturnType<typeof createApp>;
 let amina: Client;
-let shop: InstanceType<typeof Business>;
-let kevin: InstanceType<typeof Rider>;
+let shop: DocOf<typeof Business>;
+let kevin: DocOf<typeof Rider>;
 let addressId: string;
 const ids: Record<string, string> = {};
 const now = () => new Date();
-const tx = <T>(work: Parameters<typeof mongoose.connection.transaction<T>>[0]) =>
-  mongoose.connection.transaction(work);
+const tx = <T>(work: (session: Tx) => Promise<T>) => transaction(work);
 const save = (key: Parameters<typeof saveConfig>[0], value: object, from = now()) =>
   tx((s) => saveConfig(key, value, from, 'finance@kiosk.co.ke', undefined, s));
-const staff = { _id: new Types.ObjectId(), email: 'finance@kiosk.co.ke' };
+const staff = { id: '', email: 'finance@kiosk.co.ke' };
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-22T09:00:00Z') });
   deps = testDeps();
   app = createApp(deps);
   await seed(deps.vault);
+  staff.id = (await AdminUser.findOne({ email: staff.email }).orFail()).id;
   for (const p of await Product.find()) ids[p.name] = p.id;
   shop = await Business.findOne({ name: /Swahili/ }).orFail();
   kevin = await Rider.findOne({ plate: 'KMFA 123B' }).orFail();
@@ -87,28 +90,26 @@ const place = async (extra: object = {}, who = amina) => {
 };
 /** Delivers an order through the same code every real delivery ends in. */
 const deliver = async (
-  order: { _id: Types.ObjectId },
+  order: { id: string },
   how: 'kiosk_rider' | 'own_staff' | 'pickup' = 'kiosk_rider',
 ) => {
   await Order.updateOne(
-    { _id: order._id },
+    { id: order.id },
     {
-      $set: { status: 'on_the_way', deliveryMode: how, ...(how === 'kiosk_rider' && { riderId: kevin._id }) },
+      $set: { status: 'on_the_way', deliveryMode: how, ...(how === 'kiosk_rider' && { riderId: kevin.id }) },
     },
   );
-  return tx((s) => completeOrder({ _id: order._id }, ['on_the_way'], s));
+  return tx((s) => completeOrder({ id: order.id }, ['on_the_way'], s));
 };
 const pay = async (order: { id: string }) => {
   await amina.call('post', '/v1/payments/start', { orderId: order.id }).expect(200);
   await amina.call('post', `/v1/payments/${order.id}/simulate`, { outcome: 'paid' }).expect(200);
 };
-const owed = (businessId = shop._id) => balance('business_payable', { businessId });
-const approveIt = (id: Types.ObjectId | string, d = deps) =>
-  approve(d, id, 'boss@kiosk.co.ke', async () => {});
+const owed = (businessId = shop.id) => balance('business_payable', { businessId });
+const approveIt = (id: string | string, d = deps) => approve(d, id, 'boss@kiosk.co.ke', async () => {});
 
 describe('commission', () => {
-  const rate = async (category: string, _id = new Types.ObjectId()) =>
-    (await commissionFor({ _id, category })).pct;
+  const rate = async (category: string, id = newId()) => (await commissionFor({ id, category })).pct;
 
   it('uses the launch rate of each category', async () => {
     expect(await rate('restaurants')).toBe(10);
@@ -130,14 +131,14 @@ describe('commission', () => {
     expect(await rate('groceries')).toBe(6);
     expect(await rate('restaurants')).toBe(10);
     await add({ category: 'restaurants', pct: 9 });
-    expect(await rate('restaurants', shop._id)).toBe(9);
+    expect(await rate('restaurants', shop.id)).toBe(9);
     await add({ businessId: shop.id, pct: 7.5 });
-    expect(await rate('restaurants', shop._id)).toBe(7.5);
+    expect(await rate('restaurants', shop.id)).toBe(7.5);
     const ends = new Date(Date.now() + 86_400_000);
     await add({ businessId: shop.id, pct: 0, kind: 'promotional', effectiveTo: ends });
-    expect(await rate('restaurants', shop._id)).toBe(0);
+    expect(await rate('restaurants', shop.id)).toBe(0);
     vi.setSystemTime(ends);
-    expect(await rate('restaurants', shop._id)).toBe(7.5);
+    expect(await rate('restaurants', shop.id)).toBe(7.5);
   });
 
   it('can’t be backdated, edited or deleted, and never changes an order already placed', async () => {
@@ -149,7 +150,9 @@ describe('commission', () => {
     const rule = await add({ category: 'restaurants' });
     await deliver(order);
     expect(await balance('commission_revenue')).toBe(60);
-    await expect(CommissionRule.updateOne({ _id: rule._id }, { pct: 1 })).rejects.toThrow('can’t be changed');
+    await expect(CommissionRule.updateOne({ id: rule.id }, { $set: { pct: 1 } })).rejects.toThrow(
+      'can’t be changed',
+    );
     await expect(CommissionRule.deleteMany({})).rejects.toThrow('can’t be changed');
   });
 
@@ -177,15 +180,15 @@ describe('settings', () => {
     await expect(save('serviceFee', { bands: [] })).rejects.toThrow();
     await expect(save('delivery', { surprise: 1 })).rejects.toThrow();
     await expect(save('checkout', {}, new Date(0))).rejects.toThrow('not in the past');
-    expect(await ConfigVersion.countDocuments()).toBe(1);
-    await expect(ConfigVersion.updateMany({}, { value: {} })).rejects.toThrow();
+    expect(await ConfigVersion.count()).toBe(1);
+    await expect(ConfigVersion.updateMany({}, { $set: { value: {} } })).rejects.toThrow();
   });
 });
 
 describe('checkout', () => {
   it('shows the example: 800 + 100 + 15 − 50 = 865', async () => {
     await save('delivery', { bands: [{ upToKm: 100, fee: 100 }] });
-    await Product.updateOne({ _id: ids['Beef Samosa ×3'] }, { price: 200 });
+    await Product.updateOne({ id: ids['Beef Samosa ×3'] }, { $set: { price: 200 } });
     const { body } = await amina.call('post', '/v1/customer/orders/quote', {
       businessId: shop.id,
       items: [{ productId: ids['Beef Samosa ×3'], qty: 4 }],
@@ -217,7 +220,7 @@ describe('checkout', () => {
       code: 'HALF',
     });
     expect(again.body.error.message).toContain('already used');
-    await Promotion.updateOne({ _id: code._id }, { redemptions: 5, $unset: { perCustomer: 1 } });
+    await Promotion.updateOne({ id: code.id }, { $set: { redemptions: 5 }, $unset: { perCustomer: 1 } });
     const gone = await amina.call('post', '/v1/customer/orders/quote', {
       businessId: shop.id,
       items: [{ productId: ids['Beef Samosa ×3'], qty: 4 }],
@@ -244,7 +247,7 @@ describe('checkout', () => {
     expect((await attempt()).body.error.code).toBe('NO_CASH');
     await save('checkout', { cashBlockAfterFails: 1 });
     const order = await place();
-    await Order.updateOne({ _id: order._id }, { status: 'cancelled', failReason: 'refused' });
+    await Order.updateOne({ id: order.id }, { $set: { status: 'cancelled', failReason: 'refused' } });
     expect((await attempt()).body.error.message).toContain('Earlier cash deliveries failed');
   });
 });
@@ -258,13 +261,13 @@ describe('sharing out a delivered order', () => {
     expect(await balance('commission_revenue')).toBe(60);
     expect(await balance('delivery_revenue')).toBe(110);
     expect(await balance('service_fee_revenue')).toBe(15);
-    expect(await balance('rider_cash', { riderId: kevin._id })).toBe(725);
-    expect((await Rider.findById(kevin._id).orFail()).cashInHand).toBe(725);
+    expect(await balance('rider_cash', { riderId: kevin.id })).toBe(725);
+    expect((await Rider.findById(kevin.id).orFail()).cashInHand).toBe(725);
   });
 
   it('books M-Pesa only once Safaricom confirms, and holds it for the customer until delivery', async () => {
     const order = await place({ paymentMethod: 'mpesa' });
-    expect(await LedgerEntry.countDocuments()).toBe(0);
+    expect(await LedgerEntry.count()).toBe(0);
     await pay(order);
     expect(await balance('customer_deposits')).toBe(725);
     expect(await owed()).toBe(0);
@@ -276,7 +279,7 @@ describe('sharing out a delivered order', () => {
 
   it('charges KIOSK for its own codes and the business for its own offers', async () => {
     await Promotion.create({
-      businessId: shop._id,
+      businessId: shop.id,
       name: '20% off samosas',
       type: 'percent',
       value: 20,
@@ -296,7 +299,7 @@ describe('sharing out a delivered order', () => {
     expect(await balance('delivery_revenue')).toBe(0);
     // Earned 540 + 110, but its staff hold the customer's 725.
     expect(await owed()).toBe(650 - 725);
-    const s = await businessStatement(shop._id, new Date(0));
+    const s = await businessStatement(shop.id, new Date(0));
     expect(s).toMatchObject({
       productSales: 600,
       commission: 60,
@@ -309,10 +312,10 @@ describe('sharing out a delivered order', () => {
   it('can’t be booked twice, even at the same moment', async () => {
     const order = await place();
     await Order.updateOne(
-      { _id: order._id },
-      { $set: { status: 'on_the_way', deliveryMode: 'kiosk_rider', riderId: kevin._id } },
+      { id: order.id },
+      { $set: { status: 'on_the_way', deliveryMode: 'kiosk_rider', riderId: kevin.id } },
     );
-    const finish = () => tx((s) => completeOrder({ _id: order._id }, ['on_the_way'], s));
+    const finish = () => tx((s) => completeOrder({ id: order.id }, ['on_the_way'], s));
     const both = await Promise.allSettled([finish(), finish()]);
     expect(both.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     expect(await owed()).toBe(540);
@@ -323,14 +326,14 @@ describe('sharing out a delivered order', () => {
     for (let i = 0; i < 6; i++) orders.push(await place());
     await Promise.all(orders.map((o) => deliver(o)));
     expect(await owed()).toBe(540 * 6);
-    expect((await Rider.findById(kevin._id).orFail()).cashInHand).toBe(725 * 6);
+    expect((await Rider.findById(kevin.id).orFail()).cashInHand).toBe(725 * 6);
     expect(await balance('rider_cash')).toBe(725 * 6);
   });
 
   it('adds nothing to the books for an order that was never delivered', async () => {
     const order = await place();
     await amina.call('post', `/v1/customer/orders/${order.id}/cancel`).expect(200);
-    expect(await LedgerEntry.countDocuments()).toBe(0);
+    expect(await LedgerEntry.count()).toBe(0);
   });
 });
 
@@ -349,16 +352,17 @@ describe('the ledger', () => {
     await tx((s) => post([row], 'me', s));
     await expect(tx((s) => post([row], 'me', s))).rejects.toThrow('duplicate key');
     const entry = await LedgerEntry.findOne().orFail();
-    await expect(LedgerEntry.updateOne({ _id: entry._id }, { amount: 1 })).rejects.toThrow(
+    await expect(LedgerEntry.updateOne({ id: entry.id }, { $set: { amount: 1 } })).rejects.toThrow(
       'can’t be changed',
     );
-    await expect(LedgerEntry.deleteOne({ _id: entry._id })).rejects.toThrow('can’t be changed');
-    entry.amount = 1;
-    await expect(entry.save()).rejects.toThrow('can’t be changed');
-    await tx((s) => reverse(entry._id, 'typed twice', 'me', s));
+    await expect(LedgerEntry.deleteOne({ id: entry.id })).rejects.toThrow('can’t be changed');
+    // The database says no as well, to anyone.
+    await expect(rows(sql`update ledger_entries set amount = 1`)).rejects.toThrow('can only be added to');
+    await expect(rows(sql`delete from ledger_entries`)).rejects.toThrow('can only be added to');
+    await tx((s) => reverse(entry.id, 'typed twice', 'me', s));
     expect(await balance('operating_expense')).toBe(0);
-    await expect(tx((s) => reverse(entry._id, 'again', 'me', s))).rejects.toThrow('already been reversed');
-    expect(await LedgerEntry.countDocuments()).toBe(2);
+    await expect(tx((s) => reverse(entry.id, 'again', 'me', s))).rejects.toThrow('already been reversed');
+    expect(await LedgerEntry.count()).toBe(2);
   });
 });
 
@@ -371,7 +375,7 @@ describe('refunds', () => {
     });
     return { res, refund: await Refund.findOne({ amount }).sort({ createdAt: -1 }) };
   };
-  const decide = (id: Types.ObjectId, borneBy: 'business' | 'kiosk', amount?: number) =>
+  const decide = (id: string, borneBy: 'business' | 'kiosk', amount?: number) =>
     tx((s) => approveRefund(id, { borneBy, amount }, staff, s));
 
   it('takes the goods back from the business and gives back the commission on them', async () => {
@@ -379,12 +383,12 @@ describe('refunds', () => {
     await pay(order);
     await deliver(order);
     const { refund } = await ask(order, 300);
-    await decide(refund!._id, 'business');
+    await decide(refund!.id, 'business');
     expect(await owed()).toBe(540 - 270);
     expect(await balance('commission_revenue')).toBe(30);
     expect(await balance('refunds_payable')).toBe(300);
-    await expect(decide(refund!._id, 'business')).rejects.toThrow('Already decided');
-    const s = await businessStatement(shop._id, new Date(0));
+    await expect(decide(refund!.id, 'business')).rejects.toThrow('Already decided');
+    const s = await businessStatement(shop.id, new Date(0));
     expect(s).toMatchObject({ refunds: 300, commissionReturned: 30, net: 270 });
   });
 
@@ -392,22 +396,22 @@ describe('refunds', () => {
     const order = await deliver(await place());
     for (const amount of [130, 131, 132, 207]) {
       const { refund } = await ask(order, amount);
-      await decide(refund!._id, 'business');
+      await decide(refund!.id, 'business');
     }
     expect(await owed()).toBe(0);
     expect(await balance('commission_revenue')).toBe(0);
     // The delivery fee is all that is left; the service fee isn't refundable after delivery.
     expect((await ask(order, 111)).res.status).toBe(409);
     const { refund } = await ask(order, 110);
-    await decide(refund!._id, 'business');
+    await decide(refund!.id, 'business');
     expect(await balance('refund_loss')).toBe(110);
   });
 
   it('can be KIOSK’s cost, or for less than was asked, never more', async () => {
     const order = await deliver(await place());
     const { refund } = await ask(order, 200);
-    await expect(decide(refund!._id, 'kiosk', 201)).rejects.toThrow('more than was asked');
-    await decide(refund!._id, 'kiosk', 150);
+    await expect(decide(refund!.id, 'kiosk', 201)).rejects.toThrow('more than was asked');
+    await decide(refund!.id, 'kiosk', 150);
     expect(await balance('refund_loss')).toBe(150);
     expect(await owed()).toBe(540);
   });
@@ -417,17 +421,17 @@ describe('refunds', () => {
     await pay(order);
     await amina.call('post', `/v1/customer/orders/${order.id}/cancel`).expect(200);
     const refund = await Refund.findOne().orFail();
-    await expect(decide(refund._id, 'kiosk', 5)).rejects.toThrow('all of it goes back');
+    await expect(decide(refund.id, 'kiosk', 5)).rejects.toThrow('all of it goes back');
     const payout = await tx(async (s) => {
-      await approveRefund(refund._id, { borneBy: 'kiosk' }, staff, s);
-      return refundPayout(deps, refund._id, 'me', s);
+      await approveRefund(refund.id, { borneBy: 'kiosk' }, staff, s);
+      return refundPayout(deps, refund.id, 'me', s);
     });
     expect(await balance('customer_deposits')).toBe(0);
-    await approveIt(payout._id);
+    await approveIt(payout.id);
     expect(await balance('mpesa', { simulated: true })).toBe(-725);
-    expect((await Refund.findById(refund._id).orFail()).status).toBe('paid');
-    expect((await Order.findById(order._id).orFail()).paymentStatus).toBe('refunded');
-    await expect(approveIt(payout._id)).rejects.toThrow('already been sent');
+    expect((await Refund.findById(refund.id).orFail()).status).toBe('paid');
+    expect((await Order.findById(order.id).orFail()).paymentStatus).toBe('refunded');
+    await expect(approveIt(payout.id)).rejects.toThrow('already been sent');
   });
 
   it('closes when the refund window has passed', async () => {
@@ -473,17 +477,17 @@ describe('payouts', () => {
     const payout = [...a, ...b][0]!;
     expect(payout).toMatchObject({ gross: 540, net: 540, channel: 'till', destination: '7710023' });
     expect(await owed()).toBe(0);
-    const clicks = await Promise.allSettled([approveIt(payout._id, live), approveIt(payout._id, live)]);
+    const clicks = await Promise.allSettled([approveIt(payout.id, live), approveIt(payout.id, live)]);
     expect(clicks.filter((c) => c.status === 'fulfilled')).toHaveLength(1);
     expect(sent).toEqual([
       expect.objectContaining({ channel: 'till', to: '7710023', amount: 540, requestId: expect.any(String) }),
     ]);
     // Accepted is not paid.
-    expect((await Payout.findById(payout._id).orFail()).status).toBe('sending');
+    expect((await Payout.findById(payout.id).orFail()).status).toBe('sending');
     expect(await balance('mpesa')).toBe(0);
     await Promise.all([result(1), result(1)]);
     await result(1);
-    expect(await Payout.findById(payout._id).orFail()).toMatchObject({
+    expect(await Payout.findById(payout.id).orFail()).toMatchObject({
       status: 'paid',
       mpesaRef: 'TLR1ABCDEF',
     });
@@ -495,51 +499,51 @@ describe('payouts', () => {
   it('keeps a failed payout for another try with a new request, or gives the money back', async () => {
     await deliver(await place());
     const [payout] = await prepareBatch('business', 'ann');
-    await approveIt(payout!._id, live);
+    await approveIt(payout!.id, live);
     await result(1, { ResultCode: 2001, ResultDesc: 'The initiator information is invalid.' });
-    expect(await Payout.findById(payout!._id).orFail()).toMatchObject({ status: 'failed', attempts: 1 });
-    await approveIt(payout!._id, live);
+    expect(await Payout.findById(payout!.id).orFail()).toMatchObject({ status: 'failed', attempts: 1 });
+    await approveIt(payout!.id, live);
     expect(sent[0]!.requestId).not.toBe(sent[1]!.requestId);
     await result(2, { ResultCode: 1 });
-    await tx((s) => cancelPayout(payout!._id, 'ann', s));
+    await tx((s) => cancelPayout(payout!.id, 'ann', s));
     expect(await owed()).toBe(540);
-    await expect(tx((s) => cancelPayout(payout!._id, 'ann', s))).rejects.toThrow('hasn’t been sent');
+    await expect(tx((s) => cancelPayout(payout!.id, 'ann', s))).rejects.toThrow('hasn’t been sent');
   });
 
   it('never resends when Safaricom didn’t answer, or answers with another amount', async () => {
     await deliver(await place());
     const [payout] = await prepareBatch('business', 'ann');
     vi.mocked(live.mpesa!.pay).mockRejectedValueOnce(new Error('timeout'));
-    await approveIt(payout!._id, live);
-    expect((await Payout.findById(payout!._id).orFail()).status).toBe('unknown');
-    await expect(approveIt(payout!._id, live)).rejects.toThrow('already been sent');
-    await expect(tx((s) => cancelPayout(payout!._id, 'ann', s))).rejects.toThrow();
+    await approveIt(payout!.id, live);
+    expect((await Payout.findById(payout!.id).orFail()).status).toBe('unknown');
+    await expect(approveIt(payout!.id, live)).rejects.toThrow('already been sent');
+    await expect(tx((s) => cancelPayout(payout!.id, 'ann', s))).rejects.toThrow();
   });
 
   it('never calls a payout paid without a receipt, and flags a success for one that isn’t being sent', async () => {
     await deliver(await place());
     const [payout] = await prepareBatch('business', 'ann');
-    await approveIt(payout!._id, live);
+    await approveIt(payout!.id, live);
     await result(1, { TransactionID: undefined });
-    expect((await Payout.findById(payout!._id).orFail()).status).toBe('unknown');
-    await settle(live, payout!._id, { ok: false, reason: 'Not on the statement' });
+    expect((await Payout.findById(payout!.id).orFail()).status).toBe('unknown');
+    await settle(live, payout!.id, { ok: false, reason: 'Not on the statement' });
     await result(1);
-    expect((await Payout.findById(payout!._id).orFail()).status).toBe('failed');
-    expect(await Fault.countDocuments({ kind: 'money' })).toBe(2);
+    expect((await Payout.findById(payout!.id).orFail()).status).toBe('failed');
+    expect(await Fault.count({ kind: 'money' })).toBe(2);
   });
 
   it('marks a clear refusal as failed', async () => {
     await deliver(await place());
     const [payout] = await prepareBatch('business', 'ann');
     vi.mocked(live.mpesa!.pay).mockRejectedValueOnce(new PayRefused('Bad credential'));
-    expect((await approveIt(payout!._id, live)).status).toBe('failed');
+    expect((await approveIt(payout!.id, live)).status).toBe('failed');
   });
 
   it('can require a second person', async () => {
     await save('settlements', { twoPeople: true });
     await deliver(await place());
     const [payout] = await prepareBatch('business', 'boss@kiosk.co.ke');
-    await expect(approveIt(payout!._id)).rejects.toThrow('Someone else');
+    await expect(approveIt(payout!.id)).rejects.toThrow('Someone else');
   });
 
   it('takes cash a rider still holds off their pay', async () => {
@@ -553,7 +557,7 @@ describe('payouts', () => {
               debit: 'rider_cost',
               credit: 'rider_payable',
               amount,
-              riderId: kevin._id,
+              riderId: kevin.id,
               reference: 'test',
             },
           ],
@@ -563,21 +567,21 @@ describe('payouts', () => {
       );
     await deliver(await place());
     await earn(500, 'a');
-    await expect(requestPayout(kevin._id, '254798551220')).rejects.toThrow('less than');
+    await expect(requestPayout(kevin.id, '254798551220')).rejects.toThrow('less than');
     await earn(1000, 'b');
-    const payout = await requestPayout(kevin._id, '254798551220');
+    const payout = await requestPayout(kevin.id, '254798551220');
     expect(payout).toMatchObject({ gross: 1500, deductions: 725, net: 775, channel: 'b2c' });
-    expect((await Rider.findById(kevin._id).orFail()).cashInHand).toBe(0);
+    expect((await Rider.findById(kevin.id).orFail()).cashInHand).toBe(0);
     expect(await balance('rider_cash')).toBe(0);
     expect(await balance('rider_payable')).toBe(0);
-    await expect(requestPayout(kevin._id, '254798551220')).rejects.toThrow('already on its way');
+    await expect(requestPayout(kevin.id, '254798551220')).rejects.toThrow('already on its way');
   });
 
   it('are prepared on schedule, once, and never sent by themselves', async () => {
     await deliver(await place());
     vi.setSystemTime(new Date('2026-12-28T05:59:00Z')); // Monday 08:59 in Kenya
     await runMoneyJobs(live);
-    expect(await Payout.countDocuments({ payeeType: 'business' })).toBe(0);
+    expect(await Payout.count({ payeeType: 'business' })).toBe(0);
     vi.setSystemTime(new Date('2026-12-28T06:00:00Z'));
     await Promise.all([runMoneyJobs(live), runMoneyJobs(live)]);
     expect(await Payout.find()).toMatchObject([{ status: 'waiting', net: 540 }]);
@@ -641,7 +645,7 @@ describe('referrals', () => {
   it('holds a pair that paid from one phone for a person to look at', async () => {
     const { friend } = await invite();
     const order = await orderFor(friend);
-    await Order.updateOne({ _id: order._id }, { paymentMethod: 'mpesa' });
+    await Order.updateOne({ id: order.id }, { $set: { paymentMethod: 'mpesa' } });
     await friend.call('post', '/v1/payments/start', { orderId: order.id, phone: '0712345678' }).expect(200);
     await friend.call('post', `/v1/payments/${order.id}/simulate`, { outcome: 'paid' }).expect(200);
     await deliver(order);
@@ -665,7 +669,7 @@ describe('referrals', () => {
     expect(await balance('customer_credit')).toBe(50);
     // The business is paid in full whoever paid the customer's bill.
     expect(await owed()).toBe(540 * 2);
-    expect(await CreditMove.countDocuments()).toBe(5);
+    expect(await CreditMove.count()).toBe(5);
   });
 
   it('can’t spend the same credit on two orders at once', async () => {
@@ -712,7 +716,7 @@ describe('loyalty', () => {
       reason: 'Half missing',
     });
     const refund = await Refund.findOne().orFail();
-    await tx((s) => approveRefund(refund._id, { borneBy: 'business' }, staff, s));
+    await tx((s) => approveRefund(refund.id, { borneBy: 'business' }, staff, s));
     expect((await points()).points.balance).toBe(3);
     vi.setSystemTime(Date.now() + 366 * 86_400_000);
     await expirePoints();
@@ -733,7 +737,7 @@ describe('advertising and plans', () => {
       days: 2,
     });
     expect(ask.body.error.code).toBe('ADS_OFF');
-    await expect(choosePlan(shop._id, 'growth', 'me')).rejects.toThrow('aren’t available');
+    await expect(choosePlan(shop.id, 'growth', 'me')).rejects.toThrow('aren’t available');
     const shown = await amina.call('get', '/v1/catalog/ads?placement=search').expect(200);
     expect(shown.body.ads).toEqual([]);
   });
@@ -770,9 +774,9 @@ describe('advertising and plans', () => {
 
   it('renew a plan from the balance, or drop to Free without debt', async () => {
     await save('subscriptions', { on: true });
-    await expect(choosePlan(shop._id, 'growth', 'me')).rejects.toThrow('balance');
+    await expect(choosePlan(shop.id, 'growth', 'me')).rejects.toThrow('balance');
     await deliver(await place());
-    await choosePlan(shop._id, 'growth', 'me');
+    await choosePlan(shop.id, 'growth', 'me');
     expect(await owed()).toBe(40);
     const month = new Date(Date.now() + 31 * 86_400_000);
     await Promise.all([renewSubscriptions(month), renewSubscriptions(month)]);
@@ -818,6 +822,6 @@ describe('who can see and change money', () => {
     const rider = await signIn(app, '0798551220');
     await rider.call('post', '/v1/rider/payouts', { amount: 100_000 }).expect(409);
     await rider.call('post', '/v1/rider/cash-in', { amount: 1 }).expect(409);
-    expect(await Job.countDocuments()).toBe(0);
+    expect(await Job.count()).toBe(0);
   });
 });

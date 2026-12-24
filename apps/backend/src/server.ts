@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { createApp, createDeps } from './app';
-import { connectDb, disconnectDb } from './db';
+import { connectDb, disconnectDb, migrateDb } from './db';
 import { loadEnv, serviceStates, type Env } from './env';
 import { createLogger } from './logger';
 import { scheduleSweeper } from './services/payments';
@@ -18,7 +18,9 @@ try {
 }
 
 const logger = createLogger(env);
-await connectDb(env.MONGODB_URI);
+// On a server, deploy.sh does this first, with a database user that may change tables. The API's own may not.
+if (env.KIOSK_ENV === 'development') await migrateDb(env.DATABASE_URL);
+await connectDb(env.DATABASE_URL);
 const deps = createDeps(env, logger);
 schedulePurge(deps);
 for (const s of serviceStates(env))

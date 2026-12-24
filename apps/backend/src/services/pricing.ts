@@ -41,7 +41,7 @@ const changed = (message: string) => new ApiError(409, 'BASKET_CHANGED', message
 /** Looks up every price from the products themselves. */
 export function priceLines(items: Basket['items'], products: ProductDoc[]): PricedLine[] {
   return items.map((item) => {
-    const product = products.find((p) => String(p._id) === item.productId);
+    const product = products.find((p) => String(p.id) === item.productId);
     if (!product?.available) throw changed('Something in your basket is no longer sold. Remove it to go on.');
     if (product.flags?.prescription)
       throw new ApiError(409, 'PRESCRIPTION', `${product.name} needs a prescription. Buy it at the counter.`);
@@ -73,7 +73,7 @@ export function priceLines(items: Basket['items'], products: ProductDoc[]): Pric
 
 /** What one offer takes off one line. */
 function lineSaving(promo: PromotionDoc, line: PricedLine): number {
-  if (!promo.productIds.some((id) => id.equals(line.product._id))) return 0;
+  if (!promo.productIds.some((id) => id === line.product.id)) return 0;
   switch (promo.type) {
     case 'percent':
       return Math.floor((line.base * line.qty * Math.min(promo.value, 100)) / 100);
@@ -159,7 +159,7 @@ export function priceOrder(input: PriceInput): Price {
   if (input.codeEntered) {
     const { code } = input;
     const refuse = (message: string) => new ApiError(400, 'CODE_REFUSED', message);
-    if (!code || !running(code, now) || (code.businessId && !code.businessId.equals(business._id)))
+    if (!code || !running(code, now) || (code.businessId && code.businessId !== business.id))
       throw refuse('That code isn’t valid or has ended.');
     if (code.firstOrderOnly && !input.isFirstOrder) throw refuse('That code is for your first order only.');
     if (code.maxUses != null && code.redemptions >= code.maxUses) throw refuse('That code has been used up.');

@@ -1,8 +1,8 @@
 import type { Category } from '@kiosk/shared-types';
 import type { PLANS } from '@kiosk/validation';
 import type { AdPlacement } from '@kiosk/validation';
-import type { Types } from 'mongoose';
-import mongoose, { type ClientSession } from 'mongoose';
+import type { DocOf } from '../database/model';
+import { isDuplicate, transaction, type Tx } from '../db';
 import type { Deps } from '../app';
 import { ApiError } from '../http/errors';
 import { AdEvent, Campaign, Subscription } from '../models/finance';
@@ -14,7 +14,7 @@ const DAY = 86_400_000;
 const REAL = { simulated: { $ne: true } };
 
 /** Businesses pay from what KIOSK owes them, so nothing is charged that they haven't earned. */
-async function requireBalance(businessId: Types.ObjectId, amount: number, session: ClientSession) {
+async function requireBalance(businessId: string, amount: number, session: Tx) {
   await lockPayee(businessId, session);
   if ((await balance('business_payable', { businessId, ...REAL }, session)) < amount)
     throw new ApiError(409, 'LOW_BALANCE', 'The business’s KIOSK balance doesn’t cover this yet.');
@@ -24,17 +24,17 @@ export async function decideCampaign(
   id: string,
   decision: { approve: boolean; note?: string | undefined },
   actor: string,
-  session: ClientSession,
+  session: Tx,
 ) {
   const campaign = await Campaign.findOneAndUpdate(
-    { _id: id, status: 'review' },
+    { id: id, status: 'review' },
     {
       $set: {
         status: decision.approve ? 'approved' : 'refused',
         ...(decision.note && { note: decision.note }),
       },
     },
-    { session, returnDocument: 'after' },
+    { session },
   );
   if (!campaign) throw new ApiError(409, 'ALREADY_DECIDED', 'This campaign has already been decided.');
   if (decision.approve) {
@@ -44,7 +44,7 @@ export async function decideCampaign(
     await post(
       [
         {
-          key: `ad:${campaign._id}`,
+          key: `ad:${campaign.id}`,
           type: 'ad_payment',
           debit: 'business_payable',
           credit: 'ads_prepaid',
@@ -61,12 +61,7 @@ export async function decideCampaign(
 }
 
 /** Books the used part of a paid campaign as revenue, and gives the rest back if it stopped early. */
-async function closeCampaign(
-  campaign: InstanceType<typeof Campaign>,
-  now: Date,
-  actor: string,
-  session: ClientSession,
-) {
+async function closeCampaign(campaign: DocOf<typeof Campaign>, now: Date, actor: string, session: Tx) {
   const whole = campaign.endsAt.getTime() - campaign.startsAt.getTime();
   const run = Math.min(Math.max(now.getTime() - campaign.startsAt.getTime(), 0), whole);
   const used = Math.round((campaign.budget * run) / whole);
@@ -78,8 +73,8 @@ async function closeCampaign(
   };
   await post(
     [
-      { ...base, key: `ad-used:${campaign._id}`, credit: 'ad_revenue', amount: used },
-      { ...base, key: `ad-back:${campaign._id}`, credit: 'business_payable', amount: campaign.budget - used },
+      { ...base, key: `ad-used:${campaign.id}`, credit: 'ad_revenue', amount: used },
+      { ...base, key: `ad-back:${campaign.id}`, credit: 'business_payable', amount: campaign.budget - used },
     ],
     actor,
     session,
@@ -89,25 +84,29 @@ async function closeCampaign(
 export async function stopCampaign(
   filter: object,
   actor: string,
-  session: ClientSession,
-): Promise<InstanceType<typeof Campaign>> {
+  session: Tx,
+): Promise<DocOf<typeof Campaign>> {
   const now = new Date();
-  const campaign = await Campaign.findOneAndUpdate(
-    { ...filter, status: { $in: ['review', 'approved'] }, endsAt: { $gt: now } },
-    { $set: { status: 'stopped' } },
-    { session },
-  );
+  const campaign = await Campaign.findOne({
+    ...filter,
+    status: { $in: ['review', 'approved'] },
+    endsAt: { $gt: now },
+  })
+    .session(session)
+    .forUpdate();
   if (!campaign) throw new ApiError(409, 'NOT_RUNNING', 'This campaign isn’t running.');
+  await Campaign.updateOne({ id: campaign.id }, { $set: { status: 'stopped' } }, { session });
+  // One that was never approved was never paid for.
   if (campaign.status === 'approved') await closeCampaign(campaign, now, actor, session);
   return campaign;
 }
 
 export async function settleCampaigns(now = new Date()): Promise<void> {
   const ended = await Campaign.find({ status: 'approved', endsAt: { $lte: now }, settled: { $ne: true } });
-  for (const { _id } of ended)
-    await mongoose.connection.transaction(async (session) => {
+  for (const { id } of ended)
+    await transaction(async (session) => {
       const campaign = await Campaign.findOneAndUpdate(
-        { _id, settled: { $ne: true } },
+        { id, settled: { $ne: true } },
         { $set: { settled: true } },
         { session },
       );
@@ -120,7 +119,7 @@ export async function adsFor(deps: Deps, placement: AdPlacement, viewer: string,
   if (!(await configAt('ads')).on) return [];
   const now = new Date();
   // Only adverts the person will really be shown may count as seen.
-  const shown = await Business.find({ status: 'active', ...(category && { category }) }).distinct('_id');
+  const shown = await Business.find({ status: 'active', ...(category && { category }) }).distinct('id');
   const live = await Campaign.find({
     businessId: { $in: shown },
     placement,
@@ -128,13 +127,13 @@ export async function adsFor(deps: Deps, placement: AdPlacement, viewer: string,
     startsAt: { $lte: now },
     endsAt: { $gt: now },
   }).limit(10);
-  for (const c of live) await countAd(deps, c._id, 'impressions', viewer);
+  for (const c of live) await countAd(deps, c.id, 'impressions', viewer);
   return live;
 }
 
 export async function countAd(
   deps: Deps,
-  campaignId: Types.ObjectId,
+  campaignId: string,
   what: 'impressions' | 'clicks',
   viewer: string,
 ): Promise<void> {
@@ -143,22 +142,15 @@ export async function countAd(
   try {
     await AdEvent.create({ key, at: new Date() });
   } catch (err) {
-    if ((err as { code?: number }).code === 11000) return;
+    if (isDuplicate(err)) return;
     throw err;
   }
-  await Campaign.updateOne({ _id: campaignId, status: 'approved' }, { $inc: { [what]: 1 } });
+  await Campaign.updateOne({ id: campaignId, status: 'approved' }, { $inc: { [what]: 1 } });
 }
 
 const monthAfter = (d: Date) => new Date(d.getTime() + 30 * DAY);
 
-async function charge(
-  businessId: Types.ObjectId,
-  plan: string,
-  price: number,
-  at: Date,
-  actor: string,
-  session: ClientSession,
-) {
+async function charge(businessId: string, plan: string, price: number, at: Date, actor: string, session: Tx) {
   await requireBalance(businessId, price, session);
   await post(
     [
@@ -179,7 +171,7 @@ async function charge(
 
 /** Starts a plan. `price` is given only by staff, for terms agreed with one business. */
 export async function choosePlan(
-  businessId: Types.ObjectId,
+  businessId: string,
   plan: (typeof PLANS)[number],
   actor: string,
   agreedPrice?: number,
@@ -190,7 +182,7 @@ export async function choosePlan(
   const price = agreedPrice ?? config[plan].price;
   if (price === null) throw new ApiError(409, 'AGREE_PRICE', 'Talk to KIOSK about this plan.');
   const now = new Date();
-  await mongoose.connection.transaction(async (session) => {
+  await transaction(async (session) => {
     const current = await Subscription.findOne({ businessId }).session(session);
     // Moving down takes effect when the paid month ends; there is nothing to refund.
     if (current && current.plan !== 'free' && plan === 'free') {
@@ -217,7 +209,7 @@ export async function renewSubscriptions(now = new Date()): Promise<void> {
   for (const s of due) {
     const free = () =>
       Subscription.updateOne(
-        { _id: s._id, renewsAt: s.renewsAt! },
+        { id: s.id, renewsAt: s.renewsAt! },
         { $set: { plan: 'free', price: 0, status: 'active' }, $unset: { renewsAt: 1 } },
       );
     if (!on || s.status === 'cancelling') {
@@ -225,13 +217,13 @@ export async function renewSubscriptions(now = new Date()): Promise<void> {
       continue;
     }
     try {
-      await mongoose.connection.transaction(async (session) => {
+      await transaction(async (session) => {
         const mine = await Subscription.updateOne(
-          { _id: s._id, renewsAt: s.renewsAt! },
+          { id: s.id, renewsAt: s.renewsAt! },
           { $set: { renewsAt: monthAfter(s.renewsAt!) } },
           { session },
         );
-        if (mine.modifiedCount)
+        if (mine.matchedCount)
           await charge(s.businessId, s.plan, s.price, s.renewsAt!, 'system:plans', session);
       });
     } catch (err) {

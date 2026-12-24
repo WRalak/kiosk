@@ -60,8 +60,8 @@ export function meRoutes(api: Api, deps: Deps): void {
     response: meResponse,
     handler: async ({ body }, req) => {
       const { account } = auth(req);
-      const updated = await Account.findByIdAndUpdate(
-        account._id,
+      const updated = await Account.findOneAndUpdate(
+        { id: account.id },
         {
           $set: {
             ...(body.language && { language: body.language }),
@@ -70,7 +70,7 @@ export function meRoutes(api: Api, deps: Deps): void {
           },
           ...(body.email === null && { $unset: { email: 1 } }),
         },
-        { returnDocument: 'after' },
+        {},
       ).orFail();
       return describeMe(updated, auth(req));
     },
@@ -88,14 +88,14 @@ export function meRoutes(api: Api, deps: Deps): void {
       // A phone passed to someone else must not keep getting the old owner's updates.
       if (body.token)
         await Session.updateMany(
-          { pushToken: body.token, _id: { $ne: sessionId } },
+          { pushToken: body.token, id: { $ne: sessionId } },
           { $unset: { pushToken: 1 } },
         );
       await Session.updateOne(
-        { _id: sessionId },
-        body.token ? { $set: { pushToken: body.token } } : { $unset: { pushToken: 1 } },
+        { id: sessionId },
+        body.token ? { $set: { pushToken: body.token ?? undefined } } : { $unset: { pushToken: 1 } },
       );
-      return describeMe(account, { activeRole, pushToken: body.token });
+      return describeMe(account, { activeRole, pushToken: body.token ?? undefined });
     },
   });
 
@@ -109,9 +109,9 @@ export function meRoutes(api: Api, deps: Deps): void {
     response: okResponse,
     handler: async ({ body }, req) => {
       const { account, activeRole } = auth(req);
-      await consume(`support:${account._id}`, 10, 3600);
+      await consume(`support:${account.id}`, 10, 3600);
       await Ticket.create({
-        accountId: account._id,
+        accountId: account.id,
         message: body.message,
         role: activeRole,
         kind: body.dispute ? 'dispute' : 'support',
@@ -131,9 +131,9 @@ export function meRoutes(api: Api, deps: Deps): void {
     handler: async ({ body }, req) => {
       const { account, sessionId, app, pushToken } = auth(req);
       ownRoleOnly(app, body.role);
-      await openRole(account._id, body.role);
-      await Session.updateOne({ _id: sessionId }, { $set: { activeRole: body.role } });
-      await Account.updateOne({ _id: account._id }, { $set: { activeRole: body.role } });
+      await openRole(account.id, body.role);
+      await Session.updateOne({ id: sessionId }, { $set: { activeRole: body.role } });
+      await Account.updateOne({ id: account.id }, { $set: { activeRole: body.role } });
       return describeMe(account, { activeRole: body.role, pushToken });
     },
   });
@@ -150,7 +150,7 @@ export function meRoutes(api: Api, deps: Deps): void {
       const { account, app } = auth(req);
       ownRoleOnly(app, body.role);
       if (!account.name) throw new ApiError(409, 'NAME_REQUIRED', 'Add your name before you apply.');
-      await apply(account._id, body, isReviewer(deps, account.phone), deps.storage);
+      await apply(account.id, body, isReviewer(deps, account.phone), deps.storage);
       return describeMe(account, auth(req));
     },
   });
@@ -166,9 +166,9 @@ export function meRoutes(api: Api, deps: Deps): void {
       if (deps.env.KIOSK_ENV === 'production') throw forbidden('Not available.');
       const { account, app } = auth(req);
       ownRoleOnly(app, params.role);
-      const grant = await RoleGrant.findOne({ accountId: account._id, role: params.role });
+      const grant = await RoleGrant.findOne({ accountId: account.id, role: params.role });
       if (!grant) throw notFound('Application not found.');
-      await decide(deps, grant._id, { decision: 'approve' }, undefined, (target, session) =>
+      await decide(deps, grant.id, { decision: 'approve' }, undefined, (target, session) =>
         audit({ actor: 'test build', action: 'Approved application (test)', target, outcome: 'ok' }, session),
       );
       return describeMe(account, auth(req));
@@ -186,8 +186,8 @@ export function meRoutes(api: Api, deps: Deps): void {
       const { account } = auth(req);
       if (body.confirmPhone !== account.phone)
         throw new ApiError(400, 'PHONE_MISMATCH', 'That isn’t the phone number on this account.');
-      const purgeAfter = await deleteAccount(account._id);
-      deps.live.drop(accountRoom(account._id));
+      const purgeAfter = await deleteAccount(account.id);
+      deps.live.drop(accountRoom(account.id));
       await forget(deps, account.phone);
       return { ok: true as const, purgeAfter: purgeAfter.toISOString() };
     },

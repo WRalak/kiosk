@@ -1,5 +1,7 @@
+import { sql } from 'drizzle-orm';
+import { orders } from '../models/marketplace';
 import { ORDER_STATUSES } from '@kiosk/shared-types';
-import mongoose from 'mongoose';
+import { transaction } from '../db';
 import type { Deps } from '../app';
 import { ApiError } from '../http/errors';
 import { Order } from '../models/marketplace';
@@ -22,13 +24,13 @@ export async function tellMissed(deps: Deps, now = Date.now()): Promise<number> 
     Order.find({
       status: { $in: ORDER_STATUSES.filter((s) => s !== 'pending') },
       ...recent,
-      $expr: { $not: [{ $in: ['$status', { $ifNull: ['$told', []] }] }] },
+      $sql: sql`${orders.status} <> all(${orders.told})`,
     })
-      .select('_id')
+      .select('id')
       .limit(100),
   ]);
   for (const order of arrived) orderArrived(deps, order);
-  for (const { _id } of moved) orderChanged(deps, _id);
+  for (const { id } of moved) orderChanged(deps, id);
   return arrived.length + moved.length;
 }
 
@@ -52,9 +54,9 @@ export async function closeUnanswered(deps: Deps, now = Date.now()): Promise<num
   let closed = 0;
   for (const order of await Order.find(waiting).limit(100))
     try {
-      await mongoose.connection.transaction((session) =>
+      await transaction((session) =>
         closeOrder(
-          { _id: order._id },
+          { id: order.id },
           ['pending'],
           'cancelled',
           order.customerId,
@@ -63,7 +65,7 @@ export async function closeUnanswered(deps: Deps, now = Date.now()): Promise<num
         ),
       );
       closed++;
-      orderChanged(deps, order._id);
+      orderChanged(deps, order.id);
     } catch (err) {
       // The shop answered, or the customer cancelled, a moment ago.
       if (!(err instanceof ApiError)) throw err;

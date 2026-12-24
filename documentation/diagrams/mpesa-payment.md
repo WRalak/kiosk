@@ -5,7 +5,7 @@ sequenceDiagram
   actor P as Customer
   participant App
   participant API
-  participant DB as MongoDB
+  participant DB as PostgreSQL
   participant D as Daraja
   App->>API: POST /v1/payments/start { orderId }
   API->>DB: the order is theirs and unpaid. The amount comes from the order

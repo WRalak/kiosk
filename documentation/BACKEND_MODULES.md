@@ -29,7 +29,7 @@ Know who is asking.
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Does               | Sends and checks codes; makes, swaps and ends sessions; signs staff in with password and authenticator; spots abuse. `services/otp.ts`, `sign-in-guard.ts`, `accounts.ts`, `admin-auth.ts`, `crypto.ts` |
 | Depends on         | SMS, audit                                                                                                                                                                                              |
-| Tables             | `otpCodes` `sessions` `signInEvents` `rateLimits` `adminUsers` `adminSessions`                                                                                                                          |
+| Tables             | `otp_codes` `sessions` `sign_in_events` `rate_limits` `admin_users` `admin_sessions`                                                                                                                    |
 | API                | `/v1/auth/*` `/v1/admin/auth/*`                                                                                                                                                                         |
 | Who may            | Public, with limits. Staff also need the console's service token                                                                                                                                        |
 | Events produced    | Session ended (closes live connections); new-phone notice                                                                                                                                               |
@@ -45,7 +45,7 @@ One account for all three apps.
 | ------------------ | ------------------------------------------------------------------------------------------------------------ |
 | Does               | Name, email, language, active role, notification address, deletion and the 30-day purge. `services/purge.ts` |
 | Depends on         | Identity                                                                                                     |
-| Tables             | `accounts` `roleGrants` `uploads`                                                                            |
+| Tables             | `accounts` `role_grants` `uploads`                                                                           |
 | API                | `/v1/me` `/v1/me/role` `/v1/me/push`                                                                         |
 | Who may            | The person themselves                                                                                        |
 | Events produced    | Account deleted                                                                                              |
@@ -61,7 +61,7 @@ What only customers have.
 | ------------------ | ---------------------------------------------------------------------------------- |
 | Does               | Addresses, saved shops, credit. Staff can look someone up and give goodwill credit |
 | Depends on         | Users, Zones                                                                       |
-| Tables             | `addresses` `favourites` `creditMoves`                                             |
+| Tables             | `addresses` `favourites` `credit_moves`                                            |
 | API                | `/v1/customer/addresses` `/v1/customer/favourites` `/v1/admin/customers`           |
 | Who may            | The customer; staff with the customers section                                     |
 | Events produced    | Credit given (ledger)                                                              |
@@ -79,7 +79,7 @@ Let a shop apply.
 | ------------------ | ------------------------------------------------------------------- |
 | Does               | Takes the application and its documents. `services/applications.ts` |
 | Depends on         | Users, Files, Zones                                                 |
-| Tables             | `roleGrants` `businesses` `staff` `uploads`                         |
+| Tables             | `role_grants` `businesses` `staff` `uploads`                        |
 | API                | `/v1/me/applications`                                               |
 | Who may            | Any signed-in person. They get nothing until approved               |
 | Events produced    | Application waiting                                                 |
@@ -95,7 +95,7 @@ Only real shops and riders trade.
 | ------------------ | ------------------------------------------------------------------------------------ |
 | Does               | Staff read private documents, approve or refuse, and are warned before permits end   |
 | Depends on         | Registration, Files, Audit                                                           |
-| Tables             | `roleGrants` `businesses` `riders`                                                   |
+| Tables             | `role_grants` `businesses` `riders`                                                  |
 | API                | `/v1/admin/applications` `/v1/admin/documents/{kind}/{id}/link` `/v1/admin/expiring` |
 | Who may            | Verification officer, super admin; rider operations for expiry                       |
 | Events produced    | Applicant told                                                                       |
@@ -145,7 +145,7 @@ Put shops in order.
 | ------------------ | --------------------------------------------------------------------------- |
 | Does               | 20 kinds, each country shows and orders its own. Commission may follow them |
 | Depends on         | Settings                                                                    |
-| Tables             | `configVersions`                                                            |
+| Tables             | `config_versions`                                                           |
 | API                | `/v1/catalog/categories` `/v1/admin/categories`                             |
 | Who may            | Anyone reads; staff with the categories section change                      |
 | Events produced    | –                                                                           |
@@ -161,7 +161,7 @@ What a shop sells.
 | ------------------ | --------------------------------------------------------------------------------------------- |
 | Does               | Up to 2,000 each, with sizes, extras, photos, 18+ and prescription marks. Staff can block one |
 | Depends on         | Files, Inventory                                                                              |
-| Tables             | `products` `productReports` `uploads`                                                         |
+| Tables             | `products` `product_reports` `uploads`                                                        |
 | API                | `/v1/business/products` `/v1/admin/products`                                                  |
 | Who may            | Staff with `products`; staff of KIOSK with the products section                               |
 | Events produced    | –                                                                                             |
@@ -177,7 +177,7 @@ Never sell what isn't there.
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------- |
 | Does               | Holds stock when an order is placed, gives it back when it closes, logs each change. `services/stock.ts` is the only writer |
 | Depends on         | Products                                                                                                                    |
-| Tables             | `products` `stockMoves`                                                                                                     |
+| Tables             | `products` `stock_moves`                                                                                                    |
 | API                | `/v1/business/inventory/{id}/adjust` `/v1/business/inventory/history`                                                       |
 | Who may            | Staff with `inventory`                                                                                                      |
 | Events produced    | –                                                                                                                           |
@@ -211,7 +211,7 @@ Choose before ordering.
 | ------------------ | -------------------------------------------------------------------------------------------------- |
 | Does               | One shop at a time, on the phone, so it works offline. A shared basket for groups is on the server |
 | Depends on         | Search                                                                                             |
-| Tables             | `groupbaskets`                                                                                     |
+| Tables             | `group_baskets`                                                                                    |
 | API                | `/v1/customer/groups`                                                                              |
 | Who may            | Whoever has the group's code; only its owner orders                                                |
 | Events produced    | –                                                                                                  |
@@ -227,7 +227,7 @@ One answer to "how much?".
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------- |
 | Does               | Items, extras, offers, fees, credit, commission. `services/pricing.ts` and `packages/utilities/src/finance.ts`          |
 | Depends on         | Products, Promotions, Settings, Zones                                                                                   |
-| Tables             | `configVersions` `commissionRules` `promotions`                                                                         |
+| Tables             | `config_versions` `commission_rules` `promotions`                                                                       |
 | API                | `/v1/customer/orders/quote`                                                                                             |
 | Who may            | Customers                                                                                                               |
 | Events produced    | –                                                                                                                       |
@@ -243,7 +243,7 @@ Turn a basket into one order.
 | ------------------ | -------------------------------------------------------------------------------------------------------- |
 | Does               | Prices again, holds stock, budgets and credit, and writes the order, all in one transaction              |
 | Depends on         | Pricing, Inventory, Promotions, Delivery margin                                                          |
-| Tables             | `orders` `products` `promotionUses` `counters`                                                           |
+| Tables             | `orders` `products` `promotion_uses` `counters`                                                          |
 | API                | `/v1/customer/orders`                                                                                    |
 | Who may            | Customers, for themselves                                                                                |
 | Events produced    | Order placed                                                                                             |
@@ -295,7 +295,7 @@ Believe only what is checked.
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Does               | Callbacks lead to a question; a sweeper asks about what is still open; the hourly check compares payments with the ledger. `services/reconcile.ts` |
 | Depends on         | Payments, Ledger                                                                                                                                   |
-| Tables             | `payments` `ledgerEntries`                                                                                                                         |
+| Tables             | `payments` `ledger_entries`                                                                                                                        |
 | API                | `/v1/payments/mpesa/callback/{secret}` `/v1/payments/hooks/{provider}/{country}/{secret}` `/v1/admin/transactions/{id}/check`                      |
 | Who may            | Whoever knows the secret address, which only starts a check; finance staff                                                                         |
 | Events produced    | Payment confirmed                                                                                                                                  |
@@ -329,7 +329,7 @@ Who rides.
 | ------------------ | ------------------------------------------------------------------------------ |
 | Does               | Application, vehicle, documents, suspension, emergency contact, SOS, cash held |
 | Depends on         | Registration, Verification                                                     |
-| Tables             | `riders` `roleGrants` `tickets`                                                |
+| Tables             | `riders` `role_grants` `tickets`                                               |
 | API                | `/v1/rider/me` `/v1/rider/status` `/v1/rider/sos` `/v1/admin/riders`           |
 | Who may            | The rider; staff with the riders section                                       |
 | Events produced    | SOS (critical alert)                                                           |
@@ -361,7 +361,7 @@ See the rider coming.
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
 | Does               | Positions by socket or request, only while online; shared only with the order's own people, only until it ends. `services/tracking.ts` |
 | Depends on         | Dispatch, Identity                                                                                                                     |
-| Tables             | `riders` `locationPings`                                                                                                               |
+| Tables             | `riders` `location_pings`                                                                                                              |
 | API                | `/v1/rider/location` `/v1/tracking/{orderId}`                                                                                          |
 | Who may            | The rider sends; that order's customer and shop, and staff with a live ticket, see                                                     |
 | Events produced    | Position                                                                                                                               |
@@ -379,7 +379,7 @@ What KIOSK holds, owes and earned.
 | ------------------ | --------------------------------------------------------------------------------------- |
 | Does               | Only adds rows. Each has a unique key. `services/ledger.ts` is the only writer          |
 | Depends on         | –                                                                                       |
-| Tables             | `ledgerEntries`                                                                         |
+| Tables             | `ledger_entries`                                                                        |
 | API                | `/v1/admin/ledger` `/v1/admin/ledger/{id}/reverse` `/v1/admin/expenses`                 |
 | Who may            | Finance, super admin                                                                    |
 | Events produced    | –                                                                                       |
@@ -445,7 +445,7 @@ Offers that can't overspend.
 | ------------------ | --------------------------------------------------------------------------------------------------------------- |
 | Does               | Percent, amount, buy one get one, deals, free delivery. Budgets are held at checkout                            |
 | Depends on         | Pricing                                                                                                         |
-| Tables             | `promotions` `promotionUses`                                                                                    |
+| Tables             | `promotions` `promotion_uses`                                                                                   |
 | API                | `/v1/business/promotions` `/v1/admin/promotions`                                                                |
 | Who may            | Staff with `promotions`; KIOSK staff with that section                                                          |
 | Events produced    | –                                                                                                               |
@@ -461,7 +461,7 @@ Bring a friend.
 | ------------------ | ------------------------------------------------------------------------------------------------------------- |
 | Does               | Credit for both after the friend's first delivery. Shared phones are held for a person. `services/rewards.ts` |
 | Depends on         | Orders, Ledger                                                                                                |
-| Tables             | `referrals` `creditMoves` `pointLots` `pointMoves`                                                            |
+| Tables             | `referrals` `credit_moves` `point_lots` `point_moves`                                                         |
 | API                | `/v1/customer/rewards/referral` `/v1/admin/referrals/{id}`                                                    |
 | Who may            | Customers; finance and operations decide the held ones                                                        |
 | Events produced    | Credit given                                                                                                  |
@@ -511,7 +511,7 @@ Say how it is going.
 | ------------------ | ----------------------------------------------------------------------------------------------- |
 | Does               | Reports read the ledger, so each figure can be traced. CSV. `services/reports.ts`, `finance.ts` |
 | Depends on         | Ledger, Orders                                                                                  |
-| Tables             | `ledgerEntries` `orders` `appStarts`                                                            |
+| Tables             | `ledger_entries` `orders` `app_starts`                                                          |
 | API                | `/v1/admin/overview` `/v1/admin/reports/{key}` `/v1/business/finance`                           |
 | Who may            | Staff with the reports section; a shop sees its own                                             |
 | Events produced    | –                                                                                               |
@@ -527,7 +527,7 @@ Run KIOSK without a developer.
 | ------------------ | -------------------------------------------------------------------------------- |
 | Does               | 20 sections and 9 powers for six roles. `packages/shared-types/src/constants.ts` |
 | Depends on         | All                                                                              |
-| Tables             | `adminUsers` `adminSessions`                                                     |
+| Tables             | `admin_users` `admin_sessions`                                                   |
 | API                | `/v1/admin/me` `/v1/admin/staff`                                                 |
 | Who may            | `ADMIN_ACCESS` and `ADMIN_POWERS`, checked by the API                            |
 | Events produced    | –                                                                                |
@@ -543,7 +543,7 @@ One backend, many markets.
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
 | Does               | Fixed facts in code, everything else in versioned settings; opening needs five signatures. `services/config.ts`, `countries.ts` |
 | Depends on         | –                                                                                                                               |
-| Tables             | `countries` `configVersions` `zones`                                                                                            |
+| Tables             | `countries` `config_versions` `zones`                                                                                           |
 | API                | `/v1/admin/settings/{key}` `/v1/admin/countries/check` `/v1/admin/countries/open`                                               |
 | Who may            | Super admin                                                                                                                     |
 | Events produced    | –                                                                                                                               |
@@ -559,7 +559,7 @@ Who did what.
 | ------------------ | ------------------------------------------------------------------- |
 | Does               | One row for each staff action and each refusal. `services/audit.ts` |
 | Depends on         | –                                                                   |
-| Tables             | `auditLogs`                                                         |
+| Tables             | `audit_logs`                                                        |
 | API                | `/v1/admin/audit`                                                   |
 | Who may            | Staff with the compliance section. Nobody can change it             |
 | Events produced    | –                                                                   |

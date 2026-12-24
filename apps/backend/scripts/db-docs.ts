@@ -1,128 +1,231 @@
-/** Writes documentation/database/collections.md from the models. CI fails if it is out of date: npm run docs:db */
+/**
+ * Writes documentation/database/tables.md and documentation/diagrams/database.md from the models. CI fails if they are
+ * out of date: npm run docs:db
+ */
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import mongoose, { type Schema, type SchemaType } from 'mongoose';
+import { is, SQL } from 'drizzle-orm';
+import { getTableConfig, PgArray, PgDialect, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import '../src/app';
-import { APPEND_ONLY } from '../src/models/types';
+import { columnName } from '../src/database/columns';
+import { MODELS } from '../src/database/model';
 
-const FOR: Record<string, string> = {
-  Account: 'A person, known by their phone number',
-  Session: 'One signed-in app on one phone. Only hashes of its keys',
-  OtpCode: 'The sign-in code waiting for a number',
-  SignInEvent: 'What happened when people signed in, as keyed hashes, to spot abuse',
-  RateLimit: 'How often something was tried in a period',
-  AdminUser: 'KIOSK staff',
-  AdminSession: 'A signed-in member of staff',
-  AuditLog: 'Everything staff did, and what was refused',
-  Business:
-    'A shop: its own stock, staff, hours, Till and approval. A branch is a business with a `parentId`',
-  Staff: 'Who works in a business, and as what',
-  Rider: 'A rider: vehicle, status, last place and the cash they hold',
-  Order: 'An order. Amounts and rates are fixed when it is placed',
-  Product: 'Something a business sells, with how many there are',
-  Address: 'Where someone wants things brought',
-  Favourite: 'Shops someone has saved',
-  Promotion: 'An offer, with or without a code. Without a business it is KIOSK’s',
-  PromotionUse: 'Who used a code, as a keyed hash that outlives the account',
-  StockMove: 'Every change to stock, and why',
-  Zone: 'A neighbourhood KIOSK delivers to, with its edges on the map',
-  Counter: 'Order numbers, finished migrations, scheduled runs and the subsidy budget used',
-  GroupBasket: 'A basket several people fill',
-  CounterSale: 'A sale in the shop, outside KIOSK. None of this money is KIOSK’s',
-  Payment: 'Money asked for. Confirmed only after KIOSK asks the provider itself',
-  Refund: 'Money to give back, who bears it and who decided',
-  LedgerEntry: 'The books: each row moves one amount from a credit account to a debit account',
-  Payout: 'Money on its way to a business, a rider or a customer',
-  CommissionRule: 'A commission rate, from a date',
-  ConfigVersion: 'Fees, pay, limits and languages, by version',
-  Campaign: 'A paid placement. Off at launch',
-  Subscription: 'The plan a business is on. Off at launch',
-  CreditMove: 'Every change to KIOSK credit',
-  PointLot: 'Points from one order, used oldest first',
-  PointMove: 'Every change to points',
-  Referral: 'Who invited whom',
-  Job: 'One trip: a pickup and up to three deliveries',
-  LocationPing: 'The way a rider went on one trip',
-  Upload: 'A file someone was allowed to send',
-  Ticket: 'A question, a dispute or an SOS',
-  Fault: 'An unexpected error, with personal details taken out',
-  Incident: 'A problem that needs a person. Opens and closes itself',
-  AppDay: 'How apps started each day, by version. Counts only',
-  CountryState: 'Which countries are open, and who signed each check',
-  RoleGrant: 'Which apps a person may use, and who approved it',
-  ProductReport: 'A customer says a listing is wrong',
-  AdEvent: 'Who saw or tapped an advert, as a keyed hash. Off at launch',
-};
+const GROUPS: [string, Record<string, string>][] = [
+  [
+    'People and access',
+    {
+      accounts: 'A person, known by their phone number',
+      role_grants: 'Which apps a person may use, and who approved it',
+      sessions: 'One signed-in app on one phone. Only hashes of its keys',
+      otp_codes: 'The sign-in code waiting for a number',
+      sign_in_events: 'What happened when people signed in, as keyed hashes, to spot abuse',
+      rate_limits: 'How often something was tried in a period',
+      admin_users: 'KIOSK staff',
+      admin_sessions: 'A signed-in member of staff',
+      audit_logs: 'Everything staff did, and what was refused',
+      uploads: 'A file someone was allowed to send',
+    },
+  ],
+  [
+    'Shops and what they sell',
+    {
+      businesses:
+        'A shop: its own stock, staff, hours, Till and approval. A branch is a business with a `parent_id`',
+      staff: 'Who works in a business, and as what',
+      products: 'Something a business sells, with how many there are',
+      stock_moves: 'Every change to stock, and why',
+      counter_sales: 'A sale in the shop, outside KIOSK. None of this money is KIOSK’s',
+      product_reports: 'A customer says a listing is wrong',
+      favourites: 'Shops someone has saved',
+    },
+  ],
+  [
+    'Orders and offers',
+    {
+      orders: 'An order. Amounts and rates are fixed when it is placed',
+      addresses: 'Where someone wants things brought',
+      group_baskets: 'A basket several people fill',
+      promotions: 'An offer, with or without a code. Without a business it is KIOSK’s',
+      promotion_uses: 'Who used a code, as a keyed hash that outlives the account',
+    },
+  ],
+  [
+    'Riders and delivery',
+    {
+      riders: 'A rider: vehicle, status, last place and the cash they hold',
+      jobs: 'One trip: a pickup and up to three deliveries',
+      location_pings: 'The way a rider went on one trip',
+      zones: 'A neighbourhood KIOSK delivers to, with its edges on the map',
+    },
+  ],
+  [
+    'Money',
+    {
+      payments: 'Money asked for. Confirmed only after KIOSK asks the provider itself',
+      refunds: 'Money to give back, who bears it and who decided',
+      ledger_entries: 'The books: each row moves one amount from a credit account to a debit account',
+      payouts: 'Money on its way to a business, a rider or a customer',
+      commission_rules: 'A commission rate, from a date',
+      campaigns: 'A paid placement. Off at launch',
+      ad_events: 'Who saw or tapped an advert, as a keyed hash. Off at launch',
+      subscriptions: 'The plan a business is on. Off at launch',
+    },
+  ],
+  [
+    'Rewards',
+    {
+      credit_moves: 'Every change to KIOSK credit',
+      point_lots: 'Points from one order, used oldest first',
+      point_moves: 'Every change to points',
+      referrals: 'Who invited whom',
+    },
+  ],
+  [
+    'Running the platform',
+    {
+      config_versions: 'Fees, pay, limits and languages, by version',
+      countries: 'Which countries are open, and who signed each check',
+      counters: 'Order numbers, scheduled runs and the subsidy budget used',
+      tickets: 'A question, a dispute or an SOS',
+      incidents: 'A problem that needs a person. Opens and closes itself',
+      faults: 'An unexpected error, with personal details taken out',
+      app_starts: 'How apps started each day, by version. Counts only',
+    },
+  ],
+];
+const known = GROUPS.flatMap(([, tables]) => Object.keys(tables));
+const names = MODELS.map((m) => m.name);
+const wrong = [...known.filter((n) => !names.includes(n)), ...names.filter((n) => !known.includes(n))];
+if (wrong.length)
+  throw new Error(`Put each table in one group of db-docs.ts, and only tables: ${wrong.join(', ')}`);
 
-const typeOf = (t: SchemaType): string => {
-  const inner = (t as { embeddedSchemaType?: SchemaType }).embeddedSchemaType;
-  if (t.instance === 'Array') return `${inner ? typeOf(inner) : 'mixed'}[]`;
-  return t.instance === 'Embedded' ? 'object' : t.instance.toLowerCase();
-};
+const dialect = new PgDialect({ casing: 'snake_case' });
+const say = (s: SQL) =>
+  dialect
+    .sqlToQuery(s.inlineParams())
+    .sql.replace(/"\w+"\.(?=")/g, '')
+    .replaceAll('"', '');
 const cell = (s: string) => s.replaceAll('|', '\\|').replaceAll('\n', ' ');
-
-function fields(schema: Schema, before = ''): string[] {
-  return Object.entries(schema.paths).flatMap(([path, t]) => {
-    if (path === '_id' && before) return [];
-    const o = t.options as { ref?: unknown; enum?: unknown[]; min?: unknown };
-    const values = (t as { enumValues?: unknown[] }).enumValues ?? [];
-    const inner = (t as { embeddedSchemaType?: { options?: { ref?: unknown } } }).embeddedSchemaType?.options;
-    const target = o.ref ?? inner?.ref;
-    const notes = [
-      t.isRequired && 'required',
-      typeof target === 'string' && `→ ${mongoose.models[target]?.collection.name ?? target}`,
-      values.length > 0 &&
-        (values.length > 10
-          ? `one of ${values.length} values`
-          : values.map((v) => `\`${String(v)}\``).join(' ')),
-      typeof o.min === 'number' && `at least ${o.min}`,
-    ].filter(Boolean);
-    const row = `| \`${before}${path}\` | ${typeOf(t)} | ${cell(notes.join(', '))} |`;
-    const sub = (t as { schema?: Schema }).schema;
-    return [row, ...(sub ? fields(sub, `${before}${path}.`) : [])];
+const typeOf = (c: AnyPgColumn) =>
+  c
+    .getSQLType()
+    .replace('timestamp with time zone', 'timestamptz')
+    .replace(/ ?\(3\)/, '');
+const parts = MODELS.map((m) => {
+  const t = getTableConfig(m.table);
+  const links = t.foreignKeys.map((f) => {
+    const { columns, foreignTable } = f.reference();
+    return {
+      column: columnName(columns[0]!.name),
+      to: getTableConfig(foreignTable).name,
+      onDelete: f.onDelete,
+    };
   });
-}
+  return { m, t, links };
+});
+const part = (name: string) => parts.find((p) => p.t.name === name)!;
+const links = parts.reduce((n, p) => n + p.links.length, 0);
 
-const out = [
-  '# What is in the database today',
+const md = [
+  '# The database, table by table',
   '',
   'Written by `npm run docs:db` from [`apps/backend/src/models`](../../apps/backend/src/models). Don’t edit it by hand.',
+  '[DATABASE_DESIGN.md](../DATABASE_DESIGN.md) explains the rules, and [the diagrams](../diagrams/database.md) show the links.',
   '',
-  'Every `number` that is money is a whole number of the currency’s smallest unit, and Mongoose refuses a fraction.',
-  '[DATABASE_DESIGN.md](../DATABASE_DESIGN.md) explains the rules; [tables.md](tables.md) is the PostgreSQL design.',
+  `${MODELS.length} tables, ${links} foreign keys. A \`bigint\` holds a whole number of the currency’s smallest unit, or a count.`,
+  'A `jsonb` column is a list that belongs to its row and is only ever read and written with it.',
 ];
-const models = Object.values(mongoose.models).sort((a, b) =>
-  a.collection.name.localeCompare(b.collection.name, 'en'),
-);
-const missing = models.filter((m) => !FOR[m.modelName]).map((m) => m.modelName);
-const gone = Object.keys(FOR).filter((name) => !mongoose.models[name]);
-if (gone.length) throw new Error(`No longer a model: ${gone.join(', ')}`);
-if (missing.length) throw new Error(`Say in db-docs.ts what these are for: ${missing.join(', ')}`);
-
-for (const m of models) {
-  const name = m.collection.name;
-  const indexes = m.schema.indexes().map(([keys, options]) => {
-    const o = options as { unique?: boolean; expireAfterSeconds?: number; partialFilterExpression?: object };
-    const on = Object.entries(keys)
-      .map(([k, v]) => (v === -1 ? `${k} ↓` : v === 1 ? k : `${k} (${String(v)})`))
-      .join(', ');
-    return `- ${on}${o.unique ? ' · **unique**' : ''}${
-      o.partialFilterExpression ? ` · only where \`${JSON.stringify(o.partialFilterExpression)}\`` : ''
-    }${o.expireAfterSeconds === undefined ? '' : ` · **deletes itself** ${o.expireAfterSeconds ? `after ${Math.round(o.expireAfterSeconds / 86_400)} days` : 'at that time'}`}`;
-  });
-  out.push(
-    '',
-    `## ${name}`,
-    '',
-    `${FOR[m.modelName]}.${APPEND_ONLY.includes(name) ? ' **Can’t be changed or deleted.**' : ''}`,
-    '',
-    '| Field | Type | Rules |',
-    '| --- | --- | --- |',
-    ...fields(m.schema),
-    ...(indexes.length ? ['', 'Indexes:', '', ...indexes] : []),
-  );
+for (const [title, tables] of GROUPS) {
+  md.push('', `## ${title}`);
+  for (const [name, what] of Object.entries(tables)) {
+    const { m, t, links } = part(name);
+    md.push('', `### ${name}`, '', `${what}.`);
+    if (m.options.appendOnly) md.push('', '**The database refuses any change or deletion.**');
+    if (m.options.expires) {
+      const [key, seconds] = m.options.expires;
+      md.push(
+        '',
+        `Rows are deleted ${seconds ? `${Math.round(seconds / 86_400)} days after` : 'at'} \`${columnName(key)}\`.`,
+      );
+    }
+    md.push('', '| Column | Type | |', '| --- | --- | --- |');
+    for (const c of t.columns) {
+      const link = links.find((l) => l.column === columnName(c.name));
+      const values = (is(c, PgArray) ? c.baseColumn : c).enumValues ?? [];
+      const start = c.default;
+      const notes = [
+        !c.notNull && 'optional',
+        c.primary && 'the key',
+        c.isUnique && 'can’t repeat',
+        link &&
+          `→ \`${link.to}\`${link.onDelete === 'cascade' ? ', goes with it' : link.onDelete === 'set null' ? ', emptied with it' : ''}`,
+        values.length > 0 &&
+          (values.length > 12 ? `one of ${values.length} values` : values.map((v) => `\`${v}\``).join(' ')),
+        start !== undefined && `starts as \`${is(start, SQL) ? say(start) : JSON.stringify(start)}\``,
+      ].filter(Boolean);
+      md.push(`| \`${columnName(c.name)}\` | ${typeOf(c)} | ${cell(notes.join(', '))} |`);
+    }
+    const list = (label: string, rows: string[]) => {
+      if (rows.length) md.push('', `${label}:`, '', ...rows.map((r) => `- ${r}`));
+    };
+    // The lists of allowed values are in the table above.
+    list(
+      'Must be true',
+      t.checks
+        .filter((c) => !/ in \(| <@ | ~ '\^\[0-9a-f\]/.test(say(c.value)))
+        .map((c) => `\`${say(c.value)}\``),
+    );
+    list(
+      'Indexes',
+      t.indexes.map(({ config: i }) => {
+        const on = i.columns.map((c) => {
+          if (is(c, SQL)) return say(c);
+          const { name, indexConfig } = c as unknown as { name: string; indexConfig?: { order?: string } };
+          return `${columnName(name)}${indexConfig?.order === 'desc' ? ' ↓' : ''}`;
+        });
+        return `\`${on.join(', ')}\`${i.unique ? ' · **can’t repeat**' : ''}${
+          i.method && i.method !== 'btree' ? ` · ${i.method}` : ''
+        }${i.where ? ` · only where \`${say(i.where)}\`` : ''}`;
+      }),
+    );
+  }
 }
-const file = join(import.meta.dirname, '../../../documentation/database/collections.md');
-writeFileSync(file, `${out.join('\n')}\n`);
-console.log(`Wrote ${models.length} collections`);
+
+const erd = [
+  '# Database diagrams',
+  '',
+  'Written by `npm run docs:db` with [the table list](../database/tables.md). Don’t edit them by hand. Each part shows its own',
+  'tables with their keys, amounts and states, and other parts’ tables as empty boxes. Links to the member of staff who signed',
+  'something are left out.',
+];
+for (const [title, tables] of GROUPS) {
+  const own = new Set(Object.keys(tables));
+  const lines = Object.keys(tables).flatMap((name) => {
+    const { t, links } = part(name);
+    const rows = t.columns.flatMap((c) => {
+      const column = columnName(c.name);
+      const keys = [
+        c.primary && 'PK',
+        links.some((l) => l.column === column) && 'FK',
+        c.isUnique && 'UK',
+      ].filter(Boolean);
+      if (!keys.length && !/amount|total|status|balance|stock|debit|credit|earnings|^net$|cash/.test(column))
+        return [];
+      return `    ${typeOf(c).replace(/\W+/g, '_').replace(/_$/, '')} ${column}${keys.length ? ` ${keys.join(', ')}` : ''}`;
+    });
+    const drawn = links
+      .filter((l) => l.to !== 'admin_users' || own.has('admin_users'))
+      .map((l) => {
+        const c = t.columns.find((x) => columnName(x.name) === l.column)!;
+        return `  ${l.to} ${c.notNull ? '||' : '|o'}--${c.isUnique ? 'o|' : 'o{'} ${name} : "${l.column}"`;
+      });
+    return [`  ${name} {`, ...rows, '  }', ...drawn];
+  });
+  erd.push('', `## ${title}`, '', '```mermaid', 'erDiagram', ...lines, '```');
+}
+
+const docs = join(import.meta.dirname, '../../../documentation');
+writeFileSync(join(docs, 'database/tables.md'), `${md.join('\n')}\n`);
+writeFileSync(join(docs, 'diagrams/database.md'), `${erd.join('\n')}\n`);
+console.log(`Wrote ${MODELS.length} tables and ${links} links`);
 process.exit(0);

@@ -8,16 +8,16 @@ built so that other countries can follow one at a time.
 
 Three phone apps and one console share one API, one database, one sign-in and one ledger.
 
-| Folder           | What it is                                                                                          |
-| ---------------- | --------------------------------------------------------------------------------------------------- |
-| `apps/customer`  | KIOSK, the shopping app (`ke.kiosk.customer`)                                                       |
-| `apps/business`  | KIOSK Business, for shops and their staff (`ke.kiosk.business`)                                     |
-| `apps/rider`     | KIOSK Rider (`ke.kiosk.rider`)                                                                      |
-| `apps/admin`     | Next.js console for KIOSK staff, and the public pages (privacy, terms, support, delete account)     |
-| `apps/backend`   | Express 5 + MongoDB API. The only place that decides roles, permissions, prices and payment status  |
-| `packages`       | What the apps share: types and countries, validation, API client, sign-in, screens, design, helpers |
-| `infrastructure` | Docker images, server set-up, backups and settings to copy                                          |
-| `design`         | Exported screens and prototypes, read only                                                          |
+| Folder           | What it is                                                                                            |
+| ---------------- | ----------------------------------------------------------------------------------------------------- |
+| `apps/customer`  | KIOSK, the shopping app (`ke.kiosk.customer`)                                                         |
+| `apps/business`  | KIOSK Business, for shops and their staff (`ke.kiosk.business`)                                       |
+| `apps/rider`     | KIOSK Rider (`ke.kiosk.rider`)                                                                        |
+| `apps/admin`     | Next.js console for KIOSK staff, and the public pages (privacy, terms, support, delete account)       |
+| `apps/backend`   | Express 5 + PostgreSQL API. The only place that decides roles, permissions, prices and payment status |
+| `packages`       | What the apps share: types and countries, validation, API client, sign-in, screens, design, helpers   |
+| `infrastructure` | Docker images, server set-up, backups and settings to copy                                            |
+| `design`         | Exported screens and prototypes, read only                                                            |
 
 | Document                                                                                                                                                      | For                                                                                    |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
@@ -36,7 +36,7 @@ Three phone apps and one console share one API, one database, one sign-in and on
 
 ## Run the API locally
 
-You need Node 22.18 or newer, npm, and Docker for MongoDB.
+You need Node 22.18 or newer, and npm. The database comes with `npm ci`; Docker isn't needed.
 
 ```bash
 npm ci
@@ -46,14 +46,11 @@ npm run seed
 npm run dev
 ```
 
-`env:setup` makes the five `.env` files and KIOSK's own development secrets. To use Atlas instead of Docker, put its
-address in `MONGODB_URI` in `apps/backend/.env` and skip `db:up`. `npm run env:check` says what is missing or wrong. Every
+`env:setup` makes the five `.env` files and KIOSK's own development secrets. `db:up` starts PostgreSQL; `db:down`
+stops it. To use another, put its address in `DATABASE_URL` in `apps/backend/.env` and skip `db:up`. `npm run env:check` says what is missing or wrong. Every
 setting is explained in [ENVIRONMENT_SETUP](documentation/ENVIRONMENT_SETUP.md).
 
 The API listens on <http://localhost:8787>; check it at `/health/ready`.
-
-MongoDB must run as a **replica set**, because orders and payments use transactions. `npm run db:up` starts a
-single-node one. To use your own `mongod`, start it with `--replSet rs0` and run `rs.initiate()` once.
 
 ### Test accounts
 
@@ -148,7 +145,8 @@ See [documentation/DEPLOYMENT_GUIDE.md](documentation/DEPLOYMENT_GUIDE.md). What
 npm run ci
 ```
 
-This runs the type check, lint, tests and build. Tests start their own MongoDB replica set and download MongoDB on
-first use; set `MONGOMS_SYSTEM_BINARY` to use an installed `mongod` instead.
+This runs the type check, lint, tests and build. Tests start their own PostgreSQL and never touch yours.
+
+After changing a table, run `npm run db:change -- --name what_changed` and `npm run docs:db`, and commit what they write.
 
 After changing a route or schema, run `npm run openapi` and commit `apps/backend/openapi.json`. CI fails if it is out of date.

@@ -9,7 +9,7 @@ import {
   S3Client,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
-import type { ClientSession, Types } from 'mongoose';
+import { type Tx } from '../db';
 import type { Env } from '../env';
 import { ApiError } from '../http/errors';
 import { Upload } from '../models/delivery';
@@ -154,8 +154,8 @@ export async function attachFile(
   storage: Storage,
   key: string,
   purpose: 'document' | 'product' | 'proof',
-  accountId: Types.ObjectId,
-  session?: ClientSession,
+  accountId: string,
+  session?: Tx,
 ): Promise<string> {
   const upload = await Upload.findOne({ key, purpose, accountId });
   if (!upload) throw new ApiError(400, 'BAD_FILE', 'Send that photo again.');
@@ -163,6 +163,6 @@ export async function attachFile(
     throw new ApiError(409, 'NOT_UPLOADED', 'The photo didn’t finish sending. Try again.');
   if (!LOOKS_LIKE[upload.contentType]?.(await storage.head(key)))
     throw new ApiError(400, 'BAD_FILE', 'That file isn’t a photo or PDF we can read. Choose another.');
-  await Upload.updateOne({ _id: upload._id }, { $set: { attached: true } }, session ? { session } : {});
+  await Upload.updateOne({ id: upload.id }, { $set: { attached: true } }, session ? { session } : {});
   return key;
 }

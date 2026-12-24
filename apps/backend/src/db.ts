@@ -1,67 +1,85 @@
-import { setServers } from 'node:dns';
-import mongoose from 'mongoose';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { migrate } from 'drizzle-orm/node-postgres/migrator';
+import pg from 'pg';
+import { closePool, DatabaseError, isDbDown, isOpen, openPool, run } from './database/client';
 
-mongoose.set('strictQuery', 'throw');
+export { isDbDown, isDuplicate, transaction, type Tx } from './database/client';
+export { newId } from './database/columns';
+export { rows } from './database/model';
 
-const lookupFailed = (err: unknown) => {
-  const { syscall, code } = err as NodeJS.ErrnoException;
-  return /^query(Srv|Txt)$/.test(syscall ?? '') && code !== 'ENOTFOUND';
-};
+const MIGRATIONS = fileURLToPath(new URL('../migrations', import.meta.url));
 
 /** What to do about it, in plain words. The address itself holds a password, so it is never repeated. */
 function explain(err: unknown): string {
-  const { name = '', message = '', syscall = '' } = err as NodeJS.ErrnoException;
-  if (syscall.startsWith('query'))
-    return 'The database’s address can’t be looked up. Check the host name in MONGODB_URI and your internet connection.';
-  if (/auth/i.test(message) && !/ServerSelection/.test(name))
-    return 'The database refused the user name or password in MONGODB_URI.';
-  if (/ServerSelection/.test(name))
-    return 'The database doesn’t answer. With Atlas, allow this computer under Network Access and check that the cluster isn’t paused. With Docker, run "npm run db:up".';
+  const { code = '', message = '' } = err as { code?: string; message?: string };
+  if (/ENOTFOUND|EAI_AGAIN/.test(code))
+    return 'The database’s address can’t be found. Check the host name in DATABASE_URL and your internet connection.';
+  if (/^28/.test(code)) return 'The database refused the user name or password in DATABASE_URL.';
+  if (code === '3D000') return 'There is no database with the name at the end of DATABASE_URL.';
+  if (/certificate|SSL|self.signed/i.test(message))
+    return 'The database’s secure connection failed. Most hosted databases need "?sslmode=require" at the end of DATABASE_URL.';
+  if (isDbDown(new DatabaseError(err as pg.DatabaseError)))
+    return 'The database doesn’t answer. On your own computer, run "npm run db:up". For a hosted one, check that it isn’t paused and lets this computer in.';
   return 'The database connection failed.';
 }
 
-/** Connects, then builds every index, so uniqueness rules hold before the first request. */
-export async function connectDb(uri: string): Promise<void> {
-  const connect = () =>
-    mongoose.connect(uri, {
-      // Long enough for a replica set to choose a new primary, short enough that nobody stares at a spinner.
-      serverSelectionTimeoutMS: 5000,
-      autoIndex: false,
-      // While disconnected, fail instead of queueing requests that nobody is waiting for any more.
-      bufferCommands: false,
-    });
+/** Changes to the tables that this version of KIOSK needs and the database doesn't have. */
+async function pending(): Promise<number> {
+  const { entries } = JSON.parse(readFileSync(`${MIGRATIONS}/meta/_journal.json`, 'utf8')) as {
+    entries: unknown[];
+  };
+  const done = await run('select count(*) as n from drizzle.__drizzle_migrations').catch((err: unknown) => {
+    // 42P01 and 3F000: nothing has ever been made here.
+    if (err instanceof DatabaseError && /^(42P01|3F000)$/.test(err.code ?? '')) return { rows: [{ n: 0 }] };
+    throw err;
+  });
+  return entries.length - (done.rows[0] as { n: number }).n;
+}
+
+export async function connectDb(url: string): Promise<void> {
+  openPool(url);
+  let behind: number;
   try {
-    await connect().catch((err: unknown) => {
-      if (!lookupFailed(err)) throw err;
-      // Atlas addresses need a kind of lookup that some Windows computers and home routers refuse, so ask public
-      // servers instead. Only this kind of lookup changes: everything else still uses the computer's own.
-      setServers(['1.1.1.1', '8.8.8.8']);
-      return connect();
-    });
+    behind = await pending();
+  } catch (err) {
+    await closePool();
+    throw new Error(explain(err), { cause: err });
+  }
+  if (behind > 0) {
+    await closePool();
+    throw new Error('The database’s tables are older than this version of KIOSK. Run "npm run migrate".');
+  }
+}
+
+/** Brings the tables up to date. Safe to run again, and by two servers at once: the second waits, then finds nothing to do. */
+export async function migrateDb(url: string): Promise<void> {
+  const client = new pg.Client({ connectionString: url, connectionTimeoutMillis: 5000 });
+  try {
+    await client.connect();
   } catch (err) {
     throw new Error(explain(err), { cause: err });
   }
-  const hello = await mongoose.connection.db!.admin().command({ hello: 1 });
-  if (!hello.setName && hello.msg !== 'isdbgrid')
-    throw new Error('MongoDB must run as a replica set: orders and payments use transactions.');
-  await Promise.all(Object.values(mongoose.models).map((model) => model.createIndexes()));
+  try {
+    await client.query('select pg_advisory_lock(5462)');
+    await migrate(drizzle(client), { migrationsFolder: MIGRATIONS });
+  } finally {
+    await client.end();
+  }
 }
 
-/** The database couldn't be reached. Nothing is wrong with the request, and it can be tried again. */
-export const isDbDown = (err: unknown): boolean =>
-  err instanceof Error &&
-  /^Mongo(ose)?(ServerSelection|Network|NetworkTimeout|NotConnected|Topology\w*|PoolCleared\w*|WaitQueue\w*)Error$/.test(
-    err.name,
-  );
-
 export async function dbReady(): Promise<boolean> {
-  if (mongoose.connection.readyState !== 1) return false;
+  if (!isOpen()) return false;
   try {
-    await mongoose.connection.db!.admin().ping({ maxTimeMS: 2000 });
+    await Promise.race([
+      run('select 1'),
+      new Promise((_, no) => setTimeout(() => no(new Error('slow')), 2000).unref()),
+    ]);
     return true;
   } catch {
     return false;
   }
 }
 
-export const disconnectDb = () => mongoose.disconnect();
+export const disconnectDb = closePool;

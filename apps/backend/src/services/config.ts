@@ -6,7 +6,8 @@ import {
   type ConfigKey,
   type ConfigOf,
 } from '@kiosk/validation';
-import type { ClientSession, Types } from 'mongoose';
+import type { DocOf } from '../database/model';
+import { type Tx } from '../db';
 import { ApiError } from '../http/errors';
 import { CommissionRule, ConfigVersion } from '../models/finance';
 
@@ -26,7 +27,7 @@ function upgrade(key: ConfigKey, value: unknown): unknown {
 export async function configAt<K extends ConfigKey>(key: K, at = new Date()): Promise<ConfigOf<K>> {
   const version = await ConfigVersion.findOne({ key, effectiveFrom: { $lte: at } }).sort({
     effectiveFrom: -1,
-    _id: -1,
+    id: -1,
   });
   return CONFIG[key].parse(upgrade(key, version?.value)) as ConfigOf<K>;
 }
@@ -43,7 +44,7 @@ export async function saveConfig(
   effectiveFrom: Date,
   by: string,
   note: string | undefined,
-  session: ClientSession,
+  session: Tx,
 ) {
   notPast(effectiveFrom);
   const parsed = CONFIG[key].safeParse(value);
@@ -57,22 +58,22 @@ export async function saveConfig(
   return version!;
 }
 
-type RuleDoc = InstanceType<typeof CommissionRule>;
+type RuleDoc = DocOf<typeof CommissionRule>;
 
 /** Most specific first: this business, then its category, then everyone. A promotional rate beats a standard one. */
-export function pickRate(rules: RuleDoc[], business: { _id: Types.ObjectId; category: string }, at: Date) {
+export function pickRate(rules: RuleDoc[], business: { id: string; category: string }, at: Date) {
   const live = rules
     .filter((r) => r.effectiveFrom <= at && (!r.effectiveTo || r.effectiveTo > at))
-    .sort((a, b) => +b.effectiveFrom - +a.effectiveFrom || String(b._id).localeCompare(String(a._id)));
+    .sort((a, b) => +b.effectiveFrom - +a.effectiveFrom || String(b.id).localeCompare(String(a.id)));
   const levels = [
-    (r: RuleDoc) => Boolean(r.businessId?.equals(business._id)),
+    (r: RuleDoc) => Boolean(r.businessId === business.id),
     (r: RuleDoc) => !r.businessId && r.category === business.category,
     (r: RuleDoc) => !r.businessId && !r.category,
   ];
   for (const [level, applies] of levels.entries()) {
     const matching = live.filter(applies);
     const rule = matching.find((r) => r.kind === 'promotional') ?? matching[0];
-    if (rule) return { pct: rule.pct, ruleId: rule._id };
+    if (rule) return { pct: rule.pct, ruleId: rule.id };
     // The launch rate for a category sits below any rule for it and above a rule for everyone.
     const launch = LAUNCH_COMMISSION[business.category as Category];
     if (level === 1 && launch !== undefined) return { pct: launch, ruleId: undefined };
@@ -80,10 +81,10 @@ export function pickRate(rules: RuleDoc[], business: { _id: Types.ObjectId; cate
   return { pct: DEFAULT_COMMISSION, ruleId: undefined };
 }
 
-export async function commissionFor(business: { _id: Types.ObjectId; category: string }, at = new Date()) {
+export async function commissionFor(business: { id: string; category: string }, at = new Date()) {
   const rules = await CommissionRule.find({
     effectiveFrom: { $lte: at },
-    $or: [{ businessId: business._id }, { businessId: { $exists: false } }],
+    $or: [{ businessId: business.id }, { businessId: { $exists: false } }],
   });
   return pickRate(rules, business, at);
 }
@@ -99,7 +100,7 @@ export async function addCommissionRule(
     note?: string | undefined;
   },
   by: string,
-  session: ClientSession,
+  session: Tx,
 ) {
   notPast(input.effectiveFrom);
   if ((input.kind === 'promotional') !== Boolean(input.effectiveTo))

@@ -1,6 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { HOME_COUNTRY, setHere, COUNTRY_CODES, type CountryCode } from '@kiosk/shared-types';
-import type { Aggregate, Query, Schema } from 'mongoose';
+import { HOME_COUNTRY, setHere, type CountryCode } from '@kiosk/shared-types';
 
 /**
  * Every piece of work belongs to one country, and the database models read it from here. A question about "all orders"
@@ -9,7 +8,8 @@ import type { Aggregate, Query, Schema } from 'mongoose';
  */
 const working = new AsyncLocalStorage<{ country: CountryCode | null }>();
 export const countryNow = (): CountryCode => working.getStore()?.country ?? HOME_COUNTRY;
-const scope = (): CountryCode | null => {
+/** What every query is kept inside. `null` is every country. */
+export const countryScope = (): CountryCode | null => {
   const store = working.getStore();
   return store ? store.country : HOME_COUNTRY;
 };
@@ -26,39 +26,3 @@ export function enterCountry(country: CountryCode): void {
 /** Counters are shared by all countries, so each country's own have its name in front. */
 export const ownKey = (key: string): string =>
   countryNow() === HOME_COUNTRY ? key : `${countryNow()}:${key}`;
-
-export const countryField = {
-  country: { type: String, enum: COUNTRY_CODES, required: true, default: countryNow },
-} as const;
-
-/** Records written before there were countries have none, and are Kenya's. History is never rewritten to say so. */
-const only = (country: CountryCode) => (country === HOME_COUNTRY ? { $in: [country, null] } : country);
-
-/** Keeps every query on this collection inside the country being worked in. */
-export function perCountry(schema: Schema): void {
-  schema.pre(
-    [
-      'find',
-      'findOne',
-      'countDocuments',
-      'distinct',
-      'updateOne',
-      'updateMany',
-      'deleteOne',
-      'deleteMany',
-      'replaceOne',
-      'findOneAndUpdate',
-      'findOneAndDelete',
-      'findOneAndReplace',
-    ],
-    { query: true, document: false },
-    function (this: Query<unknown, unknown>) {
-      const country = scope();
-      if (country && !('country' in this.getFilter())) void this.where({ country: only(country) } as never);
-    },
-  );
-  schema.pre('aggregate', function (this: Aggregate<unknown>) {
-    const country = scope();
-    if (country) this.pipeline().unshift({ $match: { country: only(country) } });
-  });
-}

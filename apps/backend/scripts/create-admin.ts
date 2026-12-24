@@ -17,7 +17,7 @@ const input = z
   .object({ email: z.email().toLowerCase(), name: z.string().min(2), role: z.enum(ADMIN_ROLES) })
   .parse(values);
 const env = loadEnv(process.env);
-await connectDb(env.MONGODB_URI);
+await connectDb(env.DATABASE_URL);
 const password = randomBytes(15).toString('base64url');
 const secret = newTotpSecret();
 await AdminUser.create({

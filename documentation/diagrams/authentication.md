@@ -7,7 +7,7 @@ sequenceDiagram
   actor P as Person
   participant App
   participant API
-  participant DB as MongoDB
+  participant DB as PostgreSQL
   participant SMS as Africa's Talking
   P->>App: 0712 345 678
   App->>API: POST /v1/auth/otp, X-Device-Id

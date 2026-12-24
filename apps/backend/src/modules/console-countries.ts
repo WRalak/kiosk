@@ -131,8 +131,8 @@ export function countryRoutes(
       if (!user) throw notFound('Staff member not found.');
       const countries = [...new Set(body.countries)];
       await act(req, `Set countries to ${countries.join(', ')}`, user.email, async (session) => {
-        await AdminUser.updateOne({ _id: user._id }, { $set: { countries } }, { session });
-        await AdminSession.deleteMany({ adminUserId: user._id }, { session });
+        await AdminUser.updateOne({ id: user.id }, { $set: { countries } }, { session });
+        await AdminSession.deleteMany({ adminUserId: user.id }, { session });
       });
       return { ok: true as const };
     },

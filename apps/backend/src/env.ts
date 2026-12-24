@@ -42,8 +42,8 @@ const shortcode = z.string().regex(/^\d{5,7}$/, 'must be 5 to 7 digits');
  */
 export const SERVICES = {
   database: {
-    label: 'Database (MongoDB)',
-    needs: ['MONGODB_URI'],
+    label: 'Database (PostgreSQL)',
+    needs: ['DATABASE_URL'],
     always: true,
     without: 'The API can’t start',
   },
@@ -86,12 +86,15 @@ const schema = z
     KIOSK_ENV: z.enum(KIOSK_ENVS, `must be ${KIOSK_ENVS.join(', ')}`),
     PORT: z.coerce.number().int().min(1).max(65_535).default(8787),
     LOG_LEVEL: z.enum(['silent', 'error', 'warn', 'info', 'debug']).default('info'),
-    MONGODB_URI: z
+    DATABASE_URL: z
       .string('is missing')
-      .regex(/^mongodb(\+srv)?:\/\//, 'must be a mongodb:// or mongodb+srv:// address')
-      .refine((u) => !/[<>]/.test(u), 'still has a placeholder such as <db_password> in it')
-      // Without a name, MongoDB quietly uses one called "test".
-      .refine((u) => /^[^/]+\/\/[^/]+\/[^?/]+/.test(u), 'must name the database: put /kiosk before the ?'),
+      .regex(/^postgres(ql)?:\/\//, 'must be a postgresql:// address')
+      .refine((u) => !/[<>[\]]/.test(u), 'still has a placeholder such as [YOUR-PASSWORD] in it')
+      .refine(URL.canParse, 'can’t be read. In the password, write @ as %40, # as %23 and / as %2F')
+      .refine(
+        (u) => !URL.canParse(u) || new URL(u).pathname.length > 1,
+        'must name the database: end it with /kiosk',
+      ),
     CORS_ORIGINS: z
       .string()
       .default('')

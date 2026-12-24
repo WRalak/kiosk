@@ -75,12 +75,14 @@ describe('example settings', () => {
 
 describe('checking settings', () => {
   it('refuses a database address that was only half filled in', () => {
-    const db = (MONGODB_URI: string) => () => loadEnv({ ...baseEnv, MONGODB_URI });
-    expect(db('mongodb+srv://<db_username>:x@c.example.net/kiosk')).toThrow('placeholder');
-    expect(db('mongodb+srv://me:x@c.example.net/')).toThrow('name the database');
-    expect(db('mongodb+srv://me:x@c.example.net/?w=majority')).toThrow('name the database');
-    expect(db('mongodb+srv://me:x@c.example.net/kiosk?w=majority')).not.toThrow();
-    expect(db('mongodb://a:x@h1:1,h2:2/kiosk?replicaSet=rs0')).not.toThrow();
+    const db = (DATABASE_URL: string) => () => loadEnv({ ...baseEnv, DATABASE_URL });
+    expect(db('mongodb+srv://me:x@c.example.net/kiosk')).toThrow('postgresql://');
+    expect(db('postgresql://me:[YOUR-PASSWORD]@db.example.test/kiosk')).toThrow('placeholder');
+    expect(db('postgresql://me:a/b#c@db.example.test/kiosk')).toThrow('%23');
+    expect(db('postgresql://me:x@db.example.test')).toThrow('name the database');
+    expect(db('postgresql://me:x@db.example.test/?sslmode=require')).toThrow('name the database');
+    expect(db('postgresql://me:x@db.example.test/kiosk?sslmode=require')).not.toThrow();
+    expect(db('postgres://kiosk@localhost:5462/kiosk')).not.toThrow();
   });
 
   it('treats an empty value as left out', () => {

@@ -44,10 +44,10 @@ describe('signing in', () => {
     const app = createApp(deps);
     await post(app, '/v1/auth/otp', { phone });
     const code = codeFrom(deps);
-    expect(JSON.stringify(await OtpCode.findOne().lean())).not.toContain(code);
+    expect(JSON.stringify(await OtpCode.findOne())).not.toContain(code);
     const res = await post(app, '/v1/auth/verify', { phone, code }).expect(200);
     expect(Buffer.from(res.body.token, 'base64url')).toHaveLength(32);
-    expect(JSON.stringify(await Session.findOne().lean())).not.toContain(res.body.token);
+    expect(JSON.stringify(await Session.findOne())).not.toContain(res.body.token);
   });
 
   it('allows five attempts, even when they arrive together', async () => {
@@ -88,9 +88,9 @@ describe('signing in', () => {
   it('creates one account when two first sign-ins race', async () => {
     const { findOrCreateAccount } = await import('../src/services/accounts');
     const results = await Promise.all([1, 2, 3].map(() => findOrCreateAccount(stored)));
-    expect(new Set(results.map((r) => String(r.account._id))).size).toBe(1);
-    expect(await Account.countDocuments()).toBe(1);
-    expect(await RoleGrant.countDocuments()).toBe(1);
+    expect(new Set(results.map((r) => String(r.account.id))).size).toBe(1);
+    expect(await Account.count()).toBe(1);
+    expect(await RoleGrant.count()).toBe(1);
   });
 
   it('refuses expired, unknown and logged-out sessions', async () => {
@@ -119,7 +119,7 @@ describe('sign-in protection', () => {
       .set(id === undefined ? {} : { 'X-Device-Id': device(id) })
       .send(body);
   const codes = (n: number, kind: 'sent' | 'verified' | 'wrong_code', extra: object = {}) =>
-    SignInEvent.insertMany(
+    SignInEvent.create(
       Array.from({ length: n }, (_, i) => ({
         kind,
         phoneHash: `phone${i}`,
@@ -155,7 +155,7 @@ describe('sign-in protection', () => {
     await send(app, 'otp', { phone: number(1) }, 1).expect(429);
     await send(app, 'otp', { phone: number(2) }).expect(429);
     expect(deps.sent).toHaveLength(before);
-    expect(await AuditLog.countDocuments({ actor: 'system:sign-in', outcome: 'denied' })).toBe(1);
+    expect(await AuditLog.count({ actor: 'system:sign-in', outcome: 'denied' })).toBe(1);
     // Someone who has signed in on their phone before isn't caught up in it.
     const deviceHash = deps.vault.hash('sign-in', `device:${device(7)}`);
     await codes(1, 'verified', { deviceHash });
@@ -196,7 +196,7 @@ describe('sign-in protection', () => {
     const app = testApp();
     await send(app, 'otp', { phone }, 1).expect(200);
     const { body } = await send(app, 'verify', { phone, code: TEST_OTP }, 1).expect(200);
-    const rows = await SignInEvent.find().lean();
+    const rows = await SignInEvent.find();
     expect(rows.map((r) => r.kind)).toEqual(['sent', 'verified']);
     expect(JSON.stringify(rows)).not.toMatch(/254712345678|00000000-0000|127\.0\.0\.1/);
     await request(app)
@@ -204,7 +204,7 @@ describe('sign-in protection', () => {
       .set('Authorization', `Bearer ${body.token}`)
       .send({ confirmPhone: phone })
       .expect(200);
-    expect(await SignInEvent.countDocuments()).toBe(0);
+    expect(await SignInEvent.count()).toBe(0);
   });
 });
 

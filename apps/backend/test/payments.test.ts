@@ -171,8 +171,8 @@ describe('callbacks', () => {
     mpesa.answers.set('ws_CO_1', { state: 'confirmed' });
     await Promise.all([1, 2, 3, 4].map(() => callback('ws_CO_1')));
     await callback('ws_CO_1', { receipt: 'ZZZZZZZZZZ' });
-    expect(await Payment.countDocuments()).toBe(1);
-    expect(await Refund.countDocuments()).toBe(0);
+    expect(await Payment.count()).toBe(1);
+    expect(await Refund.count()).toBe(0);
     expect(await status(id)).toMatchObject({ paymentStatus: 'paid', receipt: 'TLK4H7XQ2M' });
   });
 
@@ -187,7 +187,7 @@ describe('callbacks', () => {
     vi.setSystemTime(Date.now() + 6000);
     expect(await status(id)).toMatchObject({ paymentStatus: 'failed', receipt: null });
     await callback('ws_made_up');
-    expect(await Payment.countDocuments()).toBe(1);
+    expect(await Payment.count()).toBe(1);
   });
 
   it('takes a payment Safaricom first called failed, once it confirms it', async () => {
@@ -219,14 +219,14 @@ describe('callbacks', () => {
     await stk(third);
     mpesa.answers.set('ws_CO_3', { state: 'confirmed' });
     await callback('ws_CO_3');
-    expect(await Payment.countDocuments({ mpesaReceipt: 'TLK4H7XQ2M' })).toBe(1);
+    expect(await Payment.count({ mpesaReceipt: 'TLK4H7XQ2M' })).toBe(1);
   });
 
   it('answers 200 to rubbish without storing it', async () => {
     const res = await request(app).post(`/v1/payments/mpesa/callback/${SECRET}`).send({ hello: 'world' });
     expect(res.status).toBe(200);
     await Promise.all(work);
-    expect(await Payment.countDocuments()).toBe(0);
+    expect(await Payment.count()).toBe(0);
   });
 
   it('keeps real money it can’t match, for staff to sort out', async () => {
@@ -252,7 +252,7 @@ describe('waiting, expiry and late money', () => {
     expect(early.body.error).toMatchObject({ code: 'PROMPT_SENT', retryAfter: 60 });
     vi.setSystemTime(Date.now() + 61_000);
     await stk(id).expect(200);
-    expect((await Payment.find().sort({ _id: 1 })).map((p) => p.status)).toEqual(['expired', 'pending']);
+    expect((await Payment.find().sort({ id: 1 })).map((p) => p.status)).toEqual(['expired', 'pending']);
   });
 
   it('opens a refund if both prompts end up paid', async () => {
@@ -275,7 +275,7 @@ describe('waiting, expiry and late money', () => {
     mpesa.answers.set('ws_CO_1', { state: 'confirmed' });
     await callback('ws_CO_1');
     expect((await Order.findById(id))!).toMatchObject({ status: 'cancelled', paymentStatus: 'processing' });
-    expect(await Refund.countDocuments()).toBe(1);
+    expect(await Refund.count()).toBe(1);
   });
 
   it('switches to cash, and back to paid if the prompt was answered after all', async () => {
@@ -325,7 +325,7 @@ describe('waiting, expiry and late money', () => {
   it('cancels an order still unpaid after 30 minutes and returns its stock', async () => {
     const mpesaOrder = await place();
     const cashOrder = await place('cash');
-    await Order.collection.updateMany({}, { $set: { createdAt: ago(31) } });
+    await Order.updateMany({}, { $set: { createdAt: ago(31) } });
     await sweepPayments(deps);
     expect((await Order.findById(mpesaOrder))!.status).toBe('cancelled');
     expect((await Order.findById(cashOrder))!.status).toBe('pending');

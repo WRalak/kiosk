@@ -1,6 +1,8 @@
-import { aheadBy, localTime, zoneOffset } from '@kiosk/utilities';
+import { sql } from 'drizzle-orm';
+import { addUp, localDay } from '../database/model';
+import * as t from '../models';
+import { aheadBy, localTime } from '@kiosk/utilities';
 import type { BusinessStatement, PayoutView } from '@kiosk/validation';
-import type { Types } from 'mongoose';
 import { LedgerEntry, type LedgerAccount, type PayoutDoc } from '../models/finance';
 
 const HOUR = 3_600_000;
@@ -16,7 +18,9 @@ export const periodStart = (period: 'today' | 'week' | 'month') =>
   dayStart({ today: 0, week: 6, month: 29 }[period]);
 
 interface Sum {
-  _id: { type: string; debit: LedgerAccount; credit: LedgerAccount };
+  type: string;
+  debit: LedgerAccount;
+  credit: LedgerAccount;
   amount: number;
   count: number;
   discount: number;
@@ -25,25 +29,27 @@ interface Sum {
 
 /** A business's money for a period, straight from the ledger, so it always matches what is paid. */
 export async function businessStatement(
-  businessId: Types.ObjectId,
+  businessId: string,
   from: Date,
   to = new Date(),
 ): Promise<BusinessStatement> {
-  const sums = await LedgerEntry.aggregate<Sum>([
-    { $match: { businessId, ...REAL, at: { $gt: from, $lte: to } } },
+  const meta = (key: string) => addUp(sql`(${t.ledgerEntries.meta} ->> ${key})::bigint`);
+  const sums = await LedgerEntry.totals<Sum>(
     {
-      $group: {
-        _id: { type: '$type', debit: '$debit', credit: '$credit' },
-        amount: { $sum: '$amount' },
-        count: { $sum: 1 },
-        discount: { $sum: { $ifNull: ['$meta.businessDiscount', 0] } },
-        delivery: { $sum: { $ifNull: ['$meta.ownDelivery', 0] } },
-      },
+      type: sql`${t.ledgerEntries.type}`,
+      debit: sql`${t.ledgerEntries.debit}`,
+      credit: sql`${t.ledgerEntries.credit}`,
+      amount: addUp(t.ledgerEntries.amount),
+      count: sql`count(*)`,
+      discount: meta('businessDiscount'),
+      delivery: meta('ownDelivery'),
     },
-  ]);
+    { businessId, ...REAL, at: { $gt: from, $lte: to } },
+    sql`group by 1, 2, 3`,
+  );
   const pick = (type: string, side: 'debit' | 'credit', account: LedgerAccount = 'business_payable') =>
-    sums.filter((s) => s._id.type === type && s._id[side] === account).reduce((n, s) => n + s.amount, 0);
-  const sales = sums.find((s) => s._id.type === 'sale');
+    sums.filter((s) => s.type === type && s[side] === account).reduce((n, s) => n + s.amount, 0);
+  const sales = sums.find((s) => s.type === 'sale');
   const commissionReturned = pick('refund', 'debit', 'commission_revenue');
   const commissionable = (sales?.amount ?? 0) - (sales?.delivery ?? 0);
   const statement = {
@@ -78,18 +84,14 @@ export async function businessStatement(
 }
 
 /** One bar a day, oldest first, with empty days included. */
-export async function daily(match: object, days: number, amount: object | string = '$amount') {
+export async function daily(match: object, days: number, amount = addUp(t.ledgerEntries.amount)) {
   const start = dayStart(days - 1);
-  const rows = await LedgerEntry.aggregate<{ _id: string; amount: number }>([
-    { $match: { ...match, ...REAL, at: { $gte: start } } },
-    {
-      $group: {
-        _id: { $dateToString: { date: '$at', format: '%Y-%m-%d', timezone: zoneOffset() } },
-        amount: { $sum: amount },
-      },
-    },
-  ]);
-  const found = new Map(rows.map((r) => [r._id, r.amount]));
+  const rows = await LedgerEntry.totals<{ id: string; amount: number }>(
+    { id: localDay(t.ledgerEntries.at), amount },
+    { ...match, ...REAL, at: { $gte: start } },
+    sql`group by 1`,
+  );
+  const found = new Map(rows.map((r) => [r.id, r.amount]));
   return Array.from({ length: days }, (_, i) => {
     const day = new Date(start.getTime() + i * 24 * HOUR + aheadBy()).toISOString().slice(0, 10);
     return { day, amount: found.get(day) ?? 0 };
@@ -97,15 +99,12 @@ export async function daily(match: object, days: number, amount: object | string
 }
 
 export async function sumOf(match: object): Promise<number> {
-  const [row] = await LedgerEntry.aggregate<{ amount: number }>([
-    { $match: { ...match, ...REAL } },
-    { $group: { _id: null, amount: { $sum: '$amount' } } },
-  ]);
-  return row?.amount ?? 0;
+  const [row] = await LedgerEntry.totals({ amount: addUp(t.ledgerEntries.amount) }, { ...match, ...REAL });
+  return Number(row!.amount);
 }
 
 export const toPayout = (p: PayoutDoc): PayoutView => ({
-  id: String(p._id),
+  id: String(p.id),
   gross: p.gross,
   deductions: p.deductions,
   net: p.net,

@@ -1,53 +1,65 @@
 import { ADMIN_ROLES, COUNTRY_CODES, HOME_COUNTRY } from '@kiosk/shared-types';
-import { model, Schema, type InferSchemaType, type Types } from 'mongoose';
-import { countryField, perCountry } from '../country';
-import { appendOnly } from './types';
+import { sql } from 'drizzle-orm';
+import { boolean, index, integer, pgTable, text } from 'drizzle-orm/pg-core';
+import { country, lowercase, recordId, ref, rules, stamps, when } from '../database/columns';
+import { model, type Doc } from '../database/model';
 
-const adminUserSchema = new Schema(
+export const adminUsers = pgTable(
+  'admin_users',
   {
-    email: { type: String, required: true, unique: true, lowercase: true },
-    name: { type: String, required: true },
-    role: { type: String, enum: ADMIN_ROLES, required: true },
+    id: recordId(),
+    email: lowercase().notNull().unique(),
+    name: text().notNull(),
+    role: text({ enum: ADMIN_ROLES }).notNull(),
     /** The countries they may work in. A super admin may work in all of them. */
-    countries: { type: [{ type: String, enum: COUNTRY_CODES }], required: true, default: [HOME_COUNTRY] },
-    passwordHash: { type: String, required: true, select: false },
+    countries: text({ enum: COUNTRY_CODES })
+      .array()
+      .notNull()
+      .default(sql.raw(`'{${HOME_COUNTRY}}'::text[]`)),
+    passwordHash: text().notNull(),
     /** AES-256-GCM, never plain text. */
-    totpSecret: { type: String, required: true, select: false },
+    totpSecret: text().notNull(),
     /** The last authenticator time step used, so a code can't be used twice. */
-    lastTotpStep: { type: Number, required: true, default: 0 },
-    failedAttempts: { type: Number, required: true, default: 0 },
-    lockedUntil: { type: Date },
-    active: { type: Boolean, required: true, default: true },
+    lastTotpStep: integer().notNull().default(0),
+    failedAttempts: integer().notNull().default(0),
+    lockedUntil: when(),
+    active: boolean().notNull().default(true),
+    ...stamps,
   },
-  { timestamps: true, collection: 'adminUsers' },
+  (t) => rules('admin_users', t),
 );
-export const AdminUser = model('AdminUser', adminUserSchema);
-export type AdminUserDoc = InferSchemaType<typeof adminUserSchema> & { _id: Types.ObjectId };
+export const AdminUser = model(adminUsers, { hidden: ['passwordHash', 'totpSecret'] });
+export type AdminUserDoc = Doc<typeof adminUsers>;
 
-const adminSessionSchema = new Schema(
+export const adminSessions = pgTable(
+  'admin_sessions',
   {
-    tokenHash: { type: String, required: true, unique: true },
-    adminUserId: { type: Schema.Types.ObjectId, ref: 'AdminUser', required: true, index: true },
-    expiresAt: { type: Date, required: true, expires: 0 },
+    id: recordId(),
+    tokenHash: text().notNull().unique(),
+    adminUserId: ref(() => adminUsers.id).notNull(),
+    expiresAt: when().notNull(),
+    ...stamps,
   },
-  { timestamps: true, collection: 'adminSessions' },
+  (t) => [index().on(t.adminUserId)],
 );
-export const AdminSession = model('AdminSession', adminSessionSchema);
+export const AdminSession = model(adminSessions, { expires: ['expiresAt', 0] });
 
-const auditLogSchema = new Schema(
+/** Everything staff did, and what they were refused. */
+export const auditLogs = pgTable(
+  'audit_logs',
   {
-    ...countryField,
-    actor: { type: String, required: true },
-    actorRole: { type: String },
-    action: { type: String, required: true },
-    target: { type: String, required: true },
-    ip: { type: String },
-    outcome: { type: String, enum: ['ok', 'denied', 'failed'], required: true },
-    at: { type: Date, required: true, default: () => new Date() },
+    id: recordId(),
+    country: country(),
+    actor: text().notNull(),
+    actorRole: text(),
+    action: text().notNull(),
+    target: text().notNull(),
+    ip: text(),
+    outcome: text({ enum: ['ok', 'denied', 'failed'] }).notNull(),
+    at: when()
+      .notNull()
+      .$defaultFn(() => new Date()),
   },
-  { collection: 'auditLogs', versionKey: false },
+  (t) => [...rules('audit_logs', t), index().on(t.at.desc()), index().on(t.actor, t.at.desc())],
 );
-auditLogSchema.index({ at: -1 });
-appendOnly(auditLogSchema, 'The audit log');
-perCountry(auditLogSchema);
-export const AuditLog = model('AuditLog', auditLogSchema);
+export const AuditLog = model(auditLogs, { appendOnly: 'The audit log' });

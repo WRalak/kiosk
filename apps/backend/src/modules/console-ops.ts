@@ -1,4 +1,9 @@
+import { saveDocuments } from '../services/applications';
+import { sql } from 'drizzle-orm';
+import { addUp, rows, type DocOf } from '../database/model';
+import * as t from '../models';
 import type { adminOrderRow } from '@kiosk/validation';
+import { isDuplicate } from '../db';
 import { Incident } from '../models/ops';
 import {
   ADMIN_ACCESS,
@@ -48,7 +53,6 @@ import {
   zoneBody,
 } from '@kiosk/validation';
 import type { Request } from 'express';
-import type { Types } from 'mongoose';
 import { z } from 'zod';
 import type { Deps } from '../app';
 import { ApiError, notFound } from '../http/errors';
@@ -83,21 +87,21 @@ const ALCOHOL = /\b(beer|lager|wine|vodka|whisky|whiskey|gin|rum|brandy|tusker|c
 const MEDICINE = /\b(amoxicillin|antibiotic|azithromycin|ciprofloxacin|codeine|tramadol|diazepam|insulin)\b/i;
 
 async function orderRows(orders: OrderDoc[]): Promise<z.input<typeof adminOrderRow>[]> {
-  const riders = await Rider.find({ _id: { $in: orders.flatMap((o) => o.riderId ?? []) } });
+  const riders = await Rider.find({ id: { $in: orders.flatMap((o) => o.riderId ?? []) } });
   const [people, shops] = await Promise.all([
-    Account.find({ _id: { $in: [...orders.map((o) => o.customerId), ...riders.map((r) => r.accountId)] } }),
-    Business.find({ _id: { $in: orders.map((o) => o.businessId) } }).select('name'),
+    Account.find({ id: { $in: [...orders.map((o) => o.customerId), ...riders.map((r) => r.accountId)] } }),
+    Business.find({ id: { $in: orders.map((o) => o.businessId) } }).select('name'),
   ]);
-  const name = (id: Types.ObjectId | undefined) => people.find((p) => id && p._id.equals(id))?.name;
+  const name = (id: string | undefined) => people.find((p) => id && p.id === id)?.name;
   return orders.map((o) => {
-    const rider = riders.find((r) => o.riderId?.equals(r._id));
+    const rider = riders.find((r) => o.riderId === r.id);
     return {
-      id: String(o._id),
+      id: String(o.id),
       number: o.number,
       placedAt: o.createdAt.toISOString(),
       customer: name(o.customerId) || 'Customer',
       estate: o.address?.estate ?? 'Pickup',
-      business: shops.find((b) => b._id.equals(o.businessId))?.name ?? '',
+      business: shops.find((b) => b.id === o.businessId)?.name ?? '',
       rider: rider
         ? (name(rider.accountId) ?? 'Rider')
         : o.deliveryMode === 'own_staff'
@@ -146,11 +150,11 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
       const counted = { ...REAL_ORDER, status: { $nin: ['cancelled', 'rejected'] } };
       const gmv = async (createdAt: object) =>
         (
-          await Order.aggregate<{ n: number; total: number }>([
-            { $match: { ...counted, createdAt } },
-            { $group: { _id: null, n: { $sum: 1 }, total: { $sum: '$subtotal' } } },
-          ])
-        )[0] ?? { n: 0, total: 0 };
+          await Order.totals<{ n: number; total: number }>(
+            { n: sql`count(*)`, total: addUp(t.orders.subtotal) },
+            { ...counted, createdAt },
+          )
+        )[0]!;
       const late = new Date(Date.now() - DAY);
       const waiting = { status: 'pending', role: { $in: ['business', 'rider'] } } as const;
       const [
@@ -171,18 +175,22 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
       ] = await Promise.all([
         gmv({ $gte: today }),
         gmv(lastWeek),
-        Rider.countDocuments({ status: { $ne: 'offline' } }),
-        Rider.countDocuments({ status: 'on_delivery' }),
-        RoleGrant.countDocuments(waiting),
-        RoleGrant.countDocuments({ ...waiting, updatedAt: { $lt: late } }),
-        Order.aggregate<{ _id: number; n: number }>([
-          { $match: { ...counted, createdAt: { $gte: today } } },
-          { $group: { _id: { $hour: { date: '$createdAt', timezone: zoneOffset() } }, n: { $sum: 1 } } },
-        ]),
+        Rider.count({ status: { $ne: 'offline' } }),
+        Rider.count({ status: 'on_delivery' }),
+        RoleGrant.count(waiting),
+        RoleGrant.count({ ...waiting, updatedAt: { $lt: late } }),
+        Order.totals<{ id: number; n: number }>(
+          {
+            id: sql`extract(hour from ${t.orders.createdAt} at time zone ${zoneOffset()}::interval)::int`,
+            n: sql`count(*)`,
+          },
+          { ...counted, createdAt: { $gte: today } },
+          sql`group by 1`,
+        ),
         Payment.find(UNMATCHED).select('amount'),
         Refund.find({ status: 'requested' }).select('amount'),
-        Payout.countDocuments({ status: { $in: ['failed', 'unknown'] } }),
-        Ticket.countDocuments({ status: 'open' }),
+        Payout.count({ status: { $in: ['failed', 'unknown'] } }),
+        Ticket.count({ status: 'open' }),
         marginNow(),
         // Payouts and unmatched money already have lines of their own below.
         Incident.find({
@@ -192,7 +200,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
           level: 1,
           openedAt: 1,
         }),
-        SignInEvent.countDocuments({ kind: 'refused', at: { $gte: late } }),
+        SignInEvent.count({ kind: 'refused', at: { $gte: late } }),
       ]);
       const sum = (rows: { amount: number }[]) => rows.reduce((n, r) => n + r.amount, 0);
       const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
@@ -282,7 +290,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         approvalsLate: lateApprovals,
         byHour: Array.from({ length: Math.floor(localMinutes(new Date()) / 60) + 1 }, (_, hour) => ({
           hour,
-          orders: hours.find((h) => h._id === hour)?.n ?? 0,
+          orders: hours.find((h) => h.id === hour)?.n ?? 0,
         })),
         attention,
       };
@@ -301,26 +309,26 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
       const jobs = await Job.find({ status: { $in: ['accepted', 'picked_up'] } })
         .sort({ acceptedAt: -1 })
         .limit(60);
-      const riders = await Rider.find({ _id: { $in: jobs.flatMap((j) => j.riderId ?? []) } });
+      const riders = await Rider.find({ id: { $in: jobs.flatMap((j) => j.riderId ?? []) } });
       const [people, shops, orders] = await Promise.all([
-        Account.find({ _id: { $in: riders.map((r) => r.accountId) } }).select('name'),
-        Business.find({ _id: { $in: jobs.map((j) => j.businessId) } }).select('name'),
-        Order.find({ _id: { $in: jobs.flatMap((j) => j.drops.map((d) => d.orderId)) } }),
+        Account.find({ id: { $in: riders.map((r) => r.accountId) } }).select('name'),
+        Business.find({ id: { $in: jobs.map((j) => j.businessId) } }).select('name'),
+        Order.find({ id: { $in: jobs.flatMap((j) => j.drops.map((d) => d.orderId)) } }),
       ]);
       return {
         deliveries: await Promise.all(
           jobs.flatMap((j) => {
             const drop = j.drops.find((d) => d.status === 'waiting');
-            const order = orders.find((o) => drop?.orderId.equals(o._id));
-            const rider = riders.find((r) => j.riderId?.equals(r._id));
+            const order = orders.find((o) => drop?.orderId === o.id);
+            const rider = riders.find((r) => j.riderId === r.id);
             if (!drop || !order || !rider) return [];
             return [
               trackingOf(order).then((tracking) => ({
-                jobId: String(j._id),
-                riderId: String(rider._id),
+                jobId: String(j.id),
+                riderId: String(rider.id),
                 order: order.number,
-                rider: people.find((p) => p._id.equals(rider.accountId))?.name ?? 'Rider',
-                route: `${shops.find((b) => b._id.equals(j.businessId))?.name ?? ''} → ${drop.estate}`,
+                rider: people.find((p) => p.id === rider.accountId)?.name ?? 'Rider',
+                route: `${shops.find((b) => b.id === j.businessId)?.name ?? ''} → ${drop.estate}`,
                 tracking,
               })),
             ];
@@ -347,7 +355,10 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         delivered: { status: 'delivered' },
         cancelled: { status: { $in: ['cancelled', 'rejected'] } },
         problem: {
-          $or: [{ flags: { $elemMatch: { $nin: MARGIN_FLAGS } } }, { failReason: { $exists: true } }],
+          $or: [
+            { $sql: sql`not ${t.orders.flags} <@ ${sql.param(MARGIN_FLAGS)}::text[]` },
+            { failReason: { $exists: true } },
+          ],
         },
         below_cost: { flags: 'rider_pay_over_fee' },
       };
@@ -356,8 +367,8 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         const [people, shops] = await Promise.all([
           Account.find({ $or: [{ name: like(query.q) }, { phone: phoneLike(query.q) }] })
             .limit(200)
-            .distinct('_id'),
-          Business.find({ name: like(query.q) }).distinct('_id'),
+            .distinct('id'),
+          Business.find({ name: like(query.q) }).distinct('id'),
         ]);
         search = {
           $and: [
@@ -375,7 +386,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
       const { skip, limit } = paging(query.page);
       const [rows, total] = await Promise.all([
         Order.find(match).sort({ createdAt: -1 }).skip(skip).limit(limit),
-        Order.countDocuments(match),
+        Order.count(match),
       ]);
       return { rows: await orderRows(rows), total, page: query.page, pageSize: PAGE };
     },
@@ -392,7 +403,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
       if (!o) throw notFound('Order not found.');
       const [[row], payments, customer] = await Promise.all([
         orderRows([o]),
-        Payment.find({ orderId: o._id }).sort({ createdAt: 1 }),
+        Payment.find({ orderId: o.id }).sort({ createdAt: 1 }),
         Account.findById(o.customerId),
       ]);
       return {
@@ -418,7 +429,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         failReason: o.failReason ?? null,
         history: o.history.map((h) => ({ status: h.status, at: h.at.toISOString() })),
         payments: payments.map((p) => ({
-          id: String(p._id),
+          id: String(p.id),
           receipt: p.mpesaReceipt ?? null,
           amount: p.amount,
           status: p.status,
@@ -456,9 +467,9 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
       await needPower(req, 'dispatch');
       const order = await Order.findById(params.id);
       if (!order) throw notFound('Order not found.');
-      const rider = await Rider.findById(order.riderId);
+      const rider = order.riderId ? await Rider.findById(order.riderId) : null;
       const job = await act(req, `Took a job off a rider: ${body.reason}`, order.number, (session) =>
-        takeBackJob(order._id, session),
+        takeBackJob(order.id, session),
       );
       for (const drop of job.drops) orderChanged(deps, drop.orderId);
       if (rider)
@@ -491,16 +502,16 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
       if (!order) throw notFound('Order not found.');
       await act(req, `Cancelled an order: ${body.reason}`, order.number, async (session) => {
         await closeOrder(
-          { _id: params.id },
+          { id: params.id },
           ['pending', 'accepted', 'preparing', 'ready', 'rider_assigned', 'picked_up', 'on_the_way'],
           'cancelled',
-          adminOf(req).user._id,
+          adminOf(req).user.id,
           body.reason,
           session,
         );
-        await dropCancelled(order._id, session);
+        await dropCancelled(order.id, session);
       });
-      orderChanged(deps, order._id);
+      orderChanged(deps, order.id);
       return { ok: true as const };
     },
   });
@@ -508,25 +519,26 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
   // ---- Zones ----
   const zones = { ...common, use: requireSection('zones') } as const;
   const zoneList = async (): Promise<z.input<typeof adminZones>> => {
-    const [list, riders, recent, times, { mode, zoneFees }, margins] = await Promise.all([
+    const [list, online, recent, times, { mode, zoneFees }, margins] = await Promise.all([
       Zone.find(),
-      Rider.aggregate<{ _id: string; n: number }>([
-        { $match: { status: { $ne: 'offline' } } },
-        { $group: { _id: '$estate', n: { $sum: 1 } } },
-      ]),
-      Order.aggregate<{ _id: string; n: number }>([
-        { $match: { ...REAL_ORDER, createdAt: { $gte: new Date(Date.now() - 3_600_000) } } },
-        { $group: { _id: '$address.estate', n: { $sum: 1 } } },
-      ]),
-      Order.aggregate<{ _id: string; minutes: number }>([
-        { $match: { ...REAL_ORDER, status: 'delivered', deliveredAt: { $gte: dayStart(6) } } },
+      Rider.totals<{ id: string; n: number }>(
+        { id: sql`${t.riders.estate}`, n: sql`count(*)` },
+        { status: { $ne: 'offline' } },
+        sql`group by 1`,
+      ),
+      Order.totals<{ id: string; n: number }>(
+        { id: sql`${t.orders['address.estate']}`, n: sql`count(*)` },
+        { ...REAL_ORDER, createdAt: { $gte: new Date(Date.now() - 3_600_000) } },
+        sql`group by 1`,
+      ),
+      Order.totals<{ id: string; minutes: number }>(
         {
-          $group: {
-            _id: '$address.estate',
-            minutes: { $avg: { $divide: [{ $subtract: ['$deliveredAt', '$createdAt'] }, 60_000] } },
-          },
+          id: sql`${t.orders['address.estate']}`,
+          minutes: sql`extract(epoch from avg(${t.orders.deliveredAt} - ${t.orders.createdAt})) / 60`,
         },
-      ]),
+        { ...REAL_ORDER, status: 'delivered', deliveredAt: { $gte: dayStart(6) } },
+        sql`group by 1`,
+      ),
       configAt('delivery'),
       marginNow(),
     ]);
@@ -535,14 +547,14 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
       feesUsed: mode === 'zone',
       zones: list.map((zone) => {
         const { estate, city, region } = zone;
-        const minutes = times.find((t) => t._id === estate)?.minutes;
+        const minutes = times.find((t) => t.id === estate)?.minutes;
         return {
-          id: String(zone._id),
+          id: String(zone.id),
           estate,
           city,
           region,
-          ridersOnline: riders.find((r) => r._id === estate)?.n ?? 0,
-          ordersLastHour: recent.find((r) => r._id === estate)?.n ?? 0,
+          ridersOnline: online.find((r) => r.id === estate)?.n ?? 0,
+          ordersLastHour: recent.find((r) => r.id === estate)?.n ?? 0,
           averageMinutes: minutes === undefined ? null : Math.round(minutes),
           deliveryFee: zoneFees[estate] ?? zone.deliveryFee,
           active: zone.active,
@@ -570,7 +582,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
       const zone = await Zone.findById(params.id);
       if (!zone) throw notFound('Zone not found.');
       await act(req, `${body.active ? 'Opened' : 'Paused'} deliveries`, zone.estate, (session) =>
-        Zone.updateOne({ _id: zone._id }, { $set: body }, { session }),
+        Zone.updateOne({ id: zone.id }, { $set: body }, { session }),
       );
       return zoneList();
     },
@@ -580,12 +592,12 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
 
   // ---- Businesses ----
   const businesses = { ...common, use: requireSection('businesses') } as const;
-  const owners = async (ids: Types.ObjectId[]) => {
+  const owners = async (ids: string[]) => {
     const grants = await RoleGrant.find({ businessId: { $in: ids }, role: 'business', staffRole: 'owner' });
-    const people = await Account.find({ _id: { $in: grants.map((g) => g.accountId) } });
-    return (businessId: Types.ObjectId) => {
-      const grant = grants.find((g) => g.businessId?.equals(businessId));
-      return people.find((p) => grant?.accountId.equals(p._id));
+    const people = await Account.find({ id: { $in: grants.map((g) => g.accountId) } });
+    return (businessId: string) => {
+      const grant = grants.find((g) => g.businessId === businessId);
+      return people.find((p) => grant?.accountId === p.id);
     };
   };
   api.route({
@@ -607,26 +619,27 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
       const { skip, limit } = paging(query.page);
       const [rows, total, active, rules] = await Promise.all([
         Business.find(match).sort({ createdAt: -1 }).skip(skip).limit(limit),
-        Business.countDocuments(match),
-        Business.countDocuments({ ...REAL_ORDER, status: 'active' }),
+        Business.count(match),
+        Business.count({ ...REAL_ORDER, status: 'active' }),
         CommissionRule.find({ effectiveFrom: { $lte: new Date() } }),
       ]);
       const [ownerOf, counts] = await Promise.all([
-        owners(rows.map((b) => b._id)),
-        Order.aggregate<{ _id: Types.ObjectId; n: number }>([
-          { $match: { businessId: { $in: rows.map((b) => b._id) }, createdAt: { $gte: dayStart(29) } } },
-          { $group: { _id: '$businessId', n: { $sum: 1 } } },
-        ]),
+        owners(rows.map((b) => b.id)),
+        Order.totals<{ id: string; n: number }>(
+          { id: sql`${t.orders.businessId}`, n: sql`count(*)` },
+          { businessId: { $in: rows.map((b) => b.id) }, createdAt: { $gte: dayStart(29) } },
+          sql`group by 1`,
+        ),
       ]);
       return {
         rows: rows.map((b) => ({
-          id: String(b._id),
+          id: String(b.id),
           name: b.name,
-          owner: ownerOf(b._id)?.name ?? '',
+          owner: ownerOf(b.id)?.name ?? '',
           category: b.category,
           estate: b.estate,
           rating: b.rating ?? null,
-          orders30: counts.find((c) => c._id.equals(b._id))?.n ?? 0,
+          orders30: counts.find((c) => c.id === b.id)?.n ?? 0,
           commissionPct: pickRate(rules, b, new Date()).pct,
           status: b.status,
         })),
@@ -648,16 +661,16 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
       const b = await Business.findById(params.id);
       if (!b) throw notFound('Business not found.');
       const [ownerOf, rate, rules, orders30, plan, owed] = await Promise.all([
-        owners([b._id]),
+        owners([b.id]),
         commissionFor(b),
-        CommissionRule.find({ businessId: b._id }).sort({ effectiveFrom: -1 }),
-        Order.countDocuments({ businessId: b._id, createdAt: { $gte: dayStart(29) } }),
-        Subscription.findOne({ businessId: b._id }),
-        can(req, 'finance') ? balance('business_payable', { businessId: b._id, ...REAL }) : null,
+        CommissionRule.find({ businessId: b.id }).sort({ effectiveFrom: -1 }),
+        Order.count({ businessId: b.id, createdAt: { $gte: dayStart(29) } }),
+        Subscription.findOne({ businessId: b.id }),
+        can(req, 'finance') ? balance('business_payable', { businessId: b.id, ...REAL }) : null,
       ]);
-      const owner = ownerOf(b._id);
+      const owner = ownerOf(b.id);
       return {
-        id: String(b._id),
+        id: String(b.id),
         name: b.name,
         owner: owner?.name ?? '',
         ownerPhone: owner?.phone ?? '',
@@ -681,10 +694,10 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
       };
     },
   });
-  const tellOwner = async (businessId: Types.ObjectId, title: string, body: string) => {
+  const tellOwner = async (businessId: string, title: string, body: string) => {
     const owner = (await owners([businessId]))(businessId);
     if (owner)
-      deps.background(notify(deps, [owner._id], { title, body }, { to: 'business', sms: true }), title);
+      deps.background(notify(deps, [owner.id], { title, body }, { to: 'business', sms: true }), title);
   };
   api.route({
     ...businesses,
@@ -711,15 +724,15 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         business.name,
         async (session) => {
           const done = await Business.updateOne(
-            { _id: business._id, status: from },
+            { id: business.id, status: from },
             { $set: { status: body.status, ...(body.status === 'suspended' && { open: false }) } },
             { session },
           );
-          if (!done.modifiedCount) throw new ApiError(409, 'NO_CHANGE', `This business isn’t ${from}.`);
+          if (!done.matchedCount) throw new ApiError(409, 'NO_CHANGE', `This business isn’t ${from}.`);
         },
       );
       await tellOwner(
-        business._id,
+        business.id,
         body.status === 'suspended' ? 'Your shop is paused' : 'Your shop is open again',
         body.status === 'suspended'
           ? `${business.name} has been paused on KIOSK: ${body.reason}`
@@ -746,14 +759,14 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         business.name,
         (session) =>
           Business.updateOne(
-            { _id: business._id },
+            { id: business.id },
             { $set: { till: body.till, tillKind: body.tillKind } },
             { session },
           ),
       );
       // If this wasn't the owner's doing, they need to know straight away.
       await tellOwner(
-        business._id,
+        business.id,
         'Payout number changed',
         `Payouts for ${business.name} now go to ${body.tillKind} ${body.till}. Not you? Contact KIOSK support now.`,
       );
@@ -800,7 +813,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
           const found = holder?.documents.find((d) => d.type === body.type);
           if (!holder || !found) throw notFound('That document hasn’t been sent.');
           found.expiresAt = new Date(`${body.expiresOn}T20:59:59Z`);
-          await holder.save({ session });
+          await saveDocuments(holder, session);
         },
       );
       return { ok: true as const };
@@ -809,7 +822,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
 
   // ---- Riders ----
   const riders = { ...common, use: requireSection('riders') } as const;
-  type RiderDoc = InstanceType<typeof Rider>;
+  type RiderDoc = DocOf<typeof Rider>;
   const documentState = (r: RiderDoc) => {
     const needed: readonly string[] = REQUIRED_DOCUMENTS[r.vehicle === 'bicycle' ? 'bicycle' : 'rider'];
     const soonest = Math.min(...r.documents.map((d) => d.expiresAt?.getTime() ?? Infinity));
@@ -823,7 +836,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
     person: { name: string; phone: string } | undefined,
     earnedToday: number,
   ) => ({
-    id: String(r._id),
+    id: String(r.id),
     name: person?.name ?? '',
     phone: person?.phone ?? '',
     vehicle: r.vehicle,
@@ -836,8 +849,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
     cashInHand: r.cashInHand,
     documents: documentState(r),
   });
-  const earnedOn = (riderId: Types.ObjectId) =>
-    sumOf({ type: 'rider_earning', riderId, at: { $gte: dayStart() } });
+  const earnedOn = (riderId: string) => sumOf({ type: 'rider_earning', riderId, at: { $gte: dayStart() } });
 
   api.route({
     ...riders,
@@ -857,30 +869,28 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
       };
       const approved = await RoleGrant.find({ role: 'rider', status: 'approved' }).distinct('riderId');
       const people = query.q
-        ? await Account.find({ $or: [{ name: like(query.q) }, { phone: phoneLike(query.q) }] }).distinct(
-            '_id',
-          )
+        ? await Account.find({ $or: [{ name: like(query.q) }, { phone: phoneLike(query.q) }] }).distinct('id')
         : [];
       const match = {
-        _id: { $in: approved },
+        id: { $in: approved },
         ...views[query.view],
         ...(query.q && { $or: [{ accountId: { $in: people } }, { plate: like(query.q) }] }),
       };
       const { skip, limit } = paging(query.page);
       const [rows, total, online, applications] = await Promise.all([
-        Rider.find(match).sort({ status: -1, _id: 1 }).skip(skip).limit(limit),
-        Rider.countDocuments(match),
-        Rider.countDocuments({ status: { $ne: 'offline' } }),
-        RoleGrant.countDocuments({ role: 'rider', status: 'pending' }),
+        Rider.find(match).sort({ status: -1, id: 1 }).skip(skip).limit(limit),
+        Rider.count(match),
+        Rider.count({ status: { $ne: 'offline' } }),
+        RoleGrant.count({ role: 'rider', status: 'pending' }),
       ]);
-      const accounts = await Account.find({ _id: { $in: rows.map((r) => r.accountId) } });
+      const accounts = await Account.find({ id: { $in: rows.map((r) => r.accountId) } });
       return {
         rows: await Promise.all(
           rows.map(async (r) =>
             riderRow(
               r,
-              accounts.find((a) => a._id.equals(r.accountId)),
-              await earnedOn(r._id),
+              accounts.find((a) => a.id === r.accountId),
+              await earnedOn(r.id),
             ),
           ),
         ),
@@ -905,9 +915,9 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
       if (!r) throw notFound('Rider not found.');
       const [person, today, jobs, owed] = await Promise.all([
         Account.findById(r.accountId),
-        earnedOn(r._id),
-        Job.find({ riderId: r._id }).sort({ createdAt: -1 }).limit(10),
-        can(req, 'finance') ? balance('rider_payable', { riderId: r._id, ...REAL }) : null,
+        earnedOn(r.id),
+        Job.find({ riderId: r.id }).sort({ createdAt: -1 }).limit(10),
+        can(req, 'finance') ? balance('rider_payable', { riderId: r.id, ...REAL }) : null,
       ]);
       return {
         ...riderRow(r, person ?? undefined, today),
@@ -917,7 +927,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         drops: r.drops,
         onTimePct: r.drops ? Math.round((1 - r.lateDrops / r.drops) * 100) : (r.onTimePct ?? null),
         recent: jobs.map((j) => ({
-          id: String(j._id),
+          id: String(j.id),
           at: (j.finishedAt ?? j.acceptedAt ?? j.createdAt).toISOString(),
           drops: j.drops.length,
           earnings: j.earnings,
@@ -943,11 +953,11 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         `${body.suspended ? 'Suspended' : 'Reinstated'} a rider: ${body.reason}`,
         params.id,
         async (session) => {
-          await Rider.updateOne({ _id: rider._id }, { $set: { suspended: body.suspended } }, { session });
+          await Rider.updateOne({ id: rider.id }, { $set: { suspended: body.suspended } }, { session });
           // Someone mid-delivery finishes it; they just can't take another.
           if (body.suspended)
             await Rider.updateOne(
-              { _id: rider._id, status: 'online' },
+              { id: rider.id, status: 'online' },
               { $set: { status: 'offline' }, $unset: { lastLocation: 1, lastSeenAt: 1 } },
               { session },
             );
@@ -986,8 +996,8 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
           `Received ${formatMoney(body.amount)} cash from a rider`,
           params.id,
           async (session) => {
-            await lockPayee(rider._id, session);
-            await moveRiderCash(rider._id, -body.amount, session);
+            await lockPayee(rider.id, session);
+            await moveRiderCash(rider.id, -body.amount, session);
             await post(
               [
                 {
@@ -996,7 +1006,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
                   debit: 'bank',
                   credit: 'rider_cash',
                   amount: body.amount,
-                  riderId: rider._id,
+                  riderId: rider.id,
                   reference: body.note || 'Handed in at the office',
                 },
               ],
@@ -1006,8 +1016,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
           },
         );
       } catch (err) {
-        if ((err as { code?: number }).code === 11000)
-          throw new ApiError(409, 'ALREADY_RECORDED', 'This has already been recorded.');
+        if (isDuplicate(err)) throw new ApiError(409, 'ALREADY_RECORDED', 'This has already been recorded.');
         throw err;
       }
       return { ok: true as const };
@@ -1016,36 +1025,35 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
 
   // ---- Customers ----
   const customers = { ...common, use: requireSection('customers') } as const;
-  const customerRows = async (people: InstanceType<typeof Account>[]) => {
-    const ids = people.map((p) => p._id);
+  const customerRows = async (people: DocOf<typeof Account>[]) => {
+    const ids = people.map((p) => p.id);
     const [sums, addresses, failed] = await Promise.all([
-      Order.aggregate<{ _id: Types.ObjectId; n: number; spent: number; bad: number }>([
-        { $match: { customerId: { $in: ids } } },
+      Order.totals<{ id: string; n: number; spent: number; bad: number }>(
         {
-          $group: {
-            _id: '$customerId',
-            n: { $sum: 1 },
-            spent: { $sum: { $cond: [{ $eq: ['$status', 'delivered'] }, '$total', 0] } },
-            bad: { $sum: { $cond: [{ $ifNull: ['$failReason', false] }, 1, 0] } },
-          },
+          id: sql`${t.orders.customerId}`,
+          n: sql`count(*)`,
+          spent: addUp(t.orders.total, sql`${t.orders.status} = 'delivered'`),
+          bad: sql`count(${t.orders.failReason})`,
         },
-      ]),
+        { customerId: { $in: ids } },
+        sql`group by 1`,
+      ),
       Address.find({ accountId: { $in: ids } }).sort({ createdAt: 1 }),
-      Payment.aggregate<{ _id: Types.ObjectId; n: number }>([
-        { $match: { status: 'failed', createdAt: { $gte: dayStart(29) } } },
-        { $lookup: { from: 'orders', localField: 'orderId', foreignField: '_id', as: 'order' } },
-        { $match: { 'order.customerId': { $in: ids } } },
-        { $group: { _id: { $first: '$order.customerId' }, n: { $sum: 1 } } },
-      ]),
+      rows<{ id: string; n: number }>(sql`
+        select ${t.orders.customerId} as id, count(*) as n
+        from ${t.payments} join ${t.orders} on ${t.orders.id} = ${t.payments.orderId}
+        where ${Payment.where({ status: 'failed', createdAt: { $gte: dayStart(29) } })}
+          and ${Order.where({ customerId: { $in: ids } })}
+        group by 1`),
     ]);
     return people.map((p) => {
-      const s = sums.find((x) => x._id.equals(p._id));
-      const failures = failed.find((x) => x._id.equals(p._id))?.n ?? 0;
+      const s = sums.find((x) => x.id === p.id);
+      const failures = failed.find((x) => x.id === p.id)?.n ?? 0;
       return {
-        id: String(p._id),
+        id: String(p.id),
         name: p.name || 'Hasn’t given a name',
         phone: p.phone,
-        estate: addresses.find((a) => a.accountId.equals(p._id))?.estate ?? '–',
+        estate: addresses.find((a) => a.accountId === p.id)?.estate ?? '–',
         orders: s?.n ?? 0,
         spent: s?.spent ?? 0,
         joinedAt: p.createdAt.toISOString(),
@@ -1068,14 +1076,14 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
       let only: object = {};
       if (query.view === 'new') only = { createdAt: { $gte: dayStart(6) } };
       if (query.view === 'flagged')
-        only = { _id: { $in: await Order.find({ failReason: { $exists: true } }).distinct('customerId') } };
+        only = { id: { $in: await Order.find({ failReason: { $exists: true } }).distinct('customerId') } };
       if (query.view === 'frequent') {
-        const many = await Order.aggregate<{ _id: Types.ObjectId }>([
-          { $match: { ...REAL_ORDER, createdAt: { $gte: dayStart(29) } } },
-          { $group: { _id: '$customerId', n: { $sum: 1 } } },
-          { $match: { n: { $gte: 4 } } },
-        ]);
-        only = { _id: { $in: many.map((m) => m._id) } };
+        const many = await Order.totals<{ id: string }>(
+          { id: sql`${t.orders.customerId}` },
+          { ...REAL_ORDER, createdAt: { $gte: dayStart(29) } },
+          sql`group by 1 having count(*) >= 4`,
+        );
+        only = { id: { $in: many.map((m) => m.id) } };
       }
       const match = {
         deletion: { $exists: false },
@@ -1085,7 +1093,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
       const { skip, limit } = paging(query.page);
       const [people, total] = await Promise.all([
         Account.find(match).sort({ createdAt: -1 }).skip(skip).limit(limit),
-        Account.countDocuments(match),
+        Account.count(match),
       ]);
       return { rows: await customerRows(people), total, page: query.page, pageSize: PAGE };
     },
@@ -1098,13 +1106,13 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
     params: id,
     response: adminCustomer,
     handler: async ({ params }) => {
-      const person = await Account.findOne({ _id: params.id, deletion: { $exists: false } });
+      const person = await Account.findOne({ id: params.id, deletion: { $exists: false } });
       if (!person) throw notFound('Customer not found.');
       const [[row], points, moves, recent] = await Promise.all([
         customerRows([person]),
-        pointsOf(person._id),
-        CreditMove.find({ accountId: person._id }).sort({ createdAt: -1 }).limit(20),
-        Order.find({ customerId: person._id }).sort({ createdAt: -1 }).limit(10),
+        pointsOf(person.id),
+        CreditMove.find({ accountId: person.id }).sort({ createdAt: -1 }).limit(20),
+        Order.find({ customerId: person.id }).sort({ createdAt: -1 }).limit(10),
       ]);
       return {
         ...row!,
@@ -1125,7 +1133,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
     response: okResponse,
     handler: async ({ params, body }, req) => {
       await needPower(req, 'refunds');
-      const person = await Account.findOne({ _id: params.id, deletion: { $exists: false } });
+      const person = await Account.findOne({ id: params.id, deletion: { $exists: false } });
       if (!person) throw notFound('Customer not found.');
       const key = `goodwill:${body.key}`;
       try {
@@ -1134,7 +1142,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
           `Gave ${formatMoney(body.amount)} credit: ${body.reason}`,
           params.id,
           async (session) => {
-            await moveCredit(person._id, body.amount, 'goodwill', key, session);
+            await moveCredit(person.id, body.amount, 'goodwill', key, session);
             await post(
               [
                 {
@@ -1143,7 +1151,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
                   debit: 'refund_loss',
                   credit: 'customer_credit',
                   amount: body.amount,
-                  accountId: person._id,
+                  accountId: person.id,
                   reference: 'Goodwill credit',
                 },
               ],
@@ -1153,8 +1161,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
           },
         );
       } catch (err) {
-        if ((err as { code?: number }).code === 11000)
-          throw new ApiError(409, 'ALREADY_RECORDED', 'This has already been recorded.');
+        if (isDuplicate(err)) throw new ApiError(409, 'ALREADY_RECORDED', 'This has already been recorded.');
         throw err;
       }
       return { ok: true as const };
@@ -1166,16 +1173,17 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
   const categoryList = async (): Promise<z.input<typeof adminCategories>> => {
     const [config, counts] = await Promise.all([
       configAt('catalog'),
-      Business.aggregate<{ _id: string; n: number }>([
-        { $match: { status: 'active', ...REAL_ORDER } },
-        { $group: { _id: '$category', n: { $sum: 1 } } },
-      ]),
+      Business.totals<{ id: string; n: number }>(
+        { id: sql`${t.businesses.category}`, n: sql`count(*)` },
+        { status: 'active', ...REAL_ORDER },
+        sql`group by 1`,
+      ),
     ]);
     return {
       categories: [...new Set([...config.order, ...CATEGORY_KEYS])].map((key) => ({
         key,
         label: CATEGORIES.find((c) => c.key === key)!.label,
-        businesses: counts.find((c) => c._id === key)?.n ?? 0,
+        businesses: counts.find((c) => c.id === key)?.n ?? 0,
         shown: !config.hidden.includes(key),
       })),
     };
@@ -1228,11 +1236,11 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
       const { skip, limit } = paging(query.page);
       const [rows, total] = await Promise.all([
         Product.find(match).sort({ reports: -1, name: 1 }).skip(skip).limit(limit),
-        Product.countDocuments(match),
+        Product.count(match),
       ]);
       const [shops, reports] = await Promise.all([
-        Business.find({ _id: { $in: rows.map((p) => p.businessId) } }).select('name'),
-        ProductReport.find({ productId: { $in: rows.map((p) => p._id) } }).sort({ createdAt: -1 }),
+        Business.find({ id: { $in: rows.map((p) => p.businessId) } }).select('name'),
+        ProductReport.find({ productId: { $in: rows.map((p) => p.id) } }).sort({ createdAt: -1 }),
       ]);
       const REASONS: Record<string, string> = {
         wrong_price: 'Price looks wrong',
@@ -1242,12 +1250,12 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
       };
       return {
         rows: rows.map((p) => ({
-          id: String(p._id),
+          id: String(p.id),
           name: p.name,
-          business: shops.find((b) => b._id.equals(p.businessId))?.name ?? '',
+          business: shops.find((b) => b.id === p.businessId)?.name ?? '',
           price: p.price,
           reason: p.reports
-            ? (REASONS[reports.find((r) => r.productId.equals(p._id))?.reason ?? ''] ?? 'Reported')
+            ? (REASONS[reports.find((r) => r.productId === p.id)?.reason ?? ''] ?? 'Reported')
             : ALCOHOL.test(p.name) && !p.flags?.ageRestricted
               ? 'Looks age restricted'
               : MEDICINE.test(p.name) && !p.flags?.prescription
@@ -1283,7 +1291,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
       const product = await Product.findById(params.id);
       if (!product) throw notFound('Product not found.');
       await act(req, label, product.name, (session) =>
-        Product.updateOne({ _id: product._id }, { $set: set }, { session }),
+        Product.updateOne({ id: product.id }, { $set: set }, { session }),
       );
       return { ok: true as const };
     },
@@ -1299,20 +1307,20 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         .limit(100),
       Campaign.find().sort({ createdAt: -1 }).limit(50),
       Referral.find({ status: 'held' }).sort({ updatedAt: 1 }).limit(100),
-      Referral.countDocuments({ status: 'waiting' }),
-      Referral.countDocuments({ status: 'rewarded' }),
+      Referral.count({ status: 'waiting' }),
+      Referral.count({ status: 'rewarded' }),
       sumOf({ type: 'referral_reward' }),
     ]);
     const [shops, people] = await Promise.all([
-      Business.find({ _id: { $in: campaigns.map((c) => c.businessId) } }).select('name'),
-      Account.find({ _id: { $in: held.flatMap((r) => [r.referrerId, r.friendId]) } }).select('name'),
+      Business.find({ id: { $in: campaigns.map((c) => c.businessId) } }).select('name'),
+      Account.find({ id: { $in: held.flatMap((r) => [r.referrerId, r.friendId]) } }).select('name'),
     ]);
-    const name = (x: Types.ObjectId) => people.find((p) => p._id.equals(x))?.name || 'Customer';
+    const name = (x: string) => people.find((p) => p.id === x)?.name || 'Customer';
     return {
       promotions: codes.map((p) => {
         const used = p.budget ? p.spent / p.budget : 0;
         return {
-          id: String(p._id),
+          id: String(p.id),
           code: p.code ?? null,
           name: p.name,
           who: [
@@ -1339,8 +1347,8 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         };
       }),
       campaigns: campaigns.map((c) => ({
-        id: String(c._id),
-        business: shops.find((b) => b._id.equals(c.businessId))?.name ?? '',
+        id: String(c.id),
+        business: shops.find((b) => b.id === c.businessId)?.name ?? '',
         placement: c.placement,
         title: c.title,
         startsAt: c.startsAt.toISOString(),
@@ -1355,7 +1363,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         rewarded,
         spent,
         held: held.map((r) => ({
-          id: String(r._id),
+          id: String(r.id),
           referrer: name(r.referrerId),
           friend: name(r.friendId),
           reason: r.reason ?? '',
@@ -1417,19 +1425,19 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
     params: id,
     body: z.strictObject({ active: z.boolean() }),
     handler: async ({ params, body }, req) => {
-      const promotion = await Promotion.findOne({ _id: params.id, businessId: { $exists: false } });
+      const promotion = await Promotion.findOne({ id: params.id, businessId: { $exists: false } });
       if (!promotion) throw notFound('Promotion not found.');
       if (
         body.active &&
         promotion.code &&
-        (await Promotion.exists({ code: promotion.code, active: true, _id: { $ne: promotion._id } }))
+        (await Promotion.exists({ code: promotion.code, active: true, id: { $ne: promotion.id } }))
       )
         throw new ApiError(409, 'CODE_TAKEN', 'A newer promotion is using that code.');
       await act(
         req,
         `${body.active ? 'Resumed' : 'Paused'} a promotion`,
         promotion.code ?? promotion.name,
-        (session) => Promotion.updateOne({ _id: promotion._id }, { $set: body }, { session }),
+        (session) => Promotion.updateOne({ id: promotion.id }, { $set: body }, { session }),
       );
       return promotionList();
     },
@@ -1448,7 +1456,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         `Campaign: ${body.action}${body.note ? `, ${body.note}` : ''}`,
         params.id,
         async (session) => {
-          if (body.action === 'stop') await stopCampaign({ _id: params.id }, email, session);
+          if (body.action === 'stop') await stopCampaign({ id: params.id }, email, session);
           else
             await decideCampaign(
               params.id,
@@ -1470,16 +1478,16 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
     body: referralDecisionBody,
     handler: async ({ params, body }, req) => {
       await needPower(req, 'refunds');
-      const referral = await Referral.findOne({ _id: params.id, status: 'held' });
+      const referral = await Referral.findOne({ id: params.id, status: 'held' });
       if (!referral) throw new ApiError(409, 'ALREADY_DECIDED', 'This referral has already been decided.');
       await act(req, `${body.approve ? 'Paid' : 'Refused'} a held referral`, params.id, async (session) => {
-        if (body.approve) return payReferral(referral._id, adminOf(req).user.email, session);
+        if (body.approve) return payReferral(referral.id, adminOf(req).user.email, session);
         const done = await Referral.updateOne(
-          { _id: referral._id, status: 'held' },
+          { id: referral.id, status: 'held' },
           { $set: { status: 'refused' } },
           { session },
         );
-        if (!done.modifiedCount) throw new ApiError(409, 'ALREADY_DECIDED', 'Already decided.');
+        if (!done.matchedCount) throw new ApiError(409, 'ALREADY_DECIDED', 'Already decided.');
       });
       return promotionList();
     },
@@ -1502,19 +1510,19 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
             await Business.find(query.q ? { name: like(query.q) } : {})
               .sort({ name: 1 })
               .limit(20)
-          ).map((b) => ({ id: String(b._id), label: b.name })),
+          ).map((b) => ({ id: String(b.id), label: b.name })),
         };
       const people = await Account.find({
         deletion: { $exists: false },
         ...(query.q && { $or: [{ name: like(query.q) }, { phone: phoneLike(query.q) }] }),
       }).limit(query.kind === 'customer' ? 20 : 500);
       if (query.kind === 'customer')
-        return { options: people.map((p) => ({ id: String(p._id), label: `${p.name} · ${p.phone}` })) };
-      const found = await Rider.find({ accountId: { $in: people.map((p) => p._id) } }).limit(20);
+        return { options: people.map((p) => ({ id: String(p.id), label: `${p.name} · ${p.phone}` })) };
+      const found = await Rider.find({ accountId: { $in: people.map((p) => p.id) } }).limit(20);
       return {
         options: found.map((r) => ({
-          id: String(r._id),
-          label: people.find((p) => p._id.equals(r.accountId))?.name ?? '',
+          id: String(r.id),
+          label: people.find((p) => p.id === r.accountId)?.name ?? '',
         })),
       };
     },

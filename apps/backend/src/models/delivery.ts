@@ -1,98 +1,104 @@
-import { FAIL_REASON_KEYS } from '@kiosk/shared-types';
-import { model, Schema } from 'mongoose';
-import { countryField, perCountry } from '../country';
-import { ksh, point } from './types';
+import { sql } from 'drizzle-orm';
+import { boolean, index, integer, pgTable, text, uniqueIndex, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import {
+  country,
+  decimal,
+  list,
+  money,
+  point,
+  recordId,
+  ref,
+  rules,
+  stamps,
+  when,
+  words,
+  type Point,
+} from '../database/columns';
+import { model, type Doc } from '../database/model';
+import { accounts } from './identity';
+import { businesses, riders } from './marketplace';
 
-const ref = (name: string, required = true) => ({ type: Schema.Types.ObjectId, ref: name, required });
+export interface Drop {
+  orderId: string;
+  estate: string;
+  location: Point;
+  collectCash: number;
+  items: number;
+  status: 'waiting' | 'delivered' | 'failed' | 'cancelled';
+  proof?: 'pin' | 'photo' | undefined;
+  failReason?: string | undefined;
+  failNote?: string | undefined;
+  doneAt?: Date | undefined;
+}
 
 /** One trip: a pickup and up to three drops on the way. */
-const jobSchema = new Schema(
+export const jobs = pgTable(
+  'jobs',
   {
-    ...countryField,
-    businessId: { ...ref('Business'), index: true },
-    pickup: { type: point, required: true },
-    estate: { type: String, required: true },
-    drops: [
-      new Schema(
-        {
-          orderId: ref('Order'),
-          estate: { type: String, required: true },
-          location: { type: point, required: true },
-          collectCash: ksh({ default: 0 }),
-          items: { type: Number, required: true, default: 1, min: 0 },
-          status: {
-            type: String,
-            enum: ['waiting', 'delivered', 'failed', 'cancelled'],
-            required: true,
-            default: 'waiting',
-          },
-          proof: { type: String, enum: ['pin', 'photo'] },
-          failReason: { type: String, enum: FAIL_REASON_KEYS },
-          failNote: { type: String },
-          doneAt: { type: Date },
-        },
-        { _id: false },
-      ),
-    ],
-    distanceKm: { type: Number, required: true, min: 0 },
+    id: recordId(),
+    country: country(),
+    businessId: ref((): AnyPgColumn => businesses.id).notNull(),
+    pickup: point().notNull(),
+    estate: text().notNull(),
+    drops: list<Drop>('doneAt'),
+    distanceKm: decimal().notNull(),
     /** What the rider was shown when it was offered; recalculated from what happened when it ends. */
-    earnings: ksh(),
-    earningLines: [new Schema({ label: String, amount: ksh() }, { _id: false })],
-    status: {
-      type: String,
-      enum: ['offered', 'accepted', 'picked_up', 'completed', 'cancelled'],
-      required: true,
-      default: 'offered',
-    },
-    riderId: ref('Rider', false),
-    declinedBy: [ref('Rider')],
-    acceptedAt: { type: Date },
-    arrivedAt: { type: Date },
-    pickedUpAt: { type: Date },
-    finishedAt: { type: Date },
-    review: { type: Boolean, required: true, default: false },
+    earnings: money().notNull(),
+    earningLines: list<{ label: string; amount: number }>(),
+    status: text({ enum: ['offered', 'accepted', 'picked_up', 'completed', 'cancelled'] })
+      .notNull()
+      .default('offered'),
+    riderId: ref((): AnyPgColumn => riders.id),
+    declinedBy: words(),
+    acceptedAt: when(),
+    arrivedAt: when(),
+    pickedUpAt: when(),
+    finishedAt: when(),
+    review: boolean().notNull().default(false),
+    ...stamps,
   },
-  { timestamps: true },
+  (t) => [
+    ...rules('jobs', t, { distance_not_negative: sql`distance_km >= 0` }),
+    // A rider does one job at a time, and an order is on one live job at a time.
+    uniqueIndex('jobs_one_active')
+      .on(t.riderId)
+      .where(sql`${t.status} in ('accepted', 'picked_up')`),
+    index().on(t.businessId),
+    index().on(t.status, t.createdAt),
+    index().on(t.riderId, t.createdAt.desc()),
+    index().using('gin', t.drops.op('jsonb_path_ops')),
+  ],
 );
-// A rider does one job at a time, and an order is on one live job at a time.
-jobSchema.index(
-  { riderId: 1 },
-  {
-    unique: true,
-    partialFilterExpression: { status: { $in: ['accepted', 'picked_up'] }, riderId: { $exists: true } },
-    name: 'one_active',
-  },
-);
-jobSchema.index({ status: 1, createdAt: 1 });
-jobSchema.index({ riderId: 1, createdAt: -1 });
-jobSchema.index({ 'drops.orderId': 1 });
-perCountry(jobSchema);
-export const Job = model('Job', jobSchema);
-export type JobDoc = InstanceType<typeof Job>;
+export const Job = model(jobs);
+export type JobDoc = Doc<typeof jobs>;
 
-const pingSchema = new Schema(
+export const locationPings = pgTable(
+  'location_pings',
   {
-    riderId: ref('Rider'),
-    jobId: ref('Job'),
-    location: { type: point, required: true },
-    simulated: { type: Boolean, required: true, default: false },
-    at: { type: Date, required: true, expires: 30 * 86_400 },
+    id: recordId(),
+    riderId: ref((): AnyPgColumn => riders.id).notNull(),
+    jobId: ref(() => jobs.id).notNull(),
+    location: point().notNull(),
+    simulated: boolean().notNull().default(false),
+    at: when().notNull(),
   },
-  { collection: 'locationPings', versionKey: false },
+  (t) => [index().on(t.jobId, t.at), index().on(t.at)],
 );
-pingSchema.index({ jobId: 1, at: 1 });
-export const LocationPing = model('LocationPing', pingSchema);
+export const LocationPing = model(locationPings, { expires: ['at', 30 * 86_400] });
 
 /** Every file someone was allowed to send. Only its owner can attach it to anything. */
-const uploadSchema = new Schema(
+export const uploads = pgTable(
+  'uploads',
   {
-    key: { type: String, required: true, unique: true },
-    accountId: { ...ref('Account'), index: true },
-    purpose: { type: String, enum: ['document', 'product', 'proof'], required: true },
-    contentType: { type: String, required: true },
-    size: { type: Number, required: true },
-    attached: { type: Boolean, required: true, default: false },
+    id: recordId(),
+    key: text().notNull().unique(),
+    accountId: ref((): AnyPgColumn => accounts.id).notNull(),
+    purpose: text({ enum: ['document', 'product', 'proof'] }).notNull(),
+    contentType: text().notNull(),
+    size: integer().notNull(),
+    attached: boolean().notNull().default(false),
+    ...stamps,
   },
-  { timestamps: true },
+  (t) => [...rules('uploads', t), index().on(t.accountId)],
 );
-export const Upload = model('Upload', uploadSchema);
+export const Upload = model(uploads);

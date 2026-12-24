@@ -56,7 +56,7 @@ describe('sign-in keys', () => {
     await refresh(a.refreshToken).expect(401);
     await me(body.token).expect(401);
     await refresh(body.refreshToken).expect(401);
-    expect(await AuditLog.countDocuments({ action: /old sign-in key/ })).toBe(1);
+    expect(await AuditLog.count({ action: /old sign-in key/ })).toBe(1);
   });
 
   it('give one working pair when several requests swap together', async () => {
@@ -86,7 +86,7 @@ describe('signing out', () => {
     await a.call('put', '/v1/me/push', { token: push }).expect(200);
     await a.call('post', '/v1/auth/logout').expect(200);
     await refresh(a.refreshToken).expect(401);
-    expect(await Session.countDocuments()).toBe(0);
+    expect(await Session.count()).toBe(0);
   });
 
   it('leaves another phone’s notifications alone', async () => {

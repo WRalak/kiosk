@@ -21,6 +21,7 @@ import {
 } from '@kiosk/validation';
 import type { Request } from 'express';
 import { z } from 'zod';
+import type { DocOf } from '../database/model';
 import type { Deps } from '../app';
 import { ApiError, notFound } from '../http/errors';
 import type { Api } from '../http/route';
@@ -52,12 +53,12 @@ import { moveRider } from '../services/tracking';
 /** A rider sees who and exactly where only while that drop is theirs to make. The PIN is never here. */
 async function toJobs(jobs: JobDoc[]): Promise<RiderJob[]> {
   const [businesses, orders] = await Promise.all([
-    Business.find({ _id: { $in: jobs.map((j) => j.businessId) } }),
-    Order.find({ _id: { $in: jobs.flatMap((j) => j.drops.map((d) => d.orderId)) } }),
+    Business.find({ id: { $in: jobs.map((j) => j.businessId) } }),
+    Order.find({ id: { $in: jobs.flatMap((j) => j.drops.map((d) => d.orderId)) } }),
   ]);
-  const customers = await Account.find({ _id: { $in: orders.map((o) => o.customerId) } });
+  const customers = await Account.find({ id: { $in: orders.map((o) => o.customerId) } });
   return jobs.map((j) => {
-    const business = businesses.find((b) => b._id.equals(j.businessId))!;
+    const business = businesses.find((b) => b.id === j.businessId)!;
     const live = j.status === 'accepted' || j.status === 'picked_up';
     const at = (c: number[]) => ({ lng: c[0]!, lat: c[1]! });
     /** To about a kilometre: enough to judge a trip by, not enough to find somebody's home. */
@@ -66,7 +67,7 @@ async function toJobs(jobs: JobDoc[]): Promise<RiderJob[]> {
       lat: Math.round(c[1]! * 100) / 100,
     });
     return {
-      id: String(j._id),
+      id: String(j.id),
       status: j.status,
       earnings: j.earnings,
       earningLines: j.earningLines.map((l) => ({ label: l.label ?? '', amount: l.amount })),
@@ -81,8 +82,8 @@ async function toJobs(jobs: JobDoc[]): Promise<RiderJob[]> {
         at: at(j.pickup.coordinates),
       },
       drops: j.drops.map((d) => {
-        const order = orders.find((o) => o._id.equals(d.orderId))!;
-        const customer = customers.find((c) => c._id.equals(order.customerId));
+        const order = orders.find((o) => o.id === d.orderId)!;
+        const customer = customers.find((c) => c.id === order.customerId);
         const theirs = live && d.status === 'waiting';
         return {
           orderId: String(d.orderId),
@@ -117,7 +118,7 @@ export function riderRoutes(api: Api, deps: Deps): void {
   const common = { tag: 'Rider', security: 'session', use: requireRole('rider') } as const;
   const id = z.object({ id: objectId });
   const orderId = z.object({ orderId: objectId });
-  const riderOf = (req: Request) => Rider.findById(auth(req).riderId).orFail();
+  const riderOf = (req: Request) => Rider.findById(auth(req).riderId ?? '').orFail();
   const review = (req: Request) => isReviewer(deps, auth(req).account.phone);
   const tell = (job: JobDoc) => job.drops.forEach((d) => orderChanged(deps, d.orderId));
 
@@ -127,7 +128,7 @@ export function riderRoutes(api: Api, deps: Deps): void {
     const count = new Map<string, number>();
     for (const j of open) count.set(j.estate, (count.get(j.estate) ?? 0) + 1);
     return {
-      id: String(rider._id),
+      id: String(rider.id),
       vehicle: rider.vehicle,
       plate: rider.plate ?? null,
       estate: rider.estate,
@@ -138,7 +139,7 @@ export function riderRoutes(api: Api, deps: Deps): void {
         ? Math.round((1 - rider.lateDrops / rider.drops) * 100)
         : (rider.onTimePct ?? null),
       documents: rider.documents.map((d) => ({ type: d.type, verified: d.verified })),
-      earnedToday: await sumOf({ type: 'rider_earning', riderId: rider._id, at: { $gte: dayStart() } }),
+      earnedToday: await sumOf({ type: 'rider_earning', riderId: rider.id, at: { $gte: dayStart() } }),
       cashInHand: rider.cashInHand,
       emergency:
         rider.emergency?.name && rider.emergency.phone
@@ -172,13 +173,13 @@ export function riderRoutes(api: Api, deps: Deps): void {
       if (body.status === 'online') {
         if (rider.suspended)
           throw new ApiError(403, 'SUSPENDED', 'Your rider account is on hold. Call KIOSK.');
-        await Rider.updateOne({ _id: rider._id, status: 'offline' }, { $set: { status: 'online' } });
-        if (body.location) await moveRider(deps, rider._id, body.location);
+        await Rider.updateOne({ id: rider.id, status: 'offline' }, { $set: { status: 'online' } });
+        if (body.location) await moveRider(deps, rider.id, body.location);
       } else {
-        if (await activeJob(rider._id))
+        if (await activeJob(rider.id))
           throw new ApiError(409, 'JOB_OPEN', 'Finish the job you’re on before going offline.');
         await Rider.updateOne(
-          { _id: rider._id },
+          { id: rider.id },
           { $set: { status: 'offline' }, $unset: { lastLocation: 1, lastSeenAt: 1 } },
         );
       }
@@ -210,7 +211,7 @@ export function riderRoutes(api: Api, deps: Deps): void {
     body: emergencyBody,
     response: riderResponse,
     handler: async ({ body }, req) => {
-      await Rider.updateOne({ _id: auth(req).riderId! }, { $set: { emergency: body } });
+      await Rider.updateOne({ id: auth(req).riderId! }, { $set: { emergency: body } });
       return me(req);
     },
   });
@@ -225,16 +226,16 @@ export function riderRoutes(api: Api, deps: Deps): void {
     handler: async ({ body }, req) => {
       const { account } = auth(req);
       // Generous, because a real one must never be refused for being repeated.
-      await consume(`sos:${account._id}`, 20, 3600);
+      await consume(`sos:${account.id}`, 20, 3600);
       const rider = await riderOf(req);
-      const job = await activeJob(rider._id);
+      const job = await activeJob(rider.id);
       const at = body.location;
       const map = at ? `https://maps.google.com/?q=${at.lat},${at.lng}` : null;
       await Ticket.create({
-        accountId: account._id,
+        accountId: account.id,
         kind: 'safety',
         role: 'rider',
-        message: `Rider asked for help: ${body.what}.${map ? ` ${map}` : ' No position.'}${job ? ` On job ${job._id}.` : ''}`,
+        message: `Rider asked for help: ${body.what}.${map ? ` ${map}` : ' No position.'}${job ? ` On job ${job.id}.` : ''}`,
       });
       const contact = rider.emergency;
       let contactTold = false;
@@ -263,7 +264,7 @@ export function riderRoutes(api: Api, deps: Deps): void {
     response: riderJobsResponse,
     handler: async (_input, req) => {
       const rider = await riderOf(req);
-      const active = await activeJob(rider._id);
+      const active = await activeJob(rider.id);
       const offers = active ? [] : await offersFor(rider, review(req));
       return { active: active && (await toJob(active)), offers: await toJobs(offers) };
     },
@@ -277,7 +278,7 @@ export function riderRoutes(api: Api, deps: Deps): void {
     params: id,
     response: riderJob,
     handler: async ({ params }, req) => {
-      const job = await Job.findOne({ _id: params.id, riderId: auth(req).riderId! });
+      const job = await Job.findOne({ id: params.id, riderId: auth(req).riderId! });
       if (!job) throw notFound('Job not found.');
       return toJob(job);
     },
@@ -397,7 +398,7 @@ export function riderRoutes(api: Api, deps: Deps): void {
 
   const earnings = async (req: Request): Promise<z.input<typeof riderEarnings>> => {
     const rider = await riderOf(req);
-    const riderId = rider._id;
+    const riderId = rider.id;
     const week = dayStart(6);
     const earned = { type: 'rider_earning', riderId };
     const [today, thisWeek, month, bonuses, chart, owed, onItsWay, cash, payouts, rules, jobs] =
@@ -458,8 +459,8 @@ export function riderRoutes(api: Api, deps: Deps): void {
     },
   });
 
-  const cashIn = (p: InstanceType<typeof Payment>) => ({
-    id: String(p._id),
+  const cashIn = (p: DocOf<typeof Payment>) => ({
+    id: String(p.id),
     status: p.status,
     amount: p.amount,
     simulated: p.simulated,
@@ -482,7 +483,7 @@ export function riderRoutes(api: Api, deps: Deps): void {
     params: id,
     response: cashInResponse,
     handler: async ({ params }, req) => {
-      const payment = await Payment.findOne({ _id: params.id, riderId: auth(req).riderId! });
+      const payment = await Payment.findOne({ id: params.id, riderId: auth(req).riderId! });
       if (!payment) throw notFound('Payment not found.');
       const checked = Date.now() - (payment.lastCheckedAt?.getTime() ?? 0) < 5000;
       return cashIn(payment.status !== 'pending' || checked ? payment : await checkPayment(deps, payment));
@@ -496,7 +497,7 @@ export function riderRoutes(api: Api, deps: Deps): void {
     params: id,
     response: cashInResponse,
     handler: async ({ params }, req) => {
-      await simulateOutcome(deps, { _id: params.id, riderId: auth(req).riderId! }, 'paid');
+      await simulateOutcome(deps, { id: params.id, riderId: auth(req).riderId! }, 'paid');
       return cashIn(await Payment.findById(params.id).orFail());
     },
   });

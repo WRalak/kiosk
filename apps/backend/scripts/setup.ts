@@ -5,7 +5,7 @@ import { loadEnv } from '../src/env';
 import { setupReviewers, setupZones } from '../src/setup';
 
 const env = loadEnv(process.env);
-await connectDb(env.MONGODB_URI);
+await connectDb(env.DATABASE_URL);
 const zones = await setupZones();
 const reviewers = await setupReviewers(env.REVIEW_LOGINS);
 await disconnectDb();

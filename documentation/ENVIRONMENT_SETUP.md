@@ -43,17 +43,17 @@ M-Pesa sandbox.
 
 ## What you must provide
 
-| To                               | You need                                                                        |
-| -------------------------------- | ------------------------------------------------------------------------------- |
-| Run it on your computer          | `MONGODB_URI`. KIOSK can make its own three secrets                             |
-| Send real sign-in codes          | `AT_API_KEY`, `AT_USERNAME`                                                     |
-| Take M-Pesa payments             | The six `DARAJA_` and `MPESA_` settings marked "payments" below                 |
-| Pay shops and riders, and refund | `DARAJA_INITIATOR`, `DARAJA_SECURITY_CREDENTIAL`                                |
-| Keep photos and documents        | The four `S3_` settings                                                         |
-| Send notifications               | `EAS_PROJECT_ID`, and for Android `GOOGLE_SERVICES_JSON`                        |
-| Show Google's map on Android     | `GOOGLE_MAPS_ANDROID_API_KEY`                                                   |
-| Hear about problems              | `ALERT_WEBHOOK_URL` or `ALERT_PHONES`, and `HEARTBEAT_URL`                      |
-| Launch                           | All of these, `SUPPORT_PHONE`, `SUPPORT_EMAIL`, a domain and `BACKUP_` settings |
+| To                               | You need                                                                             |
+| -------------------------------- | ------------------------------------------------------------------------------------ |
+| Run it on your computer          | `DATABASE_URL`, which `npm run db:up` fills in. KIOSK can make its own three secrets |
+| Send real sign-in codes          | `AT_API_KEY`, `AT_USERNAME`                                                          |
+| Take M-Pesa payments             | The six `DARAJA_` and `MPESA_` settings marked "payments" below                      |
+| Pay shops and riders, and refund | `DARAJA_INITIATOR`, `DARAJA_SECURITY_CREDENTIAL`                                     |
+| Keep photos and documents        | The four `S3_` settings                                                              |
+| Send notifications               | `EAS_PROJECT_ID`, and for Android `GOOGLE_SERVICES_JSON`                             |
+| Show Google's map on Android     | `GOOGLE_MAPS_ANDROID_API_KEY`                                                        |
+| Hear about problems              | `ALERT_WEBHOOK_URL` or `ALERT_PHONES`, and `HEARTBEAT_URL`                           |
+| Launch                           | All of these, `SUPPORT_PHONE`, `SUPPORT_EMAIL`, a domain and `BACKUP_` settings      |
 
 ## Backend
 
@@ -64,7 +64,7 @@ M-Pesa sandbox.
 | `KIOSK_ENV`                  | Always                       | No     | `development`, `staging` or `production`. Production turns off the test code and simulated payments       | You choose                                                 |
 | `PORT`                       | No, 8787                     | No     | Where the API listens. Set for you on a server                                                            | –                                                          |
 | `LOG_LEVEL`                  | No, `info`                   | No     | `silent`, `error`, `warn`, `info` or `debug`                                                              | –                                                          |
-| `MONGODB_URI`                | Always                       | Yes    | The database, with its user and password. Must have `/kiosk` before the `?`                               | [Database](#database-mongodb)                              |
+| `DATABASE_URL`               | Always                       | Yes    | The PostgreSQL database, with its user and password. Must have `/kiosk` at the end, before any `?`        | [Database](#database-postgresql)                           |
 | `CORS_ORIGINS`               | For live deliveries          | No     | Web pages allowed to call the API: the console's address                                                  | Your domain                                                |
 | `TRUST_PROXY_HOPS`           | No, 0. A server sets it to 1 | No     | Proxies in front of the API. A wrong number breaks the sign-in limits                                     | –                                                          |
 | `SESSION_PEPPER`             | Always                       | Yes    | Protects sessions, codes, PINs and staff authenticator keys. **Changing it locks every staff member out** | `openssl rand -hex 32`                                     |
@@ -148,51 +148,54 @@ None of these reaches a browser, except the phone, the email and `LIVE_URL`, whi
 
 ## Server and backups
 
-| Name                   | File         | Required                  | Secret | What it does                                                             |
-| ---------------------- | ------------ | ------------------------- | ------ | ------------------------------------------------------------------------ |
-| `API_HOST`             | `deploy.env` | Yes                       | No     | The backend's host name, such as `api.your-domain`                       |
-| `ADMIN_HOST`           | `deploy.env` | Yes                       | No     | The console's                                                            |
-| `SITE_HOST`            | `deploy.env` | Yes                       | No     | The public website's                                                     |
-| `ACME_EMAIL`           | `deploy.env` | Yes                       | No     | Told if an https certificate can't be renewed                            |
-| `API_IMAGE`            | `deploy.env` | Written by `deploy.sh`    | No     | The version running                                                      |
-| `CONSOLE_IMAGE`        | `deploy.env` | Written by `deploy.sh`    | No     | The same                                                                 |
-| `COMPOSE_PROFILES`     | `deploy.env` | No                        | No     | `database` runs MongoDB on the same server. Leave it empty with Atlas    |
-| `MONGO_PASSWORD`       | `deploy.env` | With that profile         | Yes    | `openssl rand -hex 24`                                                   |
-| `BACKUP_PASSPHRASE`    | `backup.env` | Yes                       | Yes    | Encrypts backups: `openssl rand -hex 32`. **Without it no backup opens** |
-| `BACKUP_S3_URL`        | `backup.env` | Yes, for a copy elsewhere | No     | `https://<endpoint>/<bucket>`: a separate private bucket                 |
-| `BACKUP_S3_REGION`     | `backup.env` | No, `auto`                | No     | As `S3_REGION`                                                           |
-| `BACKUP_S3_ACCESS_KEY` | `backup.env` | Yes                       | Yes    | A key that can add files but not delete them                             |
-| `BACKUP_S3_SECRET_KEY` | `backup.env` | Yes                       | Yes    | The same                                                                 |
-| `MONGODB_ADMIN_URI`    | `backup.env` | With the restricted user  | Yes    | An administrator's database address, for backups and restores. In quotes |
-| `BACKUP_HEARTBEAT_URL` | `backup.env` | Recommended               | Yes    | Called after a good backup, so an outside service notices a missed one   |
+| Name                   | File         | Required                  | Secret | What it does                                                                         |
+| ---------------------- | ------------ | ------------------------- | ------ | ------------------------------------------------------------------------------------ |
+| `API_HOST`             | `deploy.env` | Yes                       | No     | The backend's host name, such as `api.your-domain`                                   |
+| `ADMIN_HOST`           | `deploy.env` | Yes                       | No     | The console's                                                                        |
+| `SITE_HOST`            | `deploy.env` | Yes                       | No     | The public website's                                                                 |
+| `ACME_EMAIL`           | `deploy.env` | Yes                       | No     | Told if an https certificate can't be renewed                                        |
+| `API_IMAGE`            | `deploy.env` | Written by `deploy.sh`    | No     | The version running                                                                  |
+| `CONSOLE_IMAGE`        | `deploy.env` | Written by `deploy.sh`    | No     | The same                                                                             |
+| `COMPOSE_PROFILES`     | `deploy.env` | No                        | No     | `database` runs PostgreSQL on the same server. Leave it empty with a hosted one      |
+| `POSTGRES_PASSWORD`    | `deploy.env` | With that profile         | Yes    | `openssl rand -hex 24`                                                               |
+| `BACKUP_PASSPHRASE`    | `backup.env` | Yes                       | Yes    | Encrypts backups: `openssl rand -hex 32`. **Without it no backup opens**             |
+| `BACKUP_S3_URL`        | `backup.env` | Yes, for a copy elsewhere | No     | `https://<endpoint>/<bucket>`: a separate private bucket                             |
+| `BACKUP_S3_REGION`     | `backup.env` | No, `auto`                | No     | As `S3_REGION`                                                                       |
+| `BACKUP_S3_ACCESS_KEY` | `backup.env` | Yes                       | Yes    | A key that can add files but not delete them                                         |
+| `BACKUP_S3_SECRET_KEY` | `backup.env` | Yes                       | Yes    | The same                                                                             |
+| `DATABASE_ADMIN_URL`   | `backup.env` | With the restricted user  | Yes    | The address of the database's owner, for migrations, backups and restores. In quotes |
+| `BACKUP_HEARTBEAT_URL` | `backup.env` | Recommended               | Yes    | Called after a good backup, so an outside service notices a missed one               |
 
-`CADDY_IMAGE` and `MONGO_IMAGE` can replace the default images; you normally don't need them. GitHub's Deploy workflow
+`CADDY_IMAGE` and `POSTGRES_IMAGE` can replace the default images; you normally don't need them. GitHub's Deploy workflow
 needs `SSH_TARGET`, `SSH_KEY` and `SSH_KNOWN_HOST`, set in GitHub: see [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md).
 
 ## Setting up each service
 
-### Database (MongoDB)
+### Database (PostgreSQL)
 
-KIOSK uses MongoDB, not PostgreSQL or another SQL database, so there is no `DATABASE_HOST` or `DATABASE_USER`: one address
-holds everything.
+**On your own computer** there is nothing to fill in. This starts a PostgreSQL that came with `npm install`, without Docker, and writes its address in
+`apps/backend/.env` if there is none:
 
-1. At <https://cloud.mongodb.com>, make a separate project for each environment. Free is enough for development. For
-   production choose a paid tier with backups.
-2. **Database Access**: add a user with a password of letters and digits only. On a server it needs
-   `readWriteAnyDatabase` and `dbAdminAnyDatabase`, because the restore check makes and removes a temporary database.
-3. **Network Access**: add your computer's address, or the server's. Never `0.0.0.0/0` for production.
-4. **Connect → Drivers**: copy the address. Replace `<db_username>` and `<db_password>`, and put `/kiosk` before the `?`:
-
-```
-MONGODB_URI=mongodb+srv://USER:PASSWORD@your-cluster.mongodb.net/kiosk?retryWrites=true&w=majority
+```bash
+npm run db:up
 ```
 
-**In production, give the API a user that can't change history.** `npm run db:role` prints a role in which the ledger, the audit log and five other
-collections can be added to but never changed. On your own server, paste it into `mongosh`. In Atlas, make the same role under **Database Access →
-Custom Database Roles**. Put that user in `MONGODB_URI`, and the user from step 2 in `MONGODB_ADMIN_URI` in `backup.env`. After an update that adds a
-collection, make the role again.
+It keeps running until `npm run db:down`, or until the computer restarts. Its data is in `apps/backend/.postgres`.
 
-Without Atlas, `npm run db:up` starts MongoDB in Docker, at the address already in the example.
+**A hosted one**, for staging and production, or if you prefer it:
+
+1. Choose PostgreSQL 15 or newer. For production take a paid plan with point-in-time recovery, in or near Kenya's network. Make a separate one for each environment.
+2. Make a database named `kiosk`. Copy its **direct** address. An address through a "transaction pooler" doesn't work: KIOSK sets time limits on each connection.
+3. Let in only your server's address, if the provider can do that.
+4. Write it in `api.env`, with a password of letters and digits only:
+
+```
+DATABASE_URL=postgresql://USER:PASSWORD@HOST/kiosk?sslmode=require
+```
+
+**In production, give the API a user that can't change history.** `npm run db:role` prints the SQL. As the owner of the database, after the first migration,
+run it in `psql` or the provider's SQL page, and choose a password for `kiosk_api`. Put `kiosk_api` in `DATABASE_URL`, and the owner's address in `DATABASE_ADMIN_URL` in
+`backup.env`. `deploy.sh` then migrates as the owner. After an update that adds a table of history, run the SQL again.
 
 ### M-Pesa (Safaricom Daraja)
 
@@ -289,8 +292,8 @@ Also point an uptime service at `https://api.your-domain/health/ready`.
 
 | Often expected                                                   | KIOSK                                                                                                   |
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`, `DATABASE_HOST`, `DATABASE_USER` …               | `MONGODB_URI`                                                                                           |
-| `REDIS_URL`                                                      | No Redis. Limits and locks are in MongoDB, which is enough for one API process                          |
+| `MONGODB_URI`, `DATABASE_HOST`, `DATABASE_USER` …                | `DATABASE_URL`: one address holds everything                                                            |
+| `REDIS_URL`                                                      | No Redis. Limits and locks are in PostgreSQL, which is enough for one API process                       |
 | `JWT_SECRET`, `JWT_REFRESH_SECRET` and their lifetimes           | No JWTs. Sessions are random, stored hashed, last 30 days and can be ended at once                      |
 | `ENCRYPTION_KEY`                                                 | `SESSION_PEPPER`                                                                                        |
 | `OTP_PROVIDER`, `OTP_API_KEY`, `SMS_API_KEY` …                   | `AT_API_KEY`, `AT_USERNAME`, `AT_SENDER_ID`                                                             |

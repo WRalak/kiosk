@@ -1,3 +1,4 @@
+import { sweepExpired } from '../database/model';
 import type { Deps } from '../app';
 import { acrossCountries } from '../country';
 import { Upload } from '../models/delivery';
@@ -16,10 +17,10 @@ export async function purgeDeletedAccounts(
     'deletion.purgeAfter': { $lte: now },
     'deletion.purgedAt': { $exists: false },
   }).limit(100);
-  for (const { _id: accountId } of due) {
-    for (const { _id, key } of await Upload.find({ accountId, purpose: { $ne: 'product' } })) {
+  for (const { id: accountId } of due) {
+    for (const { id, key } of await Upload.find({ accountId, purpose: { $ne: 'product' } })) {
       await storage.remove(key);
-      await Upload.deleteOne({ _id });
+      await Upload.deleteOne({ id });
     }
     await Rider.updateOne(
       { accountId },
@@ -42,21 +43,26 @@ export async function purgeDeletedAccounts(
     );
     const owned = await Staff.distinct('businessId', { accountId, staffRole: 'owner' });
     await Business.updateMany(
-      { _id: { $in: owned } },
+      { id: { $in: owned } },
       { $set: { documents: [], landmark: 'Removed' }, $unset: { location: 1 } },
     );
-    await Account.updateOne({ _id: accountId }, { $set: { 'deletion.purgedAt': now } });
+    await Account.updateOne({ id: accountId }, { $set: { 'deletion.purgedAt': now } });
   }
   return due.length;
 }
 
 export function schedulePurge(deps: Deps): NodeJS.Timeout {
   const { logger, report } = deps;
-  const run = () =>
-    acrossCountries(() => purgeDeletedAccounts(deps)).then(
-      (count) => count && logger.info({ count }, 'Purged deleted accounts'),
-      (err: unknown) => report('job', err, { message: 'Purge failed' }),
-    );
+  const run = async () => {
+    const [accounts, expired] = await Promise.allSettled([
+      acrossCountries(() => purgeDeletedAccounts(deps)),
+      sweepExpired(),
+    ]);
+    for (const done of [accounts, expired])
+      if (done.status === 'rejected') await report('job', done.reason, { message: 'Purge failed' });
+    if (accounts.status === 'fulfilled' && accounts.value)
+      logger.info({ count: accounts.value }, 'Purged deleted accounts');
+  };
   void run();
   return setInterval(() => void run(), 3_600_000).unref();
 }

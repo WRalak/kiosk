@@ -18,7 +18,7 @@ beforeEach(async () => {
   deps = { ...testDeps(), push };
   app = createApp(deps);
   await seed(deps.vault);
-  await Business.updateMany({}, { opensAt: '00:00', closesAt: '23:59' });
+  await Business.updateMany({}, { $set: { opensAt: '00:00', closesAt: '23:59' } });
   amina = await signIn(app, '0712345678');
 });
 
@@ -39,11 +39,7 @@ const place = async (extra: object = {}) => {
   return res.body.id as string;
 };
 const age = (id: string, minutes: number, set: object = {}) =>
-  Order.updateOne(
-    { _id: id },
-    { $set: { ...set, updatedAt: new Date(Date.now() - minutes * 60_000) } },
-    { timestamps: false },
-  );
+  Order.updateOne({ id: id }, { $set: { ...set, updatedAt: new Date(Date.now() - minutes * 60_000) } });
 const texts = () => deps.sent.map((s) => s.message).filter((m) => /order/i.test(m));
 
 describe('news that was never sent', () => {

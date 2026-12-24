@@ -10,7 +10,6 @@ concurrency:
   cancel-in-progress: true
 jobs:
   check:
-    # mongodb-memory-server downloads a MongoDB build for this release.
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -27,10 +26,36 @@ jobs:
       - run: npm run build
       - name: OpenAPI file is up to date
         run: npm run openapi && git diff --exit-code apps/backend/openapi.json
+      - name: Every change to the tables has its migration
+        run: npm run db:change -- --name forgotten && test -z "$(git status --porcelain apps/backend/migrations)"
       - name: The documents match the code
-        run: npm run docs:db && git diff --exit-code documentation/database/collections.md && npm run docs:check
+        run: npm run docs:db && git diff --exit-code documentation/database documentation/diagrams/database.md && npm run docs:check
       - name: No serious known hole in what the servers run
         run: npm audit --omit=dev --audit-level=high -w @kiosk/backend -w @kiosk/admin -w @kiosk/shared-types -w @kiosk/design-tokens -w @kiosk/validation -w @kiosk/utilities
+  windows:
+    # Starting KIOSK on a Windows computer, as the README says. The database there is a different program.
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run env:setup -- --secrets
+      - run: npm run db:up
+      - run: npm run seed
+      - name: Stopping and starting keeps what is in it
+        run: npm run db:down && npm run db:up
+      - name: The API starts, and shows the shops
+        shell: bash
+        run: |
+          npm run dev > api.log 2>&1 &
+          for i in $(seq 60); do curl -fs localhost:8787/health/ready && break; sleep 1; done
+          curl -fs 'localhost:8787/v1/catalog/businesses' | grep -q '"name"' || { cat api.log; exit 1; }
+      - run: npx vitest run --project api apps/backend/test/db.test.ts
   secrets:
     runs-on: ubuntu-24.04
     timeout-minutes: 5

@@ -22,15 +22,15 @@ export function trackingRoutes(api: Api, deps: Deps): void {
     response: tracking,
     handler: async ({ params }, req) => {
       const { account, activeRole } = auth(req);
-      const role = await openRole(account._id, activeRole);
+      const role = await openRole(account.id, activeRole);
       if (role.staff && !STAFF_ACCESS[role.staff.staffRole].includes('orders')) throw notFound();
       const scope =
         activeRole === 'customer'
-          ? { customerId: account._id }
+          ? { customerId: account.id }
           : activeRole === 'business'
             ? { businessId: role.staff!.businessId }
             : { riderId: role.riderId! };
-      const order = await Order.findOne({ _id: params.orderId, ...scope });
+      const order = await Order.findOne({ id: params.orderId, ...scope });
       if (!order) throw notFound('Order not found.');
       return trackingOf(order);
     },

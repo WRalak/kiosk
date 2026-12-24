@@ -1,3 +1,6 @@
+import { sql } from 'drizzle-orm';
+import { addUp, type Filter, type Model } from '../database/model';
+import type { PgTable } from 'drizzle-orm/pg-core';
 import { hasPower } from '@kiosk/shared-types';
 import { formatPhone, formatMoney } from '@kiosk/utilities';
 import {
@@ -27,9 +30,8 @@ import {
   resolvePayoutBody,
   transferBody,
 } from '@kiosk/validation';
-import type { Types } from 'mongoose';
-import { type ClientSession } from 'mongoose';
 import { z } from 'zod';
+import { isDuplicate, type Tx } from '../db';
 import type { Deps } from '../app';
 import { ApiError, notFound } from '../http/errors';
 import type { Api } from '../http/route';
@@ -59,20 +61,19 @@ import { approveRefund } from '../services/settle';
 import { act, like, needPower, PAGE, paging, phoneLike, record } from './console';
 
 /** One figure for each group, for the cards at the top of a page. */
-const tally = async (model: typeof Payment | typeof Payout | typeof Refund, match: object, field: string) => {
-  const [row] = await (model as typeof Payment).aggregate<{ count: number; amount: number }>([
-    { $match: match },
-    { $group: { _id: null, count: { $sum: 1 }, amount: { $sum: `$${field}` } } },
-  ]);
-  return { count: row?.count ?? 0, amount: row?.amount ?? 0 };
+const tally = async <T extends PgTable>(model: Model<T>, match: Filter<T>, field: 'amount' | 'net') => {
+  const [row] = await model.totals<{ count: number; amount: number }>(
+    { count: sql`count(*)`, amount: addUp(model.column(field)) },
+    match,
+  );
+  return row!;
 };
 /** The same form sent twice. */
 const once = async <T>(work: Promise<T>): Promise<T> => {
   try {
     return await work;
   } catch (err) {
-    if ((err as { code?: number }).code === 11000)
-      throw new ApiError(409, 'ALREADY_RECORDED', 'This has already been recorded.');
+    if (isDuplicate(err)) throw new ApiError(409, 'ALREADY_RECORDED', 'This has already been recorded.');
     throw err;
   }
 };
@@ -165,17 +166,17 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
       };
       const { skip, limit } = paging(query.page);
       const [rows, total] = await Promise.all([
-        LedgerEntry.find(match).sort({ at: -1, _id: -1 }).skip(skip).limit(limit),
-        LedgerEntry.countDocuments(match),
+        LedgerEntry.find(match).sort({ at: -1, id: -1 }).skip(skip).limit(limit),
+        LedgerEntry.count(match),
       ]);
       const reversed = new Set(
-        (await LedgerEntry.find({ reverses: { $in: rows.map((r) => r._id) } }).select('reverses')).map((r) =>
+        (await LedgerEntry.find({ reverses: { $in: rows.map((r) => r.id) } }).select('reverses')).map((r) =>
           String(r.reverses),
         ),
       );
       return {
         rows: rows.map((r) => ({
-          id: String(r._id),
+          id: String(r.id),
           at: r.at.toISOString(),
           type: r.type,
           debit: r.debit,
@@ -184,7 +185,7 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
           reference: r.reference,
           actor: r.actor,
           orderId: r.orderId ? String(r.orderId) : null,
-          reversed: reversed.has(String(r._id)) || Boolean(r.reverses),
+          reversed: reversed.has(String(r.id)) || Boolean(r.reverses),
           simulated: r.simulated,
         })),
         total,
@@ -226,7 +227,7 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
         req,
         `Reversed a ${entry.type} entry of ${formatMoney(entry.amount)}: ${body.reason}`,
         `${entry.reference} (${params.id})`,
-        (session) => reverse(entry._id, body.reason, adminOf(req).user.email, session),
+        (session) => reverse(entry.id, body.reason, adminOf(req).user.email, session),
       );
       return { ok: true as const };
     },
@@ -330,10 +331,10 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
       if (query.q) {
         const people = await Account.find({
           $or: [{ name: like(query.q) }, { phone: phoneLike(query.q) }],
-        }).distinct('_id');
+        }).distinct('id');
         const [shops, riders] = await Promise.all([
-          Business.find({ name: like(query.q) }).distinct('_id'),
-          Rider.find({ accountId: { $in: people } }).distinct('_id'),
+          Business.find({ name: like(query.q) }).distinct('id'),
+          Rider.find({ accountId: { $in: people } }).distinct('id'),
         ]);
         search = {
           $or: [{ payeeId: { $in: [...shops, ...riders, ...people] } }, { mpesaRef: like(query.q) }],
@@ -343,13 +344,13 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
       const { skip, limit } = paging(query.page);
       const [rows, total, waiting, attention, shops, riders] = await Promise.all([
         Payout.find(match).sort({ createdAt: -1 }).skip(skip).limit(limit),
-        Payout.countDocuments(match),
+        Payout.count(match),
         tally(Payout, { status: 'waiting' }, 'net'),
-        Payout.countDocuments({ status: { $in: ['failed', 'unknown'] } }),
+        Payout.count({ status: { $in: ['failed', 'unknown'] } }),
         Business.find({ payoutHold: true }).select('name'),
         Rider.find({ payoutHold: true }).select('accountId'),
       ]);
-      const who = await payeeNames([...rows, ...riders.map((r) => ({ payeeType: 'rider', payeeId: r._id }))]);
+      const who = await payeeNames([...rows, ...riders.map((r) => ({ payeeType: 'rider', payeeId: r.id }))]);
       return {
         rows: rows.map((p) => ({
           ...toPayout(p),
@@ -367,11 +368,11 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
         waiting,
         attention,
         holds: [
-          ...shops.map((b) => ({ payeeType: 'business' as const, payeeId: String(b._id), name: b.name })),
+          ...shops.map((b) => ({ payeeType: 'business' as const, payeeId: String(b.id), name: b.name })),
           ...riders.map((r) => ({
             payeeType: 'rider' as const,
-            payeeId: String(r._id),
-            name: who(r._id),
+            payeeId: String(r.id),
+            name: who(r.id),
           })),
         ],
       };
@@ -409,7 +410,7 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
             record(
               req,
               p.attempts > 1 ? `Sent a payout again (try ${p.attempts})` : 'Approved a payout',
-              `${formatMoney(p.net)} to ${p.destination} (${p._id})`,
+              `${formatMoney(p.net)} to ${p.destination} (${p.id})`,
               session,
             ),
           );
@@ -453,7 +454,7 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
       await once(
         settle(
           deps,
-          payout._id,
+          payout.id,
           body.outcome === 'paid'
             ? { ok: true, receipt: body.receipt }
             : { ok: false, reason: `Checked by staff: ${body.reason}` },
@@ -465,7 +466,7 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
         body.outcome === 'paid'
           ? `Confirmed a payout from the statement (${body.receipt})`
           : `Marked a payout as not sent: ${body.reason}`,
-        `${formatMoney(payout.net)} (${payout._id})`,
+        `${formatMoney(payout.net)} (${payout.id})`,
       );
       return { ok: true as const };
     },
@@ -484,7 +485,7 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
         `${body.hold ? 'Held' : 'Released'} ${body.payeeType} payouts: ${body.reason}`,
         body.payeeId,
         async (session) => {
-          const change = [{ _id: body.payeeId }, { $set: { payoutHold: body.hold } }, { session }] as const;
+          const change = [{ id: body.payeeId }, { $set: { payoutHold: body.hold } }, { session }] as const;
           const done =
             body.payeeType === 'business'
               ? await Business.updateOne(...change)
@@ -498,7 +499,7 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
 
   /** Money going back to a customer has already been decided on, so it goes at once, unless a second person
    *  must approve every payout. A send that fails stays on the Payouts page to be tried again. */
-  const sendNow = async (payoutId: Types.ObjectId, email: string) => {
+  const sendNow = async (payoutId: string, email: string) => {
     const { twoPeople } = await configAt('settlements');
     if (!twoPeople) await approve(deps, payoutId, email, () => Promise.resolve());
   };
@@ -523,7 +524,7 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
       const orderIds = query.q
         ? await Order.find({ number: like(query.q) })
             .limit(50)
-            .distinct('_id')
+            .distinct('id')
         : [];
       const match: object = {
         ...views[query.view],
@@ -543,27 +544,27 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
       const today = { createdAt: { $gte: dayStart() } };
       const [rows, total, confirmedToday, pending, unmatched, failedToday] = await Promise.all([
         Payment.find(match).sort({ createdAt: -1 }).skip(skip).limit(limit),
-        Payment.countDocuments(match),
+        Payment.count(match),
         tally(Payment, { status: 'confirmed', verifiedAt: { $gte: dayStart() } }, 'amount'),
         tally(Payment, { status: 'pending' }, 'amount'),
         tally(Payment, UNMATCHED, 'amount'),
         tally(Payment, { status: { $in: ['failed', 'expired'] }, ...today }, 'amount'),
       ]);
-      const orders = await Order.find({ _id: { $in: rows.flatMap((p) => p.orderId ?? []) } });
+      const orders = await Order.find({ id: { $in: rows.flatMap((p) => p.orderId ?? []) } });
       const people = await Account.find({
         $or: [
-          { _id: { $in: orders.map((o) => o.customerId) } },
+          { id: { $in: orders.map((o) => o.customerId) } },
           { phone: { $in: rows.flatMap((p) => p.phone ?? []) } },
         ],
       });
       return {
         rows: rows.map((p) => {
-          const order = orders.find((o) => p.orderId?.equals(o._id));
+          const order = orders.find((o) => p.orderId === o.id);
           const payer =
-            people.find((a) => a.phone === p.phone) ?? people.find((a) => order?.customerId.equals(a._id));
+            people.find((a) => a.phone === p.phone) ?? people.find((a) => order?.customerId === a.id);
           const loose = p.status === 'confirmed' && !p.orderId && !p.riderId;
           return {
-            id: String(p._id),
+            id: String(p.id),
             receipt: p.mpesaReceipt ?? null,
             payer: [payer?.name, p.phone && formatPhone(p.phone)].filter(Boolean).join(' · ') || 'Unknown',
             amount: p.amount,
@@ -640,7 +641,7 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
       const payout = await act(req, `Returned an unmatched payment: ${body.reason}`, params.id, (session) =>
         returnPayment(deps, params.id, email, session),
       );
-      await sendNow(payout._id, email);
+      await sendNow(payout.id, email);
       return { ok: true as const };
     },
   });
@@ -659,7 +660,7 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
       const orderIds = query.q
         ? await Order.find({ number: like(query.q) })
             .limit(50)
-            .distinct('_id')
+            .distinct('id')
         : [];
       const match: object = {
         ...(query.view !== 'all' && { status: query.view }),
@@ -668,23 +669,23 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
       const { skip, limit } = paging(query.page);
       const [rows, total, waiting] = await Promise.all([
         Refund.find(match).sort({ createdAt: -1 }).skip(skip).limit(limit),
-        Refund.countDocuments(match),
+        Refund.count(match),
         tally(Refund, { status: 'requested' }, 'amount'),
       ]);
-      const orders = await Order.find({ _id: { $in: rows.map((r) => r.orderId) } });
+      const orders = await Order.find({ id: { $in: rows.map((r) => r.orderId) } });
       const [people, shops] = await Promise.all([
-        Account.find({ _id: { $in: orders.map((o) => o.customerId) } }).select('name'),
-        Business.find({ _id: { $in: orders.map((o) => o.businessId) } }).select('name'),
+        Account.find({ id: { $in: orders.map((o) => o.customerId) } }).select('name'),
+        Business.find({ id: { $in: orders.map((o) => o.businessId) } }).select('name'),
       ]);
       return {
         rows: rows.map((r) => {
-          const o = orders.find((x) => x._id.equals(r.orderId))!;
+          const o = orders.find((x) => x.id === r.orderId)!;
           return {
-            id: String(r._id),
-            customer: people.find((a) => a._id.equals(o.customerId))?.name || 'Customer',
+            id: String(r.id),
+            customer: people.find((a) => a.id === o.customerId)?.name || 'Customer',
             order: o.number,
-            orderId: String(o._id),
-            business: shops.find((b) => b._id.equals(o.businessId))?.name ?? '',
+            orderId: String(o.id),
+            business: shops.find((b) => b.id === o.businessId)?.name ?? '',
             amount: r.amount,
             reason: r.reason,
             kind: r.kind,
@@ -713,7 +714,7 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
     handler: async ({ params, body }, req) => {
       await needPower(req, 'refunds');
       const { user } = adminOf(req);
-      const tell = async (orderId: Types.ObjectId, title: string, text: string) => {
+      const tell = async (orderId: string, title: string, text: string) => {
         const order = await Order.findById(orderId).orFail();
         await notify(
           deps,
@@ -726,8 +727,8 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
         const refund = await act(req, `Declined a refund: ${body.note}`, params.id, async (session) => {
           const found = await Refund.findOneAndUpdate(
             // Money for goods that never arrived isn't ours to keep.
-            { _id: params.id, status: 'requested', kind: 'complaint' },
-            { $set: { status: 'declined', decidedBy: user._id, note: body.note } },
+            { id: params.id, status: 'requested', kind: 'complaint' },
+            { $set: { status: 'declined', decidedBy: user.id, note: body.note } },
             { session },
           );
           if (!found) throw new ApiError(409, 'CANT_DECLINE', 'This refund can’t be declined.');
@@ -740,16 +741,16 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
         req,
         `Approved a refund, paid for by ${body.borneBy === 'business' ? 'the business' : 'KIOSK'}`,
         params.id,
-        async (session: ClientSession) => {
+        async (session: Tx) => {
           const { refund } = await approveRefund(params.id, body, user, session);
           return {
-            payout: await refundPayout(deps, refund._id, user.email, session),
+            payout: await refundPayout(deps, refund.id, user.email, session),
             orderId: refund.orderId,
             amount: refund.amount,
           };
         },
       );
-      await sendNow(payout._id, user.email);
+      await sendNow(payout.id, user.email);
       deps.background(
         tell(orderId, 'Refund approved', `${formatMoney(amount)} is on its way back to your M-Pesa.`),
         'Refund notice',

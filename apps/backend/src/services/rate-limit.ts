@@ -7,13 +7,8 @@ export async function count(key: string, windowSeconds: number): Promise<{ used:
   const expiresAt = new Date((window + 1) * windowSeconds * 1000);
   const filter = { key: `${key}:${window}` };
   const update = { $inc: { count: 1 }, $setOnInsert: { expiresAt } };
-  const options = { upsert: true, returnDocument: 'after' } as const;
-  const hit = await RateLimit.findOneAndUpdate(filter, update, options).catch((err: { code?: number }) => {
-    // Two first requests raced to create the counter; it exists now.
-    if (err.code === 11000) return RateLimit.findOneAndUpdate(filter, update, options);
-    throw err;
-  });
-  return { used: hit!.count, endsAt: expiresAt };
+  const hit = await RateLimit.findOneAndUpdate(filter, update, { upsert: true }).orFail();
+  return { used: hit.count, endsAt: expiresAt };
 }
 
 /** Counts one use of `key` and refuses once the limit is passed. */

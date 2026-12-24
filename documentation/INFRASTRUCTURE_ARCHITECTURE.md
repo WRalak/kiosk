@@ -12,7 +12,7 @@
 | Backend                 | `kiosk-api` image, Node 22, not root, no extra rights     | One server for each environment | Yes                                       |
 | Console and public site | `kiosk-console` image                                     | The same server                 | Yes: `deploy.sh` takes a version for each |
 | Three apps              | EAS builds, each with its own project, id and signing key | App Store, Google Play          | Yes                                       |
-| Database                | Managed MongoDB, three members                            | In or near Kenya's network      | –                                         |
+| Database                | Managed PostgreSQL 17, with a standby                     | In or near Kenya's network      | –                                         |
 | Files                   | Two private buckets: files, and backups with another key  | R2 or S3                        | –                                         |
 | HTTPS                   | Caddy, which gets its own certificates                    | The same server                 | –                                         |
 
@@ -23,7 +23,7 @@ made-up people only. Production refuses the test code, simulated payments, sandb
 
 ## How a version goes live
 
-1. A push runs every check, on a real MongoDB, and builds both images.
+1. A push runs every check, on a real PostgreSQL, and builds both images.
 2. A person starts **Deploy** and picks the environment. Set `production` in GitHub to need a second person's approval.
 3. On the server, `deploy.sh` backs up, migrates, starts, and waits for `/health/ready`.
 4. If it isn't healthy, the version before comes back by itself. `deploy.sh --back` does the same by hand.
@@ -32,7 +32,7 @@ Apps can't be taken back. Release to a small share first, watch crashes by versi
 
 ## Costs to expect
 
-Prices change, so these are what to ask for, not a quote: one server with 2 to 4 GB for each environment; a paid MongoDB tier with point-in-time recovery for production; storage by the gigabyte; SMS for
+Prices change, so these are what to ask for, not a quote: one server with 2 to 4 GB for each environment; a paid PostgreSQL plan with point-in-time recovery for production; storage by the gigabyte; SMS for
 each sign-in and urgent message, **likely the largest**; Safaricom's charges; one Apple and one Google developer account; an uptime check. KIOSK needs no Redis, queue, routing
 service, error service or search service.
 

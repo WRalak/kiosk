@@ -1,8 +1,7 @@
 import { here } from '@kiosk/shared-types';
 import { ApiError } from '../http/errors';
-import { Zone } from '../models/commerce';
+import { Zone, type ZoneDoc } from '../models/commerce';
 
-export type ZoneDoc = InstanceType<typeof Zone>;
 type At = number[];
 
 /** The middle of a zone: the point staff gave it, or the average of its corners. */

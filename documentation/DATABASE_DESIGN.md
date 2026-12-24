@@ -1,45 +1,53 @@
 # Database design
 
-|                            | Today                                                     | Designed                                                                                             |
-| -------------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Database                   | MongoDB 8, a replica set                                  | PostgreSQL 16 with PostGIS                                                                           |
-| Where it is written        | [`apps/backend/src/models`](../apps/backend/src/models)   | [`target-schema.sql`](database/target-schema.sql)                                                    |
-| Every field, key and index | [collections.md](database/collections.md): 45 collections | [tables.md](database/tables.md): 92 tables                                                           |
-| Diagrams                   | [database-today.md](diagrams/database-today.md)           | [database.md](diagrams/database.md)                                                                  |
-| State                      | Runs, tested                                              | A real server accepts it, and [35 checks](database/target-schema.test.sql) hold. **Nothing uses it** |
+|                                    |                                                                                                    |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Database                           | PostgreSQL 17. Setting up, backup and restore were also tried on 16. Older than 15 isn't supported |
+| Tables are written in              | [`apps/backend/src/models`](../apps/backend/src/models), with Drizzle                              |
+| Changes to them                    | [`apps/backend/migrations`](../apps/backend/migrations), plain SQL                                 |
+| Every column, link, rule and index | [tables.md](database/tables.md): 45 tables, 60 foreign keys                                        |
+| Pictures                           | [diagrams/database.md](diagrams/database.md)                                                       |
+| Why                                | [ADR 14](ARCHITECTURE_DECISION_RECORDS/0014-postgresql.md)                                         |
 
-[ADR 1](ARCHITECTURE_DECISION_RECORDS/0001-keep-mongodb.md) says why KIOSK stays on MongoDB for launch, and what would change that.
+## Rules
 
-## Rules both follow
-
-- **Keys.** MongoDB's own ids today, UUIDs in the design. People see order numbers such as `K2051`, never keys.
-- **Money** is a whole number of the smallest unit that counts: shillings, or pesewas in Ghana. Mongoose refuses a fraction. The design uses
-  `bigint` and has no floating-point column at all.
+- **Keys** are 24 characters, made by the API, and roughly in the order of time. People see order numbers such as `K2051`, never keys.
+- **Money** is a `bigint` of the smallest unit that counts: shillings, or pesewas in Ghana. No amount is a floating-point number.
 - **Rates** are percentages with at most two decimals. The result is rounded once, to a whole unit.
 - **Snapshots.** An order keeps the names, prices, rates and address it was placed with. Later changes never reach it.
-- **One country.** Every record has one, added in one place. In the design, keys that pair an id with its country or currency make a mix impossible.
+- **One country.** Every row has one, added in one place, and every query is limited to it.
 - **Changes that belong together** are one transaction: an order with its stock and budget; a delivery with its ledger rows.
-- **Two people at once.** An update names the state it expects. The second person changes nothing and gets 409.
+- **Two people at once.** An update names the state it expects. The second person changes nothing and gets 409. Balances are locked while they are paid out.
+  If PostgreSQL stops one of two that collide, KIOSK runs it again from the start.
+- **Time** is `timestamptz`. Reports ask PostgreSQL for the day in the shop's own country.
+
+## What isn't a table of its own
+
+Order lines, an order's history and discounts, the drops of a trip, a product's sizes, documents and payment attempts are `jsonb` lists inside their row.
+They are always read and written with it. The API checks their shape. **The database doesn't check links inside them**, such as the product of an
+order line or the order of a drop, and a report over them is slower than over a table. When one of them needs that, it becomes a table.
+
+`stock_moves.product_id` has no foreign key on purpose: the history outlives a product that is deleted.
 
 ## What keeps shops apart
 
 Each shop route takes the business from the staff record, and puts it in every query. `security.test.ts` tries every route with another shop's
-ids. The design adds a second lock inside PostgreSQL: with no shop set, a shop's connection sees no rows, and with one set, only its own.
-It can move an order along but not write its amounts or commission.
+ids. The database doesn't do this a second time: row-level security isn't used.
 
 ## History that can't change
 
-`ledgerEntries`, `auditLogs`, `configVersions`, `commissionRules`, `stockMoves`, `creditMoves` and `pointMoves` only grow. There are two locks:
+`ledger_entries`, `audit_logs`, `config_versions`, `commission_rules`, `stock_moves`, `credit_moves` and `point_moves` only grow. There are three locks:
 
-1. The model refuses any update or deletion (`appendOnly` in [`models/types.ts`](../apps/backend/src/models/types.ts)).
-2. A database user without that right. Make it once, as an administrator, and use it in `MONGODB_URI`:
+1. The code refuses (`appendOnly` in [`database/model.ts`](../apps/backend/src/database/model.ts)).
+2. A trigger in the database refuses, whoever asks.
+3. The owner of a table could remove its trigger. So the API gets a user of its own, which can't, and which can't change or delete history at all:
 
 ```bash
-npm run db:role -- kiosk
+npm run db:role
 ```
 
-It prints the commands to paste into `mongosh`. Tried on a server with passwords on: editing, deleting and dropping history were all refused,
-and setup, migration and posting to the ledger still worked. How to use it in production, also with Atlas: [ENVIRONMENT_SETUP.md](ENVIRONMENT_SETUP.md#database-mongodb).
+It prints the SQL. How to use it: [ENVIRONMENT_SETUP.md](ENVIRONMENT_SETUP.md#database-postgresql). Tried on a test computer: that user could not edit, delete
+or empty history, switch triggers off, drop a table or make one, and the API took orders and payments with it.
 
 ## Deleting, and how long things are kept
 
@@ -49,8 +57,8 @@ and setup, migration and posting to the ledger still worked. How to use it in pr
 | Addresses, documents and their files, order notes and delivery places | By the hourly purge                                      | 30 days after deletion                                |
 | Orders, payments, refunds, payouts, ledger                            | Never by the app                                         | 7 years is planned. **An accountant must confirm it** |
 | Audit log                                                             | Never by the app                                         | As above                                              |
-| Rider's route                                                         | By itself                                                | 30 days                                               |
-| Sign-in history                                                       | By itself                                                | 7 days, 90 for a success                              |
+| Rider's route                                                         | By the hourly purge                                      | 30 days                                               |
+| Sign-in history                                                       | By the hourly purge                                      | 7 days, 90 for a success                              |
 | Codes, sessions, limits, staff sessions, group baskets                | By themselves                                            | Until they end                                        |
 | Errors                                                                | By themselves                                            | 14 days                                               |
 | Closed incidents and app start counts                                 | By themselves                                            | 90 days                                               |
@@ -58,85 +66,69 @@ and setup, migration and posting to the ledger still worked. How to use it in pr
 
 Nothing yet deletes financial records after the legal period. It isn't needed for years, and should not be automatic.
 
-## From the brief's list to both designs
+## From the brief's list to these tables
 
-| Asked for                                                      | Today                                                                           | Design                                                                       |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| countries                                                      | `countries`, and fixed facts in `countries.ts`                                  | `countries`, `country_checks`                                                |
-| regions, cities, neighbourhoods, delivery_zones                | `zones` holds the name, city and county, middle and edges together              | four tables                                                                  |
-| users, user_sessions                                           | `accounts`, `sessions`                                                          | `users`, `user_sessions`, `spent_refresh_keys`                               |
-| roles, permissions, user_roles                                 | `roleGrants`, `staff`, `adminUsers`; what each role may do is in `constants.ts` | `roles`, `permissions`, `role_permissions`, `user_roles`, `admin_user_roles` |
-| customers, customer_preferences                                | in `accounts`; preferences are on the phone                                     | two tables                                                                   |
-| customer_addresses, customer_favourites                        | `addresses`, `favourites`                                                       | the same names                                                               |
-| businesses, business_branches                                  | `businesses` with `parentId`                                                    | the company, and each place it sells                                         |
-| business_documents, business_verifications                     | in `businesses`, `roleGrants`                                                   | two tables                                                                   |
-| business_staff, business_payout_accounts                       | `staff`; Till in `businesses`                                                   | `business_staff`; a row for each Till it ever had                            |
-| categories                                                     | `constants.ts`; order and visibility in `configVersions`                        | `categories`, `country_categories`                                           |
-| products, product_variants, product_images, product_attributes | all in `products`; **no attributes**                                            | four tables                                                                  |
-| inventory, inventory_movements                                 | `products.stock`, `stockMoves`                                                  | two tables                                                                   |
-| carts, cart_items, saved_carts                                 | on the phone; `groupbaskets`; **no saved baskets**                              | three tables                                                                 |
-| orders, order_items, order_status_history, order_cancellations | all in `orders`                                                                 | four tables, and the allowed steps as data                                   |
-| order_notes                                                    | **no staff notes**                                                              | one table                                                                    |
-| riders, rider_vehicles, rider_documents, rider_locations       | all in `riders`                                                                 | four tables                                                                  |
-| deliveries, delivery_assignments, delivery_proofs              | `jobs`, with its drops                                                          | `delivery_trips`, and the three                                              |
-| payments, payment_attempts, payment_callbacks                  | `payments`, with the last answer                                                | three tables                                                                 |
-| payment_reconciliations                                        | hourly check; **no signed daily statement**                                     | one table                                                                    |
-| refunds                                                        | `refunds`                                                                       | `refunds`, `refund_payouts`                                                  |
-| financial_accounts, ledger_transactions, ledger_entries        | `ledgerEntries`; accounts are a fixed list                                      | three tables, and `account_snapshots`                                        |
-| commission_rules                                               | `commissionRules`                                                               | the same                                                                     |
-| business_settlements, rider_payouts                            | `payouts`                                                                       | two tables                                                                   |
-| platform_expenses                                              | `ledgerEntries` of type `operating_expense`                                     | one table, beside its ledger row                                             |
-| promotions, coupons, referrals                                 | `promotions` holds its code; `promotionUses`, `referrals`                       | the same, apart                                                              |
-| notifications                                                  | sent, not kept; `orders.told`                                                   | one table, and `outbox_events`                                               |
-| support_tickets, disputes                                      | `tickets`, with a kind                                                          | two tables                                                                   |
-| audit_logs, system_settings                                    | `auditLogs`, `configVersions`                                                   | the same                                                                     |
+| Asked for                                                      | Here                                                                              |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| countries                                                      | `countries`, and fixed facts in `countries.ts`                                    |
+| regions, cities, neighbourhoods, delivery_zones                | `zones` holds the name, city and county, middle and edges together                |
+| users, user_sessions                                           | `accounts`, `sessions`                                                            |
+| roles, permissions, user_roles                                 | `role_grants`, `staff`, `admin_users`; what each role may do is in `constants.ts` |
+| customers, customer_preferences                                | in `accounts`; preferences are on the phone                                       |
+| customer_addresses, customer_favourites                        | `addresses`, `favourites`                                                         |
+| businesses, business_branches                                  | `businesses` with `parent_id`                                                     |
+| business_documents, business_verifications                     | in `businesses`, `role_grants`                                                    |
+| business_staff, business_payout_accounts                       | `staff`; Till in `businesses`                                                     |
+| categories                                                     | `constants.ts`; order and visibility in `config_versions`                         |
+| products, product_variants, product_images, product_attributes | all in `products`; **no attributes**                                              |
+| inventory, inventory_movements                                 | `products.stock`, `stock_moves`                                                   |
+| carts, cart_items, saved_carts                                 | on the phone; `group_baskets`; **no saved baskets**                               |
+| orders, order_items, order_status_history, order_cancellations | all in `orders`                                                                   |
+| order_notes                                                    | **no staff notes**                                                                |
+| riders, rider_vehicles, rider_documents, rider_locations       | `riders`, and `location_pings`                                                    |
+| deliveries, delivery_assignments, delivery_proofs              | `jobs`, with its drops                                                            |
+| payments, payment_attempts, payment_callbacks                  | `payments`, with the last answer                                                  |
+| payment_reconciliations                                        | hourly check; **no signed daily statement**                                       |
+| refunds                                                        | `refunds`                                                                         |
+| financial_accounts, ledger_transactions, ledger_entries        | `ledger_entries`; accounts are a fixed list                                       |
+| commission_rules                                               | `commission_rules`                                                                |
+| business_settlements, rider_payouts                            | `payouts`                                                                         |
+| platform_expenses                                              | `ledger_entries` of type `operating_expense`                                      |
+| promotions, coupons, referrals                                 | `promotions` holds its code; `promotion_uses`, `referrals`                        |
+| notifications                                                  | sent, not kept; `orders.told`                                                     |
+| support_tickets, disputes                                      | `tickets`, with a kind                                                            |
+| audit_logs, system_settings                                    | `audit_logs`, `config_versions`                                                   |
 
-**Added because the rules need them:** one-time codes, sign-in history, uploads, credit and points, counter sales, delivery economics, subsidy
-budgets, incidents, advertising and plans. [tables.md](database/tables.md) says what each is for.
+## Rules the database keeps, whatever the code does
 
-Links to staff who signed something, and to `countries`, have no index of their own: those rows are never deleted, and nobody searches by them.
+| Rule                                 | How                                                                 |
+| ------------------------------------ | ------------------------------------------------------------------- |
+| A receipt counts once                | `payments.mpesa_receipt` can't repeat                               |
+| One prompt at a time for an order    | `payments.order_id` can't repeat while pending                      |
+| One payout on its way for each payee | `payouts.payee_id` can't repeat while open                          |
+| The same money is booked once        | `ledger_entries.key` can't repeat                                   |
+| A row is reversed once               | `ledger_entries.reverses` can't repeat                              |
+| A rider is on one trip               | `jobs.rider_id` can't repeat while accepted or collected            |
+| The same checkout is one order       | `orders.customer_id, client_key` can't repeat                       |
+| An order adds up                     | `total = subtotal + delivery_fee + service_fee - discount - credit` |
+| A payout adds up                     | `net = gross - deductions`, and more than nothing                   |
+| A budget isn't overspent             | `promotions.spent <= budget`                                        |
+| Nothing is sold that isn't there     | `products.stock >= 0`                                               |
+| A ledger row balances                | Each row moves one amount from one account to a different one       |
 
-## Indexes that carry a rule
-
-| Rule                                 | Today                                             |
-| ------------------------------------ | ------------------------------------------------- |
-| A receipt counts once                | `payments.mpesaReceipt` unique                    |
-| One prompt at a time for an order    | `payments.orderId` unique while pending           |
-| One payout on its way for each payee | `payouts.payeeId` unique while open               |
-| The same money is booked once        | `ledgerEntries.key` unique                        |
-| A row is reversed once               | `ledgerEntries.reverses` unique                   |
-| A rider is on one trip               | `jobs.riderId` unique while accepted or collected |
-| The same checkout is one order       | `orders.customerId, clientKey` unique             |
+`db.test.ts` tries to break each kind and must be refused.
 
 ## Changing the database
 
-[`migrate.ts`](../apps/backend/scripts/migrate.ts) holds named steps. Each runs once, is recorded, only adds, and is safe to repeat. `deploy.sh`
-takes a backup, migrates, and only then starts the new version, so the old version must be able to live with the change for a moment.
-Remove a field in two releases: stop using it, then drop it.
-
-This release needs no step. It adds an index on `orders.status, updatedAt`, which the API builds as it starts.
-
-## Moving to PostgreSQL, if it comes to that
-
-1. Put the rules in `services/` behind functions that don't name Mongoose. Ledger, payments and orders come first.
-2. Load `target-schema.sql`. Copy by country: people, shops, products, orders, then money. Ids become UUIDs made from the old ones, so
-   copying twice gives the same rows.
-3. Compare: every balance, every open order, every payout, to the shilling. `reconcile` must be clean on both.
-4. Practise it twice on a restored backup, and time it.
-5. Close for the night. Stop the API, copy what changed, compare again, start on PostgreSQL. Keep MongoDB unchanged for a month.
-
-Don't write to both at once: when the two disagree about money, nobody can say which is right.
-
-To check the design, or change it:
+1. Change the table in `src/models`.
+2. Write the migration, and read it:
 
 ```bash
-createdb kiosk_design && psql -v ON_ERROR_STOP=1 -d kiosk_design -f documentation/database/target-schema.sql
+npm run db:change -- --name what_changed
 ```
 
-```bash
-psql -v ON_ERROR_STOP=1 -d kiosk_design -f documentation/database/target-schema.test.sql
-```
+3. `npm run docs:db`, and commit all three together.
 
-```bash
-node documentation/database/generate.mjs postgresql://localhost/kiosk_design
-```
+On your own computer the API and `npm run seed` run new migrations as they start. On a server `deploy.sh` takes a backup, migrates, and only then starts the
+new version, so **the old version must be able to live with the change for a moment**. Add first; remove a column in a later release, when nothing uses it.
+Never edit a migration that has run anywhere. The API doesn't start on a database that is behind.

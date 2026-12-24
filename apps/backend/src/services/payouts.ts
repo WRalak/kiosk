@@ -1,5 +1,5 @@
 import { formatMoney } from '@kiosk/utilities';
-import mongoose, { type ClientSession, Types } from 'mongoose';
+import { isDuplicate, newId, transaction, type Tx } from '../db';
 import type { Deps } from '../app';
 import { ApiError, notFound } from '../http/errors';
 import { Payout, type PayoutDoc } from '../models/finance';
@@ -46,16 +46,16 @@ const owedFrom = {
 } as const;
 
 /** Sets the money aside, so it can't be paid out twice while a payout is on its way. */
-async function reserve(payout: PayoutDoc, actor: string, session: ClientSession) {
+async function reserve(payout: PayoutDoc, actor: string, session: Tx) {
   await post(
     [
       {
-        key: `payout:${payout._id}`,
+        key: `payout:${payout.id}`,
         type: 'payout',
         debit: owedFrom[payout.payeeType],
         credit: 'payouts_in_transit',
         amount: payout.net,
-        reference: String(payout._id),
+        reference: String(payout.id),
         simulated: payout.payeeType === 'customer' && payout.simulated,
         ...owner(payout),
       },
@@ -68,20 +68,23 @@ async function reserve(payout: PayoutDoc, actor: string, session: ClientSession)
 /** One payee's payout, or null if there is nothing to send. */
 async function prepareOne(
   payeeType: Payee,
-  payeeId: Types.ObjectId,
+  payeeId: string,
   destination: { channel: 'b2c' | 'till' | 'paybill'; to: string },
   minimum: number,
   actor: string,
 ): Promise<PayoutDoc | null> {
   try {
-    return await mongoose.connection.transaction(async (session) => {
+    return await transaction(async (session) => {
       await lockPayee(payeeId, session);
       if (
-        await Payout.exists({
-          payeeId,
-          payeeType,
-          status: { $in: ['waiting', 'sending', 'unknown', 'failed'] },
-        }).session(session)
+        await Payout.exists(
+          {
+            payeeId,
+            payeeType,
+            status: { $in: ['waiting', 'sending', 'unknown', 'failed'] },
+          },
+          { session },
+        )
       )
         return null;
       const field = payeeType === 'business' ? 'businessId' : 'riderId';
@@ -96,7 +99,7 @@ async function prepareOne(
         await post(
           [
             {
-              key: `cash-kept:${new Types.ObjectId()}`,
+              key: `cash-kept:${newId()}`,
               type: 'cash_handed_in',
               debit: 'rider_payable',
               credit: 'rider_cash',
@@ -135,7 +138,7 @@ async function prepareOne(
     });
   } catch (err) {
     // Another batch got there first.
-    if ((err as { code?: number }).code === 11000) return null;
+    if (isDuplicate(err)) return null;
     throw err;
   }
 }
@@ -145,29 +148,29 @@ export async function prepareBatch(payeeType: Payee, actor: string): Promise<Pay
   const { minimumPayout } = await configAt('settlements');
   const made: (PayoutDoc | null)[] = [];
   if (payeeType === 'business')
-    for await (const b of Business.find({
+    for (const b of await Business.find({
       status: { $ne: 'pending' },
       review: false,
       payoutHold: false,
-    }).cursor())
+    }))
       made.push(
-        await prepareOne('business', b._id, { channel: b.tillKind, to: b.till }, minimumPayout, actor),
+        await prepareOne('business', b.id, { channel: b.tillKind, to: b.till }, minimumPayout, actor),
       );
   else
-    for await (const r of Rider.find({ payoutHold: false }).cursor()) {
+    for (const r of await Rider.find({ payoutHold: false })) {
       const account = await Account.findById(r.accountId);
       if (account && !account.deletion)
         made.push(
-          await prepareOne('rider', r._id, { channel: 'b2c', to: account.phone }, minimumPayout, actor),
+          await prepareOne('rider', r.id, { channel: 'b2c', to: account.phone }, minimumPayout, actor),
         );
     }
   return made.filter((p) => p !== null);
 }
 
 /** A rider asking for their pay now. It still waits for a person to approve it. */
-export async function requestPayout(riderId: Types.ObjectId, phone: string): Promise<PayoutDoc> {
+export async function requestPayout(riderId: string, phone: string): Promise<PayoutDoc> {
   const { minimumPayout } = await configAt('settlements');
-  if (await Rider.exists({ _id: riderId, payoutHold: true }))
+  if (await Rider.exists({ id: riderId, payoutHold: true }))
     throw new ApiError(409, 'ON_HOLD', 'Your payouts are on hold. Call KIOSK support.');
   const payout = await prepareOne(
     'rider',
@@ -188,14 +191,14 @@ export async function requestPayout(riderId: Types.ObjectId, phone: string): Pro
 /** Refunds go back to the phone that paid. The approval of the refund is the approval to send it. */
 export async function refundPayout(
   deps: Deps,
-  refundId: Types.ObjectId,
+  refundId: string,
   actor: string,
-  session: ClientSession,
+  session: Tx,
 ): Promise<PayoutDoc> {
   const refund = await Refund.findById(refundId).session(session).orFail();
   const order = await Order.findById(refund.orderId).session(session).orFail();
   const [paid, account] = await Promise.all([
-    Payment.findOne({ orderId: order._id, status: 'confirmed' }).sort({ createdAt: -1 }),
+    Payment.findOne({ orderId: order.id, status: 'confirmed' }).sort({ createdAt: -1 }),
     Account.findById(order.customerId),
   ]);
   // Safaricom hides the number in some callbacks; money can't be sent to a hidden one.
@@ -235,10 +238,10 @@ export async function returnPayment(
   deps: Deps,
   paymentId: string,
   actor: string,
-  session: ClientSession,
+  session: Tx,
 ): Promise<PayoutDoc> {
   const payment = await Payment.findOneAndUpdate(
-    { _id: paymentId, ...UNMATCHED },
+    { id: paymentId, ...UNMATCHED },
     { $set: { returned: true } },
     { session },
   );
@@ -248,7 +251,7 @@ export async function returnPayment(
   await post(
     [
       {
-        key: `return:${payment._id}`,
+        key: `return:${payment.id}`,
         type: 'refund',
         debit: 'unmatched_receipts',
         credit: 'refunds_payable',
@@ -263,8 +266,8 @@ export async function returnPayment(
     [
       {
         payeeType: 'customer',
-        payeeId: payment._id,
-        paymentId: payment._id,
+        payeeId: payment.id,
+        paymentId: payment.id,
         periodTo: new Date(),
         gross: payment.amount,
         net: payment.amount,
@@ -283,26 +286,26 @@ export async function returnPayment(
 
 export async function approve(
   deps: Deps,
-  id: Types.ObjectId | string,
+  id: string | string,
   actor: string,
-  record: (payout: PayoutDoc, session: ClientSession) => Promise<void>,
+  record: (payout: PayoutDoc, session: Tx) => Promise<void>,
 ): Promise<PayoutDoc> {
   const { twoPeople } = await configAt('settlements');
   const requestId = crypto.randomUUID();
   // Claiming it first means two clicks, or two people, can't send it twice.
-  const payout = await mongoose.connection.transaction(async (session) => {
+  const payout = await transaction(async (session) => {
     const current = await Payout.findById(id).session(session);
     if (!current) throw notFound('Payout not found.');
     if (twoPeople && current.preparedBy === actor)
       throw new ApiError(403, 'SAME_PERSON', 'Someone else has to approve a payout you prepared.');
     const claimed = await Payout.findOneAndUpdate(
-      { _id: id, status: { $in: ['waiting', 'failed'] } },
+      { id: id, status: { $in: ['waiting', 'failed'] } },
       {
         $set: { status: 'sending', approvedBy: actor, requestId, sentAt: new Date() },
         $unset: { failure: 1, conversationId: 1 },
         $inc: { attempts: 1 },
       },
-      { session, returnDocument: 'after' },
+      { session },
     );
     if (!claimed) throw new ApiError(409, 'ALREADY_SENT', 'This payout has already been sent or cancelled.');
     await record(claimed, session);
@@ -315,13 +318,13 @@ export async function approve(
     // Nothing here can send it, so a person does, and records the reference like any payout without an answer.
     const from = payout.provider === 'bank' ? 'the bank' : providerNames[payout.provider];
     await Payout.updateOne(
-      { _id: payout._id, status: 'sending' },
+      { id: payout.id, status: 'sending' },
       { $set: { status: 'unknown', failure: `Send this from ${from}, then record the reference here.` } },
     );
   } else if (pretend) {
     // Never in production, except for store reviewers: the API won't start there without Daraja.
-    await Payout.updateOne({ _id: payout._id }, { $set: { simulated: true } });
-    await settle(deps, payout._id, { ok: true, receipt: `SIM${String(payout._id).slice(-9).toUpperCase()}` });
+    await Payout.updateOne({ id: payout.id }, { $set: { simulated: true } });
+    await settle(deps, payout.id, { ok: true, receipt: `SIM${String(payout.id).slice(-9).toUpperCase()}` });
   } else {
     try {
       const { conversationId } = await deps.mpesa!.pay({
@@ -331,36 +334,36 @@ export async function approve(
         amount: payout.net,
         reference: payout.payeeType === 'customer' ? 'Refund' : 'KIOSK pay',
       });
-      await Payout.updateOne({ _id: payout._id }, { $set: { conversationId } });
+      await Payout.updateOne({ id: payout.id }, { $set: { conversationId } });
     } catch (err) {
       await deps.report('mpesa', err, { message: 'Payout request failed' });
-      if (err instanceof PayRefused) await settle(deps, payout._id, { ok: false, reason: err.message });
+      if (err instanceof PayRefused) await settle(deps, payout.id, { ok: false, reason: err.message });
       // No answer: it may have gone through, so it must not simply be tried again.
       else
         await Payout.updateOne(
-          { _id: payout._id, status: 'sending' },
+          { id: payout.id, status: 'sending' },
           { $set: { status: 'unknown', failure: 'Safaricom didn’t answer. Check before sending again.' } },
         );
     }
   }
-  return Payout.findById(payout._id).orFail();
+  return Payout.findById(payout.id).orFail();
 }
 
 type Outcome = { ok: true; receipt: string } | { ok: false; reason: string };
 
 /** Records what happened to a payout, once. */
-export async function settle(deps: Deps, id: Types.ObjectId, outcome: Outcome, actor = 'system:payouts') {
+export async function settle(deps: Deps, id: string, outcome: Outcome, actor = 'system:payouts') {
   const { payoutFee } = await configAt('costs');
-  const sent = await mongoose.connection.transaction(async (session) => {
+  const sent = await transaction(async (session) => {
     const payout = await Payout.findOneAndUpdate(
-      { _id: id, status: { $in: ['sending', 'unknown'] } },
+      { id: id, status: { $in: ['sending', 'unknown'] } },
       {
         $set: outcome.ok
           ? { status: 'paid', mpesaRef: outcome.receipt, paidAt: new Date() }
           : { status: 'failed', failure: outcome.reason.slice(0, 200) },
         ...(outcome.ok && { $unset: { failure: 1 } }),
       },
-      { session, returnDocument: 'after' },
+      { session },
     );
     if (!payout || !outcome.ok) return;
     const base = {
@@ -388,7 +391,7 @@ export async function settle(deps: Deps, id: Types.ObjectId, outcome: Outcome, a
     ];
     await post(rows, actor, session);
     if (payout.refundId)
-      await Refund.updateOne({ _id: payout.refundId }, { $set: { status: 'paid' } }, { session });
+      await Refund.updateOne({ id: payout.refundId }, { $set: { status: 'paid' } }, { session });
     return payout;
   });
   if (sent) deps.background(tellPayee(deps, sent), 'Payout notice');
@@ -413,9 +416,9 @@ async function tellPayee(deps: Deps, payout: PayoutDoc): Promise<void> {
 }
 
 /** Calls off a payout that hasn't gone, and gives the money back to what the payee is owed. */
-export async function cancelPayout(id: Types.ObjectId | string, actor: string, session: ClientSession) {
+export async function cancelPayout(id: string | string, actor: string, session: Tx) {
   const payout = await Payout.findOneAndUpdate(
-    { _id: id, status: { $in: ['waiting', 'failed'] }, payeeType: { $ne: 'customer' } },
+    { id: id, status: { $in: ['waiting', 'failed'] }, payeeType: { $ne: 'customer' } },
     { $set: { status: 'cancelled' } },
     { session },
   );
@@ -424,12 +427,12 @@ export async function cancelPayout(id: Types.ObjectId | string, actor: string, s
   await post(
     [
       {
-        key: `payout-cancelled:${payout._id}`,
+        key: `payout-cancelled:${payout.id}`,
         type: 'payout',
         debit: 'payouts_in_transit',
         credit: owedFrom[payout.payeeType],
         amount: payout.net,
-        reference: String(payout._id),
+        reference: String(payout.id),
         ...owner(payout),
       },
     ],
@@ -455,13 +458,13 @@ async function darajaResult(deps: Deps, raw: unknown): Promise<void> {
   if (payout.simulated) return;
   if (String(result.ResultCode) === '0' && ['failed', 'cancelled', 'waiting'].includes(payout.status)) {
     // It may already be on its way a second time, so nothing is changed here.
-    await deps.report('money', `Payout ${payout._id}`, {
+    await deps.report('money', `Payout ${payout.id}`, {
       message: 'Safaricom says it paid a payout that isn’t being sent. Check the statement',
     });
     return;
   }
   if (String(result.ResultCode) !== '0')
-    return settle(deps, payout._id, {
+    return settle(deps, payout.id, {
       ok: false,
       reason: String(result.ResultDesc ?? 'Safaricom declined it'),
     });
@@ -473,11 +476,11 @@ async function darajaResult(deps: Deps, raw: unknown): Promise<void> {
   const receipt = result.TransactionID;
   if (typeof receipt !== 'string' || !receipt || (amount && Number(amount.Value) !== payout.net)) {
     if (payout.status === 'sending')
-      await deps.report('money', `Payout ${payout._id}`, {
+      await deps.report('money', `Payout ${payout.id}`, {
         message: 'Payout result has a different amount or no receipt',
       });
     await Payout.updateOne(
-      { _id: payout._id, status: 'sending' },
+      { id: payout.id, status: 'sending' },
       {
         $set: {
           status: 'unknown',
@@ -487,7 +490,7 @@ async function darajaResult(deps: Deps, raw: unknown): Promise<void> {
     );
     return;
   }
-  await settle(deps, payout._id, { ok: true, receipt });
+  await settle(deps, payout.id, { ok: true, receipt });
 }
 
 /** Payouts Safaricom never reported back on need a person to look at the M-Pesa statement. */

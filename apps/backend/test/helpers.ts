@@ -13,7 +13,7 @@ import { newTotpSecret, totpAt, totpStep } from '../src/services/crypto';
 
 export const baseEnv = {
   KIOSK_ENV: 'development',
-  MONGODB_URI: 'mongodb://localhost/unused',
+  DATABASE_URL: 'postgresql://localhost/unused',
   CORS_ORIGINS: 'http://localhost:3001',
   SESSION_PEPPER: 'test-pepper-'.repeat(4),
   ADMIN_SERVICE_TOKEN: 'test-service-token-'.repeat(3),

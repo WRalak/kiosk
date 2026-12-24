@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { PromotionType } from '@kiosk/shared-types';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { transaction } from '../src/db';
 import { createApp } from '../src/app';
 import { Address, Promotion, PromotionUse, StockMove, Zone } from '../src/models/commerce';
 import { Account } from '../src/models/identity';
@@ -10,7 +11,6 @@ import { Refund } from '../src/models/payments';
 import { seed } from '../src/seed';
 import { completeOrder } from '../src/services/orders';
 import { purgeDeletedAccounts } from '../src/services/purge';
-import mongoose from 'mongoose';
 import { setupReviewers, setupZones } from '../src/setup';
 import { productionEnv, settled, signIn, testDeps, type Client } from './helpers';
 
@@ -86,7 +86,7 @@ describe('catalog', () => {
     const page = await request(app).get(`/v1/catalog/businesses/${swahili}`).expect(200);
     expect(page.body).toMatchObject({ rating: 4.9, ratingCount: 312, minOrder: 300 });
     expect(Object.keys(page.body)).not.toEqual(expect.arrayContaining(['till', 'kraPin', 'commissionPct']));
-    await Business.updateOne({ _id: swahili }, { $set: { status: 'suspended' } });
+    await Business.updateOne({ id: swahili }, { $set: { status: 'suspended' } });
     await request(app).get(`/v1/catalog/businesses/${swahili}`).expect(404);
     await place().expect(404);
     const { body } = await request(app).get('/v1/catalog/products?q=pilau').expect(200);
@@ -134,7 +134,7 @@ describe('pricing', () => {
   it('refuses to charge a total the customer didn’t see', async () => {
     const res = await place({ expectedTotal: 900 }).expect(409);
     expect(res.body.error.code).toBe('PRICE_CHANGED');
-    expect(await Order.countDocuments()).toBe(0);
+    expect(await Order.count()).toBe(0);
   });
 
   it('refuses unknown sizes, extras, other businesses’ products and silly quantities', async () => {
@@ -160,7 +160,7 @@ describe('pricing', () => {
     expect(res.body).toMatchObject({ subtotal: 930, discount: 200, total: 855 });
     const order = (await Order.findOne())!;
     expect(order.commission).toBe(Math.round((930 - 150) * 0.1));
-    expect((await Promotion.findById(offer._id))!).toMatchObject({ spent: 150, redemptions: 1 });
+    expect((await Promotion.findById(offer.id))!).toMatchObject({ spent: 150, redemptions: 1 });
   });
 
   it.each([
@@ -234,22 +234,22 @@ describe('placing an order', () => {
     const taps = await Promise.all([1, 2, 3].map(() => amina.call('post', '/v1/customer/orders', body)));
     expect(taps.map((r) => r.status)).toEqual([201, 201, 201]);
     expect(new Set(taps.map((r) => r.body.id)).size).toBe(1);
-    expect((await Product.findById(ids['Beef Samosa ×3']))!.stock).toBe(58);
+    expect((await Product.findById(ids['Beef Samosa ×3']!))!.stock).toBe(58);
   });
 
   it('never sells more than there is, and undoes the whole order if one item runs out', async () => {
-    await Product.updateOne({ _id: ids['Beef Samosa ×3'] }, { $set: { stock: 5 } });
+    await Product.updateOne({ id: ids['Beef Samosa ×3'] }, { $set: { stock: 5 } });
     const results = await Promise.all(Array.from({ length: 6 }, () => place()));
     expect(results.filter((r) => r.status === 201)).toHaveLength(2);
     expect(results.filter((r) => r.status === 409)).toHaveLength(4);
-    expect((await Product.findById(ids['Beef Samosa ×3']))!.stock).toBe(1);
-    expect((await Product.findById(ids['Chicken Pilau']))!.stock).toBe(38);
-    expect(await StockMove.countDocuments()).toBe(4);
-    expect(await Order.countDocuments()).toBe(2);
+    expect((await Product.findById(ids['Beef Samosa ×3']!))!.stock).toBe(1);
+    expect((await Product.findById(ids['Chicken Pilau']!))!.stock).toBe(38);
+    expect(await StockMove.count()).toBe(4);
+    expect(await Order.count()).toBe(2);
   });
 
   it('counts the same product on two lines together', async () => {
-    await Product.updateOne({ _id: ids['Chicken Pilau'] }, { $set: { stock: 3 } });
+    await Product.updateOne({ id: ids['Chicken Pilau'] }, { $set: { stock: 3 } });
     await place({ items: [pilau({ qty: 2 }), pilau({ qty: 2, variant: 'Regular' })] }).expect(409);
   });
 });
@@ -296,7 +296,7 @@ describe('the life of an order', () => {
     expect(again.body.deliveryPin).toBe(placed.deliveryPin);
     const seen = await hassan.call('get', `/v1/business/orders/${placed.id}`).expect(200);
     expect(JSON.stringify(seen.body)).not.toMatch(/pin/i);
-    expect(JSON.stringify(await Order.findOne().select('+deliveryPinHash').lean())).not.toContain(
+    expect(JSON.stringify(await Order.findOne().select('+deliveryPinHash'))).not.toContain(
       `"${placed.deliveryPin}"`,
     );
   });
@@ -305,17 +305,17 @@ describe('the life of an order', () => {
     const { id } = (await place({ paymentMethod: 'mpesa' })).body;
     expect((await hassan.call('get', '/v1/business/orders')).body.orders).toEqual([]);
     await move(id, { status: 'accepted' }).expect(404);
-    await Order.updateOne({ _id: id }, { $set: { paymentStatus: 'paid' } });
+    await Order.updateOne({ id: id }, { $set: { paymentStatus: 'paid' } });
     await move(id, { status: 'accepted' }).expect(200);
   });
 
   it('returns stock and the code when an order is rejected, and opens a refund if it was paid', async () => {
     const { id } = (await place({ code: 'KARIBU', paymentMethod: 'mpesa' })).body;
-    await Order.updateOne({ _id: id }, { $set: { paymentStatus: 'paid' } });
+    await Order.updateOne({ id: id }, { $set: { paymentStatus: 'paid' } });
     await move(id, { status: 'rejected' }).expect(400);
     await move(id, { status: 'rejected', reason: 'Kitchen closed early' }).expect(200);
-    expect((await Product.findById(ids['Beef Samosa ×3']))!.stock).toBe(60);
-    expect(await PromotionUse.countDocuments()).toBe(0);
+    expect((await Product.findById(ids['Beef Samosa ×3']!))!.stock).toBe(60);
+    expect(await PromotionUse.count()).toBe(0);
     expect(await Refund.find()).toMatchObject([{ amount: 1005, status: 'requested' }]);
     const seen = await amina.call('get', `/v1/customer/orders/${id}`);
     expect(seen.body).toMatchObject({ reason: 'Kitchen closed early', deliveryPin: null });
@@ -333,13 +333,12 @@ describe('the life of an order', () => {
 
   it('adds cash to what the rider owes, once', async () => {
     const { id } = (await place()).body;
-    const riderId = (await Rider.findOne())!._id;
+    const riderId = (await Rider.findOne())!.id;
     await Order.updateOne(
-      { _id: id },
+      { id: id },
       { $set: { riderId, status: 'on_the_way', deliveryMode: 'kiosk_rider' } },
     );
-    const finish = () =>
-      mongoose.connection.transaction((s) => completeOrder({ _id: id }, ['on_the_way'], s));
+    const finish = () => transaction((s) => completeOrder({ id: id }, ['on_the_way'], s));
     await finish();
     await expect(finish()).rejects.toThrow();
     expect((await Rider.findById(riderId))!.cashInHand).toBe(1055);
@@ -350,7 +349,7 @@ describe('the life of an order', () => {
     const ask = (amount?: number) =>
       amina.call('post', '/v1/customer/refunds', { orderId: id, amount, reason: 'One samosa missing' });
     await ask(150).expect(409);
-    await Order.updateOne({ _id: id }, { $set: { paymentStatus: 'paid', status: 'delivered' } });
+    await Order.updateOne({ id: id }, { $set: { paymentStatus: 'paid', status: 'delivered' } });
     const both = await Promise.all([ask(600), ask(600)]);
     expect(both.map((r) => r.status).sort()).toEqual([201, 409]);
     await ask().expect(201);
@@ -359,9 +358,9 @@ describe('the life of an order', () => {
 
   it('still opens for the business after the customer’s data is purged', async () => {
     const { id } = (await place()).body;
-    await Order.updateOne({ _id: id }, { $set: { status: 'delivered' } });
+    await Order.updateOne({ id: id }, { $set: { status: 'delivered' } });
     await amina.call('delete', '/v1/me', { confirmPhone: '0712345678' }).expect(200);
-    expect(await Address.countDocuments()).toBe(0);
+    expect(await Address.count()).toBe(0);
     await purgeDeletedAccounts(deps, new Date(Date.now() + 31 * 86_400_000));
     const seen = await hassan.call('get', `/v1/business/orders/${id}`).expect(200);
     expect(seen.body).toMatchObject({ customer: { phone: null }, address: { building: '' } });
@@ -419,7 +418,7 @@ it('lets a store reviewer run a whole order alone in production', async () => {
   const app = createApp(live);
   expect(await setupReviewers(live.env.REVIEW_LOGINS)).toBe(1);
   await setupReviewers(live.env.REVIEW_LOGINS);
-  expect(await Business.countDocuments({ review: true })).toBe(1);
+  expect(await Business.count({ review: true })).toBe(1);
   expect(await setupZones()).toBe(0);
 
   await request(app).post('/v1/auth/otp').send({ phone: '0799000900' }).expect(200);

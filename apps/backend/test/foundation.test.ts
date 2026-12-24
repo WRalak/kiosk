@@ -15,7 +15,7 @@ describe('settings', () => {
 
   it('starts in production only with every provider configured', () => {
     expect(() => loadEnv(productionEnv)).not.toThrow();
-    for (const key of ['DARAJA_PASSKEY', 'AT_API_KEY', 'S3_BUCKET', 'MONGODB_URI', 'SESSION_PEPPER'])
+    for (const key of ['DARAJA_PASSKEY', 'AT_API_KEY', 'S3_BUCKET', 'DATABASE_URL', 'SESSION_PEPPER'])
       expect(() => loadEnv({ ...productionEnv, [key]: '' }), key).toThrow(key);
     expect(() => loadEnv({ ...productionEnv, DARAJA_ENV: 'sandbox' })).toThrow('DARAJA_ENV');
     const refused = {

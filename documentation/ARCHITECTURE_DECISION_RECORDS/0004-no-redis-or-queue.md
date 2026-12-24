@@ -8,7 +8,7 @@ The brief lists Redis for limits, sessions and cache, and BullMQ for timed work.
 
 ## Decision
 
-Limits, sessions and once-only work are in MongoDB. Timed work runs in the API process: each run first claims its own record, so a
+Limits, sessions and once-only work are in PostgreSQL. Timed work runs in the API process: each run first claims its own record, so a
 second process or a restart can't do it twice. Work that must survive a crash is found again by looking at the
 records: unconfirmed payments, untold news, unpaid orders.
 

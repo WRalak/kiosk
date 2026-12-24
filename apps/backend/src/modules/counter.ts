@@ -9,14 +9,14 @@ import {
 } from '@kiosk/validation';
 import type { COUNTER_METHODS } from '@kiosk/shared-types';
 import type { Request } from 'express';
-import mongoose, { type Types } from 'mongoose';
 import { z } from 'zod';
+import { isDuplicate, transaction } from '../db';
 import type { Deps } from '../app';
 import { ApiError, notFound } from '../http/errors';
 import type { Api } from '../http/route';
 import { auth, guards, staffOf } from '../middleware/auth';
 import { Account, RoleGrant } from '../models/identity';
-import { Business, CounterSale, Order, Product, Staff } from '../models/marketplace';
+import { Business, CounterSale, Order, Product, Staff, RUNNING_LOW } from '../models/marketplace';
 import { consume } from '../services/rate-limit';
 import { moveStock } from '../services/stock';
 import { zoneNamed } from '../services/zones';
@@ -32,17 +32,15 @@ export function counterRoutes(api: Api, deps: Deps): void {
   const id = z.object({ id: objectId });
   const selling = { ...common, use: requireStaff('sales'), response: daySummary } as const;
 
-  const dayOf = async (businessId: Types.ObjectId, day: string): Promise<z.input<typeof daySummary>> => {
+  const dayOf = async (businessId: string, day: string): Promise<z.input<typeof daySummary>> => {
     const from = fromLocal(day, '00:00');
     const during = { $gte: from, $lt: new Date(from.getTime() + DAY) };
     const [orders, sales, low] = await Promise.all([
       Order.find({ businessId, status: 'delivered', deliveredAt: during, ...VISIBLE }),
       CounterSale.find({ businessId, createdAt: during }).sort({ createdAt: -1 }),
-      Product.find({ businessId, available: true, $expr: { $lte: ['$stock', '$lowStockAt'] } })
-        .sort({ stock: 1 })
-        .limit(10),
+      Product.find({ businessId, available: true, $sql: RUNNING_LOW }).sort({ stock: 1 }).limit(10),
     ]);
-    const people = await Account.find({ _id: { $in: sales.map((s) => s.by) } }).select('name');
+    const people = await Account.find({ id: { $in: sales.map((s) => s.by) } }).select('name');
     const kept = sales.filter((s) => !s.voidedAt);
     const took = (method: (typeof COUNTER_METHODS)[number]) =>
       kept.reduce((n, s) => n + (s.method === method ? s.total : 0), 0);
@@ -86,9 +84,9 @@ export function counterRoutes(api: Api, deps: Deps): void {
         .slice(0, 5),
       lowStock: low.map((p) => ({ name: p.name, stock: p.stock })),
       sales: sales.map((s) => ({
-        id: String(s._id),
+        id: String(s.id),
         at: s.createdAt.toISOString(),
-        by: people.find((p) => p._id.equals(s.by))?.name || 'Someone',
+        by: people.find((p) => p.id === s.by)?.name || 'Someone',
         method: s.method,
         reference: s.reference ?? null,
         note: s.note ?? null,
@@ -117,16 +115,16 @@ export function counterRoutes(api: Api, deps: Deps): void {
     body: counterSaleBody,
     handler: async ({ body }, req) => {
       const { businessId } = staffOf(req);
-      const by = auth(req).account._id;
-      const products = await Product.find({ _id: { $in: body.items.map((i) => i.productId) }, businessId });
+      const by = auth(req).account.id;
+      const products = await Product.find({ id: { $in: body.items.map((i) => i.productId) }, businessId });
       const items = body.items.map(({ productId, variant, qty }) => {
-        const product = products.find((p) => String(p._id) === productId);
+        const product = products.find((p) => String(p.id) === productId);
         if (!product) throw notFound('Product not found.');
         const size = product.variants.find((v) => v.label === variant);
         if (product.variants.length && !size)
           throw new ApiError(400, 'NO_SIZE', `Choose a size for ${product.name}.`);
         return {
-          productId: product._id,
+          productId: product.id,
           name: size ? `${product.name}, ${size.label}` : product.name,
           qty,
           total: (size?.price ?? product.price) * qty,
@@ -143,13 +141,13 @@ export function counterRoutes(api: Api, deps: Deps): void {
         ...(body.note && { note: body.note }),
       };
       try {
-        await mongoose.connection.transaction(async (session) => {
+        await transaction(async (session) => {
           await CounterSale.create([sale], { session });
           for (const { productId, qty } of items)
             await moveStock({ productId, businessId, change: -qty, reason: 'counter', by }, session);
         });
       } catch (err) {
-        if ((err as { code?: number }).code !== 11000) throw err;
+        if (!isDuplicate(err)) throw err;
         // The same tap sent twice is one sale. Another sale with the same code is not.
         if (!(await CounterSale.exists({ businessId, clientKey: body.clientKey })))
           throw new ApiError(409, 'CODE_USED', `${body.reference} is already on another sale.`);
@@ -166,11 +164,11 @@ export function counterRoutes(api: Api, deps: Deps): void {
     params: id,
     handler: async ({ params }, req) => {
       const { businessId } = staffOf(req);
-      const by = auth(req).account._id;
-      await mongoose.connection.transaction(async (session) => {
+      const by = auth(req).account.id;
+      await transaction(async (session) => {
         const sale = await CounterSale.findOneAndUpdate(
           {
-            _id: params.id,
+            id: params.id,
             businessId,
             voidedAt: { $exists: false },
             createdAt: { $gte: fromLocal(today(), '00:00') },
@@ -180,7 +178,7 @@ export function counterRoutes(api: Api, deps: Deps): void {
         );
         if (!sale) throw new ApiError(409, 'CANT_VOID', 'Only today’s sales can be taken back, once.');
         for (const { productId, qty } of sale.items)
-          if (productId && (await Product.exists({ _id: productId, businessId }).session(session)))
+          if (productId && (await Product.exists({ id: productId, businessId }, { session })))
             await moveStock({ productId, businessId, change: qty, reason: 'counter', by }, session);
       });
       return dayOf(businessId, today());
@@ -190,16 +188,16 @@ export function counterRoutes(api: Api, deps: Deps): void {
   // ---- Branches ----
   const branches = async (req: Request): Promise<z.input<typeof branchesResponse>> => {
     const { businessId } = staffOf(req);
-    const mine = await Staff.distinct('businessId', { accountId: auth(req).account._id, active: true });
-    const shops = await Business.find({ _id: { $in: mine } }).sort({ createdAt: 1 });
+    const mine = await Staff.distinct('businessId', { accountId: auth(req).account.id, active: true });
+    const shops = await Business.find({ id: { $in: mine } }).sort({ createdAt: 1 });
     return {
       branches: shops.map((b) => ({
-        id: String(b._id),
+        id: String(b.id),
         name: b.name,
         estate: b.estate,
         status: b.status,
         open: b.open,
-        current: b._id.equals(businessId),
+        current: b.id === businessId,
         main: !b.parentId,
       })),
     };
@@ -224,7 +222,7 @@ export function counterRoutes(api: Api, deps: Deps): void {
     response: branchesResponse,
     handler: async ({ body }, req) => {
       const { businessId } = staffOf(req);
-      const accountId = auth(req).account._id;
+      const accountId = auth(req).account.id;
       await consume(`branch:${businessId}`, 5, DAY / 1000);
       await zoneNamed(body.estate);
       const from = await Business.findById(businessId).orFail();
@@ -232,14 +230,14 @@ export function counterRoutes(api: Api, deps: Deps): void {
       if (main.status !== 'active')
         throw new ApiError(409, 'NOT_ACTIVE', 'Your shop has to be approved first.');
       const { location, ...details } = body;
-      await mongoose.connection.transaction(async (session) => {
+      await transaction(async (session) => {
         // Same owner, category, Till and papers. Its own place, stock, staff and orders.
         const [branch] = await Business.create(
           [
             {
               ...details,
               ...(location && { location: { type: 'Point', coordinates: [location.lng, location.lat] } }),
-              parentId: main._id,
+              parentId: main.id,
               category: main.category,
               opensAt: main.opensAt,
               closesAt: main.closesAt,
@@ -257,7 +255,7 @@ export function counterRoutes(api: Api, deps: Deps): void {
           ],
           { session },
         );
-        await Staff.create([{ businessId: branch!._id, accountId, staffRole: 'owner' }], { session });
+        await Staff.create([{ businessId: branch!.id, accountId, staffRole: 'owner' }], { session });
       });
       return branches(req);
     },
@@ -271,7 +269,7 @@ export function counterRoutes(api: Api, deps: Deps): void {
     use: requireStaff(),
     response: branchesResponse,
     handler: async ({ params }, req) => {
-      const accountId = auth(req).account._id;
+      const accountId = auth(req).account.id;
       const job = await Staff.findOne({ businessId: params.id, accountId, active: true });
       const shop = job && (await Business.findById(job.businessId));
       if (!job || !shop) throw notFound('Branch not found.');
@@ -280,9 +278,9 @@ export function counterRoutes(api: Api, deps: Deps): void {
       // The role is read from the staff list, never from the app.
       await RoleGrant.updateOne(
         { accountId, role: 'business', status: 'approved' },
-        { $set: { businessId: shop._id, staffRole: job.staffRole } },
+        { $set: { businessId: shop.id, staffRole: job.staffRole } },
       );
-      Object.assign(auth(req), { businessId: shop._id, staffRole: job.staffRole });
+      Object.assign(auth(req), { businessId: shop.id, staffRole: job.staffRole });
       return branches(req);
     },
   });

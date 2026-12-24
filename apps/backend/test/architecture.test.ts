@@ -1,9 +1,10 @@
+import { sql } from 'drizzle-orm';
+import { newId, rows } from '../src/db';
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
-import mongoose from 'mongoose';
 import { describe, expect, it } from 'vitest';
 import '../src/app';
-import { APPEND_ONLY } from '../src/models/types';
+import { MODELS } from '../src/database/model';
 
 /**
  * The rules that keep the backend one program with separable parts. documentation/BACKEND_MODULES.md describes them;
@@ -41,6 +42,8 @@ describe('the backend’s shape', () => {
     const done = new Set<string>();
     const circles: string[] = [];
     const visit = (f: string, path: string[]) => {
+      // Tables that point at each other are one database, not program parts that need each other.
+      if (f.startsWith('models/')) return;
       if (path.includes(f)) return void circles.push([...path.slice(path.indexOf(f)), f].join(' → '));
       if (done.has(f)) return;
       for (const n of needs[f] ?? []) visit(n, [...path, f]);
@@ -61,23 +64,37 @@ describe('the backend’s shape', () => {
   });
 
   it('never goes around the models, which hold the country and history rules', () => {
-    expect(writers(/\.bulkWrite\(|\.insertMany\(|\w\.collection\.(?!name)/)).toEqual([]);
+    expect(writers(/database\/client'/).filter((f) => !f.startsWith('database/'))).toEqual([
+      'db.ts',
+      // Emptying a development database.
+      'seed.ts',
+    ]);
+    expect(
+      writers(/\brows(<[^(]*>)?\(\s*sql`\s*(insert|update|delete)/i).filter(
+        (f) => !f.startsWith('database/'),
+      ),
+    ).toEqual([]);
   });
 
   it('keeps history from being edited, and lists it for the database role', async () => {
-    expect([...APPEND_ONLY].sort()).toEqual([
-      'auditLogs',
-      'commissionRules',
-      'configVersions',
-      'creditMoves',
-      'ledgerEntries',
-      'pointMoves',
-      'stockMoves',
+    const history = MODELS.filter((m) => m.options.appendOnly);
+    expect(history.map((m) => m.name).sort()).toEqual([
+      'audit_logs',
+      'commission_rules',
+      'config_versions',
+      'credit_moves',
+      'ledger_entries',
+      'point_moves',
+      'stock_moves',
     ]);
-    for (const model of Object.values(mongoose.models))
-      if (APPEND_ONLY.includes(model.collection.name)) {
-        await expect(model.updateOne({}, { $set: { at: new Date() } }).exec()).rejects.toThrow(/can’t be/);
-        await expect(model.deleteMany({}).exec()).rejects.toThrow(/can’t be/);
-      }
+    for (const model of history) {
+      await expect(model.updateOne({}, { $set: { id: newId() } })).rejects.toThrow(/can’t be/);
+      await expect(model.deleteMany({})).rejects.toThrow(/can’t be/);
+    }
+    // The same list again, in the database itself.
+    const guarded = await rows<{ name: string }>(
+      sql`select tgrelid::regclass::text as name from pg_trigger where tgname like '%\\_final' order by 1`,
+    );
+    expect(guarded.map((g) => g.name)).toEqual(history.map((m) => m.name).sort());
   });
 });

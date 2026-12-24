@@ -21,7 +21,7 @@ COPY apps/business/package.json apps/business/
 COPY apps/rider/package.json apps/rider/
 
 FROM source AS build
-ENV NEXT_TELEMETRY_DISABLED=1 STANDALONE=1 MONGOMS_DISABLE_POSTINSTALL=1
+ENV NEXT_TELEMETRY_DISABLED=1 STANDALONE=1
 # npm ci also downloads the font.
 COPY scripts/fonts.mjs scripts/
 RUN npm ci --no-audit --no-fund -w @kiosk/shared-types -w @kiosk/design-tokens -w @kiosk/validation -w @kiosk/utilities \
@@ -39,6 +39,7 @@ WORKDIR /app/apps/backend
 COPY --from=api-packages /app/node_modules /app/node_modules
 COPY --from=build /app/apps/backend/dist ./dist
 COPY apps/backend/package.json ./
+COPY apps/backend/migrations ./migrations
 USER node
 EXPOSE 8787
 HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=4 \

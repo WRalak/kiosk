@@ -1,3 +1,5 @@
+import { sql } from 'drizzle-orm';
+import { promotions } from '../models/commerce';
 import {
   CLOSED_ORDER_STATUSES,
   PAYMENT_LABELS,
@@ -6,7 +8,7 @@ import {
 } from '@kiosk/shared-types';
 import { deliveryPrice, distanceKm, serviceFee, isWithinHours, formatMoney } from '@kiosk/utilities';
 import type { Basket, ConfigOf, CreateOrder } from '@kiosk/validation';
-import mongoose, { Types, type ClientSession } from 'mongoose';
+import { isDuplicate, newId, transaction, type Tx } from '../db';
 import type { Deps } from '../app';
 import { ApiError, notFound } from '../http/errors';
 import { Address, Counter, Promotion, PromotionUse, Zone } from '../models/commerce';
@@ -39,15 +41,15 @@ async function gather(
   const addressId = delivery ? basket.addressId : undefined;
   const [business, products, offers, code, address, firstOrder] = await Promise.all([
     Business.findOne({
-      _id: basket.businessId,
+      id: basket.businessId,
       status: 'active',
       review: isReviewer(deps, account.phone),
     }),
-    Product.find({ _id: { $in: basket.items.map((i) => i.productId) }, businessId: basket.businessId }),
+    Product.find({ id: { $in: basket.items.map((i) => i.productId) }, businessId: basket.businessId }),
     Promotion.find({ businessId: basket.businessId, active: true, code: { $exists: false } }),
     basket.code ? Promotion.findOne({ code: basket.code, active: true }) : null,
-    addressId ? Address.findOne({ _id: addressId, accountId: account._id }) : null,
-    Order.exists({ customerId: account._id, status: { $nin: NOT_COUNTED } }).then((o) => !o),
+    addressId ? Address.findOne({ id: addressId, accountId: account.id }) : null,
+    Order.exists({ customerId: account.id, status: { $nin: NOT_COUNTED } }).then((o) => !o),
   ]);
   if (!business) throw notFound('This business isn’t taking orders on KIOSK.');
   if (addressId && !address) throw notFound('Choose a delivery address.');
@@ -57,7 +59,7 @@ async function gather(
     !(
       code?.firstOrderOnly &&
       (await PromotionUse.exists({
-        promotionId: code._id,
+        promotionId: code.id,
         phoneHash: deps.vault.hash('promo-phone', account.phone),
       }))
     );
@@ -73,9 +75,9 @@ async function gather(
     configAt('checkout'),
     commissionFor(business),
     code?.perCustomer
-      ? Order.countDocuments({
-          customerId: account._id,
-          'promotions.promotionId': code._id,
+      ? Order.count({
+          customerId: account.id,
+          'promotions.promotionId': code.id,
           status: { $nin: NOT_COUNTED },
         })
       : 0,
@@ -171,8 +173,8 @@ export async function checkCash(
       `Orders over ${formatMoney(config.cashMaxOrder)} are paid in the app.`,
     );
   if (config.cashBlockAfterFails) {
-    const failed = await Order.countDocuments({
-      customerId: account._id,
+    const failed = await Order.count({
+      customerId: account.id,
       paymentMethod: 'cash',
       failReason: { $in: ['no_answer', 'refused', 'no_cash'] },
     });
@@ -197,40 +199,36 @@ function checkTiming(business: BusinessDoc, scheduledFor: Date | undefined): voi
 }
 
 /** Reserves offers, so a budget or a first-order code can't be used twice at the same moment. */
-async function reservePromotions(
-  deps: Deps,
-  price: Price,
-  orderId: Types.ObjectId,
-  phone: string,
-  session: ClientSession,
-) {
+async function reservePromotions(deps: Deps, price: Price, orderId: string, phone: string, session: Tx) {
   for (const { promotion, amount } of price.promotions) {
     const reserved = await Promotion.updateOne(
       {
-        _id: promotion._id,
+        id: promotion.id,
         active: true,
-        ...(promotion.budget != null && { $expr: { $lte: [{ $add: ['$spent', amount] }, '$budget'] } }),
+        ...(promotion.budget != null && {
+          $sql: sql`${promotions.spent} + ${amount} <= ${promotions.budget}`,
+        }),
       },
       { $inc: { spent: amount, redemptions: 1 } },
       { session },
     );
-    if (reserved.modifiedCount !== 1)
+    if (reserved.matchedCount !== 1)
       throw new ApiError(409, 'OFFER_ENDED', 'That offer has just ended. Check your basket.');
     if (promotion.firstOrderOnly)
       await PromotionUse.create(
-        [{ promotionId: promotion._id, phoneHash: deps.vault.hash('promo-phone', phone), orderId }],
+        [{ promotionId: promotion.id, phoneHash: deps.vault.hash('promo-phone', phone), orderId }],
         { session },
       );
   }
 }
 
 /** Per-order PIN, derived from a secret so it can be shown to the customer while only its hash is stored. */
-export function deliveryPin(deps: Deps, orderId: Types.ObjectId): string {
+export function deliveryPin(deps: Deps, orderId: string): string {
   return String(deps.vault.number('delivery-pin', String(orderId)) % 10_000).padStart(4, '0');
 }
 
 export async function placeOrder(deps: Deps, account: AccountDoc, input: CreateOrder): Promise<OrderDoc> {
-  const already = () => Order.findOne({ customerId: account._id, clientKey: input.clientKey });
+  const already = () => Order.findOne({ customerId: account.id, clientKey: input.clientKey });
   const existing = await already();
   if (existing) return existing;
 
@@ -255,30 +253,30 @@ export async function placeOrder(deps: Deps, account: AccountDoc, input: CreateO
     throw new ApiError(409, 'PRICE_CHANGED', 'The price has changed. Check the new total before you order.');
 
   const counter = await Counter.findOneAndUpdate(
-    { _id: 'order' },
-    [{ $set: { value: { $add: [{ $ifNull: ['$value', 1000] }, 1] } } }],
-    { upsert: true, returnDocument: 'after', updatePipeline: true },
+    { id: 'order' },
+    { $inc: { value: 1 }, $setOnInsert: { value: 1001 } },
+    { upsert: true },
   );
   const budget = delivered?.subsidy ? await openBudget() : undefined;
-  const orderId = new Types.ObjectId();
+  const orderId = newId();
   const now = new Date();
   // One change per product, in a fixed order, so two baskets can't block each other.
   const wanted = new Map<string, number>();
   for (const line of price.lines)
-    wanted.set(String(line.product._id), (wanted.get(String(line.product._id)) ?? 0) + line.qty);
+    wanted.set(String(line.product.id), (wanted.get(String(line.product.id)) ?? 0) + line.qty);
 
   try {
-    return await mongoose.connection.transaction(async (session) => {
+    return await transaction(async (session) => {
       const [order] = await Order.create(
         [
           {
-            _id: orderId,
+            id: orderId,
             number: `K-${counter!.value}`,
             clientKey: input.clientKey,
-            customerId: account._id,
-            businessId: business._id,
+            customerId: account.id,
+            businessId: business.id,
             items: price.lines.map((l) => ({
-              productId: l.product._id,
+              productId: l.product.id,
               name: l.product.name,
               variant: l.variant,
               addons: l.addons,
@@ -291,7 +289,7 @@ export async function placeOrder(deps: Deps, account: AccountDoc, input: CreateO
             discount: price.discount,
             total: price.total,
             promotions: price.promotions.map((p) => ({
-              promotionId: p.promotion._id,
+              promotionId: p.promotion.id,
               amount: p.amount,
               funder: p.funder,
             })),
@@ -336,21 +334,21 @@ export async function placeOrder(deps: Deps, account: AccountDoc, input: CreateO
       for (const productId of [...wanted.keys()].sort())
         await moveStock(
           {
-            productId: new Types.ObjectId(productId),
-            businessId: business._id,
+            productId,
+            businessId: business.id,
             change: -wanted.get(productId)!,
             reason: 'order',
-            by: account._id,
+            by: account.id,
           },
           session,
         );
       if (budget) await reserveSubsidy(budget, delivered!.subsidy, session);
       await reservePromotions(deps, price, orderId, account.phone, session);
-      await moveCredit(account._id, -price.credit, 'order', `order:${orderId}`, session, orderId);
+      await moveCredit(account.id, -price.credit, 'order', `order:${orderId}`, session, orderId);
       return order!;
     });
   } catch (err) {
-    if ((err as { code?: number }).code !== 11000) throw err;
+    if (!isDuplicate(err)) throw err;
     // Either the same checkout arrived twice, or a first-order code was just used elsewhere.
     const twin = await already();
     if (twin) return twin;
@@ -370,17 +368,17 @@ export async function moveOrder(
   scope: object,
   from: readonly OrderStatus[],
   to: OrderStatus,
-  session: ClientSession,
+  session: Tx,
   set: Set = {},
   when: object = {},
 ): Promise<OrderDoc> {
   const order = await Order.findOneAndUpdate(
     { ...scope, ...when, status: { $in: from } },
     { $set: { ...set, status: to }, $push: { history: { status: to, at: new Date() } } },
-    { returnDocument: 'after', session, runValidators: true },
+    { session },
   );
   if (order) return order;
-  if (!(await Order.exists(scope).session(session))) throw notFound('Order not found.');
+  if (!(await Order.exists(scope, { session }))) throw notFound('Order not found.');
   throw new ApiError(409, 'ORDER_MOVED_ON', 'This order has changed. Refresh to see where it is now.');
 }
 
@@ -389,9 +387,9 @@ export async function closeOrder(
   scope: object,
   from: readonly OrderStatus[],
   to: 'cancelled' | 'rejected',
-  by: Types.ObjectId,
+  by: string,
   reason: string,
-  session: ClientSession,
+  session: Tx,
   set: Set = {},
 ): Promise<OrderDoc> {
   const order = await moveOrder(scope, from, to, session, { ...set, closeReason: reason });
@@ -400,10 +398,10 @@ export async function closeOrder(
     quantities.set(String(item.productId), (quantities.get(String(item.productId)) ?? 0) + item.qty);
   for (const [productId, change] of [...quantities].sort())
     // A product the business has since removed has no stock to return to.
-    if (await Product.exists({ _id: productId }).session(session))
+    if (await Product.exists({ id: productId }, { session }))
       await moveStock(
         {
-          productId: new Types.ObjectId(productId),
+          productId,
           businessId: order.businessId,
           change,
           reason: 'order',
@@ -413,16 +411,16 @@ export async function closeOrder(
       );
   for (const { promotionId, amount } of order.promotions)
     await Promotion.updateOne(
-      { _id: promotionId },
+      { id: promotionId },
       { $inc: { spent: -amount, redemptions: -1 } },
       { session },
     );
   await closeSubsidy(order, 0, session);
-  await PromotionUse.deleteMany({ orderId: order._id }, { session });
-  await moveCredit(order.customerId, order.credit, 'returned', `returned:${order._id}`, session, order._id);
+  await PromotionUse.deleteMany({ orderId: order.id }, { session });
+  await moveCredit(order.customerId, order.credit, 'returned', `returned:${order.id}`, session, order.id);
   if (order.paymentStatus === 'paid' && order.total > 0)
     await Refund.create(
-      [{ orderId: order._id, amount: order.total, reason: `Order ${to}: ${reason}`, kind: 'cancelled' }],
+      [{ orderId: order.id, amount: order.total, reason: `Order ${to}: ${reason}`, kind: 'cancelled' }],
       {
         session,
       },
@@ -434,12 +432,12 @@ export async function closeOrder(
 export async function completeOrder(
   scope: object,
   from: readonly OrderStatus[],
-  session: ClientSession,
+  session: Tx,
   when: object = {},
 ): Promise<OrderDoc> {
   const order = await moveOrder(scope, from, 'delivered', session, { deliveredAt: new Date() }, when);
   if (order.paymentMethod === 'cash' && order.paymentStatus !== 'paid') {
-    await Order.updateOne({ _id: order._id }, { $set: { paymentStatus: 'paid' } }, { session });
+    await Order.updateOne({ id: order.id }, { $set: { paymentStatus: 'paid' } }, { session });
     order.paymentStatus = 'paid';
   }
   // A KIOSK rider's trip is booked when it ends. Any other way of delivering costs KIOSK nothing.

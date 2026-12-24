@@ -1,7 +1,11 @@
+import { sql } from 'drizzle-orm';
+import type { Filter } from '../database/model';
+import { jobs, type Drop } from '../models/delivery';
 import type { FAIL_REASONS } from '@kiosk/shared-types';
 import { distanceKm, riderPay, localTime, fromLocal } from '@kiosk/utilities';
 import type { ConfigOf } from '@kiosk/validation';
-import mongoose, { type ClientSession, type Types } from 'mongoose';
+import type { DocOf } from '../database/model';
+import { isDuplicate, transaction, type Tx } from '../db';
 import type { Deps } from '../app';
 import { ApiError, notFound } from '../http/errors';
 import { Job, type JobDoc } from '../models/delivery';
@@ -25,7 +29,7 @@ const FRESH = 10 * 60_000;
 const FAR_KM = 0.5;
 const LATE_AFTER = 60 * 60_000;
 
-type RiderDoc = InstanceType<typeof Rider>;
+type RiderDoc = DocOf<typeof Rider>;
 type At = number[];
 const pointAt = (coordinates: At) => ({ type: 'Point' as const, coordinates });
 type Centres = Awaited<ReturnType<typeof centres>>;
@@ -54,7 +58,7 @@ const legsOf = (from: At, drops: Leg[]) => {
 };
 
 /** Offers a ready order to riders, on the same trip as another from this business if it's on the way. */
-export async function dispatch(order: OrderDoc, session: ClientSession): Promise<void> {
+export async function dispatch(order: OrderDoc, session: Tx): Promise<void> {
   // Without this the trip was never costed, so nobody agreed to pay for it.
   if (!order.economics)
     throw new ApiError(409, 'OWN_DELIVERY', 'This order was placed for your own staff to deliver.');
@@ -63,7 +67,7 @@ export async function dispatch(order: OrderDoc, session: ClientSession): Promise
   const centre = await centres();
   const pickup = pickupOf(business, centre);
   const drop = {
-    orderId: order._id,
+    orderId: order.id,
     estate: order.address?.estate ?? business.estate,
     location: pointAt(dropOf(order, centre)),
     collectCash: order.paymentMethod === 'cash' ? order.total : 0,
@@ -71,15 +75,15 @@ export async function dispatch(order: OrderDoc, session: ClientSession): Promise
     status: 'waiting' as const,
   };
   const offered = await Job.find({
-    businessId: business._id,
+    businessId: business.id,
     status: 'offered',
-    [`drops.${MAX_DROPS - 1}`]: { $exists: false },
+    $sql: sql`jsonb_array_length(${jobs.drops}) < ${MAX_DROPS}`,
   }).session(session);
   const same = offered.find((j) =>
     j.drops.some((d) => distanceKm(d.location.coordinates, drop.location.coordinates) <= SAME_WAY_KM),
   );
   // Nearest drop first.
-  const drops = [...(same?.drops.map((d) => d.toObject()) ?? []), drop].sort(
+  const drops = [...(same?.drops ?? []), drop].sort(
     (a, b) => distanceKm(pickup, a.location.coordinates) - distanceKm(pickup, b.location.coordinates),
   );
   const legs = legsOf(pickup, drops);
@@ -87,14 +91,14 @@ export async function dispatch(order: OrderDoc, session: ClientSession): Promise
   const pay = riderPay(config, { drops: legs, at: new Date() });
   const values = { drops, distanceKm: km, earnings: pay.total, earningLines: pay.lines };
   if (same) {
-    const joined = await Job.updateOne({ _id: same._id, status: 'offered' }, { $set: values }, { session });
-    if (joined.modifiedCount) return;
+    const joined = await Job.updateOne({ id: same.id, status: 'offered' }, { $set: values }, { session });
+    if (joined.matchedCount) return;
   }
   await Job.create(
     [
       {
         ...values,
-        businessId: business._id,
+        businessId: business.id,
         estate: business.estate,
         pickup: pointAt(pickup),
         review: order.review,
@@ -118,7 +122,7 @@ export async function offersFor(rider: RiderDoc, review: boolean): Promise<JobDo
   if (rider.status !== 'online' || rider.suspended) return [];
   const config = await configAt('riderPay');
   const centre = await centres();
-  const jobs = await Job.find({ status: 'offered', declinedBy: { $ne: rider._id }, review })
+  const jobs = await Job.find({ status: 'offered', declinedBy: { $ne: rider.id }, review })
     .sort({ createdAt: 1 })
     .limit(200);
   return (
@@ -133,7 +137,7 @@ export async function offersFor(rider: RiderDoc, review: boolean): Promise<JobDo
 }
 
 /** Riders who would see a job, for telling them about it. */
-export async function ridersNear(job: JobDoc): Promise<Types.ObjectId[]> {
+export async function ridersNear(job: JobDoc): Promise<string[]> {
   if (job.review) return [];
   const centre = await centres();
   const riders = await Rider.find({ status: 'online', suspended: false }).limit(500);
@@ -144,11 +148,11 @@ export async function ridersNear(job: JobDoc): Promise<Types.ObjectId[]> {
     .map((r) => r.accountId);
 }
 
-export const activeJob = (riderId: Types.ObjectId) =>
+export const activeJob = (riderId: string) =>
   Job.findOne({ riderId, status: { $in: ['accepted', 'picked_up'] } });
 
-const orderScope = (job: JobDoc, riderId: Types.ObjectId, orderId: Types.ObjectId) => ({
-  _id: orderId,
+const orderScope = (job: JobDoc, riderId: string, orderId: string) => ({
+  id: orderId,
   riderId,
   businessId: job.businessId,
 });
@@ -158,44 +162,43 @@ export async function acceptJob(rider: RiderDoc, jobId: string, review: boolean)
   if (rider.status === 'offline') throw new ApiError(409, 'OFFLINE', 'Go online to accept jobs.');
   const config = await configAt('riderPay');
   try {
-    return await mongoose.connection.transaction(async (session) => {
+    return await transaction(async (session) => {
       const job = await Job.findOneAndUpdate(
-        { _id: jobId, status: 'offered', declinedBy: { $ne: rider._id }, review },
-        { $set: { status: 'accepted', riderId: rider._id, acceptedAt: new Date() } },
-        { returnDocument: 'after', session },
+        { id: jobId, status: 'offered', declinedBy: { $ne: rider.id }, review },
+        { $set: { status: 'accepted', riderId: rider.id, acceptedAt: new Date() } },
+        { session },
       );
       if (!job) throw new ApiError(409, 'JOB_TAKEN', 'Another rider has taken this job.');
       if (cashOf(job) > cashRoom(config, rider))
         throw new ApiError(409, 'CASH_LIMIT', 'Hand in the cash you’re holding first.');
       for (const { orderId } of job.drops)
         await moveOrder(
-          { _id: orderId, businessId: job.businessId },
+          { id: orderId, businessId: job.businessId },
           ['ready'],
           'rider_assigned',
           session,
-          { riderId: rider._id },
+          { riderId: rider.id },
           { deliveryMode: 'kiosk_rider' },
         );
-      await Rider.updateOne({ _id: rider._id }, { $set: { status: 'on_delivery' } }, { session });
+      await Rider.updateOne({ id: rider.id }, { $set: { status: 'on_delivery' } }, { session });
       return job;
     });
   } catch (err) {
-    if ((err as { code?: number }).code === 11000)
-      throw new ApiError(409, 'JOB_OPEN', 'Finish the job you’re on first.');
+    if (isDuplicate(err)) throw new ApiError(409, 'JOB_OPEN', 'Finish the job you’re on first.');
     throw err;
   }
 }
 
-export async function declineJob(riderId: Types.ObjectId, jobId: string): Promise<void> {
-  await Job.updateOne({ _id: jobId, status: 'offered' }, { $addToSet: { declinedBy: riderId } });
+export async function declineJob(riderId: string, jobId: string): Promise<void> {
+  await Job.updateOne({ id: jobId, status: 'offered' }, { $addToSet: { declinedBy: riderId } });
 }
 
 /** Hands an accepted job back before collecting it. */
-export const releaseJob = (riderId: Types.ObjectId, jobId: string): Promise<JobDoc> =>
-  mongoose.connection.transaction((session) => handBack(riderId, jobId, session));
+export const releaseJob = (riderId: string, jobId: string): Promise<JobDoc> =>
+  transaction((session) => handBack(riderId, jobId, session));
 
 /** Staff take a job off a rider who isn't coming. They are signed off, so they aren't offered the next one. */
-export async function takeBackJob(orderId: Types.ObjectId, session: ClientSession): Promise<JobDoc> {
+export async function takeBackJob(orderId: string, session: Tx): Promise<JobDoc> {
   const job = await Job.findOne({
     status: 'accepted',
     drops: { $elemMatch: { orderId, status: 'waiting' } },
@@ -206,44 +209,44 @@ export async function takeBackJob(orderId: Types.ObjectId, session: ClientSessio
       'NOT_WITH_RIDER',
       'Only a job a rider has accepted and not collected can be moved.',
     );
-  return handBack(job.riderId, job.id as string, session, 'offline');
+  return handBack(job.riderId, job.id, session, 'offline');
 }
 
 async function handBack(
-  riderId: Types.ObjectId,
+  riderId: string,
   jobId: string,
-  session: ClientSession,
+  session: Tx,
   then: 'online' | 'offline' = 'online',
 ): Promise<JobDoc> {
   const job = await Job.findOneAndUpdate(
-    { _id: jobId, riderId, status: 'accepted' },
+    { id: jobId, riderId, status: 'accepted' },
     {
       $set: { status: 'offered' },
       $unset: { riderId: 1, acceptedAt: 1, arrivedAt: 1 },
       $addToSet: { declinedBy: riderId },
     },
-    { returnDocument: 'after', session },
+    { session },
   );
   if (!job) throw new ApiError(409, 'JOB_MOVED_ON', 'You’ve already collected this job.');
   for (const d of job.drops)
     if (d.status === 'waiting') {
       await moveOrder(orderScope(job, riderId, d.orderId), ['rider_assigned'], 'ready', session);
-      await Order.updateOne({ _id: d.orderId }, { $unset: { riderId: 1 } }, { session });
+      await Order.updateOne({ id: d.orderId }, { $unset: { riderId: 1 } }, { session });
     }
   await Rider.updateOne(
-    { _id: riderId },
+    { id: riderId },
     { $set: { status: then }, ...(then === 'offline' && { $unset: { lastLocation: 1, lastSeenAt: 1 } }) },
     { session },
   );
   return job;
 }
 
-export async function collectJob(riderId: Types.ObjectId, jobId: string): Promise<JobDoc> {
-  return mongoose.connection.transaction(async (session) => {
+export async function collectJob(riderId: string, jobId: string): Promise<JobDoc> {
+  return transaction(async (session) => {
     const job = await Job.findOneAndUpdate(
-      { _id: jobId, riderId, status: 'accepted' },
+      { id: jobId, riderId, status: 'accepted' },
       { $set: { status: 'picked_up', pickedUpAt: new Date() } },
-      { returnDocument: 'after', session },
+      { session },
     );
     if (!job) throw new ApiError(409, 'JOB_MOVED_ON', 'This job has changed. Refresh to see it.');
     const waiting = job.drops.filter((d) => d.status === 'waiting');
@@ -260,6 +263,23 @@ type Finish =
   | { how: 'photo'; key: string }
   | { how: 'fail'; reason: (typeof FAIL_REASONS)[number]['key']; note?: string | undefined };
 
+/** Changes one waiting drop of a job. The job is locked first, so two changes to one trip take turns. */
+async function endDrop(
+  which: Filter<typeof jobs>,
+  orderId: string,
+  session: Tx,
+  end: Partial<Drop>,
+): Promise<JobDoc | null> {
+  const job = await Job.findOne({ ...which, drops: { $elemMatch: { orderId, status: 'waiting' } } })
+    .session(session)
+    .forUpdate();
+  if (!job) return null;
+  const drops = job.drops.map((d) =>
+    d.orderId === orderId && d.status === 'waiting' ? { ...d, ...end } : d,
+  );
+  return Job.findOneAndUpdate({ id: job.id }, { $set: { drops } }, { session });
+}
+
 /** Ends one drop. The PIN is checked here and never sent to the rider. */
 export async function finishDrop(
   deps: Deps,
@@ -268,7 +288,7 @@ export async function finishDrop(
   finish: Finish,
 ): Promise<{ job: JobDoc; order: OrderDoc }> {
   const live = await Job.findOne({
-    riderId: rider._id,
+    riderId: rider.id,
     status: 'picked_up',
     drops: { $elemMatch: { orderId, status: 'waiting' } },
   });
@@ -293,23 +313,17 @@ export async function finishDrop(
     ...(finish.how !== 'pin' && !at ? ['no_location'] : []),
   ];
 
-  return mongoose.connection.transaction(async (session) => {
+  return transaction(async (session) => {
     const now = new Date();
-    const job = await Job.findOneAndUpdate(
-      { _id: live._id, status: 'picked_up', drops: { $elemMatch: { orderId, status: 'waiting' } } },
-      {
-        $set: {
-          'drops.$.status': finish.how === 'fail' ? 'failed' : 'delivered',
-          'drops.$.doneAt': now,
-          ...(finish.how === 'fail'
-            ? { 'drops.$.failReason': finish.reason, 'drops.$.failNote': finish.note }
-            : { 'drops.$.proof': finish.how }),
-        },
-      },
-      { returnDocument: 'after', session },
-    );
+    const job = await endDrop({ id: live.id, status: 'picked_up' }, orderId, session, {
+      status: finish.how === 'fail' ? 'failed' : 'delivered',
+      doneAt: now,
+      ...(finish.how === 'fail'
+        ? { failReason: finish.reason, failNote: finish.note }
+        : { proof: finish.how }),
+    });
     if (!job) throw new ApiError(409, 'ALREADY_DONE', 'This drop is already finished.');
-    const scope = orderScope(job, rider._id, drop.orderId);
+    const scope = orderScope(job, rider.id, drop.orderId);
     const from = ['on_the_way', 'picked_up'] as const;
     const extra = {
       ...(finish.how === 'photo' && { proofPhotoKey: finish.key }),
@@ -329,35 +343,31 @@ export async function finishDrop(
           )
         : await completeOrder(scope, from, session);
     const late = now.getTime() - (order.scheduledFor ?? order.createdAt).getTime() > LATE_AFTER;
-    await Rider.updateOne({ _id: rider._id }, { $inc: { drops: 1, lateDrops: late ? 1 : 0 } }, { session });
+    await Rider.updateOne({ id: rider.id }, { $inc: { drops: 1, lateDrops: late ? 1 : 0 } }, { session });
     const next = job.drops.find((d) => d.status === 'waiting');
-    if (next) await moveOrder(orderScope(job, rider._id, next.orderId), ['picked_up'], 'on_the_way', session);
+    if (next) await moveOrder(orderScope(job, rider.id, next.orderId), ['picked_up'], 'on_the_way', session);
     return { job: next ? job : await endJob(job, session), order };
   });
 }
 
 /** Takes a cancelled order off its trip. */
-export async function dropCancelled(orderId: Types.ObjectId, session: ClientSession): Promise<void> {
-  const job = await Job.findOneAndUpdate(
-    {
-      status: { $in: ['offered', 'accepted', 'picked_up'] },
-      drops: { $elemMatch: { orderId, status: 'waiting' } },
-    },
-    { $set: { 'drops.$.status': 'cancelled', 'drops.$.doneAt': new Date() } },
-    { returnDocument: 'after', session },
-  );
+export async function dropCancelled(orderId: string, session: Tx): Promise<void> {
+  const job = await endDrop({ status: { $in: ['offered', 'accepted', 'picked_up'] } }, orderId, session, {
+    status: 'cancelled',
+    doneAt: new Date(),
+  });
   if (!job || job.drops.some((d) => d.status === 'waiting')) return;
   if (job.riderId) await endJob(job, session);
   else
     await Job.updateOne(
-      { _id: job._id },
+      { id: job.id },
       { $set: { status: 'cancelled', finishedAt: new Date() } },
       { session },
     );
 }
 
 /** Works out the rider's pay from what happened, and books it once. */
-async function endJob(job: JobDoc, session: ClientSession): Promise<JobDoc> {
+async function endJob(job: JobDoc, session: Tx): Promise<JobDoc> {
   const riderId = job.riderId!;
   const config = await configAt('riderPay', job.acceptedAt ?? new Date());
   const now = new Date();
@@ -372,15 +382,15 @@ async function endJob(job: JobDoc, session: ClientSession): Promise<JobDoc> {
   });
   const delivered = job.drops.filter((d) => d.status === 'delivered').length;
   const ended = await Job.findOneAndUpdate(
-    { _id: job._id, status: { $in: ['accepted', 'picked_up'] } },
+    { id: job.id, status: { $in: ['accepted', 'picked_up'] } },
     { $set: { status: 'completed', finishedAt: now, earnings: pay.total, earningLines: pay.lines } },
-    { returnDocument: 'after', session },
+    { session },
   ).orFail();
   await lockPayee(riderId, session);
   await post(
     [
       {
-        key: `earned:${job._id}`,
+        key: `earned:${job.id}`,
         type: 'rider_earning',
         debit: 'rider_cost',
         credit: 'rider_payable',
@@ -390,7 +400,7 @@ async function endJob(job: JobDoc, session: ClientSession): Promise<JobDoc> {
         ...(job.drops.length === 1 && { orderId: job.drops[0]!.orderId }),
         reference: `${job.drops.length} drop${job.drops.length > 1 ? 's' : ''}`,
         simulated: job.review,
-        meta: { jobId: job._id, lines: pay.lines },
+        meta: { jobId: job.id, lines: pay.lines },
       },
     ],
     'system:jobs',
@@ -412,7 +422,7 @@ async function endJob(job: JobDoc, session: ClientSession): Promise<JobDoc> {
     }).session(session);
     const drops = today.reduce((n, j) => n + j.drops.filter((d) => d.status === 'delivered').length, 0);
     const key = `daily-bonus:${riderId}:${day}`;
-    if (drops >= config.dailyBonus.drops && !(await LedgerEntry.exists({ key }).session(session)))
+    if (drops >= config.dailyBonus.drops && !(await LedgerEntry.exists({ key }, { session })))
       await post(
         [
           {
@@ -430,6 +440,6 @@ async function endJob(job: JobDoc, session: ClientSession): Promise<JobDoc> {
         session,
       );
   }
-  await Rider.updateOne({ _id: riderId, status: 'on_delivery' }, { $set: { status: 'online' } }, { session });
+  await Rider.updateOne({ id: riderId, status: 'on_delivery' }, { $set: { status: 'online' } }, { session });
   return ended;
 }

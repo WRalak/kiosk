@@ -1,3 +1,5 @@
+import { sql } from 'drizzle-orm';
+import { addUp } from '../database/model';
 import { localTime } from '@kiosk/utilities';
 import {
   AD_PLACEMENTS,
@@ -15,8 +17,8 @@ import {
   rangeQuery,
   refundViewBody,
 } from '@kiosk/validation';
-import mongoose, { type Types } from 'mongoose';
 import { z } from 'zod';
+import { transaction } from '../db';
 import type { Deps } from '../app';
 import { ApiError, notFound } from '../http/errors';
 import type { Api } from '../http/route';
@@ -42,7 +44,7 @@ import { split } from '../services/settle';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-const ordersIn = (businessId: Types.ObjectId, from: Date, to: Date) =>
+const ordersIn = (businessId: string, from: Date, to: Date) =>
   Order.find({ businessId, status: 'delivered', review: false, deliveredAt: { $gt: from, $lte: to } }).sort({
     deliveredAt: 1,
   });
@@ -66,12 +68,13 @@ export function salesRoutes(api: Api, deps: Deps): void {
       const days = query.period === 'month' ? 30 : 7;
       const [statement, chart, owed, onItsWay, paidOut, rules, rate] = await Promise.all([
         businessStatement(businessId, periodStart(query.period)),
-        daily({ businessId, type: 'sale' }, days, {
-          $add: [
-            { $subtract: ['$amount', { $ifNull: ['$meta.ownDelivery', 0] }] },
-            { $ifNull: ['$meta.businessDiscount', 0] },
-          ],
-        }),
+        daily(
+          { businessId, type: 'sale' },
+          days,
+          addUp(
+            sql`amount - coalesce((meta ->> 'ownDelivery')::bigint, 0) + coalesce((meta ->> 'businessDiscount')::bigint, 0)`,
+          ),
+        ),
         balance('business_payable', { businessId, ...REAL }),
         balance('payouts_in_transit', { businessId, ...REAL }),
         sumOf({ businessId, type: 'payout', credit: { $in: PAID_FROM } }),
@@ -180,7 +183,7 @@ export function salesRoutes(api: Api, deps: Deps): void {
     response: payoutOrders,
     handler: async ({ params }, req) => {
       const { businessId } = staffOf(req);
-      const payout = await Payout.findOne({ _id: params.id, payeeType: 'business', payeeId: businessId });
+      const payout = await Payout.findOne({ id: params.id, payeeType: 'business', payeeId: businessId });
       if (!payout) throw notFound('Payout not found.');
       const from = payout.periodFrom ?? new Date(0);
       const [statement, orders] = await Promise.all([
@@ -193,7 +196,7 @@ export function salesRoutes(api: Api, deps: Deps): void {
         orders: orders.map((o) => {
           const m = split(o);
           return {
-            id: String(o._id),
+            id: String(o.id),
             number: o.number,
             at: o.deliveredAt!.toISOString(),
             sales: m.productSales,
@@ -222,16 +225,16 @@ export function salesRoutes(api: Api, deps: Deps): void {
         .sort({ createdAt: -1 })
         .limit(100);
       const [payments, customers] = await Promise.all([
-        Payment.find({ orderId: { $in: orders.map((o) => o._id) }, status: 'confirmed' }),
-        Account.find({ _id: { $in: orders.map((o) => o.customerId) } }).select('name'),
+        Payment.find({ orderId: { $in: orders.map((o) => o.id) }, status: 'confirmed' }),
+        Account.find({ id: { $in: orders.map((o) => o.customerId) } }).select('name'),
       ]);
       return {
         transactions: orders.map((o) => {
-          const payment = payments.find((p) => p.orderId?.equals(o._id));
+          const payment = payments.find((p) => p.orderId === o.id);
           return {
-            id: String(o._id),
+            id: String(o.id),
             receipt: payment?.mpesaReceipt ?? null,
-            customer: customers.find((c) => c._id.equals(o.customerId))?.name || 'Customer',
+            customer: customers.find((c) => c.id === o.customerId)?.name || 'Customer',
             order: o.number,
             amount: o.total,
             method: o.paymentMethod,
@@ -243,21 +246,21 @@ export function salesRoutes(api: Api, deps: Deps): void {
     },
   });
 
-  const refunds = async (businessId: Types.ObjectId) => {
+  const refunds = async (businessId: string) => {
     const orders = await Order.find({ businessId, refundRequests: { $gt: 0 } }).select('number customerId');
     const [list, customers] = await Promise.all([
-      Refund.find({ orderId: { $in: orders.map((o) => o._id) }, kind: 'complaint' })
+      Refund.find({ orderId: { $in: orders.map((o) => o.id) }, kind: 'complaint' })
         .sort({ createdAt: -1 })
         .limit(100),
-      Account.find({ _id: { $in: orders.map((o) => o.customerId) } }).select('name'),
+      Account.find({ id: { $in: orders.map((o) => o.customerId) } }).select('name'),
     ]);
     return {
       refunds: list.map((r) => {
-        const order = orders.find((o) => o._id.equals(r.orderId))!;
+        const order = orders.find((o) => o.id === r.orderId)!;
         return {
-          id: String(r._id),
+          id: String(r.id),
           order: order.number,
-          customer: customers.find((c) => c._id.equals(order.customerId))?.name || 'Customer',
+          customer: customers.find((c) => c.id === order.customerId)?.name || 'Customer',
           amount: r.amount,
           reason: r.reason,
           status: r.status,
@@ -286,17 +289,17 @@ export function salesRoutes(api: Api, deps: Deps): void {
     response: businessRefunds,
     handler: async ({ params, body }, req) => {
       const { businessId } = staffOf(req);
-      const refund = await Refund.findOne({ _id: params.id, status: 'requested', kind: 'complaint' });
-      if (!refund || !(await Order.exists({ _id: refund.orderId, businessId })))
+      const refund = await Refund.findOne({ id: params.id, status: 'requested', kind: 'complaint' });
+      if (!refund || !(await Order.exists({ id: refund.orderId, businessId })))
         throw notFound('Refund not found.');
-      await Refund.updateOne({ _id: refund._id, status: 'requested' }, { $set: { businessView: body.view } });
+      await Refund.updateOne({ id: refund.id, status: 'requested' }, { $set: { businessView: body.view } });
       return refunds(businessId);
     },
   });
 
   // ---- Advertising and plans. Both are off at launch. ----
 
-  const grow = async (businessId: Types.ObjectId) => {
+  const grow = async (businessId: string) => {
     const [ads, plans, campaigns, current] = await Promise.all([
       configAt('ads'),
       configAt('subscriptions'),
@@ -311,7 +314,7 @@ export function salesRoutes(api: Api, deps: Deps): void {
           number
         >,
         campaigns: campaigns.map((c) => ({
-          id: String(c._id),
+          id: String(c.id),
           placement: c.placement,
           title: c.title,
           startsAt: c.startsAt.toISOString(),
@@ -358,7 +361,7 @@ export function salesRoutes(api: Api, deps: Deps): void {
       if (!ads.on) throw new ApiError(409, 'ADS_OFF', 'Advertising isn’t open yet.');
       if (body.placement === 'featured_product' && !body.productId)
         throw new ApiError(400, 'PICK_PRODUCT', 'Choose the product to feature.');
-      if (body.productId && !(await Product.exists({ _id: body.productId, businessId })))
+      if (body.productId && !(await Product.exists({ id: body.productId, businessId })))
         throw notFound('Product not found.');
       const startsAt = new Date(body.startsAt);
       if (startsAt.getTime() < Date.now() - 60_000)
@@ -385,8 +388,8 @@ export function salesRoutes(api: Api, deps: Deps): void {
     params: id,
     handler: async ({ params }, req) => {
       const { businessId } = staffOf(req);
-      await mongoose.connection.transaction((session) =>
-        stopCampaign({ _id: params.id, businessId }, String(auth(req).account._id), session),
+      await transaction((session) =>
+        stopCampaign({ id: params.id, businessId }, String(auth(req).account.id), session),
       );
       return grow(businessId);
     },
@@ -400,7 +403,7 @@ export function salesRoutes(api: Api, deps: Deps): void {
     body: planBody,
     handler: async ({ body }, req) => {
       const { businessId } = staffOf(req);
-      await choosePlan(businessId, body.plan, String(auth(req).account._id));
+      await choosePlan(businessId, body.plan, String(auth(req).account.id));
       return grow(businessId);
     },
   });

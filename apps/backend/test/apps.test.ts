@@ -90,9 +90,9 @@ describe('one account in three apps', () => {
     const stranger = await signIn(app, '0700000001', 'Someone Else', 'customer');
     const order = await createOrder(shopId, stranger.me.id);
     const mine = await open('customer');
-    await mine.call('get', `/v1/customer/orders/${order._id}`).expect(404);
+    await mine.call('get', `/v1/customer/orders/${order.id}`).expect(404);
     const rider = await open('rider');
-    await rider.call('get', `/v1/customer/orders/${order._id}`).expect(403);
+    await rider.call('get', `/v1/customer/orders/${order.id}`).expect(403);
   });
 });
 

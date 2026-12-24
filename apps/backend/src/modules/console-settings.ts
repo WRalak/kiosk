@@ -1,3 +1,6 @@
+import { sql } from 'drizzle-orm';
+import { type DocOf } from '../database/model';
+import * as t from '../models';
 import type { commissionRule } from '@kiosk/validation';
 import { COUNTRY_CODES, CATEGORIES, CATEGORY_KEYS, type DocumentType } from '@kiosk/shared-types';
 import {
@@ -25,8 +28,8 @@ import {
 } from '@kiosk/validation';
 import { verify } from '@node-rs/argon2';
 import { randomBytes } from 'node:crypto';
-import { Types } from 'mongoose';
 import { z } from 'zod';
+import { newId } from '../db';
 import type { Deps } from '../app';
 import { serviceStates } from '../env';
 import { ApiError, notFound } from '../http/errors';
@@ -51,7 +54,7 @@ import { consume } from '../services/rate-limit';
 import { makeTicket } from '../services/tracking';
 import { act, like, needPower, PAGE, paging, phoneLike, record } from './console';
 
-type Rule = InstanceType<typeof CommissionRule>;
+type Rule = DocOf<typeof CommissionRule>;
 type State = 'in_force' | 'scheduled' | 'past';
 
 /** Whether a rate applies today, compared with the other rates for the same business or category. */
@@ -68,12 +71,12 @@ const stateOf = (r: Rule, all: Rule[]): State => {
       o.effectiveFrom <= now &&
       (!o.effectiveTo || o.effectiveTo > now) &&
       (o.effectiveFrom > r.effectiveFrom ||
-        (+o.effectiveFrom === +r.effectiveFrom && String(o._id) > String(r._id))),
+        (+o.effectiveFrom === +r.effectiveFrom && String(o.id) > String(r.id))),
   );
   return newer ? 'past' : 'in_force';
 };
 export const toRule = (r: Rule, who: string, all: Rule[]): z.input<typeof commissionRule> => ({
-  id: String(r._id),
+  id: String(r.id),
   who,
   pct: r.pct,
   kind: r.kind,
@@ -106,34 +109,32 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
         const [open, closed, beats, faults, apps] = await Promise.all([
           Incident.find({ open: true }).sort({ level: 1, openedAt: 1 }),
           Incident.find({ open: false }).sort({ closedAt: -1 }).limit(20),
-          Counter.find({ _id: /^beat:/ }),
-          Fault.aggregate<{
-            _id: { kind: (typeof adminHealth)['_output']['faults'][number]['kind']; message: string };
+          Counter.find({ id: /^beat:/ }),
+          Fault.totals<{
+            kind: (typeof adminHealth)['_output']['faults'][number]['kind'];
+            message: string;
             count: number;
             lastAt: Date;
-            requestId?: string;
-            version?: string;
-          }>([
-            { $match: { at: { $gte: new Date(now - 7 * 86_400_000) } } },
-            { $sort: { at: 1 } },
+            requestId: string | null;
+            version: string | null;
+          }>(
             {
-              $group: {
-                _id: { kind: '$kind', message: '$message' },
-                count: { $sum: 1 },
-                lastAt: { $last: '$at' },
-                requestId: { $last: '$requestId' },
-                version: { $last: '$version' },
-              },
+              kind: sql`${t.faults.kind}`,
+              message: sql`${t.faults.message}`,
+              count: sql`count(*)`,
+              lastAt: sql`max(${t.faults.at})`,
+              requestId: sql`(array_agg(${t.faults.requestId} order by ${t.faults.at} desc))[1]`,
+              version: sql`(array_agg(${t.faults.version} order by ${t.faults.at} desc))[1]`,
             },
-            { $sort: { lastAt: -1 } },
-            { $limit: 50 },
-          ]),
+            { at: { $gte: new Date(now - 7 * 86_400_000) } },
+            sql`group by 1, 2 order by 4 desc limit 50`,
+          ),
           appWeek(new Date(now)),
         ]);
         return {
           version: deps.env.RELEASE ?? null,
           incidents: [...open, ...closed].map((i) => ({
-            id: String(i._id),
+            id: String(i.id),
             level: i.level,
             title: i.title,
             detail: i.detail,
@@ -142,7 +143,7 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
             closedAt: i.closedAt?.toISOString() ?? null,
           })),
           work: Object.entries(BEATS).map(([key, { label, every }]) => {
-            const last = beats.find((b) => b._id === `beat:${key as Beat}`)?.value;
+            const last = beats.find((b) => b.id === `beat:${key as Beat}`)?.value;
             return {
               name: label,
               lastRun: last ? new Date(last).toISOString() : null,
@@ -151,8 +152,8 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
             };
           }),
           faults: faults.map((f) => ({
-            kind: f._id.kind,
-            message: f._id.message,
+            kind: f.kind,
+            message: f.message,
             count: f.count,
             lastAt: f.lastAt.toISOString(),
             requestId: f.requestId ?? null,
@@ -184,7 +185,7 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
         const people = query.q
           ? await Account.find({ $or: [{ name: like(query.q) }, { phone: phoneLike(query.q) }] })
               .limit(200)
-              .distinct('_id')
+              .distinct('id')
           : [];
         const match = {
           kind,
@@ -198,24 +199,24 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
             .sort(query.view === 'open' ? { createdAt: 1 } : { createdAt: -1 })
             .skip(skip)
             .limit(limit),
-          Ticket.countDocuments(match),
-          Ticket.countDocuments({ kind, status: 'open' }),
-          Ticket.countDocuments({ kind, status: 'resolved', updatedAt: { $gte: dayStart() } }),
+          Ticket.count(match),
+          Ticket.count({ kind, status: 'open' }),
+          Ticket.count({ kind, status: 'resolved', updatedAt: { $gte: dayStart() } }),
         ]);
         const [accounts, orders] = await Promise.all([
-          Account.find({ _id: { $in: rows.map((t) => t.accountId) } }),
-          Order.find({ _id: { $in: rows.flatMap((t) => t.orderId ?? []) } }).select('number'),
+          Account.find({ id: { $in: rows.map((t) => t.accountId) } }),
+          Order.find({ id: { $in: rows.flatMap((t) => t.orderId ?? []) } }).select('number'),
         ]);
         return {
           rows: rows.map((t) => {
-            const from = accounts.find((a) => a._id.equals(t.accountId));
+            const from = accounts.find((a) => a.id === t.accountId);
             return {
-              id: String(t._id),
+              id: String(t.id),
               from: from?.name || 'Deleted account',
               phone: from && !from.deletion ? from.phone : '',
               role: t.role,
               message: t.message,
-              order: orders.find((o) => t.orderId?.equals(o._id))?.number ?? null,
+              order: orders.find((o) => t.orderId === o.id)?.number ?? null,
               orderId: t.orderId ? String(t.orderId) : null,
               owner: t.owner ?? null,
               reply: t.reply ?? null,
@@ -260,7 +261,7 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
         }[body.action];
         const ticket = await act(req, label, params.id, async (session) => {
           const found = await Ticket.findOneAndUpdate(
-            { _id: params.id, kind, status: 'open' },
+            { id: params.id, kind, status: 'open' },
             { $set: change },
             { session },
           );
@@ -302,12 +303,12 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
       };
       const { skip, limit } = paging(query.page);
       const [rows, total] = await Promise.all([
-        AuditLog.find(match).sort({ at: -1, _id: -1 }).skip(skip).limit(limit),
-        AuditLog.countDocuments(match),
+        AuditLog.find(match).sort({ at: -1, id: -1 }).skip(skip).limit(limit),
+        AuditLog.count(match),
       ]);
       return {
         rows: rows.map((r) => ({
-          id: String(r._id),
+          id: String(r.id),
           at: r.at.toISOString(),
           actor: r.actor,
           role: r.actorRole ?? null,
@@ -329,21 +330,23 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
     response: adminExpiring,
     handler: async () => {
       const soon = new Date(Date.now() + 60 * 86_400_000);
-      const match = { 'documents.expiresAt': { $lt: soon } };
+      const match = {
+        $sql: sql`jsonb_path_exists(documents, '$[*].expiresAt ? (@ < $soon)', jsonb_build_object('soon', ${soon.toISOString()}::text))`,
+      };
       const [shops, riders] = await Promise.all([Business.find(match), Rider.find(match)]);
-      const people = await Account.find({ _id: { $in: riders.map((r) => r.accountId) } }).select('name');
+      const people = await Account.find({ id: { $in: riders.map((r) => r.accountId) } }).select('name');
       const rows = [
         ...shops.map((b) => ({ kind: 'business' as const, name: b.name, holder: b })),
         ...riders.map((r) => ({
           kind: 'rider' as const,
-          name: people.find((p) => p._id.equals(r.accountId))?.name ?? '',
+          name: people.find((p) => p.id === r.accountId)?.name ?? '',
           holder: r,
         })),
       ].flatMap(({ kind, name, holder }) =>
         holder.documents
           .filter((d) => d.expiresAt && d.expiresAt < soon)
           .map((d) => ({
-            ownerId: String(holder._id),
+            ownerId: String(holder.id),
             kind,
             name,
             type: d.type as DocumentType,
@@ -388,16 +391,16 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
   const readSettings = async (): Promise<z.input<typeof adminSettings>> => {
     const now = new Date();
     const [versions, rules] = await Promise.all([
-      ConfigVersion.find().sort({ effectiveFrom: -1, _id: -1 }),
-      CommissionRule.find().sort({ effectiveFrom: -1, _id: -1 }),
+      ConfigVersion.find().sort({ effectiveFrom: -1, id: -1 }),
+      CommissionRule.find().sort({ effectiveFrom: -1, id: -1 }),
     ]);
-    const shops = await Business.find({ _id: { $in: rules.flatMap((r) => r.businessId ?? []) } }).select(
+    const shops = await Business.find({ id: { $in: rules.flatMap((r) => r.businessId ?? []) } }).select(
       'name',
     );
     const label = (key: string) => CATEGORIES.find((c) => c.key === key)!.label;
     const who = (r: Rule) =>
       r.businessId
-        ? (shops.find((b) => b._id.equals(r.businessId))?.name ?? 'A business')
+        ? (shops.find((b) => b.id === r.businessId)?.name ?? 'A business')
         : r.category
           ? label(r.category)
           : 'Every category';
@@ -411,7 +414,7 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
             label: CONFIG_LABELS[key],
             value: await configAt(key, now),
             history: mine.slice(0, 20).map((v) => ({
-              id: String(v._id),
+              id: String(v.id),
               value: v.value as unknown,
               effectiveFrom: v.effectiveFrom.toISOString(),
               by: v.by,
@@ -424,7 +427,7 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
       commission: {
         byCategory: CATEGORY_KEYS.map((category) => ({
           category,
-          pct: pickRate(rules, { _id: new Types.ObjectId(), category }, now).pct,
+          pct: pickRate(rules, { id: newId(), category }, now).pct,
         })),
         rules: rules.slice(0, 200).map((r) => toRule(r, who(r), rules)),
       },
@@ -512,31 +515,32 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
       await needPower(req, 'prices');
       const business = await Business.findById(params.id);
       if (!business) throw notFound('Business not found.');
-      await choosePlan(business._id, body.plan, adminOf(req).user.email, body.price);
+      await choosePlan(business.id, body.plan, adminOf(req).user.email, body.price);
       await record(req, `Set the plan to ${body.plan}`, business.name);
       return { ok: true as const };
     },
   });
 
   // ---- Staff ----
-  const staffList = async (me: Types.ObjectId): Promise<z.input<typeof adminStaff>> => {
+  const staffList = async (me: string): Promise<z.input<typeof adminStaff>> => {
     const [users, seen] = await Promise.all([
       AdminUser.find().sort({ active: -1, name: 1 }),
-      AuditLog.aggregate<{ _id: string; at: Date }>([
-        { $match: { outcome: 'ok' } },
-        { $group: { _id: '$actor', at: { $max: '$at' } } },
-      ]),
+      AuditLog.totals<{ id: string; at: Date }>(
+        { id: sql`${t.auditLogs.actor}`, at: sql`max(${t.auditLogs.at})` },
+        { outcome: 'ok' },
+        sql`group by 1`,
+      ),
     ]);
     return {
       staff: users.map((u) => ({
-        id: String(u._id),
+        id: String(u.id),
         name: u.name,
         email: u.email,
         role: u.role,
         active: u.active,
-        lastActive: seen.find((s) => s._id === u.email)?.at.toISOString() ?? null,
+        lastActive: seen.find((s) => s.id === u.email)?.at.toISOString() ?? null,
         countries: u.role === 'super_admin' ? [...COUNTRY_CODES] : u.countries,
-        you: u._id.equals(me),
+        you: u.id === me,
       })),
     };
   };
@@ -559,7 +563,7 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
     path: '/v1/admin/staff',
     summary: 'KIOSK staff',
     response: adminStaff,
-    handler: async (_input, req) => staffList(adminOf(req).user._id),
+    handler: async (_input, req) => staffList(adminOf(req).user.id),
   });
   api.route({
     ...settings,
@@ -590,9 +594,9 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
     response: adminStaff,
     handler: async ({ params, body }, req) => {
       await needPower(req, 'staff');
-      const me = adminOf(req).user._id;
+      const me = adminOf(req).user.id;
       // So there is always at least one Super Admin: the one making the change.
-      if (me.equals(params.id))
+      if (me === params.id)
         throw new ApiError(409, 'NOT_YOURSELF', 'Another Super Admin has to change your account.');
       const user = await AdminUser.findById(params.id);
       if (!user) throw notFound('Staff member not found.');
@@ -601,8 +605,8 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
         `Set role to ${body.role}, ${body.active ? 'active' : 'deactivated'}`,
         user.email,
         async (session) => {
-          await AdminUser.updateOne({ _id: user._id }, { $set: body }, { session });
-          await AdminSession.deleteMany({ adminUserId: user._id }, { session });
+          await AdminUser.updateOne({ id: user.id }, { $set: body }, { session });
+          await AdminSession.deleteMany({ adminUserId: user.id }, { session });
         },
       );
       return staffList(me);
@@ -622,11 +626,11 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
       const { stored, login } = await credentials(user.email);
       await act(req, 'Reset a staff sign-in', user.email, async (session) => {
         await AdminUser.updateOne(
-          { _id: user._id },
+          { id: user.id },
           { $set: { ...stored, failedAttempts: 0, lastTotpStep: 0 }, $unset: { lockedUntil: 1 } },
           { session },
         );
-        await AdminSession.deleteMany({ adminUserId: user._id }, { session });
+        await AdminSession.deleteMany({ adminUserId: user.id }, { session });
       });
       return login;
     },
@@ -641,14 +645,14 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
     response: okResponse,
     handler: async ({ body }, req) => {
       const { user, tokenHash } = adminOf(req);
-      await consume(`admin-password:${user._id}`, 5, 900);
-      const { passwordHash } = await AdminUser.findById(user._id).select('+passwordHash').orFail();
+      await consume(`admin-password:${user.id}`, 5, 900);
+      const { passwordHash } = await AdminUser.findById(user.id).select('+passwordHash').orFail();
       if (!(await verify(passwordHash, body.current)))
         throw new ApiError(400, 'WRONG_PASSWORD', 'Your current password isn’t right.');
       const next = await hashPassword(body.next);
       await act(req, 'Changed own password', user.email, async (session) => {
-        await AdminUser.updateOne({ _id: user._id }, { $set: { passwordHash: next } }, { session });
-        await AdminSession.deleteMany({ adminUserId: user._id, tokenHash: { $ne: tokenHash } }, { session });
+        await AdminUser.updateOne({ id: user.id }, { $set: { passwordHash: next } }, { session });
+        await AdminSession.deleteMany({ adminUserId: user.id, tokenHash: { $ne: tokenHash } }, { session });
       });
       return { ok: true as const };
     },
@@ -662,7 +666,7 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
     response: ticketResponse,
     handler: async (_input, req) => ({
       url: deps.env.PUBLIC_API_URL ?? `http://localhost:${deps.env.PORT}`,
-      ticket: makeTicket(deps, adminOf(req).user._id),
+      ticket: makeTicket(deps, adminOf(req).user.id),
     }),
   });
 }

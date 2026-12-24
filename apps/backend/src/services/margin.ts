@@ -11,7 +11,7 @@ import {
   localTime,
 } from '@kiosk/utilities';
 import { CONFIG, type ConfigKey, type ConfigOf } from '@kiosk/validation';
-import type { ClientSession, Types } from 'mongoose';
+import { type Tx } from '../db';
 import { ApiError } from '../http/errors';
 import { Counter, Zone } from '../models/commerce';
 import type { JobDoc } from '../models/delivery';
@@ -83,11 +83,7 @@ export async function assessDelivery(trip: {
 export async function openBudget(): Promise<{ key: string; budget: number }> {
   const { subsidy } = await configAt('deliveryMargin');
   const key = budgetKey(subsidy.period);
-  await Counter.updateOne({ _id: key }, { $setOnInsert: { value: 0 } }, { upsert: true }).catch(
-    (err: { code?: number }) => {
-      if (err.code !== 11000) throw err;
-    },
-  );
+  await Counter.updateOne({ id: key }, { $setOnInsert: { value: 0 } }, { upsert: true });
   return { key, budget: subsidy.on ? subsidy.budget : 0 };
 }
 
@@ -95,24 +91,24 @@ export async function openBudget(): Promise<{ key: string; budget: number }> {
 export async function reserveSubsidy(
   { key, budget }: { key: string; budget: number },
   amount: number,
-  session: ClientSession,
+  session: Tx,
 ): Promise<void> {
   const reserved = await Counter.updateOne(
-    { _id: key, value: { $lte: budget - amount } },
+    { id: key, value: { $lte: budget - amount } },
     { $inc: { value: amount } },
     { session },
   );
-  if (!reserved.modifiedCount) throw refused();
+  if (!reserved.matchedCount) throw refused();
 }
 
 /** Fixes what one order used and gives the rest back to the budget it came from. */
-export async function closeSubsidy(order: OrderDoc, used: number, session: ClientSession): Promise<void> {
+export async function closeSubsidy(order: OrderDoc, used: number, session: Tx): Promise<void> {
   const { subsidy } = order;
   if (!subsidy || subsidy.used != null) return;
-  await Order.updateOne({ _id: order._id }, { $set: { 'subsidy.used': used } }, { session });
+  await Order.updateOne({ id: order.id }, { $set: { 'subsidy.used': used } }, { session });
   if (subsidy.reserved > used)
     await Counter.updateOne(
-      { _id: subsidy.budget },
+      { id: subsidy.budget },
       { $inc: { value: used - subsidy.reserved } },
       { session },
     );
@@ -123,9 +119,9 @@ export async function closeSubsidy(order: OrderDoc, used: number, session: Clien
  * ordinary rider pay. Orders that shared a trip cost less, so they usually need less than was set aside.
  * Anything past what was set aside stays in the delivery margin, where it can be seen.
  */
-export async function bookSubsidies(job: JobDoc, deliveryPay: number, session: ClientSession): Promise<void> {
-  const ids = job.drops.filter((d) => d.status === 'delivered').map((d) => d.orderId as Types.ObjectId);
-  const orders = await Order.find({ _id: { $in: ids } }).session(session);
+export async function bookSubsidies(job: JobDoc, deliveryPay: number, session: Tx): Promise<void> {
+  const ids = job.drops.filter((d) => d.status === 'delivered').map((d) => d.orderId as string);
+  const orders = await Order.find({ id: { $in: ids } }).session(session);
   let left = orders.reduce(
     (n, o) =>
       n +
@@ -143,16 +139,16 @@ export async function bookSubsidies(job: JobDoc, deliveryPay: number, session: C
     await post(
       [
         {
-          key: `subsidy:${order._id}`,
+          key: `subsidy:${order.id}`,
           type: 'delivery_subsidy',
           debit: 'delivery_subsidy_cost',
           credit: 'rider_cost',
           amount: used,
-          orderId: order._id,
+          orderId: order.id,
           businessId: order.businessId,
           reference: order.number,
           simulated: order.review,
-          meta: { jobId: job._id, reserved: order.subsidy.reserved, budget: order.subsidy.budget },
+          meta: { jobId: job.id, reserved: order.subsidy.reserved, budget: order.subsidy.budget },
         },
       ],
       'system:jobs',

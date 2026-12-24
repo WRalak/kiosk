@@ -1,6 +1,6 @@
 import { hasPower, here, type AdminPower } from '@kiosk/shared-types';
 import type { Request } from 'express';
-import mongoose, { type ClientSession } from 'mongoose';
+import { transaction, type Tx } from '../db';
 import { forbidden } from '../http/errors';
 import { adminOf } from '../middleware/auth';
 import { audit } from '../services/audit';
@@ -25,7 +25,7 @@ export async function needPower(req: Request, power: AdminPower): Promise<void> 
   throw forbidden('Your role can open this page but can’t do that.');
 }
 
-export const record = (req: Request, action: string, target: string, session?: ClientSession) =>
+export const record = (req: Request, action: string, target: string, session?: Tx) =>
   audit({ ...entry(req, action, target), outcome: 'ok' }, session);
 
 /** Makes a change and its audit entry together, or neither. */
@@ -33,9 +33,9 @@ export const act = <T>(
   req: Request,
   action: string,
   target: string,
-  work: (session: ClientSession) => Promise<T>,
+  work: (session: Tx) => Promise<T>,
 ): Promise<T> =>
-  mongoose.connection.transaction(async (session) => {
+  transaction(async (session) => {
     const result = await work(session);
     await record(req, action, target, session);
     return result;

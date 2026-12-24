@@ -1,5 +1,4 @@
 import { formatMoney } from '@kiosk/utilities';
-import type { Types } from 'mongoose';
 import { STAFF_ACCESS, STAFF_ROLES, type OrderStatus } from '@kiosk/shared-types';
 import type { Deps } from '../app';
 import { Job } from '../models/delivery';
@@ -56,15 +55,15 @@ function forCustomer(
 }
 
 /** Tells everyone who should know that an order has moved. Runs after the response has gone. */
-export function orderChanged(deps: Deps, orderId: Types.ObjectId): void {
+export function orderChanged(deps: Deps, orderId: string): void {
   const work = async () => {
     await broadcastOrder(deps, orderId);
     const order = await Order.findById(orderId);
     if (!order) return;
     const business = await Business.findById(order.businessId).orFail();
     // One trip can carry several orders, and each change to it comes through here for all of them.
-    const { modifiedCount: fresh } = await Order.updateOne(
-      { _id: orderId, told: { $ne: order.status } },
+    const { matchedCount: fresh } = await Order.updateOne(
+      { id: orderId, told: { $ne: order.status } },
       { $addToSet: { told: order.status } },
     );
     const text = fresh ? forCustomer(order, business) : null;
@@ -112,7 +111,7 @@ export function paymentArrived(deps: Deps, order: OrderDoc): void {
       {
         title: 'Payment received',
         body: `${formatMoney(order.total)} for order ${order.number} is confirmed.`,
-        path: `/customer/track/${order._id}`,
+        path: `/customer/track/${order.id}`,
       },
       { to: 'customer', sms: false },
     ),
@@ -124,11 +123,11 @@ export function paymentArrived(deps: Deps, order: OrderDoc): void {
 export function orderArrived(deps: Deps, order: OrderDoc): void {
   const work = async () => {
     // It can be reached twice: paid in cash first and then by phone, or found again after a restart.
-    const { modifiedCount } = await Order.updateOne(
-      { _id: order._id, told: { $ne: ARRIVED } },
+    const { matchedCount } = await Order.updateOne(
+      { id: order.id, told: { $ne: ARRIVED } },
       { $addToSet: { told: ARRIVED } },
     );
-    if (!modifiedCount) return;
+    if (!matchedCount) return;
     const staff = await Staff.find({
       businessId: order.businessId,
       active: true,
@@ -140,7 +139,7 @@ export function orderArrived(deps: Deps, order: OrderDoc): void {
       {
         title: 'New order',
         body: `Order ${order.number}, ${formatMoney(order.total)}.`,
-        path: `/business/order/${order._id}`,
+        path: `/business/order/${order.id}`,
       },
       { to: 'business', sms: false },
     );
@@ -150,11 +149,11 @@ export function orderArrived(deps: Deps, order: OrderDoc): void {
       {
         title: 'New order',
         body: `New order ${order.number}, ${formatMoney(order.total)}. Open the app to accept it.`,
-        path: `/business/order/${order._id}`,
+        path: `/business/order/${order.id}`,
       },
       { to: 'business', sms: true },
     );
-    await broadcastOrder(deps, order._id);
+    await broadcastOrder(deps, order.id);
   };
   deps.background(work(), 'New order notice');
 }

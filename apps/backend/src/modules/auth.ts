@@ -70,7 +70,7 @@ export function authRoutes(api: Api, deps: Deps): void {
       // Only reaches phones that already get this person's notifications.
       if (!isNew && !familiar)
         deps.background(
-          notify(deps, [account._id], newSignIn(body.app), { to: 'all', sms: false }),
+          notify(deps, [account.id], newSignIn(body.app), { to: 'all', sms: false }),
           'New phone notice',
         );
       const { device, app } = body;
@@ -97,7 +97,7 @@ export function authRoutes(api: Api, deps: Deps): void {
     use: [signedIn],
     response: okResponse,
     handler: async (_input, req) => {
-      await endSessions(deps, { _id: auth(req).sessionId });
+      await endSessions(deps, { id: auth(req).sessionId });
       return { ok: true as const };
     },
   });
@@ -123,7 +123,7 @@ export function authRoutes(api: Api, deps: Deps): void {
     response: logoutOthersResponse,
     handler: async (_input, req) => {
       const { account, sessionId } = auth(req);
-      const signedOut = await endSessions(deps, { accountId: account._id, _id: { $ne: sessionId } });
+      const signedOut = await endSessions(deps, { accountId: account.id, id: { $ne: sessionId } });
       return { ok: true as const, signedOut };
     },
   });

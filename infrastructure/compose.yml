@@ -42,7 +42,7 @@ services:
     deploy: { replicas: 1 }
     stop_grace_period: 30s
     depends_on:
-      mongo: { condition: service_healthy, required: false }
+      postgres: { condition: service_healthy, required: false }
 
   console:
     <<: *common
@@ -56,46 +56,38 @@ services:
     depends_on:
       api: { condition: service_healthy }
 
-  # Only with "--profile database", for staging or if you don't use a managed MongoDB.
-  mongo:
+  # Only with "--profile database", for staging or if you don't use a managed PostgreSQL.
+  postgres:
     <<: *common
     profiles: [database]
-    image: ${MONGO_IMAGE:-public.ecr.aws/docker/library/mongo:8}
-    cap_add: [CHOWN, SETGID, SETUID, DAC_OVERRIDE]
-    hostname: mongo
+    image: ${POSTGRES_IMAGE:-public.ecr.aws/docker/library/postgres:17}
+    cap_add: [CHOWN, SETGID, SETUID, DAC_OVERRIDE, FOWNER]
     environment:
-      MONGO_INITDB_ROOT_USERNAME: kiosk
-      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-}
-    entrypoint:
-      - bash
-      - -c
-      - |
-        [ -n "$$MONGO_INITDB_ROOT_PASSWORD" ] || { echo 'Set MONGO_PASSWORD in deploy.env'; exit 1; }
-        printf %s "$$MONGO_INITDB_ROOT_PASSWORD" | sha256sum | cut -c1-64 > /data/configdb/key
-        chmod 400 /data/configdb/key && chown mongodb:mongodb /data/configdb/key
-        exec docker-entrypoint.sh mongod --replSet rs0 --keyFile /data/configdb/key --bind_ip_all
-    volumes: ['mongo:/data/db', 'mongo-config:/data/configdb']
+      POSTGRES_USER: kiosk
+      POSTGRES_DB: kiosk
+      # Without one it refuses to start.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      POSTGRES_INITDB_ARGS: --data-checksums
+    shm_size: 256m
+    stop_grace_period: 60s
+    volumes: ['postgres:/var/lib/postgresql/data']
     healthcheck:
-      # Starts the replica set the first time, then reports healthy once it can be written to.
-      test: >-
-        mongosh --quiet -u kiosk -p "$$MONGO_INITDB_ROOT_PASSWORD" --eval
-        "try { rs.status() } catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'mongo:27017' }] }) };
-        quit(db.hello().isWritablePrimary ? 0 : 1)"
+      # By address, because it answers on the socket while it is still being set up.
+      test: ['CMD', 'pg_isready', '-h', '127.0.0.1', '-U', 'kiosk']
       interval: 5s
-      timeout: 10s
+      timeout: 5s
       retries: 30
 
-  # Run by backup.sh and restore.sh.
+  # Run by backup.sh and restore.sh. Its version must be the database's own or newer.
   tools:
     profiles: [tools]
-    image: ${MONGO_IMAGE:-public.ecr.aws/docker/library/mongo:8}
+    image: ${POSTGRES_IMAGE:-public.ecr.aws/docker/library/postgres:17}
     entrypoint: [bash, -c]
     env_file: [api.env]
     depends_on:
-      mongo: { condition: service_healthy, required: false }
+      postgres: { condition: service_healthy, required: false }
 
 volumes:
   certificates:
   caddy:
-  mongo:
-  mongo-config:
+  postgres:

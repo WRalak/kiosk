@@ -8,8 +8,8 @@ import {
   type PaymentProvider,
 } from '@kiosk/shared-types';
 import { percentOf, formatMoney } from '@kiosk/utilities';
-import mongoose, { type ClientSession, type Types } from 'mongoose';
 import { z } from 'zod';
+import { isDuplicate, transaction, type Tx } from '../db';
 import type { Deps } from '../app';
 import { ApiError } from '../http/errors';
 import type { AccountDoc } from '../models/identity';
@@ -78,7 +78,7 @@ async function ask(
   const payment = await Payment.create({ ...record, checkoutRequestId: id });
   try {
     const { checkoutUrl } = await gateway.start({ ...request, id });
-    if (checkoutUrl) await Payment.updateOne({ _id: payment._id }, { $set: { checkoutUrl } });
+    if (checkoutUrl) await Payment.updateOne({ id: payment.id }, { $set: { checkoutUrl } });
     return payment;
   } catch (err) {
     if (err instanceof PushRefused) await fail(payment, 'failed', 'REFUSED');
@@ -93,7 +93,7 @@ async function agrees(deps: Deps, payment: PaymentDoc, paid: Checked & { state: 
     (paid.currency === undefined || paid.currency === payment.currency)
   )
     return true;
-  await deps.report('money', `Payment ${payment._id}`, {
+  await deps.report('money', `Payment ${payment.id}`, {
     message: `${PAYMENT_LABELS[payment.method]} took a different amount or currency than was asked for`,
   });
   return false;
@@ -105,22 +105,22 @@ async function agrees(deps: Deps, payment: PaymentDoc, paid: Checked & { state: 
  */
 export async function checkPayment(deps: Deps, payment: PaymentDoc): Promise<PaymentDoc> {
   if (payment.status === 'confirmed' || payment.status === 'failed') return payment;
-  await Payment.updateOne({ _id: payment._id }, { $set: { lastCheckedAt: new Date() } });
+  await Payment.updateOne({ id: payment.id }, { $set: { lastCheckedAt: new Date() } });
   const result = await providerFor(deps, payment).check(payment.checkoutRequestId);
   if (result.state === 'confirmed') {
     if (await agrees(deps, payment, result)) await confirm(deps, payment, result.receipt);
   } else if (result.state === 'failed') await fail(payment, 'failed', result.code);
-  return Payment.findById(payment._id).orFail();
+  return Payment.findById(payment.id).orFail();
 }
 
 /** Money is in KIOSK's account with the provider. It belongs to the customer until the order is delivered. */
-async function bookReceipt(payment: PaymentDoc, session: ClientSession): Promise<void> {
-  const order = payment.orderId && (await Order.findById(payment.orderId).session(session));
+async function bookReceipt(payment: PaymentDoc, session: Tx): Promise<void> {
+  const order = payment.orderId ? await Order.findById(payment.orderId).session(session) : null;
   const { collectionPercent, providerPercent } = await configAt('costs');
   const { provider } = payment;
   const base = {
     reference: payment.mpesaReceipt ?? payment.checkoutRequestId,
-    orderId: order?._id,
+    orderId: order?.id,
     accountId: order?.customerId,
     simulated: order?.review ?? false,
   };
@@ -128,7 +128,7 @@ async function bookReceipt(payment: PaymentDoc, session: ClientSession): Promise
     [
       {
         ...base,
-        key: `payment:${payment._id}`,
+        key: `payment:${payment.id}`,
         type: 'customer_payment',
         debit: provider,
         credit: order ? 'customer_deposits' : 'unmatched_receipts',
@@ -136,7 +136,7 @@ async function bookReceipt(payment: PaymentDoc, session: ClientSession): Promise
       },
       {
         ...base,
-        key: `payment-cost:${payment._id}`,
+        key: `payment-cost:${payment.id}`,
         type: 'processing_fee',
         debit: 'payment_cost',
         credit: provider,
@@ -149,7 +149,7 @@ async function bookReceipt(payment: PaymentDoc, session: ClientSession): Promise
 }
 
 /** Cash a rider sent from their own M-Pesa. Anything over what they held is owed back to them. */
-async function bookCashIn(payment: PaymentDoc, session: ClientSession): Promise<void> {
+async function bookCashIn(payment: PaymentDoc, session: Tx): Promise<void> {
   const riderId = payment.riderId!;
   await lockPayee(riderId, session);
   const { cashInHand } = await Rider.findById(riderId).session(session).orFail();
@@ -163,10 +163,10 @@ async function bookCashIn(payment: PaymentDoc, session: ClientSession): Promise<
   };
   await post(
     [
-      { ...base, key: `cash-in:${payment._id}`, credit: 'rider_cash', amount: cash },
+      { ...base, key: `cash-in:${payment.id}`, credit: 'rider_cash', amount: cash },
       {
         ...base,
-        key: `cash-in-extra:${payment._id}`,
+        key: `cash-in-extra:${payment.id}`,
         credit: 'rider_payable',
         amount: payment.amount - cash,
       },
@@ -176,8 +176,8 @@ async function bookCashIn(payment: PaymentDoc, session: ClientSession): Promise<
   );
 }
 
-export async function startCashIn(deps: Deps, account: AccountDoc, riderId: Types.ObjectId, amount: number) {
-  await consume(`stk:${account._id}`, 10, 600);
+export async function startCashIn(deps: Deps, account: AccountDoc, riderId: string, amount: number) {
+  await consume(`stk:${account.id}`, 10, 600);
   // Two taps together must not send two prompts.
   await consume(`cash-in:${riderId}`, 1, 5, 'There’s already a prompt on your phone.');
   const rider = await Rider.findById(riderId).orFail();
@@ -204,13 +204,13 @@ export async function startCashIn(deps: Deps, account: AccountDoc, riderId: Type
   });
 }
 
-async function confirm(deps: Deps, { _id }: PaymentDoc, receipt?: string): Promise<void> {
-  let arrived: Types.ObjectId | undefined;
-  await mongoose.connection.transaction(async (session) => {
+async function confirm(deps: Deps, { id }: PaymentDoc, receipt?: string): Promise<void> {
+  let arrived: string | undefined;
+  await transaction(async (session) => {
     const payment = await Payment.findOneAndUpdate(
-      { _id, status: { $ne: 'confirmed' } },
+      { id, status: { $ne: 'confirmed' } },
       { $set: { status: 'confirmed', verifiedAt: new Date(), resultCode: '0' } },
-      { returnDocument: 'after', session },
+      { session },
     );
     // Already confirmed by a callback, a poll or the sweeper. Money without an order waits for staff.
     if (!payment) return;
@@ -219,14 +219,14 @@ async function confirm(deps: Deps, { _id }: PaymentDoc, receipt?: string): Promi
     if (!payment.orderId) return;
     const paid = await Order.updateOne(
       {
-        _id: payment.orderId,
+        id: payment.orderId,
         status: { $nin: CLOSED_ORDER_STATUSES },
         paymentStatus: { $nin: ['paid', 'refunded'] },
       },
       { $set: { paymentStatus: 'paid', paymentMethod: payment.method } },
       { session },
     );
-    if (paid.modifiedCount === 1) {
+    if (paid.matchedCount === 1) {
       arrived = payment.orderId;
       return;
     }
@@ -243,25 +243,28 @@ async function confirm(deps: Deps, { _id }: PaymentDoc, receipt?: string): Promi
     );
     deps.logger.warn({ orderId: String(payment.orderId) }, 'Late or duplicate payment: refund opened');
   });
-  if (receipt) await saveReceipt(deps, _id, receipt);
-  await attachReceipt(deps, _id);
+  if (receipt) await saveReceipt(deps, id, receipt);
+  await attachReceipt(deps, id);
   if (!arrived) return;
   const order = await Order.findById(arrived).orFail();
   orderArrived(deps, order);
   paymentArrived(deps, order);
 }
 
-async function fail({ _id }: PaymentDoc, status: 'failed' | 'expired', resultCode?: string): Promise<void> {
-  await mongoose.connection.transaction(async (session) => {
-    const payment = await Payment.findOneAndUpdate(
-      { _id, status: status === 'expired' ? 'pending' : { $in: ['pending', 'expired'] } },
-      { $set: { status, ...(resultCode && { resultCode }) } },
-      { session },
-    );
+async function fail({ id }: PaymentDoc, status: 'failed' | 'expired', resultCode?: string): Promise<void> {
+  await transaction(async (session) => {
+    const payment = await Payment.findOne({
+      id,
+      status: status === 'expired' ? 'pending' : { $in: ['pending', 'expired'] },
+    })
+      .session(session)
+      .forUpdate();
+    if (!payment) return;
+    await Payment.updateOne({ id }, { $set: { status, ...(resultCode && { resultCode }) } }, { session });
     // An expired payment had already let go of its order.
-    if (payment?.status !== 'pending' || !payment.orderId) return;
+    if (payment.status !== 'pending' || !payment.orderId) return;
     await Order.updateOne(
-      { _id: payment.orderId, paymentStatus: 'processing' },
+      { id: payment.orderId, paymentStatus: 'processing' },
       { $set: { paymentStatus: 'failed' } },
       { session },
     );
@@ -291,9 +294,9 @@ const metadata = (callback: Callback, name: string) =>
   callback.CallbackMetadata?.Item.find((i) => i.Name === name)?.Value;
 
 /** STK Query doesn't return the receipt, so it comes from the callback, once the payment is confirmed. */
-async function attachReceipt(deps: Deps, paymentId: Types.ObjectId): Promise<void> {
+async function attachReceipt(deps: Deps, paymentId: string): Promise<void> {
   const payment = await Payment.findOne({
-    _id: paymentId,
+    id: paymentId,
     status: 'confirmed',
     mpesaReceipt: { $exists: false },
   });
@@ -312,14 +315,14 @@ async function attachReceipt(deps: Deps, paymentId: Types.ObjectId): Promise<voi
 }
 
 /** Receipts are unique, so one payment can never pay for two orders. */
-async function saveReceipt(deps: Deps, paymentId: Types.ObjectId, receipt: string): Promise<void> {
+async function saveReceipt(deps: Deps, paymentId: string, receipt: string): Promise<void> {
   try {
     await Payment.updateOne(
-      { _id: paymentId, mpesaReceipt: { $exists: false } },
+      { id: paymentId, mpesaReceipt: { $exists: false } },
       { $set: { mpesaReceipt: receipt } },
     );
   } catch (err) {
-    if ((err as { code?: number }).code !== 11000) throw err;
+    if (!isDuplicate(err)) throw err;
     await deps.report('money', `Payment ${paymentId}`, {
       message: 'Receipt already used by another payment',
     });
@@ -361,24 +364,24 @@ async function darajaCallback(deps: Deps, raw: unknown): Promise<void> {
           merchantRequestId: stkCallback.MerchantRequestID,
         },
       },
-      { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true },
+      { upsert: true },
     ).orFail();
   }
   // Keep the first one only; repeats change nothing.
   await Payment.updateOne(
-    { _id: payment._id, rawCallback: { $exists: false } },
+    { id: payment.id, rawCallback: { $exists: false } },
     { $set: { rawCallback: parsed.data } },
   );
   // Safaricom once said this failed and now says it was paid. Ask again instead of losing the money.
   if (payment.status === 'failed' && String(stkCallback.ResultCode) === '0') {
     if ((await providerFor(deps, payment).check(checkoutRequestId)).state === 'confirmed') {
-      await deps.report('money', `Payment ${payment._id}`, {
+      await deps.report('money', `Payment ${payment.id}`, {
         message: 'M-Pesa confirmed a payment it had reported as failed',
       });
       await confirm(deps, payment);
     }
   } else await checkPayment(deps, payment);
-  await attachReceipt(deps, payment._id);
+  await attachReceipt(deps, payment.id);
 }
 
 /** Any other provider's message. It only names a payment; what happened is asked of the provider itself. */
@@ -391,10 +394,10 @@ export async function handleHook(deps: Deps, provider: PaymentProvider, referenc
   await inCountry(payment.country, () => checkPayment(deps, payment));
 }
 
-const latest = (orderId: Types.ObjectId) => Payment.findOne({ orderId }).sort({ createdAt: -1, _id: -1 });
+const latest = (orderId: string) => Payment.findOne({ orderId }).sort({ createdAt: -1, id: -1 });
 
 /** Settles whatever prompt is outstanding, so a new choice can't lead to paying twice. */
-async function clearPending(deps: Deps, orderId: Types.ObjectId, allowWaiting: boolean): Promise<void> {
+async function clearPending(deps: Deps, orderId: string, allowWaiting: boolean): Promise<void> {
   let pending = await Payment.findOne({ orderId, status: 'pending' });
   if (!pending) return;
   pending = await checkPayment(deps, pending);
@@ -417,30 +420,30 @@ async function clearPending(deps: Deps, orderId: Types.ObjectId, allowWaiting: b
 export async function startPayment(
   deps: Deps,
   account: AccountDoc,
-  orderId: Types.ObjectId,
+  orderId: string,
   phone: string,
   wanted?: PaymentMethod,
 ): Promise<void> {
-  const chosen = await Order.findOne({ _id: orderId, customerId: account._id });
+  const chosen = await Order.findOne({ id: orderId, customerId: account.id });
   const method = wanted ?? chosen?.paymentMethod ?? 'mpesa';
   const provider = here().payments[method];
   if (!provider) throw new ApiError(409, 'CANT_PAY', 'This order is paid with cash.');
   await checkMethod(deps, method);
-  await consume(`stk:${account._id}`, 10, 600);
+  await consume(`stk:${account.id}`, 10, 600);
   await consume(`stk-phone:${phone}`, 10, 600);
   await clearPending(deps, orderId, false);
 
   // Taking the order first means two taps can't send two prompts.
   const order = await Order.findOneAndUpdate(
     {
-      _id: orderId,
-      customerId: account._id,
+      id: orderId,
+      customerId: account.id,
       status: { $nin: CLOSED_ORDER_STATUSES },
       paymentStatus: { $in: ['unpaid', 'failed'] },
       paymentMethod: { $ne: 'cash' },
     },
     { $set: { paymentStatus: 'processing', paymentStartedAt: new Date(), paymentMethod: method } },
-    { returnDocument: 'after' },
+    {},
   );
   if (!order)
     throw new ApiError(409, 'CANT_PAY', `This order can’t be paid by ${PAYMENT_LABELS[method]} right now.`);
@@ -468,7 +471,7 @@ export async function startPayment(
     // that does arrive is recorded as unmatched.
     if (err instanceof PushRefused)
       await Order.updateOne(
-        { _id: orderId, paymentStatus: 'processing' },
+        { id: orderId, paymentStatus: 'processing' },
         { $set: { paymentStatus: 'failed' } },
       );
     throw new ApiError(
@@ -479,14 +482,14 @@ export async function startPayment(
   }
 }
 
-export async function payWithCash(deps: Deps, account: AccountDoc, orderId: Types.ObjectId): Promise<void> {
-  const order = await Order.findOne({ _id: orderId, customerId: account._id });
+export async function payWithCash(deps: Deps, account: AccountDoc, orderId: string): Promise<void> {
+  const order = await Order.findOne({ id: orderId, customerId: account.id });
   if (order) await checkCash(await configAt('checkout'), account, order.total);
   await clearPending(deps, orderId, true);
   const changed = await Order.updateOne(
     {
-      _id: orderId,
-      customerId: account._id,
+      id: orderId,
+      customerId: account.id,
       status: { $nin: CLOSED_ORDER_STATUSES },
       paymentStatus: { $in: ['unpaid', 'failed'] },
     },
@@ -494,32 +497,32 @@ export async function payWithCash(deps: Deps, account: AccountDoc, orderId: Type
   );
   if (!changed.matchedCount)
     throw new ApiError(409, 'CANT_SWITCH', 'This order can’t be changed to cash right now.');
-  if (changed.modifiedCount) orderArrived(deps, await Order.findById(orderId).orFail());
+  if (changed.matchedCount) orderArrived(deps, await Order.findById(orderId).orFail());
 }
 
 /** What the payment screen polls. It asks Safaricom too, in case the callback never comes. */
 export async function paymentStatus(deps: Deps, order: OrderDoc) {
-  let payment = await latest(order._id);
+  let payment = await latest(order.id);
   if (payment?.status === 'pending') {
     const due = new Date(Date.now() - CHECK_EVERY);
     const mine = await Payment.updateOne(
       {
-        _id: payment._id,
+        id: payment.id,
         status: 'pending',
         $or: [{ lastCheckedAt: { $exists: false } }, { lastCheckedAt: { $lte: due } }],
       },
       { $set: { lastCheckedAt: new Date() } },
     );
-    if (mine.modifiedCount)
+    if (mine.matchedCount)
       payment = await checkPayment(deps, payment).catch((err: unknown) => {
         deps.logger.warn({ err }, 'Payment status check failed');
         return payment;
       });
   }
-  const fresh = await Order.findById(order._id).orFail();
-  const confirmed = await Payment.findOne({ orderId: order._id, status: 'confirmed' });
+  const fresh = await Order.findById(order.id).orFail();
+  const confirmed = await Payment.findOne({ orderId: order.id, status: 'confirmed' });
   return {
-    orderId: String(order._id),
+    orderId: String(order.id),
     paymentStatus: fresh.paymentStatus,
     paymentMethod: fresh.paymentMethod,
     amount: fresh.total,
@@ -539,13 +542,13 @@ export async function simulateOutcome(deps: Deps, which: object, outcome: 'paid'
   const payment = await Payment.findOneAndUpdate(
     { ...which, status: 'pending', simulated: true, simulatedOutcome: { $exists: false } },
     { $set: { simulatedOutcome: outcome } },
-    { returnDocument: 'after' },
+    {},
   );
   if (!payment) throw new ApiError(409, 'NO_TEST_PAYMENT', 'There’s no test payment waiting.');
   if (outcome === 'paid')
     await Payment.updateOne(
-      { _id: payment._id },
-      { $set: { mpesaReceipt: `SIM${String(payment._id).slice(-9).toUpperCase()}` } },
+      { id: payment.id },
+      { $set: { mpesaReceipt: `SIM${String(payment.id).slice(-9).toUpperCase()}` } },
     );
   await checkPayment(deps, payment);
 }
@@ -572,9 +575,9 @@ export async function sweepPayments(deps: Deps): Promise<void> {
     paymentStartedAt: before(PUSH_GRACE),
   }).limit(200);
   for (const order of orphans)
-    if (!(await Payment.exists({ orderId: order._id, status: 'pending' })))
+    if (!(await Payment.exists({ orderId: order.id, status: 'pending' })))
       await Order.updateOne(
-        { _id: order._id, paymentStatus: 'processing', paymentStartedAt: order.paymentStartedAt! },
+        { id: order.id, paymentStatus: 'processing', paymentStartedAt: order.paymentStartedAt! },
         { $set: { paymentStatus: 'failed' } },
       );
 
@@ -585,17 +588,16 @@ export async function sweepPayments(deps: Deps): Promise<void> {
     createdAt: before(CANCEL_UNPAID_AFTER),
   }).limit(200);
   for (const order of abandoned)
-    await mongoose.connection
-      .transaction((session) =>
-        closeOrder(
-          { _id: order._id, paymentMethod: { $ne: 'cash' }, paymentStatus: { $in: ['unpaid', 'failed'] } },
-          ['pending'],
-          'cancelled',
-          order.customerId,
-          'Not paid in time',
-          session,
-        ),
-      )
+    await transaction((session) =>
+      closeOrder(
+        { id: order.id, paymentMethod: { $ne: 'cash' }, paymentStatus: { $in: ['unpaid', 'failed'] } },
+        ['pending'],
+        'cancelled',
+        order.customerId,
+        'Not paid in time',
+        session,
+      ),
+    )
       // Paid, or changed to cash, a moment ago.
       .catch((err: unknown) => {
         if (!(err instanceof ApiError)) deps.logger.error({ err }, 'Could not cancel an unpaid order');
@@ -619,14 +621,14 @@ export async function matchPayment(
   paymentId: string,
   number: string,
   actor: string,
-  session: ClientSession,
+  session: Tx,
 ): Promise<{ order: OrderDoc; payment: PaymentDoc }> {
   const found = await Order.findOne({ number }).session(session);
   if (!found) throw new ApiError(404, 'NOT_FOUND', 'There’s no order with that number.');
   const payment = await Payment.findOneAndUpdate(
-    { _id: paymentId, ...UNMATCHED, amount: found.total },
-    { $set: { orderId: found._id } },
-    { session, returnDocument: 'after' },
+    { id: paymentId, ...UNMATCHED, amount: found.total },
+    { $set: { orderId: found.id } },
+    { session },
   );
   if (!payment)
     throw new ApiError(
@@ -636,24 +638,24 @@ export async function matchPayment(
     );
   const order = await Order.findOneAndUpdate(
     {
-      _id: found._id,
+      id: found.id,
       status: { $nin: CLOSED_ORDER_STATUSES },
       paymentStatus: { $in: ['unpaid', 'failed', 'processing'] },
     },
     { $set: { paymentStatus: 'paid', paymentMethod: payment.method } },
-    { session, returnDocument: 'after' },
+    { session },
   );
   if (!order)
     throw new ApiError(409, 'ORDER_CLOSED', 'That order is already paid or closed. Send the money back.');
   await post(
     [
       {
-        key: `match:${payment._id}`,
+        key: `match:${payment.id}`,
         type: 'customer_payment',
         debit: 'unmatched_receipts',
         credit: 'customer_deposits',
         amount: payment.amount,
-        orderId: order._id,
+        orderId: order.id,
         accountId: order.customerId,
         reference: payment.mpesaReceipt ?? payment.checkoutRequestId,
       },

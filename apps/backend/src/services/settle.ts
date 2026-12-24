@@ -1,5 +1,5 @@
 import { percentOf } from '@kiosk/utilities';
-import type { ClientSession, Types } from 'mongoose';
+import { type Tx } from '../db';
 import { ApiError, notFound } from '../http/errors';
 import { Order, Rider, type OrderDoc } from '../models/marketplace';
 import { Refund } from '../models/payments';
@@ -30,28 +30,28 @@ export function split(order: OrderDoc) {
 }
 
 /** Changes a rider's cash and the ledger together. */
-export async function moveRiderCash(riderId: Types.ObjectId, change: number, session: ClientSession) {
+export async function moveRiderCash(riderId: string, change: number, session: Tx) {
   const moved = await Rider.updateOne(
-    { _id: riderId, ...(change < 0 && { cashInHand: { $gte: -change } }) },
+    { id: riderId, ...(change < 0 && { cashInHand: { $gte: -change } }) },
     { $inc: { cashInHand: change } },
     { session },
   );
-  if (!moved.modifiedCount)
+  if (!moved.matchedCount)
     throw new ApiError(409, 'CASH_CHANGED', 'That is more cash than this rider is holding.');
 }
 
 /** Shares out a delivered order's money. Runs in the transaction that marks it delivered. */
-export async function settleOrder(order: OrderDoc, session: ClientSession): Promise<void> {
+export async function settleOrder(order: OrderDoc, session: Tx): Promise<void> {
   const s = split(order);
   const { businessId, customerId: accountId } = order;
   const riderId = order.riderId ?? undefined;
   const inApp = order.paymentMethod !== 'cash';
   const byRider = !inApp && order.deliveryMode === 'kiosk_rider';
-  const base = { orderId: order._id, reference: order.number, simulated: order.review };
+  const base = { orderId: order.id, reference: order.number, simulated: order.review };
   const rows: Posting[] = [
     {
       ...base,
-      key: `money:${order._id}`,
+      key: `money:${order.id}`,
       type: 'customer_payment',
       // Cash taken by the business's own staff stays with it, so it comes off what KIOSK owes them.
       debit: inApp ? 'customer_deposits' : byRider ? 'rider_cash' : 'business_payable',
@@ -62,7 +62,7 @@ export async function settleOrder(order: OrderDoc, session: ClientSession): Prom
     },
     {
       ...base,
-      key: `promo:${order._id}`,
+      key: `promo:${order.id}`,
       type: 'promotion',
       debit: 'promotion_cost',
       credit: 'order_clearing',
@@ -71,7 +71,7 @@ export async function settleOrder(order: OrderDoc, session: ClientSession): Prom
     },
     {
       ...base,
-      key: `credit:${order._id}`,
+      key: `credit:${order.id}`,
       type: 'credit_used',
       debit: 'customer_credit',
       credit: 'order_clearing',
@@ -80,7 +80,7 @@ export async function settleOrder(order: OrderDoc, session: ClientSession): Prom
     },
     {
       ...base,
-      key: `sale:${order._id}`,
+      key: `sale:${order.id}`,
       type: 'sale',
       debit: 'order_clearing',
       credit: 'business_payable',
@@ -90,7 +90,7 @@ export async function settleOrder(order: OrderDoc, session: ClientSession): Prom
     },
     {
       ...base,
-      key: `commission:${order._id}`,
+      key: `commission:${order.id}`,
       type: 'commission',
       debit: 'business_payable',
       credit: 'commission_revenue',
@@ -100,7 +100,7 @@ export async function settleOrder(order: OrderDoc, session: ClientSession): Prom
     },
     {
       ...base,
-      key: `delivery:${order._id}`,
+      key: `delivery:${order.id}`,
       type: 'delivery_fee',
       debit: 'order_clearing',
       credit: 'delivery_revenue',
@@ -110,7 +110,7 @@ export async function settleOrder(order: OrderDoc, session: ClientSession): Prom
     },
     {
       ...base,
-      key: `service:${order._id}`,
+      key: `service:${order.id}`,
       type: 'service_fee',
       debit: 'order_clearing',
       credit: 'service_fee_revenue',
@@ -130,10 +130,10 @@ export async function settleOrder(order: OrderDoc, session: ClientSession): Prom
 export async function refundable(
   order: OrderDoc,
   serviceFeeRefundable: boolean,
-  session: ClientSession,
+  session: Tx,
 ): Promise<number> {
   const earlier = await Refund.find({
-    orderId: order._id,
+    orderId: order.id,
     kind: { $ne: 'overpayment' },
     status: { $ne: 'declined' },
   }).session(session);
@@ -146,15 +146,14 @@ export async function refundable(
  * the goods and KIOSK gives back the commission it took on them; anything else is KIOSK's loss.
  */
 export async function approveRefund(
-  refundId: Types.ObjectId | string,
+  refundId: string | string,
   choice: { borneBy: 'business' | 'kiosk'; amount?: number | undefined },
-  decidedBy: { _id: Types.ObjectId; email: string },
-  session: ClientSession,
+  decidedBy: { id: string; email: string },
+  session: Tx,
 ) {
-  const refund = await Refund.findOne({ _id: refundId, status: 'requested' }).session(session);
+  const refund = await Refund.findOne({ id: refundId, status: 'requested' }).session(session);
   if (!refund) {
-    if (await Refund.exists({ _id: refundId }))
-      throw new ApiError(409, 'ALREADY_DECIDED', 'Already decided.');
+    if (await Refund.exists({ id: refundId })) throw new ApiError(409, 'ALREADY_DECIDED', 'Already decided.');
     throw notFound('Refund not found.');
   }
   const order = await Order.findById(refund.orderId).session(session).orFail();
@@ -169,20 +168,23 @@ export async function approveRefund(
   const common = {
     type: 'refund' as const,
     credit: 'refunds_payable' as const,
-    orderId: order._id,
+    orderId: order.id,
     accountId: order.customerId,
     reference: order.number,
     simulated: order.review,
   };
   const rows: Posting[] = [];
-  if (!complaint) rows.push({ ...common, key: `refund:${refund._id}`, debit: 'customer_deposits', amount });
+  if (!complaint) rows.push({ ...common, key: `refund:${refund.id}`, debit: 'customer_deposits', amount });
   else {
     if (choice.borneBy === 'business') {
       const goods = split(order).commissionable;
-      const earlier = await Refund.find({
-        orderId: order._id,
-        status: { $in: ['approved', 'paid'] },
-      }).session(session);
+      const earlier = await Refund.find(
+        {
+          orderId: order.id,
+          status: { $in: ['approved', 'paid'] },
+        },
+        { session },
+      );
       const left = goods - earlier.reduce((sum, r) => sum + r.businessPart, 0);
       businessPart = Math.min(amount, Math.max(0, left));
       commissionBack =
@@ -193,40 +195,40 @@ export async function approveRefund(
     rows.push(
       {
         ...common,
-        key: `refund:${refund._id}:business`,
+        key: `refund:${refund.id}:business`,
         debit: 'business_payable',
         amount: businessPart - commissionBack,
         businessId,
       },
       {
         ...common,
-        key: `refund:${refund._id}:commission`,
+        key: `refund:${refund.id}:commission`,
         debit: 'commission_revenue',
         amount: commissionBack,
         businessId,
       },
-      { ...common, key: `refund:${refund._id}:loss`, debit: 'refund_loss', amount: amount - businessPart },
+      { ...common, key: `refund:${refund.id}:loss`, debit: 'refund_loss', amount: amount - businessPart },
     );
   }
   await post(rows, decidedBy.email, session);
-  refund.set({
-    status: 'approved',
+  const changes = {
+    status: 'approved' as const,
     amount,
-    decidedBy: decidedBy._id,
-    borneBy: complaint ? choice.borneBy : undefined,
+    decidedBy: decidedBy.id,
+    ...(complaint && { borneBy: choice.borneBy }),
     businessPart,
     commissionBack,
-  });
-  await refund.save({ session });
+  };
+  const decided = await Refund.findOneAndUpdate({ id: refund.id }, { $set: changes }, { session }).orFail();
   if (complaint) await takeBackPoints(order, amount, session);
   const everything = (
     await Refund.find({
-      orderId: order._id,
+      orderId: order.id,
       status: { $in: ['approved', 'paid'] },
       kind: { $ne: 'overpayment' },
     }).session(session)
   ).reduce((sum, r) => sum + r.amount, 0);
   if (everything >= order.total)
-    await Order.updateOne({ _id: order._id }, { $set: { paymentStatus: 'refunded' } }, { session });
-  return { refund, order };
+    await Order.updateOne({ id: order.id }, { $set: { paymentStatus: 'refunded' } }, { session });
+  return { refund: decided, order };
 }

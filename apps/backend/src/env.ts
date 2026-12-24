@@ -87,7 +87,7 @@ const schema = z
     PORT: z.coerce.number().int().min(1).max(65_535).default(8787),
     LOG_LEVEL: z.enum(['silent', 'error', 'warn', 'info', 'debug']).default('info'),
     DATABASE_URL: z
-      .string('is missing')
+      .string('is missing. On your own computer, "npm run db:up" starts a database and fills it in')
       .regex(/^postgres(ql)?:\/\//, 'must be a postgresql:// address')
       .refine((u) => !/[<>[\]]/.test(u), 'still has a placeholder such as [YOUR-PASSWORD] in it')
       .refine(URL.canParse, 'can’t be read. In the password, write @ as %40, # as %23 and / as %2F')

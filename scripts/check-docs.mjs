@@ -54,7 +54,8 @@ for (const doc of docs) {
     )?.[1];
     if (
       file &&
-      !file.endsWith('.env') &&
+      // Made on each computer, never in Git.
+      !/\.(env|postgres)$/.test(file) &&
       !/\.env\./.test(file) &&
       !existsSync(join(root, file)) &&
       !existsSync(join(root, 'apps/backend/src', file))

@@ -208,6 +208,7 @@ export const broadcastCopies = pgTable(
     index().on(t.accountId, t.createdAt.desc()),
   ],
 );
+export type BroadcastCopyDoc = Doc<typeof broadcastCopies>;
 export const BroadcastCopy = model(broadcastCopies, { expires: ['createdAt', 180 * 86_400] });
 
 /** A change to rates that someone is still working on. */

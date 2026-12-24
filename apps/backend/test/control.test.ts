@@ -400,10 +400,10 @@ describe('messages to many people', () => {
     await send(people).expect(200);
     await send(people).expect(409);
     await Broadcast.updateOne({ id }, { $set: { scheduledFor: new Date(0) } });
-    // Somebody new who joins before it goes out is one too many.
-    await signIn(app, '0799000111', 'New Person');
+    // People who join before it goes out are too many, also when several servers send at once.
+    for (let i = 0; i < 8; i++) await signIn(app, `079900011${i}`, 'New Person');
     deps.sent.length = 0;
-    await Promise.all([runBroadcasts(deps, daytime), runBroadcasts(deps, daytime)]);
+    await Promise.all(Array.from({ length: 6 }, () => runBroadcasts(deps, daytime)));
     await runBroadcasts(deps, daytime);
     expect(await BroadcastCopy.count({ broadcastId: id })).toBe(people);
     expect(new Set(deps.sent.map((s) => s.phone)).size).toBe(deps.sent.length);

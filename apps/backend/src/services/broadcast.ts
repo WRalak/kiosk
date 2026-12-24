@@ -3,9 +3,16 @@ import { localMinutes } from '@kiosk/utilities';
 import { sql } from 'drizzle-orm';
 import type { Deps } from '../app';
 import { rows } from '../database/model';
-import { isDuplicate } from '../db';
+import { transaction } from '../db';
 import * as t from '../models';
-import { Broadcast, BroadcastCopy, type Audience, type BroadcastDoc, type Texts } from '../models/care';
+import {
+  Broadcast,
+  BroadcastCopy,
+  type Audience,
+  type BroadcastCopyDoc,
+  type BroadcastDoc,
+  type Texts,
+} from '../models/care';
 import { Account } from '../models/identity';
 import { Business, Rider } from '../models/marketplace';
 import { configAt } from './config';
@@ -116,7 +123,27 @@ export async function reachOf(
 export const textFor = (texts: Texts, language: Language) =>
   texts[language] ?? texts.en ?? LANGUAGE_CODES.flatMap((l) => texts[l] ?? [])[0]!;
 
-/** A page of one message's sending. Everyone's copy is written down first, so nobody can get it twice. */
+/**
+ * Writes down who gets a copy before any goes out, so nobody gets two. The message is locked while counting, so two
+ * servers together can't pass the number of people the sender agreed to, and nothing is claimed once it is cancelled.
+ */
+const claim = (message: BroadcastDoc, accountIds: string[]): Promise<BroadcastCopyDoc[]> =>
+  transaction(async (session) => {
+    const open = await Broadcast.findOne({ id: message.id, status: 'sending' }).session(session).forUpdate();
+    if (!open) return [];
+    const mine = { broadcastId: message.id };
+    const room = (open.agreed ?? 0) - (await BroadcastCopy.count(mine, { session }));
+    const had = await BroadcastCopy.find({ ...mine, accountId: { $in: accountIds } }).session(session);
+    const free = accountIds.filter((id) => !had.some((c) => c.accountId === id)).slice(0, Math.max(0, room));
+    if (!free.length) return [];
+    const promotion = message.kind === 'promotion';
+    return BroadcastCopy.create(
+      free.map((accountId) => ({ ...mine, accountId, promotion })),
+      { session },
+    );
+  });
+
+/** A page of one message's sending. */
 async function sendSome(deps: Deps, message: BroadcastDoc, now: Date): Promise<void> {
   const { promotionsPerWeek } = await configAt('messaging');
   const promotion = message.kind === 'promotion';
@@ -132,18 +159,15 @@ async function sendSome(deps: Deps, message: BroadcastDoc, now: Date): Promise<v
       : [];
   const people = await Account.find({ id: { $in: next.map((p) => p.id) } });
   // A few at a time: SMS and push providers both slow down callers in a hurry.
-  for (let i = 0; i < people.length; i += 10)
+  for (let i = 0; i < people.length; i += 10) {
+    const some = people.slice(i, i + 10);
+    const copies = await claim(
+      message,
+      some.map((p) => p.id),
+    );
     await Promise.all(
-      people.slice(i, i + 10).map(async (person) => {
-        const copy = await BroadcastCopy.create({
-          broadcastId: message.id,
-          accountId: person.id,
-          promotion,
-        }).catch((err: unknown) => {
-          if (isDuplicate(err)) return null;
-          throw err;
-        });
-        if (!copy) return;
+      copies.map(async (copy) => {
+        const person = some.find((p) => p.id === copy.accountId)!;
         const text = textFor(message.texts, person.language);
         const status = await deliver(deps, person, text, {
           to: message.audience.to,
@@ -153,6 +177,7 @@ async function sendSome(deps: Deps, message: BroadcastDoc, now: Date): Promise<v
         await BroadcastCopy.updateOne({ id: copy.id }, { $set: { status } });
       }),
     );
+  }
   if (next.length < room || room <= 0)
     await Broadcast.updateOne(
       { id: message.id, status: 'sending' },

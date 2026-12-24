@@ -3,7 +3,7 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
 import { AuditLog } from '../src/models/admin';
-import { Account, Session } from '../src/models/identity';
+import { Session } from '../src/models/identity';
 import { signIn, settled, testDeps, type TestDeps } from './helpers';
 
 const phone = '0712345678';
@@ -86,7 +86,7 @@ describe('signing out', () => {
     await a.call('put', '/v1/me/push', { token: push }).expect(200);
     await a.call('post', '/v1/auth/logout').expect(200);
     await refresh(a.refreshToken).expect(401);
-    expect((await Account.findOne().orFail()).pushToken).toBeUndefined();
+    expect(await Session.countDocuments()).toBe(0);
   });
 
   it('leaves another phone’s notifications alone', async () => {
@@ -94,7 +94,7 @@ describe('signing out', () => {
     const b = await signIn(app, phone);
     await b.call('put', '/v1/me/push', { token: push }).expect(200);
     await a.call('post', '/v1/auth/logout').expect(200);
-    expect((await Account.findOne().orFail()).pushToken).toBe(push);
+    expect((await b.call('get', '/v1/me').expect(200)).body.push).toBe(true);
   });
 
   it('of every other phone keeps only this one, and touches nobody else', async () => {

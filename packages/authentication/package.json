@@ -1,0 +1,46 @@
+{
+  "name": "@kiosk/authentication",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./account": "./src/account.tsx",
+    "./shell": "./src/shell.tsx",
+    "./work": "./src/work.ts",
+    "./push-target": "./src/push-target.ts",
+    "./screens/*": "./src/screens/*.tsx"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@kiosk/api-client": "^0.1.0",
+    "@kiosk/design-tokens": "^0.1.0",
+    "@kiosk/shared-types": "^0.1.0",
+    "@kiosk/ui": "^0.1.0",
+    "@kiosk/utilities": "^0.1.0",
+    "@kiosk/validation": "^0.1.0"
+  },
+  "peerDependencies": {
+    "@hookform/resolvers": "*",
+    "@react-native-async-storage/async-storage": "*",
+    "@tanstack/react-query": "*",
+    "expo-constants": "*",
+    "expo-crypto": "*",
+    "expo-device": "*",
+    "expo-font": "*",
+    "expo-notifications": "*",
+    "expo-router": "*",
+    "expo-secure-store": "*",
+    "expo-splash-screen": "*",
+    "expo-status-bar": "*",
+    "react": "*",
+    "react-hook-form": "*",
+    "react-native": "*",
+    "react-native-safe-area-context": "*",
+    "zod": "*",
+    "zustand": "*"
+  }
+}

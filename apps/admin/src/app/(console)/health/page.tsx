@@ -96,8 +96,9 @@ export default async function Health() {
           empty="No phone has reported yet."
         >
           {h.apps.map((a) => (
-            <tr key={`${a.platform}-${a.version}`}>
+            <tr key={`${a.app}-${a.platform}-${a.version}`}>
               <td className="font-semibold">
+                {a.app ? `${a.app[0]!.toUpperCase()}${a.app.slice(1)}, ` : ''}
                 {a.platform === 'ios' ? 'iPhone' : 'Android'} {a.version}
               </td>
               <td className="num">{whole(a.starts)}</td>

@@ -220,6 +220,7 @@ describe('the ledger check', () => {
 
 describe('how the app does on people’s phones', () => {
   const start = {
+    app: 'rider',
     platform: 'android',
     version: '1.0.0',
     startMs: 2100,
@@ -233,11 +234,13 @@ describe('how the app does on people’s phones', () => {
     await send(start).expect(200);
     await send({ ...start, startMs: 6000, broke: true, failures: 3 }).expect(200);
     await send({ ...start, startMs: null, requests: 0, failures: 0 }).expect(200);
+    await send({ ...start, app: 'admin' }).expect(400);
     await send({ ...start, phone: '0712345678' }).expect(400);
     await send({ ...start, version: 'x'.repeat(41) }).expect(400);
     const boss = await (await createAdmin(deps, 'super_admin')).signIn(app);
     expect((await boss.get('/v1/admin/health').expect(200)).body.apps).toEqual([
       {
+        app: 'rider',
         platform: 'android',
         version: '1.0.0',
         starts: 3,
@@ -250,6 +253,7 @@ describe('how the app does on people’s phones', () => {
     expect(more).toHaveLength(0);
     expect(Object.keys(day!).sort()).toEqual([
       '_id',
+      'app',
       'broke',
       'day',
       'failures',

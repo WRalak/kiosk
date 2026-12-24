@@ -1,4 +1,4 @@
-import { FAULT_KINDS, INCIDENT_LEVELS, ADMIN_SECTIONS } from '@kiosk/shared-types';
+import { FAULT_KINDS, INCIDENT_LEVELS, ADMIN_SECTIONS, ROLES } from '@kiosk/shared-types';
 import { model, Schema } from 'mongoose';
 
 /** Something that broke. Kept two weeks, with numbers that could be a phone or a code taken out. */
@@ -18,10 +18,11 @@ const faultSchema = new Schema(
 faultSchema.index({ kind: 1, at: -1 });
 export const Fault = model('Fault', faultSchema);
 
-/** One day of one version of the app, added up from what phones report. Nothing about whose they are. */
+/** One day of one version of one app, added up from what phones report. Nothing about whose they are. */
 const appDaySchema = new Schema(
   {
     day: { type: Date, required: true, expires: 90 * 86_400 },
+    app: { type: String, enum: ROLES, default: null },
     platform: { type: String, enum: ['android', 'ios'], required: true },
     version: { type: String, required: true },
     starts: { type: Number, required: true, default: 0 },
@@ -31,9 +32,9 @@ const appDaySchema = new Schema(
     requests: { type: Number, required: true, default: 0 },
     failures: { type: Number, required: true, default: 0 },
   },
-  { versionKey: false, collection: 'appDays' },
+  { versionKey: false, collection: 'appStarts' },
 );
-appDaySchema.index({ day: 1, platform: 1, version: 1 }, { unique: true, name: 'one_a_day' });
+appDaySchema.index({ day: 1, app: 1, platform: 1, version: 1 }, { unique: true, name: 'one_a_day' });
 export const AppDay = model('AppDay', appDaySchema);
 
 /** A problem that needs a person. Opened and closed by the monitor. */

@@ -1,0 +1,39 @@
+{
+  "cli": {
+    "version": ">=16.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "environment": "development",
+      "developmentClient": true,
+      "distribution": "internal",
+      "channel": "development",
+      "env": {
+        "EXPO_PUBLIC_KIOSK_ENV": "development"
+      }
+    },
+    "staging": {
+      "environment": "preview",
+      "distribution": "internal",
+      "channel": "staging",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "EXPO_PUBLIC_KIOSK_ENV": "staging"
+      }
+    },
+    "production": {
+      "environment": "production",
+      "autoIncrement": true,
+      "channel": "production",
+      "env": {
+        "EXPO_PUBLIC_KIOSK_ENV": "production"
+      }
+    }
+  },
+  "submit": {
+    "production": {}
+  }
+}

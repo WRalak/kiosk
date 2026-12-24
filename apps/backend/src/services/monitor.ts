@@ -1,4 +1,5 @@
 import type { AdminSection, FaultKind, IncidentLevel } from '@kiosk/shared-types';
+import type { Role } from '@kiosk/shared-types';
 import type { Deps } from '../app';
 import { dbReady } from '../db';
 import { Counter } from '../models/commerce';
@@ -40,7 +41,7 @@ const share = (part: number, whole: number) => (whole ? Math.round((part / whole
 /** How the app is doing on people's phones, by version. */
 export async function appWeek(now = new Date(), days = 7) {
   const rows = await AppDay.aggregate<{
-    _id: { platform: 'android' | 'ios'; version: string };
+    _id: { app: Role | null; platform: 'android' | 'ios'; version: string };
     starts: number;
     broke: number;
     timed: number;
@@ -51,7 +52,7 @@ export async function appWeek(now = new Date(), days = 7) {
     { $match: { day: { $gte: new Date(now.getTime() - days * 24 * HOUR) } } },
     {
       $group: {
-        _id: { platform: '$platform', version: '$version' },
+        _id: { app: '$app', platform: '$platform', version: '$version' },
         ...Object.fromEntries(
           ['starts', 'broke', 'timed', 'within3s', 'requests', 'failures'].map((k) => [k, { $sum: `$${k}` }]),
         ),

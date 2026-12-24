@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CATEGORY_KEYS, ESTATES, type Estate } from '@kiosk/shared-types';
+import { CATEGORY_KEYS, ESTATES } from '@kiosk/shared-types';
 import { money, timeOfDay } from './schemas/common';
 
 /**

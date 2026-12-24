@@ -5,7 +5,20 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./time": "./src/time.ts",
+    "./draft": "./src/draft.ts",
+    "./location": "./src/location.ts",
+    "./network": "./src/network.ts",
+    "./expo": {
+      "types": "./expo/index.d.cts",
+      "default": "./expo/index.cjs"
+    },
+    "./expo/android-release": "./expo/android-release.cjs",
+    "./testing/vitest": "./testing/vitest.ts",
+    "./testing/app": "./testing/app.ts",
+    "./testing/storage": "./testing/storage.ts",
+    "./testing/native": "./testing/native.ts"
   },
   "scripts": {
     "typecheck": "tsc -p ."
@@ -13,5 +26,29 @@
   "dependencies": {
     "@kiosk/shared-types": "^0.1.0",
     "@kiosk/validation": "^0.1.0"
+  },
+  "peerDependencies": {
+    "@react-native-async-storage/async-storage": "*",
+    "expo": "*",
+    "expo-location": "*",
+    "expo-network": "*",
+    "react": "*"
+  },
+  "peerDependenciesMeta": {
+    "@react-native-async-storage/async-storage": {
+      "optional": true
+    },
+    "expo": {
+      "optional": true
+    },
+    "expo-location": {
+      "optional": true
+    },
+    "expo-network": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    }
   }
 }

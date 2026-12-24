@@ -1,0 +1,28 @@
+{
+  "configVersion": 0,
+  "apple": {
+    "copyright": "KIOSK",
+    "categories": ["BUSINESS", "NAVIGATION"],
+    "info": {
+      "en-US": {
+        "title": "KIOSK Rider",
+        "subtitle": "Deliver and earn in Mombasa",
+        "description": "Ride. Deliver. Get paid.\n\n• Go online when you like\n• See what a job pays, and how far it is, before you accept it\n• Get directions to the shop and to the customer\n• Confirm each delivery with the customer’s PIN or a photo\n• Follow your earnings and bonuses, and get paid to M-Pesa\n\nYour location is used only while the app is open and you’re online or on a delivery.\n\nOur team checks every rider before the first job. You need an ID, and a licence and insurance for a motor vehicle.",
+        "keywords": [
+          "rider",
+          "boda",
+          "delivery",
+          "jobs",
+          "earn",
+          "mombasa",
+          "mpesa",
+          "motorbike",
+          "bicycle",
+          "tuktuk",
+          "courier",
+          "kenya"
+        ]
+      }
+    }
+  }
+}

@@ -65,12 +65,15 @@ export async function openRole(
   return {};
 }
 
-export async function createSession(deps: Deps, account: AccountDoc, device?: string) {
-  // Open the last role used, unless it has since been closed.
-  const activeRole = await openRole(account._id, account.activeRole).then(
-    () => account.activeRole,
-    () => 'customer' as const,
-  );
+export async function createSession(deps: Deps, account: AccountDoc, from: { device?: string; app?: Role }) {
+  // One app has one role, open or not: requireRole decides on every request. Anywhere else, the last role
+  // used is opened, unless it has since been closed.
+  const activeRole =
+    from.app ??
+    (await openRole(account._id, account.activeRole).then(
+      () => account.activeRole,
+      () => 'customer' as const,
+    ));
   const { keys, hashes } = newKeys(deps);
   const expiresAt = new Date(Date.now() + SESSION_DAYS * DAY);
   await Session.create({
@@ -78,7 +81,7 @@ export async function createSession(deps: Deps, account: AccountDoc, device?: st
     accountId: account._id,
     activeRole,
     expiresAt,
-    device,
+    ...from,
   });
   return { ...keys, expiresAt, activeRole };
 }
@@ -131,18 +134,19 @@ export async function refreshSession(deps: Deps, refreshToken: string) {
   throw unauthenticated();
 }
 
-/** Ends sessions, their live connections, and notifications to those phones. */
+/** Ends sessions and their live connections. Notifications to those phones stop with them. */
 export async function endSessions(deps: Deps, filter: QueryFilter<SessionDoc>): Promise<number> {
   const sessions = await Session.find(filter);
   if (!sessions.length) return 0;
   await Session.deleteMany({ _id: { $in: sessions.map((s) => s._id) } });
   for (const s of sessions) deps.live.drop(sessionRoom(s._id));
-  const tokens = sessions.flatMap((s) => s.pushToken ?? []);
-  if (tokens.length) await Account.updateMany({ pushToken: { $in: tokens } }, { $unset: { pushToken: 1 } });
   return sessions.length;
 }
 
-export async function describeMe(account: AccountDoc, activeRole: Role): Promise<Me> {
+export async function describeMe(
+  account: AccountDoc,
+  { activeRole, pushToken }: Pick<SessionDoc, 'activeRole' | 'pushToken'>,
+): Promise<Me> {
   const [grants, staff] = await Promise.all([
     RoleGrant.find({ accountId: account._id }),
     Staff.find({ accountId: account._id, active: true }),
@@ -177,7 +181,7 @@ export async function describeMe(account: AccountDoc, activeRole: Role): Promise
     name: account.name,
     email: account.email ?? null,
     activeRole,
-    push: Boolean(account.pushToken),
+    push: Boolean(pushToken),
     roles,
   };
 }
@@ -213,7 +217,7 @@ export async function deleteAccount(accountId: Types.ObjectId): Promise<Date> {
       { _id: accountId, deletion: { $exists: false } },
       {
         $set: { phone: `deleted:${accountId}`, name: '', deletion: { requestedAt: now, purgeAfter } },
-        $unset: { email: 1, pushToken: 1, referralCode: 1 },
+        $unset: { email: 1, referralCode: 1 },
       },
       { session },
     );

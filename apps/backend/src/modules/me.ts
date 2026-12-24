@@ -6,6 +6,7 @@ import {
   switchRoleBody,
   updateMeBody,
 } from '@kiosk/validation';
+import type { Role } from '@kiosk/shared-types';
 import type { RequestHandler } from 'express';
 import { z } from 'zod';
 import type { Deps } from '../app';
@@ -23,6 +24,16 @@ import { isReviewer } from '../services/orders';
 import { forget } from '../services/sign-in-guard';
 import { accountRoom } from '../services/tracking';
 
+/** A session started in one app has nothing to do with the other two roles. */
+function ownRoleOnly(app: Role | undefined, role: Role): void {
+  if (app && app !== role)
+    throw new ApiError(
+      403,
+      'OTHER_APP',
+      `Open the KIOSK ${role[0]!.toUpperCase()}${role.slice(1)} app for this.`,
+    );
+}
+
 export function meRoutes(api: Api, deps: Deps): void {
   const { signedIn } = guards(deps);
   const common: { tag: string; security: 'session'; use: RequestHandler[] } = {
@@ -37,7 +48,7 @@ export function meRoutes(api: Api, deps: Deps): void {
     path: '/v1/me',
     summary: 'The signed-in account and its roles',
     response: meResponse,
-    handler: async (_input, req) => describeMe(auth(req).account, auth(req).activeRole),
+    handler: async (_input, req) => describeMe(auth(req).account, auth(req)),
   });
 
   api.route({
@@ -48,7 +59,7 @@ export function meRoutes(api: Api, deps: Deps): void {
     body: updateMeBody,
     response: meResponse,
     handler: async ({ body }, req) => {
-      const { account, activeRole } = auth(req);
+      const { account } = auth(req);
       const updated = await Account.findByIdAndUpdate(
         account._id,
         {
@@ -57,7 +68,7 @@ export function meRoutes(api: Api, deps: Deps): void {
         },
         { returnDocument: 'after' },
       ).orFail();
-      return describeMe(updated, activeRole);
+      return describeMe(updated, auth(req));
     },
   });
 
@@ -65,23 +76,22 @@ export function meRoutes(api: Api, deps: Deps): void {
     ...common,
     method: 'put',
     path: '/v1/me/push',
-    summary: 'Turn push notifications on for this phone, or off',
+    summary: 'Turn push notifications on for this app on this phone, or off',
     body: pushTokenBody,
     response: meResponse,
     handler: async ({ body }, req) => {
       const { account, activeRole, sessionId } = auth(req);
+      // A phone passed to someone else must not keep getting the old owner's updates.
+      if (body.token)
+        await Session.updateMany(
+          { pushToken: body.token, _id: { $ne: sessionId } },
+          { $unset: { pushToken: 1 } },
+        );
       await Session.updateOne(
         { _id: sessionId },
         body.token ? { $set: { pushToken: body.token } } : { $unset: { pushToken: 1 } },
       );
-      // A phone passed to someone else must not keep getting the old owner's updates.
-      if (body.token) await Account.updateMany({ pushToken: body.token }, { $unset: { pushToken: 1 } });
-      const updated = await Account.findByIdAndUpdate(
-        account._id,
-        body.token ? { $set: { pushToken: body.token } } : { $unset: { pushToken: 1 } },
-        { returnDocument: 'after' },
-      ).orFail();
-      return describeMe(updated, activeRole);
+      return describeMe(account, { activeRole, pushToken: body.token });
     },
   });
 
@@ -115,11 +125,12 @@ export function meRoutes(api: Api, deps: Deps): void {
     body: switchRoleBody,
     response: meResponse,
     handler: async ({ body }, req) => {
-      const { account, sessionId } = auth(req);
+      const { account, sessionId, app, pushToken } = auth(req);
+      ownRoleOnly(app, body.role);
       await openRole(account._id, body.role);
       await Session.updateOne({ _id: sessionId }, { $set: { activeRole: body.role } });
       await Account.updateOne({ _id: account._id }, { $set: { activeRole: body.role } });
-      return describeMe(account, body.role);
+      return describeMe(account, { activeRole: body.role, pushToken });
     },
   });
 
@@ -132,10 +143,11 @@ export function meRoutes(api: Api, deps: Deps): void {
     body: applicationBody,
     response: meResponse,
     handler: async ({ body }, req) => {
-      const { account, activeRole } = auth(req);
+      const { account, app } = auth(req);
+      ownRoleOnly(app, body.role);
       if (!account.name) throw new ApiError(409, 'NAME_REQUIRED', 'Add your name before you apply.');
       await apply(account._id, body, isReviewer(deps, account.phone), deps.storage);
-      return describeMe(account, activeRole);
+      return describeMe(account, auth(req));
     },
   });
 
@@ -148,13 +160,14 @@ export function meRoutes(api: Api, deps: Deps): void {
     response: meResponse,
     handler: async ({ params }, req) => {
       if (deps.env.KIOSK_ENV === 'production') throw forbidden('Not available.');
-      const { account, activeRole } = auth(req);
+      const { account, app } = auth(req);
+      ownRoleOnly(app, params.role);
       const grant = await RoleGrant.findOne({ accountId: account._id, role: params.role });
       if (!grant) throw notFound('Application not found.');
       await decide(deps, grant._id, { decision: 'approve' }, undefined, (target, session) =>
         audit({ actor: 'test build', action: 'Approved application (test)', target, outcome: 'ok' }, session),
       );
-      return describeMe(account, activeRole);
+      return describeMe(account, auth(req));
     },
   });
 

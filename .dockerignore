@@ -11,9 +11,11 @@
 .git
 .github
 design
-docs
-store
-deploy
-mobile/src
-mobile/assets
-*/test
+documentation
+infrastructure
+# The phone apps aren't part of either image.
+apps/customer
+apps/business
+apps/rider
+!apps/*/package.json
+**/test

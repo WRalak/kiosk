@@ -1,0 +1,367 @@
+import { formatKsh } from '@kiosk/utilities';
+import { customerOrder, okResponse, type CustomerOrder } from '@kiosk/validation';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Check, Phone, Shield, Star } from '@kiosk/ui/icons';
+import { useState } from 'react';
+import { Linking, Pressable, View } from 'react-native';
+import { AmountRows } from '@/components/quote';
+import { Bone, Loaded, message } from '@kiosk/ui/states';
+import { TrackMap } from '@kiosk/ui/track';
+import {
+  Badge,
+  Bar,
+  Button,
+  Card,
+  colors,
+  Confirm,
+  Divider,
+  ErrorText,
+  font,
+  IconButton,
+  Line,
+  Picture,
+  Row,
+  Screen,
+  Text,
+} from '@kiosk/ui';
+import { t } from '@/i18n';
+import { api } from '@kiosk/api-client';
+import { avatars } from '@kiosk/ui/brand';
+import { reorder } from '@/lib/basket';
+import { useOrder, useProducts, useStore } from '@/lib/data';
+import { badge, isClosed, progress, timeline } from '@/lib/order';
+import { useTracking } from '@kiosk/api-client/live';
+import { clock, dayName } from '@kiosk/utilities/time';
+import { useBasket } from '@/stores/basket';
+
+export default function Track() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
+  const order = useOrder(id, 10_000);
+  const o = order.data;
+  return (
+    <Screen
+      title={o ? t('track.title', { number: o.number }) : ''}
+      onBack={() => (router.canGoBack() ? router.back() : router.replace('/orders'))}
+      refresh={{ busy: order.isRefetching && !order.isPending, go: () => void order.refetch() }}
+    >
+      <Loaded
+        query={order}
+        bones={
+          <>
+            <Bone height={60} />
+            <Bone height={84} round={20} />
+            <Bone height={320} round={20} />
+          </>
+        }
+      >
+        {(data) => <OrderDetail order={data} />}
+      </Loaded>
+    </Screen>
+  );
+}
+
+function OrderDetail({ order }: { order: CustomerOrder }) {
+  const router = useRouter();
+  const client = useQueryClient();
+  const store = useStore(order.business.id).data;
+  const live = useTracking(order.id, !isClosed(order.status) && order.deliveryMode === 'kiosk_rider');
+  const [asking, setAsking] = useState(false);
+  const cancel = useMutation({
+    mutationFn: () => api('POST', `/v1/customer/orders/${order.id}/cancel`, customerOrder),
+    onSettled: () => {
+      setAsking(false);
+      void client.invalidateQueries({ queryKey: ['orders'] });
+    },
+  });
+  const shop = order.business.name;
+  const closed = isClosed(order.status);
+  const lost = order.status === 'cancelled' || order.status === 'rejected';
+  const { label, tone } = badge(order);
+  const unpaid =
+    !closed && order.paymentMethod === 'mpesa' && !['paid', 'refunded'].includes(order.paymentStatus);
+  const pay = () => router.push({ pathname: '/pay/[id]', params: { id: order.id } });
+
+  return (
+    <>
+      <Row>
+        <View style={{ flex: 1 }}>
+          <Text v="small">
+            {order.scheduledFor && !closed
+              ? t('track.scheduled', {
+                  time: `${dayName(order.scheduledFor)}, ${clock(order.scheduledFor)}`,
+                })
+              : t(closed || !store || !order.address ? 'track.status' : 'track.expected')}
+          </Text>
+          <Text v="h1">
+            {closed || !store || !order.address || order.scheduledFor
+              ? t(label)
+              : live?.etaMinutes
+                ? t('track.eta', { n: live.etaMinutes })
+                : t('common.minutes', store.minutes)}
+          </Text>
+        </View>
+        <Badge label={t(label)} tone={tone} />
+      </Row>
+      {!lost && <Bar fraction={progress(order)} />}
+      {unpaid && (
+        <Card tint={colors.orangeTint}>
+          <Text v="small" color={colors.charcoal}>
+            {t('track.unpaid', { shop })}
+          </Text>
+          <Button kind="green" label={t('track.payNow', { total: formatKsh(order.total) })} onPress={pay} />
+        </Card>
+      )}
+      {live && live.stage !== 'none' && live.stage !== 'delivered' && (
+        <TrackMap tracking={live} viewer="customer" />
+      )}
+      {lost && (
+        <Card tint={colors.sand}>
+          <Text v="strong">
+            {t(order.status === 'rejected' ? 'track.closedRejected' : 'track.closedCancelled', { shop })}
+          </Text>
+          {order.reason && <Text v="small">{order.reason}</Text>}
+        </Card>
+      )}
+      {order.deliveryPin && !unpaid && (
+        <Card tint={colors.yellow}>
+          <Row>
+            <View style={{ flex: 1 }}>
+              <Text v="small" color={colors.charcoal}>
+                {t(order.address ? 'track.pin' : 'track.pinPickup')}
+              </Text>
+              <Text
+                accessibilityLabel={order.deliveryPin.split('').join(' ')}
+                style={{
+                  fontFamily: font.heavy,
+                  fontSize: 30,
+                  lineHeight: 34,
+                  letterSpacing: 6,
+                  marginTop: 4,
+                }}
+                color={colors.charcoal}
+              >
+                {order.deliveryPin}
+              </Text>
+            </View>
+            <Shield size={28} color={colors.charcoal} />
+          </Row>
+        </Card>
+      )}
+      {order.rider && (
+        <Card>
+          <Row>
+            <Picture source={avatars.rider} size={48} round={24} />
+            <View style={{ flex: 1 }}>
+              <Text v="strong">{order.rider.name}</Text>
+              <Text v="small">
+                {[
+                  t(`vehicle.${order.rider.vehicle}`),
+                  order.rider.plate,
+                  order.rider.rating && `★ ${order.rider.rating.toFixed(1)}`,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </Text>
+            </View>
+            {!closed && (
+              <IconButton
+                icon={Phone}
+                size={18}
+                color={colors.white}
+                label={t('track.callRider', { name: order.rider.name })}
+                onPress={() => void Linking.openURL(`tel:+${order.rider!.phone}`)}
+                style={{ backgroundColor: colors.green, borderBottomWidth: 0 }}
+              />
+            )}
+          </Row>
+        </Card>
+      )}
+      {order.status === 'delivered' && <Rating order={order} />}
+      {!lost && <Timeline order={order} />}
+      <Card>
+        <Text v="h3">{t('track.items')}</Text>
+        {order.items.map((item, i) => (
+          <Line
+            key={i}
+            label={`${item.qty} × ${[item.name, item.variant, ...item.addons.map((a) => a.label)]
+              .filter(Boolean)
+              .join(' · ')}`}
+            value={formatKsh(item.qty * item.unitPrice)}
+          />
+        ))}
+        <AmountRows of={order} itemsLine={false} />
+        <Divider />
+        <Line
+          total
+          label={
+            unpaid || lost
+              ? t('basket.total')
+              : order.paymentMethod === 'mpesa'
+                ? t('track.paidMpesa')
+                : t(order.paymentStatus === 'paid' ? 'track.paidCash' : 'track.payCash')
+          }
+          value={formatKsh(order.total)}
+        />
+      </Card>
+      {cancel.error && <ErrorText>{message(cancel.error)}</ErrorText>}
+      {closed && <OrderAgain order={order} />}
+      {order.business.phone && (
+        <Button
+          kind="quiet"
+          icon={Phone}
+          label={t('track.callShop')}
+          onPress={() => void Linking.openURL(`tel:+${order.business.phone}`)}
+        />
+      )}
+      <Row style={{ alignItems: 'stretch' }}>
+        {order.canCancel && (
+          <Button
+            kind="outline"
+            style={{ flex: 1 }}
+            label={t('track.cancel')}
+            onPress={() => setAsking(true)}
+          />
+        )}
+        <Button
+          kind="outline"
+          style={{ flex: 1 }}
+          label={t('track.help')}
+          onPress={() => router.push({ pathname: '/refund', params: { number: order.number } })}
+        />
+      </Row>
+      <Confirm
+        open={asking}
+        title={t('track.cancelTitle')}
+        body={t('track.cancelBody')}
+        yes={t('track.cancelYes')}
+        no={t('track.keep')}
+        busy={cancel.isPending}
+        onYes={() => cancel.mutate()}
+        onClose={() => setAsking(false)}
+      />
+    </>
+  );
+}
+
+function Timeline({ order }: { order: CustomerOrder }) {
+  const steps = timeline(order);
+  return (
+    <Card gap={0}>
+      {steps.map((step, i) => (
+        <View
+          key={step.label}
+          accessible
+          accessibilityLabel={`${t(step.label, { shop: order.business.name })}, ${
+            step.state === 'now' ? t('track.now') : step.at ? clock(step.at) : ''
+          }`}
+          style={{ flexDirection: 'row', gap: 12 }}
+        >
+          <View style={{ alignItems: 'center' }}>
+            <View
+              style={{
+                width: 24,
+                height: 24,
+                borderRadius: 12,
+                backgroundColor:
+                  step.state === 'done' ? colors.green : step.state === 'now' ? colors.orange : colors.line,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              {step.state === 'done' && <Check size={14} color={colors.white} strokeWidth={3} />}
+            </View>
+            {i < steps.length - 1 && (
+              <View
+                style={{
+                  flex: 1,
+                  width: 2,
+                  minHeight: 18,
+                  backgroundColor: step.state === 'done' ? colors.green : colors.line,
+                }}
+              />
+            )}
+          </View>
+          <View style={{ flex: 1, paddingBottom: 14 }}>
+            <Text
+              v="strong"
+              color={step.state === 'next' ? colors.muted : undefined}
+              style={step.state === 'next' ? { fontFamily: font.medium } : null}
+            >
+              {t(step.label, { shop: order.business.name })}
+            </Text>
+            <Text v="tiny">
+              {step.state === 'now' ? t('track.now') : step.at && step.state === 'done' ? clock(step.at) : ''}
+            </Text>
+          </View>
+        </View>
+      ))}
+    </Card>
+  );
+}
+
+function Rating({ order }: { order: CustomerOrder }) {
+  const client = useQueryClient();
+  const rate = useMutation({
+    mutationFn: (rating: number) =>
+      api('POST', `/v1/customer/orders/${order.id}/rating`, okResponse, { rating }),
+    onSettled: () => client.invalidateQueries({ queryKey: ['orders'] }),
+  });
+  const given = order.rating ?? (rate.isPending || rate.isSuccess ? rate.variables : null);
+  return (
+    <Card>
+      <Text v="strong">
+        {given ? t('track.rated', { n: given }) : t('track.rate', { shop: order.business.name })}
+      </Text>
+      <Row gap={4}>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <Pressable
+            key={n}
+            accessibilityRole="button"
+            accessibilityLabel={t('track.star', { n })}
+            disabled={given !== null}
+            onPress={() => rate.mutate(n)}
+            style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Star
+              size={28}
+              color={given && n <= given ? colors.orange : colors.muted}
+              fill={given && n <= given ? colors.orange : 'none'}
+            />
+          </Pressable>
+        ))}
+      </Row>
+      {rate.error && <ErrorText>{message(rate.error)}</ErrorText>}
+    </Card>
+  );
+}
+
+function OrderAgain({ order }: { order: CustomerOrder }) {
+  const router = useRouter();
+  const store = useStore(order.business.id).data;
+  const products = useProducts(order.business.id).data;
+  const replace = useBasket((s) => s.replace);
+  const [note, setNote] = useState('');
+  if (!store || !products) return null;
+  return (
+    <>
+      <Button
+        kind="orange"
+        label={t('track.reorder')}
+        onPress={() => {
+          const { basket, missing } = reorder(order, products.products, {
+            id: store.id,
+            name: store.name,
+            cover: store.cover,
+          });
+          if (!basket.lines.length) return setNote(t('track.reorderNone'));
+          replace(basket);
+          setNote(missing.length ? t('track.reorderMissing', { names: missing.join(', ') }) : '');
+          router.push('/basket');
+        }}
+      />
+      {note !== '' && <Text v="small">{note}</Text>}
+    </>
+  );
+}

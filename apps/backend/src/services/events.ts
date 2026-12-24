@@ -70,7 +70,7 @@ export function orderChanged(deps: Deps, orderId: Types.ObjectId): void {
         deps,
         [order.customerId],
         { title: text.title, body: text.body, path: `/customer/track/${orderId}` },
-        { sms: text.sms },
+        { to: 'customer', sms: text.sms },
       );
     if (fresh && order.status === 'cancelled' && order.riderId) {
       const rider = await Rider.findById(order.riderId);
@@ -79,7 +79,7 @@ export function orderChanged(deps: Deps, orderId: Types.ObjectId): void {
           deps,
           [rider.accountId],
           { title: 'Order cancelled', body: `Order ${order.number} was cancelled.`, path: '/rider' },
-          { sms: true },
+          { to: 'rider', sms: true },
         );
     }
     if (order.status === 'ready' && order.deliveryMode === 'kiosk_rider') {
@@ -93,7 +93,7 @@ export function orderChanged(deps: Deps, orderId: Types.ObjectId): void {
             body: `Collect from ${business.name}, ${job.estate}.`,
             path: '/rider/jobs',
           },
-          { sms: false },
+          { to: 'rider', sms: false },
         );
     }
   };
@@ -111,7 +111,7 @@ export function paymentArrived(deps: Deps, order: OrderDoc): void {
         body: `KSh ${order.total} for order ${order.number} is confirmed.`,
         path: `/customer/track/${order._id}`,
       },
-      { sms: false },
+      { to: 'customer', sms: false },
     ),
     'Payment notice',
   );
@@ -133,7 +133,7 @@ export function orderArrived(deps: Deps, order: OrderDoc): void {
         body: `Order ${order.number}, KSh ${order.total}.`,
         path: `/business/order/${order._id}`,
       },
-      { sms: false },
+      { to: 'business', sms: false },
     );
     await notify(
       deps,
@@ -143,7 +143,7 @@ export function orderArrived(deps: Deps, order: OrderDoc): void {
         body: `New order ${order.number}, KSh ${order.total}. Open the app to accept it.`,
         path: `/business/order/${order._id}`,
       },
-      { sms: true },
+      { to: 'business', sms: true },
     );
     await broadcastOrder(deps, order._id);
   };

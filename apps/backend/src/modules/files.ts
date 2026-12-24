@@ -31,10 +31,12 @@ export function fileRoutes(api: Api, deps: Deps): void {
     body: uploadBody,
     response: uploadResponse,
     handler: async ({ body }, req) => {
-      const { account, activeRole } = auth(req);
+      const { account, activeRole, app } = auth(req);
       if (body.contentType === 'application/pdf' && body.purpose !== 'document')
         throw new ApiError(400, 'NOT_A_PHOTO', 'Choose a photo.');
       if (body.purpose === 'proof' && activeRole !== 'rider') throw notFound();
+      if (body.purpose === 'product' && activeRole !== 'business') throw notFound();
+      if (body.purpose === 'document' && app === 'customer') throw notFound();
       await consume(`upload:${account._id}`, 60, 3600);
       const key = `${body.purpose}/${account._id}/${crypto.randomUUID()}.${EXTENSION[body.contentType]}`;
       await Upload.create({ ...body, key, accountId: account._id });

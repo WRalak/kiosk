@@ -19,6 +19,9 @@ export interface AuthContext {
   account: AccountDoc;
   sessionId: Types.ObjectId;
   activeRole: Role;
+  /** The one app this session belongs to, if it was started in one. */
+  app?: Role;
+  pushToken?: string;
   staff?: StaffContext;
   riderId?: Types.ObjectId;
 }
@@ -65,7 +68,14 @@ export function guards({ env, vault }: Deps) {
     if (!account || account.deletion) throw unauthenticated();
     // The phone has its new keys, so the ones before them are finished.
     if (!session.used) await Session.updateOne({ _id: session._id }, { $set: { used: true } });
-    contexts.set(req, { account, sessionId: session._id, activeRole: session.activeRole });
+    const { _id: sessionId, activeRole, app, pushToken } = session;
+    contexts.set(req, {
+      account,
+      sessionId,
+      activeRole,
+      ...(app && { app }),
+      ...(pushToken && { pushToken }),
+    });
     next();
   };
 

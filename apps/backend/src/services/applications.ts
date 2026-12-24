@@ -127,7 +127,7 @@ export async function decide(
   record: (target: string, session: ClientSession) => Promise<void>,
 ): Promise<'approved' | 'rejected'> {
   const status = decision.decision === 'approve' ? 'approved' : 'rejected';
-  const { accountId, label } = await mongoose.connection.transaction(async (session) => {
+  const { accountId, label, app } = await mongoose.connection.transaction(async (session) => {
     const grant = await RoleGrant.findOneAndUpdate(
       { _id: grantId, status: 'pending', role: { $in: ['business', 'rider'] } },
       {
@@ -163,15 +163,19 @@ export async function decide(
         );
     }
     await record(`${name} (${grant.role} application ${grant._id})`, session);
-    return { accountId: grant.accountId, label: name };
+    return {
+      accountId: grant.accountId,
+      label: name,
+      app: grant.role === 'business' ? 'KIOSK Business' : 'KIOSK Rider',
+    };
   });
 
   // The decision stands even if the SMS fails; the app shows it too.
   const account = await Account.findById(accountId);
   const message =
     decision.decision === 'approve'
-      ? `KIOSK: your application for ${label} is approved. Open the app and switch role to start.`
-      : `KIOSK: your application for ${label} wasn’t approved. ${decision.note} Open the app to fix it and apply again.`;
+      ? `KIOSK: your application for ${label} is approved. Open the ${app} app to start.`
+      : `KIOSK: your application for ${label} wasn’t approved. ${decision.note} Open the ${app} app to fix it and apply again.`;
   if (account && !account.deletion)
     await deps.sms
       .send(account.phone, message)

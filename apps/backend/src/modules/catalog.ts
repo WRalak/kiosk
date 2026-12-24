@@ -51,7 +51,7 @@ const toProduct = (p: ProductDoc, businessName: string): z.input<typeof catalogP
 
 /** Open to guests. A session only matters for store reviewers, who see their own test businesses. */
 export function catalogRoutes(api: Api, deps: Deps): void {
-  const { optionalSession, signedIn } = guards(deps);
+  const { optionalSession, requireRole } = guards(deps);
   const common = { tag: 'Catalog', security: 'public', method: 'get' } as const;
   const id = z.object({ id: objectId });
   const review = (req: Request) => {
@@ -225,7 +225,7 @@ export function catalogRoutes(api: Api, deps: Deps): void {
   api.route({
     tag: 'Catalog',
     security: 'session',
-    use: [signedIn],
+    use: requireRole('customer'),
     method: 'post',
     path: '/v1/catalog/products/:id/report',
     summary: 'Tell KIOSK something is wrong with a listing',

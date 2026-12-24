@@ -20,6 +20,11 @@ export const verifyOtpBody = z.strictObject({
   phone: phoneInput,
   code: z.string().regex(/^\d{6}$/, 'Enter the 6-digit code'),
   device: z.string().trim().max(120).optional(),
+  /**
+   * Which of the three apps is signing in. The session then works for that app's role only, for as long as it
+   * lives. It never opens a role: that still takes an approved application, checked on every request.
+   */
+  app: z.enum(ROLES).optional(),
 });
 
 const grant = z.object({
@@ -44,7 +49,7 @@ export const meResponse = z.object({
   name: z.string(),
   email: z.string().nullable(),
   activeRole: z.enum(ROLES),
-  /** Whether this account gets push notifications. */
+  /** Whether this app, on this phone, gets push notifications. */
   push: z.boolean(),
   roles: z.array(grant),
 });

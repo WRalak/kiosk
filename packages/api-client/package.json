@@ -1,0 +1,35 @@
+{
+  "name": "@kiosk/api-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./check": "./src/check.ts",
+    "./config": "./src/config.ts",
+    "./crash": "./src/crash.ts",
+    "./health": "./src/health.ts",
+    "./live": "./src/live.ts",
+    "./query": "./src/query.ts",
+    "./saved": "./src/saved.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@kiosk/shared-types": "^0.1.0",
+    "@kiosk/utilities": "^0.1.0",
+    "@kiosk/validation": "^0.1.0",
+    "socket.io-client": "^4.8.4",
+    "zod": "^4.6.7"
+  },
+  "peerDependencies": {
+    "@react-native-async-storage/async-storage": "*",
+    "@tanstack/react-query": "*",
+    "expo-constants": "*",
+    "expo-router": "*",
+    "react": "*",
+    "react-native": "*"
+  }
+}

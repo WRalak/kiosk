@@ -40,8 +40,8 @@ jobs:
           IMAGES: ${{ steps.name.outputs.images }}
         run: |
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker build --target api --build-arg RELEASE="$RELEASE" -t "$IMAGES-api:$RELEASE" .
-          docker build --target console -t "$IMAGES-console:$RELEASE" .
+          docker build -f infrastructure/Dockerfile --target api --build-arg RELEASE="$RELEASE" -t "$IMAGES-api:$RELEASE" .
+          docker build -f infrastructure/Dockerfile --target console -t "$IMAGES-console:$RELEASE" .
           docker push "$IMAGES-api:$RELEASE"
           docker push "$IMAGES-console:$RELEASE"
   deploy:
@@ -65,5 +65,5 @@ jobs:
           install -m 700 -d ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/key && chmod 600 ~/.ssh/key
           printf '%s\n' "$SSH_KNOWN_HOST" > ~/.ssh/known_hosts
-          scp -i ~/.ssh/key deploy/compose.yml deploy/Caddyfile deploy/*.sh "$SSH_TARGET:/srv/kiosk/"
+          scp -i ~/.ssh/key infrastructure/compose.yml infrastructure/Caddyfile infrastructure/*.sh "$SSH_TARGET:/srv/kiosk/"
           ssh -i ~/.ssh/key "$SSH_TARGET" "cd /srv/kiosk && ./deploy.sh '$IMAGES-api:$RELEASE' '$IMAGES-console:$RELEASE'"

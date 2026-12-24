@@ -1,0 +1,65 @@
+{
+  "name": "@kiosk/ui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.tsx",
+    "./chart": "./src/chart.tsx",
+    "./documents": "./src/documents.tsx",
+    "./form": "./src/form.tsx",
+    "./money": "./src/money.tsx",
+    "./product": "./src/product.tsx",
+    "./sketch": "./src/sketch.tsx",
+    "./states": "./src/states.tsx",
+    "./tabs": "./src/tabs.tsx",
+    "./track": "./src/track.tsx",
+    "./art": "./src/art.ts",
+    "./brand": "./src/brand.ts",
+    "./files": "./src/files.ts",
+    "./i18n": "./src/i18n.ts",
+    "./icons": "./src/icons.ts",
+    "./stage": "./src/stage.ts",
+    "./words": "./src/words.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@kiosk/api-client": "^0.1.0",
+    "@kiosk/design-tokens": "^0.1.0",
+    "@kiosk/shared-types": "^0.1.0",
+    "@kiosk/utilities": "^0.1.0",
+    "@kiosk/validation": "^0.1.0"
+  },
+  "peerDependencies": {
+    "@tanstack/react-query": "*",
+    "expo-constants": "*",
+    "expo-document-picker": "*",
+    "expo-image": "*",
+    "expo-image-manipulator": "*",
+    "expo-image-picker": "*",
+    "expo-router": "*",
+    "lucide-react-native": "*",
+    "react": "*",
+    "react-native": "*",
+    "react-native-maps": "*",
+    "react-native-safe-area-context": "*",
+    "react-native-svg": "*"
+  },
+  "peerDependenciesMeta": {
+    "expo-document-picker": {
+      "optional": true
+    },
+    "expo-image-manipulator": {
+      "optional": true
+    },
+    "expo-image-picker": {
+      "optional": true
+    },
+    "react-native-maps": {
+      "optional": true
+    }
+  }
+}

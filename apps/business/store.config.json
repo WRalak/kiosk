@@ -1,0 +1,29 @@
+{
+  "configVersion": 0,
+  "apple": {
+    "copyright": "KIOSK",
+    "categories": ["BUSINESS", "SHOPPING"],
+    "info": {
+      "en-US": {
+        "title": "KIOSK Business",
+        "subtitle": "Sell to your neighbourhood",
+        "description": "Put your business in front of the neighbourhood.\n\nFor shops, restaurants, pharmacies, bakeries, butcheries, salons, gas sellers and more in Mombasa.\n\n• Accept, prepare and hand over orders\n• Add products with photos, options and prices\n• Keep stock, and hear when something runs low\n• Give your staff only the access they need\n• Run your own promotions\n• See every shilling of your sales, commission and payouts\n\nOur team checks every business before it opens. You need an ID, a business permit and a KRA PIN.",
+        "keywords": [
+          "shop",
+          "duka",
+          "sell",
+          "orders",
+          "stock",
+          "inventory",
+          "sales",
+          "mombasa",
+          "mpesa",
+          "till",
+          "restaurant",
+          "pharmacy",
+          "kenya"
+        ]
+      }
+    }
+  }
+}

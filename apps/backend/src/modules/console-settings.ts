@@ -269,7 +269,12 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
         });
         if (body.action === 'reply' || body.action === 'resolve')
           deps.background(
-            notify(deps, [ticket.accountId], { title: 'KIOSK support', body: body.text }, { sms: true }),
+            notify(
+              deps,
+              [ticket.accountId],
+              { title: 'KIOSK support', body: body.text },
+              { to: ticket.role, sms: true },
+            ),
             'Ticket reply',
           );
         return { ok: true as const };
@@ -371,7 +376,7 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
           title: 'A document is running out',
           body: `Your ${what} on KIOSK is about to run out. Contact support in the app to send a new one.`,
         },
-        { sms: true },
+        { to: body.kind, sms: true },
       );
       await record(req, `Asked for a new ${what}`, `${body.kind} ${body.ownerId}`);
       return { ok: true as const };

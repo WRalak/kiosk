@@ -1,5 +1,5 @@
 /**
- * Puts the Satoshi font where the app and the console need it. Runs after "npm install"; again with "npm run fonts".
+ * Puts the Satoshi font where the apps and the console need it. Runs after "npm install"; again with "npm run fonts".
  *
  * Satoshi is free to use in apps and websites, but its licence (ITF Free Font License) forbids sharing the files
  * through a repository. So Git ignores them, and each computer gets them from Fontshare itself.
@@ -14,7 +14,7 @@ const FILES = {
   ...Object.fromEntries(
     ['Regular', 'Medium', 'Bold', 'Black'].map((w) => [
       `Fonts/OTF/Satoshi-${w}.otf`,
-      `mobile/assets/fonts/Satoshi-${w}.otf`,
+      `packages/design-tokens/fonts/Satoshi-${w}.otf`,
     ]),
   ),
   'Fonts/WEB/fonts/Satoshi-Variable.woff2': 'apps/admin/src/fonts/Satoshi-Variable.woff2',
@@ -53,7 +53,7 @@ if (missing.length)
     }
     console.log('Satoshi downloaded from Fontshare.');
   } catch (err) {
-    // The backend works without it, so an install isn't stopped. The app and console can't be built, and say so.
+    // The backend works without it, so an install isn't stopped. The apps and console can't be built, and say so.
     console.error(`\nThe Satoshi font couldn't be downloaded: ${err.message}`);
     console.error('Check your internet connection, then run: npm run fonts\n');
     if (!process.argv.includes('--install')) process.exitCode = 1;

@@ -647,7 +647,8 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
   });
   const tellOwner = async (businessId: Types.ObjectId, title: string, body: string) => {
     const owner = (await owners([businessId]))(businessId);
-    if (owner) deps.background(notify(deps, [owner._id], { title, body }, { sms: true }), title);
+    if (owner)
+      deps.background(notify(deps, [owner._id], { title, body }, { to: 'business', sms: true }), title);
   };
   api.route({
     ...businesses,
@@ -917,7 +918,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
           body.suspended
             ? { title: 'Your rider account is on hold', body: `You can’t take new jobs: ${body.reason}` }
             : { title: 'You can ride again', body: 'Your rider account is active. Go online to get jobs.' },
-          { sms: true },
+          { to: 'rider', sms: true },
         ),
         'Rider notice',
       );

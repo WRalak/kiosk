@@ -42,9 +42,9 @@ export function healthRoutes(api: Api, { env, report }: Deps): void {
     handler: async ({ body }, req) => {
       // Many phones can share an address, and losing a few of these does no harm.
       await consume(`app-start:${req.ip}`, 600, 3600);
-      const { platform, version, startMs, broke, requests, failures } = body;
+      const { app = null, platform, version, startMs, broke, requests, failures } = body;
       await AppDay.updateOne(
-        { day: new Date(Math.floor(Date.now() / 86_400_000) * 86_400_000), platform, version },
+        { day: new Date(Math.floor(Date.now() / 86_400_000) * 86_400_000), app, platform, version },
         {
           $inc: {
             starts: 1,
@@ -77,7 +77,9 @@ export function healthRoutes(api: Api, { env, report }: Deps): void {
           : 'app';
       await report(kind, body.message, {
         message: body.message,
-        detail: [body.platform, body.screen, body.stack].filter(Boolean).join('\n'),
+        detail: [body.app && `${body.app} app`, body.platform, body.screen, body.stack]
+          .filter(Boolean)
+          .join('\n'),
         ...(body.version && { version: body.version }),
       });
       return { ok: true as const };

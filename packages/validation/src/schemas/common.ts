@@ -1,3 +1,4 @@
+import { ROLES } from '@kiosk/shared-types';
 import { z } from 'zod';
 import { normalisePhone } from '../phone';
 
@@ -39,6 +40,7 @@ export const healthResponse = z.object({
 });
 /** Sent when the app opens: how long that took and how the time before went. Counts only, about nobody. */
 export const appStartBody = z.strictObject({
+  app: z.enum(ROLES).optional(),
   platform: z.enum(['android', 'ios']),
   version: z.string().max(40),
   startMs: z.number().int().min(0).max(120_000).nullable(),
@@ -51,6 +53,7 @@ export const appStartBody = z.strictObject({
 /** A crash in the app or console. Never put what someone typed in it. */
 export const crashBody = z.object({
   source: z.enum(['app', 'console']),
+  app: z.enum(ROLES).optional(),
   message: z.string().min(1).max(500),
   stack: z.string().max(4000).optional(),
   screen: z.string().max(100).optional(),

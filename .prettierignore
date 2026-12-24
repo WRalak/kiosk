@@ -1,5 +1,5 @@
 design/
 dist/
 package-lock.json
-backend/openapi.json
+apps/backend/openapi.json
 next-env.d.ts

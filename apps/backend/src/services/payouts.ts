@@ -383,7 +383,7 @@ async function tellPayee(deps: Deps, payout: PayoutDoc): Promise<void> {
     business: ['Payout sent', `KSh ${net} from your sales has been sent.`, '/business/sales'],
   }[payeeType] as [string, string, string];
   // M-Pesa sends its own SMS.
-  await notify(deps, [accountId], { title, body, path }, { sms: false });
+  await notify(deps, [accountId], { title, body, path }, { to: payeeType, sms: false });
 }
 
 /** Calls off a payout that hasn't gone, and gives the money back to what the payee is owed. */

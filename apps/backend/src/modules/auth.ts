@@ -1,4 +1,4 @@
-import { OTP_RESEND_SECONDS } from '@kiosk/shared-types';
+import { OTP_RESEND_SECONDS, type Role } from '@kiosk/shared-types';
 import {
   logoutOthersResponse,
   okResponse,
@@ -31,11 +31,11 @@ const callerOf = (req: Request, phone: string) => ({
   device: deviceOf(req),
 });
 
-const NEW_PHONE = {
+const newSignIn = (app?: Role) => ({
   title: 'New sign-in to KIOSK',
-  body: 'Your account was opened on another phone. Not you? Tap to sign that phone out.',
+  body: `Your number was used to sign in to ${app ? `KIOSK ${app[0]!.toUpperCase()}${app.slice(1)}` : 'KIOSK'}. Not you? Tap to sign it out.`,
   path: '/privacy',
-};
+});
 
 export function authRoutes(api: Api, deps: Deps): void {
   const { signedIn } = guards(deps);
@@ -67,16 +67,23 @@ export function authRoutes(api: Api, deps: Deps): void {
       const familiar = await knows(deps, caller);
       await checkOtp(deps, caller, body.code);
       const { account, isNew } = await findOrCreateAccount(body.phone);
-      // Only reaches the phone that already gets this person's notifications.
-      if (!isNew && !familiar && account.pushToken)
-        deps.background(notify(deps, [account._id], NEW_PHONE, { sms: false }), 'New phone notice');
-      const { token, refreshToken, expiresAt, activeRole } = await createSession(deps, account, body.device);
+      // Only reaches phones that already get this person's notifications.
+      if (!isNew && !familiar)
+        deps.background(
+          notify(deps, [account._id], newSignIn(body.app), { to: 'all', sms: false }),
+          'New phone notice',
+        );
+      const { device, app } = body;
+      const { token, refreshToken, expiresAt, activeRole } = await createSession(deps, account, {
+        ...(device && { device }),
+        ...(app && { app }),
+      });
       return {
         token,
         refreshToken,
         expiresAt: expiresAt.toISOString(),
         isNew,
-        me: await describeMe(account, activeRole),
+        me: await describeMe(account, { activeRole }),
       };
     },
   });
@@ -109,7 +116,7 @@ export function authRoutes(api: Api, deps: Deps): void {
   api.route({
     method: 'post',
     path: '/v1/auth/logout-others',
-    summary: 'Sign out of every other phone',
+    summary: 'Sign out of every other phone and every other KIOSK app',
     tag: 'Auth',
     security: 'session',
     use: [signedIn],

@@ -5,6 +5,7 @@ import mongoose from 'mongoose';
 import { connectDb, disconnectDb } from '../src/db';
 import { loadEnv } from '../src/env';
 import { Counter } from '../src/models/commerce';
+import { Account } from '../src/models/identity';
 import { Business, Order, Product, Rider } from '../src/models/marketplace';
 import { audit } from '../src/services/audit';
 import { addCommissionRule } from '../src/services/config';
@@ -56,6 +57,14 @@ const steps: Record<string, () => Promise<string>> = {
       [{ $set: { deliveredAt: '$updatedAt' } }],
     );
     return `${modifiedCount} orders`;
+  },
+  /** Each app on each phone now has its own address for notifications, kept with its session. */
+  async '2027-01-push-per-app'() {
+    const { modifiedCount } = await Account.collection.updateMany(
+      { pushToken: { $exists: true } },
+      { $unset: { pushToken: 1 } },
+    );
+    return `${modifiedCount} accounts`;
   },
 };
 

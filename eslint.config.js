@@ -4,7 +4,17 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['**/dist/**', '**/.next/**', '**/.expo/**', 'design/**', '**/next-env.d.ts', 'coverage/**'] },
+  {
+    ignores: [
+      '**/dist/**',
+      '**/.next/**',
+      '**/.expo/**',
+      'apps/*/{android,ios}/**',
+      'design/**',
+      '**/next-env.d.ts',
+      'coverage/**',
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
@@ -15,11 +25,20 @@ export default tseslint.config(
       'no-console': 'error',
     },
   },
-  { files: ['{mobile,admin-web}/**/*.{ts,tsx}'], ...reactHooks.configs.flat.recommended },
+  {
+    files: [
+      '{apps/{admin,business,customer,rider},packages/{api-client,authentication,ui,utilities}}/**/*.{ts,tsx}',
+    ],
+    ...reactHooks.configs.flat.recommended,
+  },
   { files: ['**/*.cjs'], languageOptions: { sourceType: 'commonjs' } },
   {
     // Metro finds images and fonts through require().
-    files: ['mobile/src/lib/art.ts', 'mobile/src/app/_layout.tsx', 'mobile/plugins/*.cjs'],
+    files: [
+      'packages/ui/src/{art,brand}.ts',
+      'packages/design-tokens/src/fonts.ts',
+      'packages/utilities/expo/*.cjs',
+    ],
     rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
   { files: ['**/scripts/**'], rules: { 'no-console': 'off' } },

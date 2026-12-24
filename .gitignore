@@ -13,7 +13,7 @@ coverage/
 .uploads/
 next-env.d.ts
 *.tsbuildinfo
-deploy/*.env
+infrastructure/*.env
 # Its licence forbids sharing it in a repository. scripts/fonts.mjs downloads it.
 Satoshi-*
 google-services.json
@@ -23,8 +23,8 @@ GoogleService-Info.plist
 *.jks
 *.keystore
 *.pem
-deploy/backups/
+infrastructure/backups/
 phone-check/
-mobile/android/
-mobile/ios/
+apps/*/android/
+apps/*/ios/
 *.apk

@@ -14,6 +14,7 @@ import {
   PAYMENT_STATUSES,
   PROMOTION_TYPES,
   RIDER_STATUSES,
+  ROLES,
   VEHICLES,
 } from '@kiosk/shared-types';
 import { AD_PLACEMENTS, CONFIG_KEYS, PLANS, percent } from '../config';
@@ -79,6 +80,7 @@ export const adminHealth = z.object({
   /** What phones reported in the last 7 days, by version. */
   apps: z.array(
     z.object({
+      app: z.enum(ROLES).nullable(),
       platform: z.enum(['android', 'ios']),
       version: z.string(),
       starts: z.number().int(),

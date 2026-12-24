@@ -26,9 +26,9 @@ jobs:
       - run: npm test
       - run: npm run build
       - name: OpenAPI file is up to date
-        run: npm run openapi && git diff --exit-code backend/openapi.json
+        run: npm run openapi && git diff --exit-code apps/backend/openapi.json
       - name: No serious known hole in what the servers run
-        run: npm audit --omit=dev --audit-level=high -w @kiosk/backend -w @kiosk/admin-web -w @kiosk/shared
+        run: npm audit --omit=dev --audit-level=high -w @kiosk/backend -w @kiosk/admin -w @kiosk/shared-types -w @kiosk/design-tokens -w @kiosk/validation -w @kiosk/utilities
   secrets:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -43,5 +43,5 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
-      - run: docker build --target api .
-      - run: docker build --target console .
+      - run: docker build -f infrastructure/Dockerfile --target api .
+      - run: docker build -f infrastructure/Dockerfile --target console .

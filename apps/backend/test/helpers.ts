@@ -1,4 +1,4 @@
-import { TEST_OTP, type AdminRole, type StaffRole } from '@kiosk/shared-types';
+import { TEST_OTP, type AdminRole, type Role, type StaffRole } from '@kiosk/shared-types';
 import { normalisePhone, type Me } from '@kiosk/validation';
 import type { Express } from 'express';
 import request from 'supertest';
@@ -80,10 +80,13 @@ export const businessForm = {
 export const riderForm = { role: 'rider', vehicle: 'motorbike', plate: 'KMFA 123B', estate: 'Nyali' };
 
 /** Signs in through the real endpoints and gives the account a name. */
-export async function signIn(app: Express, phone: string, name = 'Amina Hassan') {
+export async function signIn(app: Express, phone: string, name = 'Amina Hassan', from?: Role) {
   await OtpCode.deleteMany({ phone: normalisePhone(phone)! });
   await request(app).post('/v1/auth/otp').send({ phone }).expect(200);
-  const res = await request(app).post('/v1/auth/verify').send({ phone, code: TEST_OTP }).expect(200);
+  const res = await request(app)
+    .post('/v1/auth/verify')
+    .send({ phone, code: TEST_OTP, ...(from && { app: from }) })
+    .expect(200);
   let { token, refreshToken } = res.body as { token: string; refreshToken: string };
   const call = (method: 'get' | 'post' | 'patch' | 'put' | 'delete', path: string, body?: object) => {
     const req = request(app)[method](path).set('Authorization', `Bearer ${token}`);

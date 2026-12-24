@@ -715,7 +715,7 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
           deps,
           [order.customerId],
           { title, body: `Order ${order.number}: ${text}`, path: `/customer/track/${orderId}` },
-          { sms: true },
+          { to: 'customer', sms: true },
         );
       };
       if (body.decision === 'decline') {

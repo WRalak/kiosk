@@ -1,0 +1,5 @@
+{
+  "extends": "../../tsconfig.native.json",
+  "compilerOptions": { "paths": { "@/*": ["./src/*"] } },
+  "include": ["src", "test", "app.config.ts", "expo-env.d.ts"]
+}

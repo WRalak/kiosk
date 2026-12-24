@@ -9,12 +9,11 @@ import { baseEnv, productionEnv } from './helpers';
 const root = join(import.meta.dirname, '../../..');
 const text = (path: string) => readFileSync(join(root, path), 'utf8');
 const guide = text('documentation/ENVIRONMENT_SETUP.md');
+const PHONE_APPS = ['customer', 'business', 'rider'];
 const EXAMPLES = [
   'apps/backend/.env.example',
   'apps/admin/.env.example',
-  'mobile/.env.example',
-  'mobile/.env.staging.example',
-  'mobile/.env.production.example',
+  ...PHONE_APPS.flatMap((app) => ['', '.staging', '.production'].map((k) => `apps/${app}/.env${k}.example`)),
   ...readdirSync(join(root, 'infrastructure'))
     .filter((f) => f.endsWith('.example'))
     .map((f) => `infrastructure/${f}`),
@@ -44,13 +43,27 @@ describe('example settings', () => {
         if (secret.test(name)) expect(value, `${name} in ${file}`).toBe('');
   });
 
-  it('keep server secrets out of the app', () => {
-    const allowed = Object.keys(parseEnv(text('mobile/.env.example')));
-    expect(allowed.filter((n) => ENV_NAMES.includes(n))).toEqual([]);
-    const used = readdirSync(join(root, 'mobile/src'), { recursive: true, encoding: 'utf8' })
-      .filter((f) => /\.tsx?$/.test(f))
-      .flatMap((f) => [...text(`mobile/src/${f}`).matchAll(/process\.env\.(\w+)/g)].map((m) => m[1]));
-    for (const name of used) expect(allowed).toContain(name);
+  it('keep server secrets out of the phone apps', () => {
+    const code = (folder: string) =>
+      readdirSync(join(root, folder), { recursive: true, encoding: 'utf8' })
+        .filter((f) => /\.tsx?$/.test(f))
+        .map((f) => text(`${folder}/${f}`));
+    const packages = [
+      'api-client',
+      'authentication',
+      'design-tokens',
+      'shared-types',
+      'ui',
+      'utilities',
+      'validation',
+    ];
+    const shared = packages.flatMap((p) => code(`packages/${p}/src`));
+    for (const app of PHONE_APPS) {
+      const allowed = Object.keys(parseEnv(text(`apps/${app}/.env.example`)));
+      expect(allowed.filter((n) => ENV_NAMES.includes(n))).toEqual([]);
+      for (const source of [...shared, ...code(`apps/${app}/src`)])
+        for (const [, name] of source.matchAll(/process\.env\.(\w+)/g)) expect(allowed).toContain(name);
+    }
   });
 
   it('separate staging from production', () => {

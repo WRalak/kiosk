@@ -1,0 +1,28 @@
+{
+  "configVersion": 0,
+  "apple": {
+    "copyright": "KIOSK",
+    "categories": ["FOOD_AND_DRINK", "SHOPPING"],
+    "info": {
+      "en-US": {
+        "title": "KIOSK Customer",
+        "subtitle": "Shops near you, delivered",
+        "description": "Your Neighbourhood. Everything Delivered.\n\nOrder food, groceries, medicine, gas and household things from shops near you in Mombasa.\n\n• See which shops are open, how far they are and what delivery costs before you order\n• Pay by M-Pesa, or in cash when it arrives\n• Follow your rider on the map\n• Give your delivery PIN only when your order is in your hands\n• Earn points on orders and when a friend joins\n\nSelling or riding? Get KIOSK Business or KIOSK Rider.",
+        "keywords": [
+          "delivery",
+          "mombasa",
+          "food",
+          "groceries",
+          "mpesa",
+          "shop",
+          "duka",
+          "gas",
+          "pharmacy",
+          "order",
+          "kenya",
+          "market"
+        ]
+      }
+    }
+  }
+}

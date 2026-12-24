@@ -13,7 +13,7 @@ const accountSchema = new Schema(
     /** KIOSK credit in shillings, for orders only. `creditMoves` explains every change. */
     credit: { type: Number, required: true, default: 0, min: 0, validate: Number.isSafeInteger },
     referralCode: { type: String },
-    pushToken: { type: String },
+    /** For a session that isn't tied to one app. */
     activeRole: { type: String, enum: ROLES, required: true, default: 'customer' },
     deletion: new Schema(
       {
@@ -78,9 +78,11 @@ const sessionSchema = new Schema(
     spent: { type: [String], default: [] },
     accountId: { ...ref('Account'), index: true },
     activeRole: { type: String, enum: ROLES, required: true },
+    /** The app it was started in. Its role is then `activeRole`, and can't be changed. */
+    app: { type: String, enum: ROLES },
     expiresAt: { type: Date, required: true, expires: 0 },
     device: { type: String },
-    /** The phone's address for notifications, so signing out here stops them here. */
+    /** This app's address for notifications on this phone, so signing out here stops them here. */
     pushToken: { type: String },
   },
   { timestamps: true },

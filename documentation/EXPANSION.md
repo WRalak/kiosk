@@ -60,4 +60,4 @@ Don't add one that only pretends. A method without a provider is better left off
   before a country grows.
 - KIOSK measures distance in a straight line everywhere.
 - The apps are published for Kenya. In the stores, add each country to all three apps when it opens.
-- One API process serves every country ([DEPLOYMENT.md](DEPLOYMENT.md)).
+- One API process serves every country ([DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md)).

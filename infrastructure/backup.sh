@@ -9,11 +9,18 @@ name="kiosk-$(date -u +%Y%m%dT%H%M%SZ).archive.gz.gpg"
 # --oplog isn't used: it needs the whole server, and a managed one may refuse it. A dump can therefore
 # straddle a few seconds of changes. After a restore, run the ledger check before trusting the figures.
 set -a; . ./backup.env; set +a
+# The API's own user may be one that can't change history (npm run db:role). Backups and restores need more.
+as=()
+if [ -n "${MONGODB_ADMIN_URI:-}" ]; then
+  # Handed over by name only, so the password never shows in the list of processes.
+  export MONGODB_URI="$MONGODB_ADMIN_URI"
+  as=(-e MONGODB_URI)
+fi
 [ "${#BACKUP_PASSPHRASE}" -ge 32 ] || { echo 'Set BACKUP_PASSPHRASE in backup.env' >&2; exit 1; }
 part="backups/.$name.part"
 trap 'rm -f "$part"' EXIT
 # Encrypted on its way to the disk: the plain copy never touches it.
-docker compose --env-file deploy.env run --rm -T tools \
+docker compose --env-file deploy.env run --rm -T "${as[@]}" tools \
   'set -o pipefail; mongodump --quiet --uri "$MONGODB_URI" --archive --gzip' |
   gpg --batch --yes --quiet --no-symkey-cache --symmetric --cipher-algo AES256 \
     --pinentry-mode loopback --passphrase-fd 3 -o "$part" 3<<<"$BACKUP_PASSPHRASE"

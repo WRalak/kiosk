@@ -34,32 +34,32 @@ Launch only when all 15 say PASS.
 
 ## Everything else
 
-| Area           | Item                                                                        | State   | Note                                                                                        |
-| -------------- | --------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------- |
-| Security       | Prices, roles, payment status and pay decided by the server only            | PASS    | Tests                                                                                       |
-| Security       | Injection, other people's records, forged sessions, wrong file types        | PASS    | Tests                                                                                       |
-| Security       | CSRF and XSS                                                                | PASS    | Strict cookies, a content policy with nonces, no raw HTML                                   |
-| Security       | Secrets in Git                                                              | PASS    | Every commit searched. CI repeats it                                                        |
-| Security       | Known holes in the app's build tools                                        | FAIL    | 2 high reports under Expo's tools. Not in the app or servers. Update when fixed             |
-| Sign-in        | Expiry, resend, wrong tries, shared addresses, per-number limits            | PASS    | Tests                                                                                       |
-| Sign-in        | Token refresh                                                               | PASS    | 30-minute keys, swapped, with replay ending the session                                     |
-| Money          | Loss-making deliveries shown, limited to KSh 30,000 a month and 20 an order | PASS    | Tests                                                                                       |
-| Money          | M-Pesa and running costs                                                    | BLOCKED | Still 0, so margins look better than they are                                               |
-| M-Pesa         | Repeated, late, missing, failed and expired answers                         | PASS    | Tests against a stand-in                                                                    |
-| Files          | Signed uploads and private reads                                            | PASS    | Against a test S3 server, not yet your bucket                                               |
-| Database       | MongoDB, with migrations                                                    | PASS    | The brief said PostgreSQL. MongoDB was specified first and stays                            |
-| Infrastructure | Redis                                                                       | N/A     | One API process, with limits kept in MongoDB                                                |
-| Infrastructure | Database down, API killed, bad version deployed                             | PASS    | Tried on a test server: clear errors, and it recovers by itself                             |
-| Countries      | Money, records and staff of one country kept from another                   | PASS    | Tests                                                                                       |
-| Payments       | Airtel Money and cards in Kenya                                             | BLOCKED | Built from the providers' documents, tried only against stand-ins. Off until keys exist     |
-| Language       | Kiswahili                                                                   | BLOCKED | Drafted. No native speaker has read it: [LANGUAGES.md](LANGUAGES.md)                        |
-| Pictures       | Photographs of real shops, food and riders                                  | BLOCKED | Drawings are used until they are taken                                                      |
-| App            | Android release build                                                       | PASS    | Compiles on GitHub and runs on an emulator. Signed with a test key, so not for the store    |
-| App            | iOS release build                                                           | PASS    | Compiles on GitHub with Xcode 26.6 and stays open on a simulator. Only opening it was tried |
-| App            | Signed builds for the stores                                                | BLOCKED | Expo, Apple and Google accounts                                                             |
-| App            | Recovery when a screen breaks                                               | PASS    | In a browser                                                                                |
-| Stores         | Text, icons, permission texts, privacy answers, reviewer notes              | PASS    | [STORE.md](STORE.md), [APP_REVIEW.md](APP_REVIEW.md)                                        |
-| Stores         | Screenshots, signing, submission, approval                                  | BLOCKED | Accounts and phones                                                                         |
+| Area           | Item                                                                        | State   | Note                                                                                                             |
+| -------------- | --------------------------------------------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------- |
+| Security       | Prices, roles, payment status and pay decided by the server only            | PASS    | Tests                                                                                                            |
+| Security       | Injection, other people's records, forged sessions, wrong file types        | PASS    | Tests                                                                                                            |
+| Security       | CSRF and XSS                                                                | PASS    | Strict cookies, a content policy with nonces, no raw HTML                                                        |
+| Security       | Secrets in Git                                                              | PASS    | Every commit searched. CI repeats it                                                                             |
+| Security       | Known holes in the app's build tools                                        | FAIL    | 2 high reports under Expo's tools. Not in the app or servers. Update when fixed                                  |
+| Sign-in        | Expiry, resend, wrong tries, shared addresses, per-number limits            | PASS    | Tests                                                                                                            |
+| Sign-in        | Token refresh                                                               | PASS    | 30-minute keys, swapped, with replay ending the session                                                          |
+| Money          | Loss-making deliveries shown, limited to KSh 30,000 a month and 20 an order | PASS    | Tests                                                                                                            |
+| Money          | M-Pesa and running costs                                                    | BLOCKED | Still 0, so margins look better than they are                                                                    |
+| M-Pesa         | Repeated, late, missing, failed and expired answers                         | PASS    | Tests against a stand-in                                                                                         |
+| Files          | Signed uploads and private reads                                            | PASS    | Against a test S3 server, not yet your bucket                                                                    |
+| Database       | MongoDB, with migrations                                                    | PASS    | The brief said PostgreSQL. MongoDB was specified first and stays                                                 |
+| Infrastructure | Redis                                                                       | N/A     | One API process, with limits kept in MongoDB                                                                     |
+| Infrastructure | Database down, API killed, bad version deployed                             | PASS    | Tried on a test server: clear errors, and it recovers by itself                                                  |
+| Countries      | Money, records and staff of one country kept from another                   | PASS    | Tests                                                                                                            |
+| Payments       | Airtel Money and cards in Kenya                                             | BLOCKED | Built from the providers' documents, tried only against stand-ins. Off until keys exist                          |
+| Language       | Kiswahili                                                                   | BLOCKED | Drafted. No native speaker has read it: [LANGUAGES.md](LANGUAGES.md)                                             |
+| Pictures       | Photographs of real shops, food and riders                                  | BLOCKED | Drawings are used until they are taken                                                                           |
+| App            | Android release build                                                       | PASS    | Compiles on GitHub and runs on an emulator. Signed with a test key, so not for the store                         |
+| App            | iOS release build                                                           | BLOCKED | The single app from before compiled and opened on a simulator. The three apps have not been built for iPhone yet |
+| App            | Signed builds for the stores                                                | BLOCKED | Expo, Apple and Google accounts                                                                                  |
+| App            | Recovery when a screen breaks                                               | PASS    | In a browser                                                                                                     |
+| Stores         | Text, icons, permission texts, privacy answers, reviewer notes              | PASS    | [STORE.md](STORE.md), [APP_REVIEW.md](APP_REVIEW.md)                                                             |
+| Stores         | Screenshots, signing, submission, approval                                  | BLOCKED | Accounts and phones                                                                                              |
 
 For each manual test below, write the date, who did it, and the evidence: a screenshot, an M-Pesa receipt or an order
 number.
@@ -141,7 +141,7 @@ can be much longer. A 2 km line that is a 6 km ride pays the rider 75. This is t
   each phone app's folder before the store build.
 - Store screenshots must come from the real phones ([STORE.md](STORE.md)).
 - The API runs as one process, because live tracking keeps its connections in memory
-  ([DEPLOYMENT.md](DEPLOYMENT.md)).
+  ([DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md)).
 - Advertising and paid plans stay off. The plans' benefits aren't built.
 
 ## Sign-off

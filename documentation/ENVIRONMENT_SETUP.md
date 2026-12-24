@@ -163,10 +163,11 @@ None of these reaches a browser, except the phone, the email and `LIVE_URL`, whi
 | `BACKUP_S3_REGION`     | `backup.env` | No, `auto`                | No     | As `S3_REGION`                                                           |
 | `BACKUP_S3_ACCESS_KEY` | `backup.env` | Yes                       | Yes    | A key that can add files but not delete them                             |
 | `BACKUP_S3_SECRET_KEY` | `backup.env` | Yes                       | Yes    | The same                                                                 |
+| `MONGODB_ADMIN_URI`    | `backup.env` | With the restricted user  | Yes    | An administrator's database address, for backups and restores. In quotes |
 | `BACKUP_HEARTBEAT_URL` | `backup.env` | Recommended               | Yes    | Called after a good backup, so an outside service notices a missed one   |
 
 `CADDY_IMAGE` and `MONGO_IMAGE` can replace the default images; you normally don't need them. GitHub's Deploy workflow
-needs `SSH_TARGET`, `SSH_KEY` and `SSH_KNOWN_HOST`, set in GitHub: see [DEPLOYMENT.md](DEPLOYMENT.md).
+needs `SSH_TARGET`, `SSH_KEY` and `SSH_KNOWN_HOST`, set in GitHub: see [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md).
 
 ## Setting up each service
 
@@ -185,6 +186,11 @@ holds everything.
 ```
 MONGODB_URI=mongodb+srv://USER:PASSWORD@your-cluster.mongodb.net/kiosk?retryWrites=true&w=majority
 ```
+
+**In production, give the API a user that can't change history.** `npm run db:role` prints a role in which the ledger, the audit log and five other
+collections can be added to but never changed. On your own server, paste it into `mongosh`. In Atlas, make the same role under **Database Access →
+Custom Database Roles**. Put that user in `MONGODB_URI`, and the user from step 2 in `MONGODB_ADMIN_URI` in `backup.env`. After an update that adds a
+collection, make the role again.
 
 Without Atlas, `npm run db:up` starts MongoDB in Docker, at the address already in the example.
 

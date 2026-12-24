@@ -1,20 +1,26 @@
 # Architecture notes
 
-```mermaid
-flowchart LR
-  C[KIOSK<br/>customers] -->|HTTPS + Socket.IO| API[API<br/>Express]
-  B[KIOSK Business] --> API
-  R[KIOSK Rider] --> API
-  Staff[Staff browser] -->|sealed cookie| Console[Console and public site<br/>Next.js]
-  Console -->|service token + staff session| API
-  Staff -.->|live positions| API
-  API --> DB[(MongoDB<br/>replica set)]
-  API --> Files[(Private S3 bucket)]
-  API <-->|STK, query, B2C, B2B| Daraja[Safaricom Daraja]
-  API <-->|collections| More[Airtel, MTN, Paystack<br/>when their keys are set]
-  API --> SMS[Africa's Talking]
-  API --> Push[Expo push]
-```
+How KIOSK is put together, as it is in the code. Start with [SYSTEM_DESIGN_DOCUMENT.md](SYSTEM_DESIGN_DOCUMENT.md) for why, and for what is
+missing. Drawn: [who uses it](diagrams/system-context.md), [the programs](diagrams/containers.md),
+[the backend's parts](diagrams/backend-modules.md).
+
+| Program                       | Folder          | Built with                       | Released by          |
+| ----------------------------- | --------------- | -------------------------------- | -------------------- |
+| KIOSK, for customers          | `apps/customer` | Expo 58, React Native 0.88       | EAS, to both stores  |
+| KIOSK Business                | `apps/business` | the same                         | EAS, its own listing |
+| KIOSK Rider                   | `apps/rider`    | the same                         | EAS, its own listing |
+| Staff console and public site | `apps/admin`    | Next.js 16                       | Its own image        |
+| Backend                       | `apps/backend`  | Express 5, Socket.IO, Mongoose 9 | Its own image        |
+
+Each can be released without the others. An older app keeps working because the API only adds: [API_ARCHITECTURE.md](API_ARCHITECTURE.md).
+
+| Shared package                       | Holds                                                                                            | Used by        |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------ | -------------- |
+| `shared-types`                       | Roles, states, access tables, countries                                                          | everything     |
+| `validation`                         | What every request and answer looks like                                                         | everything     |
+| `utilities`                          | Money, time, phone numbers. The money functions are run by the backend; screens show its results | everything     |
+| `design-tokens`                      | Colours, sizes, fonts                                                                            | apps, console  |
+| `ui`, `api-client`, `authentication` | Components, requests, sign-in                                                                    | the three apps |
 
 ## Requests
 
@@ -165,25 +171,6 @@ One path for every provider, in `apps/backend/src/services/gateways.ts`:
 One secret, `SESSION_PEPPER`, derives separate keys (HKDF) for session hashes, code hashes and authenticator-secret
 encryption. Changing it signs everyone out and makes stored authenticator secrets unreadable, so staff would need
 new ones.
-
-## Sign-in protection
-
-Limits stay at 5 codes an hour and 5 tries a code for each number, with 30 seconds between codes. On top of those,
-`services/sign-in-guard.ts` looks at the number, a random id the app makes for its device, and how earlier codes were
-used:
-
-| Signal                                                                                                                                   | What happens                                                        |
-| ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| 30 wrong codes for one number in a day                                                                                                   | Refused                                                             |
-| 25 wrong codes from one device in a day                                                                                                  | Refused                                                             |
-| An eleventh number from one device in a day                                                                                              | Refused                                                             |
-| Past 100 codes or 300 checks an hour from one address, **and** the device has never signed in, **and** under 30% of codes there get used | Refused                                                             |
-| A device that has signed in to this number in the last 90 days                                                                           | Always passes these checks, so an attacker can't lock the owner out |
-
-The first refusal from each source each day goes to the audit log, and the console's overview counts them. The device id
-can be faked, so it only adds to other signals. The website sends none. Someone with a **new** phone whose number is
-under attack may have to wait up to a day; the phone they used before still works. A ceiling of 3,000 requests a minute
-from one address remains across the whole API, only to survive a flood.
 
 ## Account deletion
 

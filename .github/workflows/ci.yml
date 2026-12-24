@@ -27,6 +27,8 @@ jobs:
       - run: npm run build
       - name: OpenAPI file is up to date
         run: npm run openapi && git diff --exit-code apps/backend/openapi.json
+      - name: The documents match the code
+        run: npm run docs:db && git diff --exit-code documentation/database/collections.md && npm run docs:check
       - name: No serious known hole in what the servers run
         run: npm audit --omit=dev --audit-level=high -w @kiosk/backend -w @kiosk/admin -w @kiosk/shared-types -w @kiosk/design-tokens -w @kiosk/validation -w @kiosk/utilities
   secrets:

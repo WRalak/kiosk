@@ -115,7 +115,7 @@ twice. The trial balance is on the Ledger page and must always be zero.
 
 | Group                             | Accounts                                                                                                                                                  |
 | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| What KIOSK holds                  | `mpesa`, `bank`, `rider_cash`                                                                                                                             |
+| What KIOSK holds                  | `mpesa`, `airtel`, `mtn`, `paystack`, `bank`, `rider_cash`                                                                                                |
 | What KIOSK owes                   | `customer_deposits`, `unmatched_receipts`, `business_payable`, `rider_payable`, `payouts_in_transit`, `refunds_payable`, `customer_credit`, `ads_prepaid` |
 | In between, zero after each order | `order_clearing`                                                                                                                                          |
 | Owner                             | `owner_funds`                                                                                                                                             |

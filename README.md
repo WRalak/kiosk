@@ -19,19 +19,20 @@ Three phone apps and one console share one API, one database, one sign-in and on
 | `infrastructure` | Docker images, server set-up, backups and settings to copy                                          |
 | `design`         | Exported screens and prototypes, read only                                                          |
 
-| Document                                                                                                            | For                                                                |
-| ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| [LAUNCH_READINESS](documentation/LAUNCH_READINESS.md)                                                               | **What must pass before launch. KIOSK isn't production-ready yet** |
-| [GO_LIVE_FINANCE](documentation/GO_LIVE_FINANCE.md)                                                                 | **The checklist before taking real money**                         |
-| [EXPANSION](documentation/EXPANSION.md)                                                                             | Countries, payment providers, and opening the next one             |
-| [LANGUAGES](documentation/LANGUAGES.md)                                                                             | Kiswahili, what a person must still approve, adding a language     |
-| [ENVIRONMENT_SETUP](documentation/ENVIRONMENT_SETUP.md)                                                             | Every setting, and where to get it                                 |
-| [DEPLOYMENT](documentation/DEPLOYMENT.md)                                                                           | Servers and the first deployment                                   |
-| [RELEASE](documentation/RELEASE.md), [STORE](documentation/STORE.md), [APP_REVIEW](documentation/APP_REVIEW.md)     | Getting the three apps into the stores                             |
-| [FINANCE](documentation/FINANCE.md)                                                                                 | How KIOSK earns, pays and counts money                             |
-| [MOBILE_SECURITY](documentation/MOBILE_SECURITY.md), [MOBILE_PERFORMANCE](documentation/MOBILE_PERFORMANCE.md)      | What was found in the apps, what was fixed, and how fast they are  |
-| [RUNBOOK](documentation/RUNBOOK.md)                                                                                 | What to do when something goes wrong                               |
-| [API](documentation/API.md), [ARCHITECTURE](documentation/ARCHITECTURE.md), [DECISIONS](documentation/DECISIONS.md) | How it works, and why it works that way                            |
+| Document                                                                                                                                                      | For                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| [**SYSTEM_DESIGN_DOCUMENT**](documentation/SYSTEM_DESIGN_DOCUMENT.md)                                                                                         | **Start here: the whole system, its state, what to do next, and every other document** |
+| [LAUNCH_READINESS](documentation/LAUNCH_READINESS.md)                                                                                                         | **What must pass before launch. KIOSK isn't production-ready yet**                     |
+| [GO_LIVE_FINANCE](documentation/GO_LIVE_FINANCE.md)                                                                                                           | **The checklist before taking real money**                                             |
+| [EXPANSION](documentation/EXPANSION.md)                                                                                                                       | Countries, payment providers, and opening the next one                                 |
+| [LANGUAGES](documentation/LANGUAGES.md)                                                                                                                       | Kiswahili, what a person must still approve, adding a language                         |
+| [ENVIRONMENT_SETUP](documentation/ENVIRONMENT_SETUP.md)                                                                                                       | Every setting, and where to get it                                                     |
+| [DEPLOYMENT_GUIDE](documentation/DEPLOYMENT_GUIDE.md)                                                                                                         | Servers and the first deployment                                                       |
+| [RELEASE](documentation/RELEASE.md), [STORE](documentation/STORE.md), [APP_REVIEW](documentation/APP_REVIEW.md)                                               | Getting the three apps into the stores                                                 |
+| [FINANCE](documentation/FINANCE.md)                                                                                                                           | How KIOSK earns, pays and counts money                                                 |
+| [MOBILE_SECURITY](documentation/MOBILE_SECURITY.md), [MOBILE_PERFORMANCE](documentation/MOBILE_PERFORMANCE.md)                                                | What was found in the apps, what was fixed, and how fast they are                      |
+| [RUNBOOK](documentation/RUNBOOK.md)                                                                                                                           | What to do when something goes wrong                                                   |
+| [API_DOCUMENTATION](documentation/API_DOCUMENTATION.md), [SYSTEM_ARCHITECTURE](documentation/SYSTEM_ARCHITECTURE.md), [DECISIONS](documentation/DECISIONS.md) | How it works, and why it works that way                                                |
 
 ## Run the API locally
 
@@ -138,7 +139,7 @@ position "Live · simulated". Finish it as Kevin with the PIN that it prints. Pr
 
 ## Put it on a server
 
-See [documentation/DEPLOYMENT.md](documentation/DEPLOYMENT.md). What is and isn't ready is in
+See [documentation/DEPLOYMENT_GUIDE.md](documentation/DEPLOYMENT_GUIDE.md). What is and isn't ready is in
 [documentation/LAUNCH_READINESS.md](documentation/LAUNCH_READINESS.md).
 
 ## Checks

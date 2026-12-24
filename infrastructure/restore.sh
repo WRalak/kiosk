@@ -9,9 +9,16 @@ file=${1:?Say which backup}
 copy="kiosk_restore_$(date -u +%Y%m%d%H%M%S)"
 
 set -a; . ./backup.env; set +a
+# The API's own user may be one that can't change history (npm run db:role). Backups and restores need more.
+as=()
+if [ -n "${MONGODB_ADMIN_URI:-}" ]; then
+  # Handed over by name only, so the password never shows in the list of processes.
+  export MONGODB_URI="$MONGODB_ADMIN_URI"
+  as=(-e MONGODB_URI)
+fi
 
 gpg --batch --quiet --no-symkey-cache --decrypt --pinentry-mode loopback --passphrase-fd 3 "$file" 3<<<"$BACKUP_PASSPHRASE" |
-  docker compose --env-file deploy.env run --rm -T -e COPY="$copy" tools '
+  docker compose --env-file deploy.env run --rm -T "${as[@]}" -e COPY="$copy" tools '
   set -euo pipefail
   live=$(printf %s "$MONGODB_URI" | sed -E "s#^[^/]+//[^/]+/([^?]*).*#\1#")
   # The server without a database name, so the copy is the only place written to.
@@ -25,16 +32,19 @@ gpg --batch --quiet --no-symkey-cache --decrypt --pinentry-mode loopback --passp
     for (const n of names) print(n.padEnd(24), copy[n].countDocuments());
   "
 '
-uri=$(sed -n 's/^MONGODB_URI=//p' api.env | sed -E "s#^([^/]+//[^/]+/)[^?]*#\1$copy#")
+admin=${MONGODB_URI:-}
+export MONGODB_URI="$(printf %s "${MONGODB_URI:-$(sed -n 's/^MONGODB_URI=//p' api.env)}" | sed -E "s#^([^/]+//[^/]+/)[^?]*#\1$copy#")"
 echo "Checking the ledger against every order, payment and payout…"
 ok=0
-docker compose --env-file deploy.env run --rm -T -e MONGODB_URI="$uri" api node dist/reconcile.js --days 3650 || ok=1
+docker compose --env-file deploy.env run --rm -T -e MONGODB_URI api node dist/reconcile.js --days 3650 || ok=1
 
 if [ "${2:-}" = --keep ]; then
   echo "Kept as $copy. To use it: stop the API, change the database name in api.env to $copy, start it again,"
-  echo "then compare Safaricom's statement with it BEFORE approving any payout."
+  echo "If the API has a user of its own, give it a role for that name first: npm run db:role -- $copy"
+  echo "Then compare Safaricom's statement with it BEFORE approving any payout."
 else
-  docker compose --env-file deploy.env run --rm -T -e COPY="$copy" tools '
+  export MONGODB_URI="$admin"
+  docker compose --env-file deploy.env run --rm -T "${as[@]}" -e COPY="$copy" tools '
     server=$(printf %s "$MONGODB_URI" | sed -E "s#^([^/]+//[^/]+/)[^?]*#\1#")
     mongosh --quiet "$server" --eval "db.getSiblingDB(\"$COPY\").dropDatabase()" >/dev/null'
   echo "The practice copy has been removed."

@@ -1,4 +1,4 @@
-import { formatKsh } from '@kiosk/utilities';
+import { formatMoney } from '@kiosk/utilities';
 import { businessProduct, type BusinessProduct } from '@kiosk/validation';
 import { useRouter } from 'expo-router';
 import { Boxes, Package, Plus, Tag } from '@kiosk/ui/icons';
@@ -145,7 +145,7 @@ const ProductRow = memo(function ProductRow({
           <View style={{ flex: 1, gap: 2 }}>
             <Text v="strong">{p.name}</Text>
             <Text v="tiny">
-              {[formatKsh(p.price), p.variants.length > 1 && t('products.sizes', { n: p.variants.length })]
+              {[formatMoney(p.price), p.variants.length > 1 && t('products.sizes', { n: p.variants.length })]
                 .filter(Boolean)
                 .join(' · ')}
             </Text>

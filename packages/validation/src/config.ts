@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { CATEGORY_KEYS, ESTATES } from '@kiosk/shared-types';
-import { money, timeOfDay } from './schemas/common';
+import { CATEGORY_KEYS, PAYMENT_METHODS, PAYMENT_PROVIDERS, READY_LANGUAGES } from '@kiosk/shared-types';
+import { estate, money, timeOfDay } from './schemas/common';
 
 /**
  * Every price and rate KIOSK staff can change. Defaults are the Mombasa launch values. Each change is
@@ -39,9 +39,9 @@ export const deliveryConfig = z.strictObject({
   maxKm: z.number().positive().max(100).default(20),
   minimumFee: amount(60),
   /** The fee from each estate when pricing by zone. Any left out use the fee saved on the zone. */
-  zoneFees: z.partialRecord(z.enum(ESTATES), money).default({}),
+  zoneFees: z.record(estate, money).default({}),
   /** Extra charged for deliveries to these estates. */
-  zoneExtra: z.partialRecord(z.enum(ESTATES), money).default({}),
+  zoneExtra: z.record(estate, money).default({}),
   surge: z
     .strictObject({ on: flag(false), percent: percent.default(0), maxPercent: percent.default(50) })
     .prefault({}),
@@ -97,7 +97,7 @@ export const riderPayConfig = z.strictObject({
     })
     .prefault({}),
   failedDrop: amount(60),
-  zoneBonus: z.partialRecord(z.enum(ESTATES), money).default({}),
+  zoneBonus: z.record(estate, money).default({}),
   peak: z
     .array(z.strictObject({ from: timeOfDay, to: timeOfDay, bonusPerDrop: money }))
     .max(10)
@@ -114,6 +114,8 @@ export const riderPayConfig = z.strictObject({
 });
 
 export const checkoutConfig = z.strictObject({
+  /** Ways to pay in the app. Each needs its provider set up; cash has its own switch below. */
+  methods: z.array(z.enum(PAYMENT_METHODS)).max(PAYMENT_METHODS.length).default(['mpesa']),
   cashOnDelivery: flag(true),
   /** 0 means no limit. */
   cashMaxOrder: amount(0),
@@ -166,6 +168,8 @@ export const settlementConfig = z.strictObject({
 export const costConfig = z.strictObject({
   /** What Safaricom charges to collect a payment, as a percentage. Set from your own tariff. */
   collectionPercent: percent.default(0),
+  /** For providers that charge differently, such as cards. Any left out use the percentage above. */
+  providerPercent: z.partialRecord(z.enum(PAYMENT_PROVIDERS), percent).default({}),
   payoutFee: amount(0),
   /** Deliveries a rider's payout usually covers, to share its charge between them. */
   deliveriesPerPayout: z.number().int().min(1).max(1000).default(10),
@@ -184,7 +188,7 @@ export const deliveryMarginConfig = z.strictObject({
     .strictObject({
       on: flag(true),
       budget: amount(30_000),
-      /** How often the budget starts again, by the calendar in Kenya. */
+      /** How often the budget starts again, by that country's calendar. */
       period: z.enum(['day', 'month']).default('month'),
       maxPerOrder: amount(20),
     })
@@ -240,6 +244,15 @@ export const catalogConfig = z.strictObject({
 export const shownCategories = (c: z.output<typeof catalogConfig>) =>
   [...new Set([...c.order, ...CATEGORY_KEYS])].filter((k) => !c.hidden.includes(k));
 
+/** Which languages the apps offer. English is always there, for any word that isn't translated yet. */
+export const languageConfig = z.strictObject({
+  on: z
+    .array(z.enum(READY_LANGUAGES))
+    .min(1)
+    .refine((l) => l.includes('en'), 'Keep English')
+    .default(['en', 'sw']),
+});
+
 export const CONFIG = {
   delivery: deliveryConfig,
   serviceFee: serviceFeeConfig,
@@ -255,6 +268,7 @@ export const CONFIG = {
   ads: adConfig,
   subscriptions: subscriptionConfig,
   catalog: catalogConfig,
+  languages: languageConfig,
 } as const;
 export type ConfigKey = keyof typeof CONFIG;
 export type ConfigOf<K extends ConfigKey> = z.output<(typeof CONFIG)[K]>;
@@ -274,6 +288,7 @@ export const CONFIG_LABELS: Record<ConfigKey, string> = {
   ads: 'Advertising',
   subscriptions: 'Business subscriptions',
   catalog: 'Categories',
+  languages: 'Languages',
 };
 
 /** Launch commission by category; anything not listed is 5%. */

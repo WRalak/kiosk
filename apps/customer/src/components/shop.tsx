@@ -1,5 +1,5 @@
 import type { Category } from '@kiosk/shared-types';
-import { formatKsh } from '@kiosk/utilities';
+import { formatMoney } from '@kiosk/utilities';
 import { adsResponse, okResponse, type AdPlacement, type BusinessCard } from '@kiosk/validation';
 import { useRouter } from 'expo-router';
 import { Motorbike, Clock, Star } from '@kiosk/ui/icons';
@@ -22,7 +22,7 @@ export const place = (b: BusinessCard) =>
   ]
     .filter(Boolean)
     .join(' · ');
-const fee = (amount: number) => (amount ? formatKsh(amount) : t('store.free'));
+const fee = (amount: number) => (amount ? formatMoney(amount) : t('store.free'));
 
 export const ShopCard = memo(function ShopCard({
   business,

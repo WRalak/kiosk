@@ -1,6 +1,7 @@
 import { errorResponse, refreshResponse } from '@kiosk/validation';
 import type { z } from 'zod';
 import { API_URL } from './config';
+import { useSettings } from './settings';
 
 export class ApiError extends Error {
   constructor(
@@ -81,6 +82,7 @@ async function send(method: Method, path: string, body?: object, { signal }: Opt
       method,
       headers: {
         Accept: 'application/json',
+        'X-Country': useSettings.getState().country,
         ...(body && { 'Content-Type': 'application/json' }),
         ...(token && { Authorization: `Bearer ${token}` }),
         ...(device && { 'X-Device-Id': device }),

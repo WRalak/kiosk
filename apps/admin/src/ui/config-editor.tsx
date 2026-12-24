@@ -1,16 +1,32 @@
 'use client';
 
-import { ESTATES, type Estate } from '@kiosk/shared-types';
-import { MARGIN_KEYS, marginTable, subsidyCovers, type MarginConfigs } from '@kiosk/utilities';
+import {
+  here,
+  LANGUAGES,
+  PAYMENT_LABELS,
+  READY_LANGUAGES,
+  type Estate,
+  type PaymentMethod,
+} from '@kiosk/shared-types';
+import { fromLocal, MARGIN_KEYS, marginTable, subsidyCovers, type MarginConfigs } from '@kiosk/utilities';
 import { CONFIG, type ConfigKey } from '@kiosk/validation';
 import { useRouter } from 'next/navigation';
 import { useId, useState, useTransition, type FormEvent } from 'react';
 import { run } from '@/lib/actions';
 import { BY_ESTATE, DAYS, EMPTY_OK, FIELD, NEW_ROW } from '@/lib/config';
-import { words } from '@/lib/format';
+import { inMoney, words } from '@/lib/format';
+import { useZones } from './country';
 import { Margins } from './margins';
 import { toast } from './toast';
 
+/** Lists where each item is one of a few, shown as boxes to tick. Methods without a provider can't be ticked at all. */
+const MANY: Record<string, () => [string, string][]> = {
+  'checkout.methods': () =>
+    Object.entries(here().payments).flatMap(([m, provider]) =>
+      provider ? [[m, PAYMENT_LABELS[m as PaymentMethod]]] : [],
+    ),
+  'languages.on': () => READY_LANGUAGES.map((l) => [l, LANGUAGES[l].name]),
+};
 type Json = Record<string, unknown>;
 type Change = (value: unknown) => void;
 
@@ -63,7 +79,7 @@ export function ConfigEditor({ name, value, pricing }: { name: ConfigKey; value:
     start(async () => {
       const result = await run('settings.set', name, {
         value: checked.data,
-        ...(from && { effectiveFrom: new Date(`${from}:00+03:00`).toISOString() }),
+        ...(from && { effectiveFrom: fromLocal(from.slice(0, 10), from.slice(11, 16)).toISOString() }),
         ...(note && { note }),
         ...(margins?.losing.length && { acceptLoss }),
       });
@@ -128,7 +144,7 @@ export function ConfigEditor({ name, value, pricing }: { name: ConfigKey; value:
             value={from}
             onChange={(e) => setFrom(e.target.value)}
           />
-          <p className="mt-1 text-xs text-muted">Leave empty to start now. Kenyan time.</p>
+          <p className="mt-1 text-xs text-muted">{`Leave empty to start now. ${here().name} time.`}</p>
         </div>
         <div>
           <label className="label" htmlFor="note">
@@ -184,7 +200,9 @@ function Field({
   onChange: Change;
 }) {
   const id = useId();
-  const label = FIELD[name] ?? words(name);
+  const zones = useZones();
+  const label = inMoney(FIELD[name] ?? words(name));
+  const picks = MANY[path]?.();
   if (typeof value === 'boolean')
     return (
       <label className="flex min-h-11 items-center gap-2.5 self-end font-semibold">
@@ -202,7 +220,7 @@ function Field({
       <fieldset className="sm:col-span-2">
         <legend className="label">{label}</legend>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {ESTATES.map((estate) => (
+          {zones.map(({ estate }) => (
             <label key={estate} className="text-[13px]">
               {estate}
               <Num
@@ -219,6 +237,27 @@ function Field({
         </div>
       </fieldset>
     );
+  if (picks) {
+    const on = value as string[];
+    return (
+      <fieldset className="sm:col-span-2">
+        <legend className="label">{label}</legend>
+        <div className="flex flex-wrap gap-x-5 gap-y-2">
+          {picks.map(([key, text]) => (
+            <label key={key} className="flex min-h-11 items-center gap-2">
+              <input
+                type="checkbox"
+                className="size-4.5 accent-navy"
+                checked={on.includes(key)}
+                onChange={(e) => onChange(e.target.checked ? [...on, key] : on.filter((k) => k !== key))}
+              />
+              {text}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+    );
+  }
   if (Array.isArray(value)) return <Rows path={path} label={label} rows={value} onChange={onChange} />;
   if (value !== null && typeof value === 'object')
     return (

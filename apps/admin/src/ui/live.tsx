@@ -1,12 +1,13 @@
 'use client';
 
-import { COAST, ESTATE_CENTRES } from '@kiosk/shared-types';
+import { COAST, here } from '@kiosk/shared-types';
 import { tracking as trackingSchema, type AdminLiveDelivery, type Tracking } from '@kiosk/validation';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
 import { liveTicket } from '@/lib/actions';
 import { Chip } from './parts';
+import { useZones } from './country';
 
 const W = 1000;
 const H = 420;
@@ -66,9 +67,10 @@ export function Live({ deliveries }: { deliveries: AdminLiveDelivery[] }) {
     };
   }, [router]);
 
+  const zones = useZones();
   const now = deliveries.map((d) => ({ ...d, tracking: moved[d.tracking.orderId] ?? d.tracking }));
   const points = [
-    ...Object.values(ESTATE_CENTRES),
+    ...zones.map((z) => [z.lng, z.lat] as const),
     ...now.flatMap(({ tracking: t }) =>
       [t.pickup, t.drop, ...(t.rider ? [t.rider] : [])].map((p) => [p.lng, p.lat] as const),
     ),
@@ -105,15 +107,17 @@ export function Live({ deliveries }: { deliveries: AdminLiveDelivery[] }) {
           aria-label={`Map with ${now.length} riders on delivery. The table below lists each one.`}
         >
           <rect width={W} height={H} fill="#ede7d9" />
-          <polygon
-            fill="#bfddec"
-            points={[
-              ...COAST.map(([lng, lat]) => at({ lng, lat })),
-              `${W * 4},${H * 6}`,
-              `${W * 4},${-H * 6}`,
-            ].join(' ')}
-          />
-          {Object.entries(ESTATE_CENTRES).map(([name, [lng, lat]]) => (
+          {here().code === 'KE' && (
+            <polygon
+              fill="#bfddec"
+              points={[
+                ...COAST.map(([lng, lat]) => at({ lng, lat })),
+                `${W * 4},${H * 6}`,
+                `${W * 4},${-H * 6}`,
+              ].join(' ')}
+            />
+          )}
+          {zones.map(({ estate: name, lng, lat }) => (
             <text
               key={name}
               x={x(lng)}

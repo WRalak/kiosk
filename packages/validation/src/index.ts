@@ -9,3 +9,4 @@ export * from './config';
 export * from './schemas/live';
 export * from './schemas/money';
 export * from './schemas/console';
+export * from './schemas/market';

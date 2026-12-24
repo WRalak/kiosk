@@ -24,18 +24,32 @@ export default async function Business({ params }: PageProps<'/businesses/[id]'>
   return (
     <>
       <Head title={b.name} note={`${categoryLabel(b.category)} · ${b.estate} · ${b.owner}`}>
-        {hasPower(me.role, 'suspend') && b.status !== 'pending' && (
+        {hasPower(me.role, 'suspend') && (b.status !== 'pending' || b.branchOf) && (
           <Act
             action="business.status"
             id={b.id}
-            label={b.status === 'active' ? 'Suspend' : 'Let it trade again'}
+            label={
+              b.status === 'active'
+                ? 'Suspend'
+                : b.status === 'pending'
+                  ? 'Approve branch'
+                  : 'Let it trade again'
+            }
             kind={b.status === 'active' ? 'red' : 'green'}
             fixed={{ status: b.status === 'active' ? 'suspended' : 'active' }}
-            title={b.status === 'active' ? `Suspend ${b.name}?` : `Reopen ${b.name}?`}
+            title={
+              b.status === 'active'
+                ? `Suspend ${b.name}?`
+                : b.status === 'pending'
+                  ? `Approve ${b.name}?`
+                  : `Reopen ${b.name}?`
+            }
             note={
               b.status === 'active'
                 ? 'Customers stop seeing it at once. Orders already accepted go ahead, and money owed stays owed.'
-                : undefined
+                : b.status === 'pending'
+                  ? `A branch of ${b.branchOf}, with the same owner, papers and Till. Check the place is real first.`
+                  : undefined
             }
             fields={[reason]}
           />
@@ -57,6 +71,7 @@ export default async function Business({ params }: PageProps<'/businesses/[id]'>
             <Facts
               rows={[
                 ['Owner', b.owner],
+                ...(b.branchOf ? [['Branch of', b.branchOf] as [string, string]] : []),
                 ['Owner’s phone', formatPhone(b.ownerPhone)],
                 ['Shop phone', b.phone ? formatPhone(b.phone) : 'Not given'],
                 ['Landmark', b.landmark],

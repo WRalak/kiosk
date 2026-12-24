@@ -52,16 +52,15 @@ export function OnlineCard() {
     if (granted) go.mutate('sharing');
     else setAsking(true);
   };
-  const ink = on ? colors.charcoal : colors.white;
   return (
     <>
-      <Card tint={on ? colors.greenTint : colors.charcoal}>
+      <Card tint={on ? colors.greenTint : colors.sand}>
         <Row>
           <View style={{ flex: 1 }}>
-            <Text v="title" color={ink}>
+            <Text v="title" color={colors.charcoal}>
               {t(riding ? 'ride.onDelivery' : on ? 'ride.online' : 'ride.offline')}
             </Text>
-            <Text v="tiny" color={ink}>
+            <Text v="tiny" color={colors.charcoal}>
               {t(
                 riding
                   ? 'ride.onDeliveryNote'

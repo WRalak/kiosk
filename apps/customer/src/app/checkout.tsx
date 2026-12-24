@@ -1,8 +1,10 @@
-import { formatKsh, formatPhone } from '@kiosk/utilities';
+import { formatMoney, formatPhone } from '@kiosk/utilities';
 import { customerOrder, normalisePhone, paymentStatusResponse } from '@kiosk/validation';
 import { onlineManager, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Redirect, useRouter } from 'expo-router';
 import { MapPin, Store } from '@kiosk/ui/icons';
+import { here, PROMPT_METHODS } from '@kiosk/shared-types';
+import { useMarket } from '@kiosk/api-client/market';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Totals, useQuote } from '@/components/quote';
@@ -24,7 +26,7 @@ import {
 import { t } from '@/i18n';
 import { api, ApiError, OfflineError } from '@kiosk/api-client';
 import { toItems } from '@/lib/basket';
-import { useChosenAddress, useStore } from '@/lib/data';
+import { addressLine, useChosenAddress, useStore } from '@/lib/data';
 import { clock, dayName, slotDays, slots } from '@kiosk/utilities/time';
 import { useBasket } from '@/stores/basket';
 import { useSession } from '@kiosk/authentication';
@@ -58,9 +60,15 @@ export default function Checkout() {
   const times = store && scheduled ? slots(chosenDay, store.opensAt, store.closesAt) : [];
   const time = times.find((d) => d.getTime() === slot) ?? times[0];
 
-  const chosen = choices.method ?? 'mpesa';
+  const { paymentMethods } = useMarket();
+  const digital = paymentMethods.filter((m) => m !== 'cash');
   const cashAllowed = quote.data?.cashAllowed ?? true;
-  const method = cashAllowed ? chosen : 'mpesa';
+  // Only what this country has switched on. The first one is the usual one there.
+  const first = digital[0] ?? 'cash';
+  const chosen = choices.method ?? first;
+  const method =
+    chosen === 'cash' ? (cashAllowed ? 'cash' : first) : digital.includes(chosen) ? chosen : first;
+  const byPhone = (PROMPT_METHODS as readonly string[]).includes(method);
   const [phone, setPhone] = useState(me ? formatPhone(me.phone) : '');
   const [editPhone, setEditPhone] = useState(false);
   const payer = normalisePhone(phone);
@@ -84,18 +92,19 @@ export default function Checkout() {
         expectedTotal: quote.data!.total,
       });
       // The order exists now. If the prompt fails to send, the payment screen offers another.
-      if (order.paymentMethod === 'mpesa' && order.paymentStatus === 'unpaid')
-        await api('POST', '/v1/payments/mpesa/stk', paymentStatusResponse, {
+      if (order.paymentMethod !== 'cash' && order.paymentStatus === 'unpaid')
+        await api('POST', '/v1/payments/start', paymentStatusResponse, {
           orderId: order.id,
-          phone: payer,
+          method,
+          ...(byPhone && { phone: payer }),
         }).catch(() => {});
       return order;
     },
     onSuccess: (order) => {
       void client.invalidateQueries({ queryKey: ['orders'] });
       router.dismissTo('/home');
-      if (order.paymentMethod === 'mpesa')
-        router.push({ pathname: '/pay/[id]', params: { id: order.id, phone: payer ?? '' } });
+      if (order.paymentMethod !== 'cash')
+        router.push({ pathname: '/pay/[id]', params: { id: order.id, phone: payer ?? '', method } });
       else router.push({ pathname: '/track/[id]', params: { id: order.id } });
       basket.clear();
     },
@@ -106,7 +115,7 @@ export default function Checkout() {
 
   if (!signedIn || (!basket.shop && !place.isPending && !place.isSuccess)) return <Redirect href="/basket" />;
 
-  const total = quote.data ? formatKsh(quote.data.total) : '…';
+  const total = quote.data ? formatMoney(quote.data.total) : '…';
   const pickup = fulfilment === 'pickup';
   const ready =
     quote.data &&
@@ -115,7 +124,7 @@ export default function Checkout() {
     !quote.isError &&
     (pickup || address) &&
     (!scheduled || time) &&
-    (method === 'cash' || payer) &&
+    (!byPhone || payer) &&
     (!adult || isAdult);
 
   return (
@@ -213,7 +222,7 @@ export default function Checkout() {
             <MapPin size={22} color={colors.orange} />
             <View style={{ flex: 1 }}>
               <Text v="strong">{`${address.label} · ${address.estate}`}</Text>
-              <Text v="small">{`${address.building} · ${address.landmark}`}</Text>
+              <Text v="small">{addressLine(address)}</Text>
             </View>
             <Pressable accessibilityRole="button" hitSlop={14} onPress={() => router.push('/addresses')}>
               <Text v="small" bold color={colors.charcoal}>
@@ -231,37 +240,48 @@ export default function Checkout() {
         />
       )}
       <Text v="h3">{t('checkout.payWith')}</Text>
-      <Choice
-        tint={colors.green}
-        label={t('checkout.mpesa')}
-        note={t('checkout.mpesaNote', { phone: payer ? formatPhone(payer) : phone })}
-        on={method === 'mpesa'}
-        onPress={() => choose({ method: 'mpesa' })}
-      >
-        {method === 'mpesa' &&
-          (editPhone ? (
-            <Field
-              label={t('checkout.mpesaPhone')}
-              value={phone}
-              onChangeText={setPhone}
-              keyboardType="phone-pad"
-              maxLength={17}
-              error={payer ? undefined : t('phone.invalid')}
-            />
-          ) : (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`${t('common.change')}, ${t('checkout.mpesaPhone')}`}
-              hitSlop={12}
-              onPress={() => setEditPhone(true)}
-              style={{ marginLeft: 32, alignSelf: 'flex-start' }}
-            >
-              <Text v="small" bold color={colors.charcoal}>
-                {t('common.change')}
-              </Text>
-            </Pressable>
-          ))}
-      </Choice>
+      {digital.map((m) => {
+        const prompt = (PROMPT_METHODS as readonly string[]).includes(m);
+        return (
+          <Choice
+            key={m}
+            tint={colors.green}
+            label={t(`pay.method.${m}`)}
+            note={
+              prompt
+                ? t('checkout.mpesaNote', { phone: payer ? formatPhone(payer) : phone })
+                : t('pay.pageNote')
+            }
+            on={method === m}
+            onPress={() => choose({ method: m })}
+          >
+            {method === m &&
+              prompt &&
+              (editPhone ? (
+                <Field
+                  label={t('checkout.mpesaPhone', { method: t(`pay.method.${m}`) })}
+                  value={phone}
+                  onChangeText={setPhone}
+                  keyboardType="phone-pad"
+                  maxLength={17}
+                  error={payer ? undefined : here().phone.hint}
+                />
+              ) : (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${t('common.change')}, ${t('checkout.mpesaPhone', { method: t(`pay.method.${m}`) })}`}
+                  hitSlop={12}
+                  onPress={() => setEditPhone(true)}
+                  style={{ marginLeft: 32, alignSelf: 'flex-start' }}
+                >
+                  <Text v="small" bold color={colors.charcoal}>
+                    {t('common.change')}
+                  </Text>
+                </Pressable>
+              ))}
+          </Choice>
+        );
+      })}
       {cashAllowed ? (
         <Choice
           tint={colors.green}
@@ -277,7 +297,7 @@ export default function Checkout() {
         <Choice
           many
           tint={colors.orange}
-          label={t('checkout.credit', { amount: formatKsh(quote.data!.creditAvailable) })}
+          label={t('checkout.credit', { amount: formatMoney(quote.data!.creditAvailable) })}
           on={useCredit}
           onPress={() => setUseCredit(!useCredit)}
         />

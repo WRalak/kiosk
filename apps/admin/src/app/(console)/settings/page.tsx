@@ -4,6 +4,8 @@ import {
   ADMIN_ROLE_LABELS,
   ADMIN_SECTIONS,
   CATEGORIES,
+  COUNTRIES,
+  COUNTRY_CODES,
 } from '@kiosk/shared-types';
 import { adminSettings, adminStaff } from '@kiosk/validation';
 import { Check } from 'lucide-react';
@@ -22,7 +24,7 @@ const roles = ADMIN_ROLES.map((r) => [r, ADMIN_ROLE_LABELS[r]] as [string, strin
 const RULES = [
   'Only a Super Admin can change rates, rules and staff.',
   'Every change is kept with who made it and when it starts. Orders keep the rates they were placed with.',
-  'Orders are marked paid only when Safaricom confirms the payment.',
+  'Orders are marked paid only when the payment provider confirms it to our server.',
   'A delivery that loses money is refused unless the promotional subsidy covers it.',
   'Payouts are never sent without a person’s approval.',
   'A session ends after 8 hours. Five wrong attempts lock an account for 15 minutes.',
@@ -32,7 +34,11 @@ export default async function Settings() {
   const [s, { staff }] = await Promise.all([load('/settings', adminSettings), load('/staff', adminStaff)]);
   return (
     <>
-      <Head title="Settings" note="Rates, rules, staff and what each role can open" />
+      <Head title="Settings" note="Rates, rules, staff and what each role can open">
+        <Link className="btn btn-small" href="/settings/countries">
+          Countries
+        </Link>
+      </Head>
       <Section title="Rates and rules">
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {s.configs.map((c) => {
@@ -151,13 +157,18 @@ export default async function Settings() {
           />
         }
       >
-        <Table cols={['Name', 'Role', 'Last active', 'Status', '']} count={staff.length} empty="No staff.">
+        <Table
+          cols={['Name', 'Role', 'Countries', 'Last active', 'Status', '']}
+          count={staff.length}
+          empty="No staff."
+        >
           {staff.map((p) => (
             <tr key={p.id}>
               <td>
                 <Who name={p.name} note={p.email} />
               </td>
               <td>{roleLabel(p.role)}</td>
+              <td>{p.role === 'super_admin' ? 'All' : p.countries.join(', ')}</td>
               <td>{p.lastActive ? when(p.lastActive) : 'Never'}</td>
               <td>
                 <Chip tone={p.active ? 'green' : 'grey'}>{p.active ? 'Active' : 'Closed'}</Chip>
@@ -178,6 +189,24 @@ export default async function Settings() {
                         { name: 'active', label: 'Can sign in', type: 'checkbox', value: p.active },
                       ]}
                     />
+                    {p.role !== 'super_admin' && (
+                      <Act
+                        action="staff.countries"
+                        id={p.id}
+                        label="Countries"
+                        title={`Where does ${p.name} work?`}
+                        note="They see and change only these countries. They’re signed out now."
+                        fields={[
+                          {
+                            name: 'countries',
+                            label: 'Countries',
+                            type: 'many',
+                            options: COUNTRY_CODES.map((c) => [c, COUNTRIES[c].name]),
+                            value: p.countries,
+                          },
+                        ]}
+                      />
+                    )}
                     <Act
                       action="staff.reset"
                       id={p.id}

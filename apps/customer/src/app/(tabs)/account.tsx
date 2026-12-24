@@ -1,7 +1,7 @@
-import { formatKsh } from '@kiosk/utilities';
+import { formatMoney } from '@kiosk/utilities';
 import { rewardsResponse } from '@kiosk/validation';
 import { useRouter } from 'expo-router';
-import { Banknote, Gift, MapPin, ReceiptText } from '@kiosk/ui/icons';
+import { Banknote, Gift, MapPin, ReceiptText, Users } from '@kiosk/ui/icons';
 import { AccountRest, AccountTop } from '@kiosk/authentication/account';
 import { useSignIn } from '@/components/guest';
 import { Button, Card, colors, Menu, MenuRow, Screen, Text } from '@kiosk/ui';
@@ -39,12 +39,18 @@ export default function Account() {
               onPress={() => router.navigate('/orders')}
             />
             <MenuRow
+              icon={Users}
+              label={t('group.title')}
+              note={t('group.intro')}
+              onPress={() => router.push('/group')}
+            />
+            <MenuRow
               icon={Gift}
               label={t('rewards.title')}
               note={
                 rewards.data &&
                 t('rewards.menu', {
-                  credit: formatKsh(rewards.data.credit),
+                  credit: formatMoney(rewards.data.credit),
                   points: rewards.data.points.balance,
                 })
               }

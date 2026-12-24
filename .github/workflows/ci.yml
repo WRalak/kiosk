@@ -43,5 +43,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
+      - name: Get the base image
+        # The registry sometimes answers "too many requests", which says nothing about our code.
+        run: |
+          image=$(sed -n 's/^ARG NODE_IMAGE=//p' infrastructure/Dockerfile)
+          for wait in 15 30 60 90 0; do docker pull -q "$image" && exit 0; sleep $wait; done; exit 1
       - run: docker build -f infrastructure/Dockerfile --target api .
       - run: docker build -f infrastructure/Dockerfile --target console .

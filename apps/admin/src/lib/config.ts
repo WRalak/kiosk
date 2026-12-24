@@ -41,9 +41,11 @@ export const FIELD: Record<string, string> = {
   drops: 'Deliveries in a day (0 = off)',
   amount: 'Amount (KSh)',
   cashLimit: 'Most cash a rider may hold (KSh, 0 = no limit)',
+  methods: 'Ways to pay in the app',
+  providerPercent: 'What each payment provider charges (%)',
   cashOnDelivery: 'Allow cash on delivery',
   cashMaxOrder: 'Largest cash order (KSh, 0 = no limit)',
-  cashBlockAfterFails: 'Failed cash deliveries before M-Pesa only (0 = off)',
+  cashBlockAfterFails: 'Failed cash deliveries before paying in the app only (0 = off)',
   minimumOrder: 'Smallest order (KSh, 0 = none)',
   referrerReward: 'Reward for the person who invites (KSh)',
   friendReward: 'Reward for the friend (KSh)',
@@ -100,6 +102,7 @@ export const ABOUT: Partial<Record<ConfigKey, string>> = {
     'A delivery that makes less than the minimum is refused, unless this budget covers the difference.',
   costs: 'From your own Safaricom tariff and running costs. Used to work out what each delivery makes.',
   ads: 'Keep this off until adverts are ready to sell.',
+  languages: 'Languages people can choose. Each country has its own list.',
   subscriptions: 'Keep this off until the benefits listed in each plan are ready.',
 };
 /** The empty row for each list, so a new one has the right shape. */

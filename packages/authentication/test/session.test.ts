@@ -19,7 +19,7 @@ beforeEach(async () => {
   disk.clear();
   vault.clear();
   await useSession.getState().load();
-  await useSession.getState().signIn(pair(1), { id: 'a1' } as never);
+  await useSession.getState().signIn(pair(1), { id: 'a1', phone: '254712345678' } as never);
 });
 afterEach(() => {
   vi.unstubAllGlobals();

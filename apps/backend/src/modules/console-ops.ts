@@ -4,13 +4,12 @@ import {
   ADMIN_ACCESS,
   CATEGORIES,
   CATEGORY_KEYS,
-  ESTATES,
   REQUIRED_DOCUMENTS,
   type AdminSection,
   type Category,
   type DocumentType,
 } from '@kiosk/shared-types';
-import { kenyaMinutes } from '@kiosk/utilities';
+import { localMinutes, formatMoney, zoneOffset } from '@kiosk/utilities';
 import {
   adminBusiness,
   adminBusinesses,
@@ -63,7 +62,7 @@ import { Payment, Refund, Ticket } from '../models/payments';
 import { commissionFor, configAt, pickRate, saveConfig } from '../services/config';
 import { MARGIN_FLAGS, marginNow } from '../services/margin';
 import { orderChanged } from '../services/events';
-import { kenyaDay, REAL, sumOf } from '../services/finance';
+import { dayStart, REAL, sumOf } from '../services/finance';
 import { decideCampaign, stopCampaign } from '../services/growth';
 import { dropCancelled } from '../services/jobs';
 import { balance, lockPayee, post } from '../services/ledger';
@@ -73,6 +72,7 @@ import { UNMATCHED } from '../services/payouts';
 import { moveCredit, payReferral, pointsOf } from '../services/rewards';
 import { moveRiderCash } from '../services/settle';
 import { trackingOf } from '../services/tracking';
+import { countryRoutes } from './console-countries';
 import { act, like, needPower, PAGE, paging, phoneLike, record } from './console';
 import { toRule } from './console-settings';
 
@@ -140,8 +140,8 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
     use: requireSection('overview'),
     response: adminOverview,
     handler: async (_input, req) => {
-      const today = kenyaDay();
-      const lastWeek = { $gte: kenyaDay(7), $lt: new Date(Date.now() - 7 * DAY) };
+      const today = dayStart();
+      const lastWeek = { $gte: dayStart(7), $lt: new Date(Date.now() - 7 * DAY) };
       const counted = { ...REAL_ORDER, status: { $nin: ['cancelled', 'rejected'] } };
       const gmv = async (createdAt: object) =>
         (
@@ -176,7 +176,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         RoleGrant.countDocuments({ ...waiting, updatedAt: { $lt: late } }),
         Order.aggregate<{ _id: number; n: number }>([
           { $match: { ...counted, createdAt: { $gte: today } } },
-          { $group: { _id: { $hour: { date: '$createdAt', timezone: '+03:00' } }, n: { $sum: 1 } } },
+          { $group: { _id: { $hour: { date: '$createdAt', timezone: zoneOffset() } }, n: { $sum: 1 } } },
         ]),
         Payment.find(UNMATCHED).select('amount'),
         Refund.find({ status: 'requested' }).select('amount'),
@@ -193,8 +193,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         }),
         SignInEvent.countDocuments({ kind: 'refused', at: { $gte: late } }),
       ]);
-      const sum = (rows: { amount: number }[]) =>
-        rows.reduce((n, r) => n + r.amount, 0).toLocaleString('en-KE');
+      const sum = (rows: { amount: number }[]) => rows.reduce((n, r) => n + r.amount, 0);
       const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
       const attention: z.input<typeof adminOverview>['attention'] = [
         ...incidents.map((i) => ({ title: i.title, detail: i.detail, section: i.section })),
@@ -202,7 +201,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
           ? [
               {
                 title: many(unmatched.length, 'unmatched M-Pesa payment'),
-                detail: `KSh ${sum(unmatched)} waiting for a match`,
+                detail: `${formatMoney(sum(unmatched))} waiting for a match`,
                 section: 'transactions' as const,
               },
             ]
@@ -229,7 +228,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
           ? [
               {
                 title: many(refunds.length, 'refund to decide', 'refunds to decide'),
-                detail: `KSh ${sum(refunds)} in total`,
+                detail: `${formatMoney(sum(refunds))} in total`,
                 section: 'refunds' as const,
               },
             ]
@@ -256,7 +255,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
           ? [
               {
                 title: 'Delivery subsidy nearly used up',
-                detail: `KSh ${margins.subsidy.used.toLocaleString('en-KE')} of ${margins.subsidy.budget.toLocaleString('en-KE')} for this ${margins.subsidy.period}`,
+                detail: `${formatMoney(margins.subsidy.used)} of ${margins.subsidy.budget.toLocaleString('en-KE')} for this ${margins.subsidy.period}`,
                 section: 'finance' as const,
               },
             ]
@@ -280,7 +279,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         ridersBusy: busy,
         approvalsWaiting: approvals,
         approvalsLate: lateApprovals,
-        byHour: Array.from({ length: Math.floor(kenyaMinutes(new Date()) / 60) + 1 }, (_, hour) => ({
+        byHour: Array.from({ length: Math.floor(localMinutes(new Date()) / 60) + 1 }, (_, hour) => ({
           hour,
           orders: hours.find((h) => h._id === hour)?.n ?? 0,
         })),
@@ -484,7 +483,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         { $group: { _id: '$address.estate', n: { $sum: 1 } } },
       ]),
       Order.aggregate<{ _id: string; minutes: number }>([
-        { $match: { ...REAL_ORDER, status: 'delivered', deliveredAt: { $gte: kenyaDay(6) } } },
+        { $match: { ...REAL_ORDER, status: 'delivered', deliveredAt: { $gte: dayStart(6) } } },
         {
           $group: {
             _id: '$address.estate',
@@ -498,22 +497,20 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
     return {
       refused: margins.refused,
       feesUsed: mode === 'zone',
-      zones: ESTATES.flatMap((estate) => {
-        const zone = list.find((x) => x.estate === estate);
+      zones: list.map((zone) => {
+        const { estate, city, region } = zone;
         const minutes = times.find((t) => t._id === estate)?.minutes;
-        return zone
-          ? [
-              {
-                id: String(zone._id),
-                estate,
-                ridersOnline: riders.find((r) => r._id === estate)?.n ?? 0,
-                ordersLastHour: recent.find((r) => r._id === estate)?.n ?? 0,
-                averageMinutes: minutes === undefined ? null : Math.round(minutes),
-                deliveryFee: zoneFees[estate] ?? zone.deliveryFee,
-                active: zone.active,
-              },
-            ]
-          : [];
+        return {
+          id: String(zone._id),
+          estate,
+          city,
+          region,
+          ridersOnline: riders.find((r) => r._id === estate)?.n ?? 0,
+          ordersLastHour: recent.find((r) => r._id === estate)?.n ?? 0,
+          averageMinutes: minutes === undefined ? null : Math.round(minutes),
+          deliveryFee: zoneFees[estate] ?? zone.deliveryFee,
+          active: zone.active,
+        };
       }),
     };
   };
@@ -542,6 +539,8 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
       return zoneList();
     },
   });
+
+  countryRoutes(api, deps, zoneList);
 
   // ---- Businesses ----
   const businesses = { ...common, use: requireSection('businesses') } as const;
@@ -579,7 +578,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
       const [ownerOf, counts] = await Promise.all([
         owners(rows.map((b) => b._id)),
         Order.aggregate<{ _id: Types.ObjectId; n: number }>([
-          { $match: { businessId: { $in: rows.map((b) => b._id) }, createdAt: { $gte: kenyaDay(29) } } },
+          { $match: { businessId: { $in: rows.map((b) => b._id) }, createdAt: { $gte: dayStart(29) } } },
           { $group: { _id: '$businessId', n: { $sum: 1 } } },
         ]),
       ]);
@@ -616,7 +615,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         owners([b._id]),
         commissionFor(b),
         CommissionRule.find({ businessId: b._id }).sort({ effectiveFrom: -1 }),
-        Order.countDocuments({ businessId: b._id, createdAt: { $gte: kenyaDay(29) } }),
+        Order.countDocuments({ businessId: b._id, createdAt: { $gte: dayStart(29) } }),
         Subscription.findOne({ businessId: b._id }),
         can(req, 'finance') ? balance('business_payable', { businessId: b._id, ...REAL }) : null,
       ]);
@@ -632,6 +631,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         orders30,
         commissionPct: rate.pct,
         status: b.status,
+        branchOf: b.parentId ? ((await Business.findById(b.parentId))?.name ?? null) : null,
         landmark: b.landmark,
         hours: `${b.opensAt} to ${b.closesAt}`,
         phone: b.phone ?? null,
@@ -660,9 +660,15 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
     response: okResponse,
     handler: async ({ params, body }, req) => {
       await needPower(req, 'suspend');
-      const from = body.status === 'suspended' ? 'active' : 'suspended';
       const business = await Business.findById(params.id);
       if (!business) throw notFound('Business not found.');
+      // A branch waits here for its first yes. A new business waits on the Approvals page, with its papers.
+      const from =
+        body.status === 'suspended'
+          ? 'active'
+          : business.parentId && business.status === 'pending'
+            ? 'pending'
+            : 'suspended';
       await act(
         req,
         `${body.status === 'suspended' ? 'Suspended' : 'Reinstated'} a business: ${body.reason}`,
@@ -795,7 +801,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
     documents: documentState(r),
   });
   const earnedOn = (riderId: Types.ObjectId) =>
-    sumOf({ type: 'rider_earning', riderId, at: { $gte: kenyaDay() } });
+    sumOf({ type: 'rider_earning', riderId, at: { $gte: dayStart() } });
 
   api.route({
     ...riders,
@@ -939,25 +945,30 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
       const rider = await Rider.findById(params.id);
       if (!rider) throw notFound('Rider not found.');
       try {
-        await act(req, `Received KSh ${body.amount} cash from a rider`, params.id, async (session) => {
-          await lockPayee(rider._id, session);
-          await moveRiderCash(rider._id, -body.amount, session);
-          await post(
-            [
-              {
-                key: `cash-office:${body.key}`,
-                type: 'cash_handed_in',
-                debit: 'bank',
-                credit: 'rider_cash',
-                amount: body.amount,
-                riderId: rider._id,
-                reference: body.note || 'Handed in at the office',
-              },
-            ],
-            adminOf(req).user.email,
-            session,
-          );
-        });
+        await act(
+          req,
+          `Received ${formatMoney(body.amount)} cash from a rider`,
+          params.id,
+          async (session) => {
+            await lockPayee(rider._id, session);
+            await moveRiderCash(rider._id, -body.amount, session);
+            await post(
+              [
+                {
+                  key: `cash-office:${body.key}`,
+                  type: 'cash_handed_in',
+                  debit: 'bank',
+                  credit: 'rider_cash',
+                  amount: body.amount,
+                  riderId: rider._id,
+                  reference: body.note || 'Handed in at the office',
+                },
+              ],
+              adminOf(req).user.email,
+              session,
+            );
+          },
+        );
       } catch (err) {
         if ((err as { code?: number }).code === 11000)
           throw new ApiError(409, 'ALREADY_RECORDED', 'This has already been recorded.');
@@ -985,7 +996,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
       ]),
       Address.find({ accountId: { $in: ids } }).sort({ createdAt: 1 }),
       Payment.aggregate<{ _id: Types.ObjectId; n: number }>([
-        { $match: { status: 'failed', createdAt: { $gte: kenyaDay(29) } } },
+        { $match: { status: 'failed', createdAt: { $gte: dayStart(29) } } },
         { $lookup: { from: 'orders', localField: 'orderId', foreignField: '_id', as: 'order' } },
         { $match: { 'order.customerId': { $in: ids } } },
         { $group: { _id: { $first: '$order.customerId' }, n: { $sum: 1 } } },
@@ -1019,12 +1030,12 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
     response: adminCustomers,
     handler: async ({ query }) => {
       let only: object = {};
-      if (query.view === 'new') only = { createdAt: { $gte: kenyaDay(6) } };
+      if (query.view === 'new') only = { createdAt: { $gte: dayStart(6) } };
       if (query.view === 'flagged')
         only = { _id: { $in: await Order.find({ failReason: { $exists: true } }).distinct('customerId') } };
       if (query.view === 'frequent') {
         const many = await Order.aggregate<{ _id: Types.ObjectId }>([
-          { $match: { ...REAL_ORDER, createdAt: { $gte: kenyaDay(29) } } },
+          { $match: { ...REAL_ORDER, createdAt: { $gte: dayStart(29) } } },
           { $group: { _id: '$customerId', n: { $sum: 1 } } },
           { $match: { n: { $gte: 4 } } },
         ]);
@@ -1082,24 +1093,29 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
       if (!person) throw notFound('Customer not found.');
       const key = `goodwill:${body.key}`;
       try {
-        await act(req, `Gave KSh ${body.amount} credit: ${body.reason}`, params.id, async (session) => {
-          await moveCredit(person._id, body.amount, 'goodwill', key, session);
-          await post(
-            [
-              {
-                key,
-                type: 'refund',
-                debit: 'refund_loss',
-                credit: 'customer_credit',
-                amount: body.amount,
-                accountId: person._id,
-                reference: 'Goodwill credit',
-              },
-            ],
-            adminOf(req).user.email,
-            session,
-          );
-        });
+        await act(
+          req,
+          `Gave ${formatMoney(body.amount)} credit: ${body.reason}`,
+          params.id,
+          async (session) => {
+            await moveCredit(person._id, body.amount, 'goodwill', key, session);
+            await post(
+              [
+                {
+                  key,
+                  type: 'refund',
+                  debit: 'refund_loss',
+                  credit: 'customer_credit',
+                  amount: body.amount,
+                  accountId: person._id,
+                  reference: 'Goodwill credit',
+                },
+              ],
+              adminOf(req).user.email,
+              session,
+            );
+          },
+        );
       } catch (err) {
         if ((err as { code?: number }).code === 11000)
           throw new ApiError(409, 'ALREADY_RECORDED', 'This has already been recorded.');
@@ -1335,20 +1351,24 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         throw new ApiError(400, 'TOO_LONG', `Offers can run for up to ${limits.maxDaysLong} days.`);
       if (await Promotion.exists({ code: rest.code, active: true }))
         throw new ApiError(409, 'CODE_TAKEN', 'That code is already in use.');
-      await act(req, `Started a promotion with a budget of KSh ${rest.budget}`, rest.code, (session) =>
-        Promotion.create(
-          [
-            {
-              ...rest,
-              startsAt: new Date(startsAt),
-              endsAt: new Date(endsAt),
-              ...(maxDiscount && { maxDiscount }),
-              ...(perCustomer && { perCustomer }),
-              ...(maxUses && { maxUses }),
-            },
-          ],
-          { session },
-        ),
+      await act(
+        req,
+        `Started a promotion with a budget of ${formatMoney(rest.budget)}`,
+        rest.code,
+        (session) =>
+          Promotion.create(
+            [
+              {
+                ...rest,
+                startsAt: new Date(startsAt),
+                endsAt: new Date(endsAt),
+                ...(maxDiscount && { maxDiscount }),
+                ...(perCustomer && { perCustomer }),
+                ...(maxUses && { maxUses }),
+              },
+            ],
+            { session },
+          ),
       );
       return promotionList();
     },

@@ -1,15 +1,19 @@
-import { GRANT_STATUSES, ROLES, STAFF_ROLES } from '@kiosk/shared-types';
+import { GRANT_STATUSES, LANGUAGE_CODES, ROLES, STAFF_ROLES } from '@kiosk/shared-types';
 import { model, Schema, type InferSchemaType, type Types } from 'mongoose';
+import { countryField, perCountry } from '../country';
 
 type Doc<S> = InferSchemaType<S> & { _id: Types.ObjectId };
 const ref = (name: string, required = true) => ({ type: Schema.Types.ObjectId, ref: name, required });
 
 const accountSchema = new Schema(
   {
-    /** 254XXXXXXXXX. Replaced by a tombstone when the account is deleted, which frees the number. */
+    ...countryField,
+    /** With the country's prefix, such as 254712345678. Replaced by a tombstone when the account is deleted, which frees the number. */
     phone: { type: String, required: true, unique: true },
     name: { type: String, default: '' },
     email: { type: String },
+    /** For messages KIOSK sends. The app keeps its own choice. */
+    language: { type: String, enum: LANGUAGE_CODES, required: true, default: 'en' },
     /** KIOSK credit in shillings, for orders only. `creditMoves` explains every change. */
     credit: { type: Number, required: true, default: 0, min: 0, validate: Number.isSafeInteger },
     referralCode: { type: String },
@@ -31,11 +35,13 @@ accountSchema.index(
   { unique: true, partialFilterExpression: { referralCode: { $exists: true } } },
 );
 accountSchema.index({ 'deletion.purgeAfter': 1 }, { sparse: true });
+perCountry(accountSchema);
 export const Account = model('Account', accountSchema);
 export type AccountDoc = Doc<typeof accountSchema>;
 
 const roleGrantSchema = new Schema(
   {
+    ...countryField,
     accountId: ref('Account'),
     role: { type: String, enum: ROLES, required: true },
     status: { type: String, enum: GRANT_STATUSES, required: true },
@@ -50,6 +56,7 @@ const roleGrantSchema = new Schema(
 );
 roleGrantSchema.index({ accountId: 1, role: 1 }, { unique: true });
 roleGrantSchema.index({ role: 1, status: 1, updatedAt: 1 });
+perCountry(roleGrantSchema);
 export const RoleGrant = model('RoleGrant', roleGrantSchema);
 export type RoleGrantDoc = Doc<typeof roleGrantSchema>;
 

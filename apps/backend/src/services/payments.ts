@@ -1,5 +1,13 @@
-import { CLOSED_ORDER_STATUSES, MPESA_WAIT_SECONDS } from '@kiosk/shared-types';
-import { percentOf } from '@kiosk/utilities';
+import {
+  CLOSED_ORDER_STATUSES,
+  here,
+  MPESA_WAIT_SECONDS,
+  PAYMENT_LABELS,
+  PROMPT_METHODS,
+  type PaymentMethod,
+  type PaymentProvider,
+} from '@kiosk/shared-types';
+import { percentOf, formatMoney } from '@kiosk/utilities';
 import mongoose, { type ClientSession, type Types } from 'mongoose';
 import { z } from 'zod';
 import type { Deps } from '../app';
@@ -7,7 +15,11 @@ import { ApiError } from '../http/errors';
 import type { AccountDoc } from '../models/identity';
 import { Order, Rider, type OrderDoc } from '../models/marketplace';
 import { Payment, Refund, type PaymentDoc } from '../models/payments';
-import { PushRefused, simulator, type Mpesa } from './mpesa';
+import { PushRefused, simulator } from './mpesa';
+import { gatewayFor, type Checked, type Gateway } from './gateways';
+import { acrossCountries, inCountry } from '../country';
+import { checkMethod } from './orders';
+import { inEachCountry } from './countries';
 import { configAt } from './config';
 import { orderArrived, paymentArrived } from './events';
 import { lockPayee, post } from './ledger';
@@ -18,7 +30,7 @@ import { beat } from './monitor';
 import { consume } from './rate-limit';
 
 const MINUTE = 60_000;
-/** How often one payment may be checked with Safaricom while the app is polling. */
+/** How often one payment may be checked with its provider while the app is polling. */
 const CHECK_EVERY = 5_000;
 const SWEEP_AFTER = 2 * MINUTE;
 const EXPIRE_AFTER = 10 * MINUTE;
@@ -36,35 +48,53 @@ export const failureMessage = (p: PaymentDoc | null): string | null =>
   p?.status === 'failed'
     ? (MESSAGES[p.resultCode ?? ''] ?? 'The payment didn’t go through.')
     : p?.status === 'expired'
-      ? 'We didn’t hear back from M-Pesa.'
+      ? `We didn’t hear back from ${PAYMENT_LABELS[p.method]}.`
       : null;
 
-function providerFor(deps: Deps, payment: { simulated: boolean }): Mpesa {
-  if (payment.simulated) return simulator;
-  if (!deps.mpesa) throw new Error('Daraja is not configured');
-  return deps.mpesa;
+const pretend: Gateway = { start: simulator.push, check: simulator.query };
+function providerFor(deps: Deps, payment: { simulated: boolean; provider: PaymentProvider }): Gateway {
+  if (payment.simulated) return pretend;
+  const gateway = gatewayFor(deps, payment.provider);
+  if (!gateway) throw new Error(`${payment.provider} is not configured`);
+  return gateway;
 }
 
-/** Reviewers never move real money; nor does an environment without Daraja, which production can't be. */
-const isSimulated = (deps: Deps, phone: string) => isReviewer(deps, phone) || !deps.mpesa;
+/** Reviewers never move real money; nor does an environment without the provider, which production refuses. */
+const isSimulated = (deps: Deps, phone: string, provider: PaymentProvider) =>
+  isReviewer(deps, phone) || (!gatewayFor(deps, provider) && deps.env.KIOSK_ENV !== 'production');
+
+/** What the provider says it took must be this payment, in this currency. Otherwise a person looks at it. */
+async function agrees(deps: Deps, payment: PaymentDoc, paid: Checked & { state: 'confirmed' }) {
+  if (
+    (paid.amount === undefined || paid.amount === payment.amount) &&
+    (paid.currency === undefined || paid.currency === payment.currency)
+  )
+    return true;
+  await deps.report('money', `Payment ${payment._id}`, {
+    message: `${PAYMENT_LABELS[payment.method]} took a different amount or currency than was asked for`,
+  });
+  return false;
+}
 
 /**
- * Asks Safaricom about a payment and records the answer. This is the only way a payment is confirmed:
+ * Asks the provider about a payment and records the answer. This is the only way a payment is confirmed:
  * callbacks, polling, retries and the sweeper all come through here.
  */
 export async function checkPayment(deps: Deps, payment: PaymentDoc): Promise<PaymentDoc> {
   if (payment.status === 'confirmed' || payment.status === 'failed') return payment;
   await Payment.updateOne({ _id: payment._id }, { $set: { lastCheckedAt: new Date() } });
-  const result = await providerFor(deps, payment).query(payment.checkoutRequestId);
-  if (result.state === 'confirmed') await confirm(deps, payment);
-  else if (result.state === 'failed') await fail(payment, 'failed', result.code);
+  const result = await providerFor(deps, payment).check(payment.checkoutRequestId);
+  if (result.state === 'confirmed') {
+    if (await agrees(deps, payment, result)) await confirm(deps, payment, result.receipt);
+  } else if (result.state === 'failed') await fail(payment, 'failed', result.code);
   return Payment.findById(payment._id).orFail();
 }
 
-/** Money is in the KIOSK Paybill. It belongs to the customer until the order is delivered. */
+/** Money is in KIOSK's account with the provider. It belongs to the customer until the order is delivered. */
 async function bookReceipt(payment: PaymentDoc, session: ClientSession): Promise<void> {
   const order = payment.orderId && (await Order.findById(payment.orderId).session(session));
-  const { collectionPercent } = await configAt('costs');
+  const { collectionPercent, providerPercent } = await configAt('costs');
+  const { provider } = payment;
   const base = {
     reference: payment.mpesaReceipt ?? payment.checkoutRequestId,
     orderId: order?._id,
@@ -77,7 +107,7 @@ async function bookReceipt(payment: PaymentDoc, session: ClientSession): Promise
         ...base,
         key: `payment:${payment._id}`,
         type: 'customer_payment',
-        debit: 'mpesa',
+        debit: provider,
         credit: order ? 'customer_deposits' : 'unmatched_receipts',
         amount: payment.amount,
       },
@@ -86,8 +116,8 @@ async function bookReceipt(payment: PaymentDoc, session: ClientSession): Promise
         key: `payment-cost:${payment._id}`,
         type: 'processing_fee',
         debit: 'payment_cost',
-        credit: 'mpesa',
-        amount: percentOf(payment.amount, collectionPercent),
+        credit: provider,
+        amount: percentOf(payment.amount, providerPercent[provider] ?? collectionPercent),
       },
     ],
     'system:payments',
@@ -104,7 +134,7 @@ async function bookCashIn(payment: PaymentDoc, session: ClientSession): Promise<
   if (cash) await moveRiderCash(riderId, -cash, session);
   const base = {
     type: 'cash_handed_in' as const,
-    debit: 'mpesa' as const,
+    debit: payment.provider,
     riderId,
     reference: payment.checkoutRequestId,
   };
@@ -129,20 +159,35 @@ export async function startCashIn(deps: Deps, account: AccountDoc, riderId: Type
   await consume(`cash-in:${riderId}`, 1, 5, 'There’s already a prompt on your phone.');
   const rider = await Rider.findById(riderId).orFail();
   if (amount > rider.cashInHand)
-    throw new ApiError(409, 'TOO_MUCH', `You’re holding KSh ${rider.cashInHand}.`);
+    throw new ApiError(409, 'TOO_MUCH', `You’re holding ${formatMoney(rider.cashInHand)}.`);
   if (await Payment.exists({ riderId, status: 'pending', createdAt: { $gt: new Date(Date.now() - MINUTE) } }))
     throw new ApiError(409, 'PROMPT_SENT', 'There’s already a prompt on your phone.');
-  const simulated = isSimulated(deps, account.phone);
-  const sent = await providerFor(deps, { simulated })
-    .push({ phone: account.phone, amount, reference: 'CASH' })
+  // Riders hand cash in the way most people there pay by phone.
+  const { payments, currency } = here();
+  const method = PROMPT_METHODS.find((m) => payments[m]) ?? 'mpesa';
+  const provider = payments[method] ?? 'mpesa';
+  const simulated = isSimulated(deps, account.phone, provider);
+  const sent = await providerFor(deps, { simulated, provider })
+    .start({
+      method,
+      phone: account.phone,
+      email: '',
+      amount,
+      currency: currency.code,
+      reference: 'CASH',
+    })
     .catch(async (err: unknown) => {
       await deps.report('mpesa', err, { message: 'M-Pesa prompt failed' });
-      throw new ApiError(502, 'MPESA_UNAVAILABLE', 'We couldn’t reach M-Pesa. Try again in a moment.');
+      throw new ApiError(
+        502,
+        'MPESA_UNAVAILABLE',
+        `We couldn’t reach ${PAYMENT_LABELS[method]}. Try again in a moment.`,
+      );
     });
-  return Payment.create({ riderId, phone: account.phone, amount, simulated, ...sent });
+  return Payment.create({ riderId, phone: account.phone, amount, simulated, provider, method, ...sent });
 }
 
-async function confirm(deps: Deps, { _id }: PaymentDoc): Promise<void> {
+async function confirm(deps: Deps, { _id }: PaymentDoc, receipt?: string): Promise<void> {
   let arrived: Types.ObjectId | undefined;
   await mongoose.connection.transaction(async (session) => {
     const payment = await Payment.findOneAndUpdate(
@@ -161,7 +206,7 @@ async function confirm(deps: Deps, { _id }: PaymentDoc): Promise<void> {
         status: { $nin: CLOSED_ORDER_STATUSES },
         paymentStatus: { $nin: ['paid', 'refunded'] },
       },
-      { $set: { paymentStatus: 'paid', paymentMethod: 'mpesa' } },
+      { $set: { paymentStatus: 'paid', paymentMethod: payment.method } },
       { session },
     );
     if (paid.modifiedCount === 1) {
@@ -173,7 +218,7 @@ async function confirm(deps: Deps, { _id }: PaymentDoc): Promise<void> {
         {
           orderId: payment.orderId,
           amount: payment.amount,
-          reason: 'M-Pesa payment arrived after the order was paid or closed',
+          reason: 'Payment arrived after the order was paid or closed',
           kind: 'overpayment',
         },
       ],
@@ -181,6 +226,7 @@ async function confirm(deps: Deps, { _id }: PaymentDoc): Promise<void> {
     );
     deps.logger.warn({ orderId: String(payment.orderId) }, 'Late or duplicate payment: refund opened');
   });
+  if (receipt) await saveReceipt(deps, _id, receipt);
   await attachReceipt(deps, _id);
   if (!arrived) return;
   const order = await Order.findById(arrived).orFail();
@@ -198,7 +244,7 @@ async function fail({ _id }: PaymentDoc, status: 'failed' | 'expired', resultCod
     // An expired payment had already let go of its order.
     if (payment?.status !== 'pending' || !payment.orderId) return;
     await Order.updateOne(
-      { _id: payment.orderId, paymentStatus: 'processing', paymentMethod: 'mpesa' },
+      { _id: payment.orderId, paymentStatus: 'processing' },
       { $set: { paymentStatus: 'failed' } },
       { session },
     );
@@ -245,6 +291,11 @@ async function attachReceipt(deps: Deps, paymentId: Types.ObjectId): Promise<voi
     });
     return;
   }
+  await saveReceipt(deps, paymentId, receipt);
+}
+
+/** Receipts are unique, so one payment can never pay for two orders. */
+async function saveReceipt(deps: Deps, paymentId: Types.ObjectId, receipt: string): Promise<void> {
   try {
     await Payment.updateOne(
       { _id: paymentId, mpesaReceipt: { $exists: false } },
@@ -253,13 +304,17 @@ async function attachReceipt(deps: Deps, paymentId: Types.ObjectId): Promise<voi
   } catch (err) {
     if ((err as { code?: number }).code !== 11000) throw err;
     await deps.report('money', `Payment ${paymentId}`, {
-      message: 'M-Pesa receipt already used by another payment',
+      message: 'Receipt already used by another payment',
     });
   }
 }
 
 /** A callback is only a hint to go and ask Safaricom. What it claims is never believed by itself. */
-export async function handleCallback(deps: Deps, raw: unknown): Promise<void> {
+export const handleCallback = (deps: Deps, raw: unknown): Promise<void> =>
+  // Daraja is Kenya's, so whoever calls, this is about money in Kenya.
+  inCountry('KE', () => darajaCallback(deps, raw));
+
+async function darajaCallback(deps: Deps, raw: unknown): Promise<void> {
   const parsed = callbackBody.safeParse(raw);
   if (!parsed.success) {
     deps.logger.warn('Ignored a malformed M-Pesa callback');
@@ -299,7 +354,7 @@ export async function handleCallback(deps: Deps, raw: unknown): Promise<void> {
   );
   // Safaricom once said this failed and now says it was paid. Ask again instead of losing the money.
   if (payment.status === 'failed' && String(stkCallback.ResultCode) === '0') {
-    if ((await providerFor(deps, payment).query(checkoutRequestId)).state === 'confirmed') {
+    if ((await providerFor(deps, payment).check(checkoutRequestId)).state === 'confirmed') {
       await deps.report('money', `Payment ${payment._id}`, {
         message: 'M-Pesa confirmed a payment it had reported as failed',
       });
@@ -307,6 +362,16 @@ export async function handleCallback(deps: Deps, raw: unknown): Promise<void> {
     }
   } else await checkPayment(deps, payment);
   await attachReceipt(deps, payment._id);
+}
+
+/** Any other provider's message. It only names a payment; what happened is asked of the provider itself. */
+export async function handleHook(deps: Deps, provider: PaymentProvider, reference: string): Promise<void> {
+  const payment = await acrossCountries(() =>
+    Payment.findOne({ checkoutRequestId: reference, provider }).exec(),
+  );
+  if (!payment || payment.simulated)
+    return void deps.logger.warn('Ignored a message about an unknown payment');
+  await inCountry(payment.country, () => checkPayment(deps, payment));
 }
 
 const latest = (orderId: Types.ObjectId) => Payment.findOne({ orderId }).sort({ createdAt: -1, _id: -1 });
@@ -331,12 +396,19 @@ async function clearPending(deps: Deps, orderId: Types.ObjectId, allowWaiting: b
   await fail(pending, 'expired');
 }
 
-export async function startStk(
+/** Asks for an order's money, whichever way the customer chose. The amount is the order's own. */
+export async function startPayment(
   deps: Deps,
   account: AccountDoc,
   orderId: Types.ObjectId,
   phone: string,
+  wanted?: PaymentMethod,
 ): Promise<void> {
+  const chosen = await Order.findOne({ _id: orderId, customerId: account._id });
+  const method = wanted ?? chosen?.paymentMethod ?? 'mpesa';
+  const provider = here().payments[method];
+  if (!provider) throw new ApiError(409, 'CANT_PAY', 'This order is paid with cash.');
+  await checkMethod(deps, method);
   await consume(`stk:${account._id}`, 10, 600);
   await consume(`stk-phone:${phone}`, 10, 600);
   await clearPending(deps, orderId, false);
@@ -348,33 +420,43 @@ export async function startStk(
       customerId: account._id,
       status: { $nin: CLOSED_ORDER_STATUSES },
       paymentStatus: { $in: ['unpaid', 'failed'] },
-      paymentMethod: 'mpesa',
+      paymentMethod: { $ne: 'cash' },
     },
-    { $set: { paymentStatus: 'processing', paymentStartedAt: new Date() } },
+    { $set: { paymentStatus: 'processing', paymentStartedAt: new Date(), paymentMethod: method } },
     { returnDocument: 'after' },
   );
-  if (!order) throw new ApiError(409, 'CANT_PAY', 'This order can’t be paid by M-Pesa right now.');
+  if (!order)
+    throw new ApiError(409, 'CANT_PAY', `This order can’t be paid by ${PAYMENT_LABELS[method]} right now.`);
 
-  const simulated = isSimulated(deps, account.phone);
+  const simulated = isSimulated(deps, account.phone, provider);
+  const { currency } = here();
   let sent;
   try {
-    sent = await providerFor(deps, { simulated }).push({
+    sent = await providerFor(deps, { simulated, provider }).start({
+      method,
       phone,
+      // Paystack insists on an address. Nobody reads this one, and it says nothing about the customer.
+      email: account.email ?? `${order.number.toLowerCase()}@orders.kiosk.invalid`,
       amount: order.total,
+      currency: currency.code,
       reference: order.number,
     });
   } catch (err) {
     await deps.report('mpesa', err, { message: 'M-Pesa prompt failed' });
-    // If Safaricom never answered, the prompt may still be on its way. The sweeper frees the order
+    // If the provider never answered, the prompt may still be on its way. The sweeper frees the order
     // after a couple of minutes, and a payment that does arrive is recorded as unmatched.
     if (err instanceof PushRefused)
       await Order.updateOne(
         { _id: orderId, paymentStatus: 'processing' },
         { $set: { paymentStatus: 'failed' } },
       );
-    throw new ApiError(502, 'MPESA_UNAVAILABLE', 'We couldn’t reach M-Pesa. Try again in a moment.');
+    throw new ApiError(
+      502,
+      'MPESA_UNAVAILABLE',
+      `We couldn’t reach ${PAYMENT_LABELS[method]}. Try again in a moment.`,
+    );
   }
-  await Payment.create({ orderId, phone, amount: order.total, simulated, ...sent });
+  await Payment.create({ orderId, phone, amount: order.total, simulated, provider, method, ...sent });
 }
 
 export async function payWithCash(deps: Deps, account: AccountDoc, orderId: Types.ObjectId): Promise<void> {
@@ -410,7 +492,7 @@ export async function paymentStatus(deps: Deps, order: OrderDoc) {
     );
     if (mine.modifiedCount)
       payment = await checkPayment(deps, payment).catch((err: unknown) => {
-        deps.logger.warn({ err }, 'M-Pesa status check failed');
+        deps.logger.warn({ err }, 'Payment status check failed');
         return payment;
       });
   }
@@ -428,6 +510,7 @@ export async function paymentStatus(deps: Deps, order: OrderDoc) {
       payment?.status === 'pending'
         ? new Date(payment.createdAt.getTime() + MPESA_WAIT_SECONDS * 1000).toISOString()
         : null,
+    checkoutUrl: payment?.status === 'pending' ? (payment.checkoutUrl ?? null) : null,
     simulated: payment?.simulated ?? false,
   };
 }
@@ -477,7 +560,7 @@ export async function sweepPayments(deps: Deps): Promise<void> {
 
   const abandoned = await Order.find({
     status: 'pending',
-    paymentMethod: 'mpesa',
+    paymentMethod: { $ne: 'cash' },
     paymentStatus: { $in: ['unpaid', 'failed'] },
     createdAt: before(CANCEL_UNPAID_AFTER),
   }).limit(200);
@@ -485,7 +568,7 @@ export async function sweepPayments(deps: Deps): Promise<void> {
     await mongoose.connection
       .transaction((session) =>
         closeOrder(
-          { _id: order._id, paymentMethod: 'mpesa', paymentStatus: { $in: ['unpaid', 'failed'] } },
+          { _id: order._id, paymentMethod: { $ne: 'cash' }, paymentStatus: { $in: ['unpaid', 'failed'] } },
           ['pending'],
           'cancelled',
           order.customerId,
@@ -504,7 +587,7 @@ export function scheduleSweeper(deps: Deps): NodeJS.Timeout {
   return setInterval(() => {
     if (running) return;
     running = true;
-    sweepPayments(deps)
+    inEachCountry(() => sweepPayments(deps))
       .then(() => beat('payments'))
       .catch((err: unknown) => deps.report('job', err, { message: 'Payment sweep failed' }))
       .finally(() => (running = false));
@@ -529,7 +612,7 @@ export async function matchPayment(
     throw new ApiError(
       409,
       'NO_MATCH',
-      `The payment must be unmatched and exactly KSh ${found.total}. Otherwise send it back.`,
+      `The payment must be unmatched and exactly ${formatMoney(found.total)}. Otherwise send it back.`,
     );
   const order = await Order.findOneAndUpdate(
     {
@@ -537,7 +620,7 @@ export async function matchPayment(
       status: { $nin: CLOSED_ORDER_STATUSES },
       paymentStatus: { $in: ['unpaid', 'failed', 'processing'] },
     },
-    { $set: { paymentStatus: 'paid', paymentMethod: 'mpesa' } },
+    { $set: { paymentStatus: 'paid', paymentMethod: payment.method } },
     { session, returnDocument: 'after' },
   );
   if (!order)

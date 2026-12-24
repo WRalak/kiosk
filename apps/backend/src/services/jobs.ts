@@ -1,5 +1,5 @@
-import { ESTATE_CENTRES, type Estate, type FAIL_REASONS } from '@kiosk/shared-types';
-import { distanceKm, riderPay } from '@kiosk/utilities';
+import type { FAIL_REASONS } from '@kiosk/shared-types';
+import { distanceKm, riderPay, localTime, fromLocal } from '@kiosk/utilities';
 import type { ConfigOf } from '@kiosk/validation';
 import mongoose, { type ClientSession, type Types } from 'mongoose';
 import type { Deps } from '../app';
@@ -13,6 +13,7 @@ import { lockPayee, post } from './ledger';
 import { bookSubsidies } from './margin';
 import { closeOrder, completeOrder, moveOrder } from './orders';
 import { consume } from './rate-limit';
+import { centres } from './zones';
 import { attachFile } from './storage';
 
 const MAX_DROPS = 3;
@@ -27,11 +28,13 @@ const LATE_AFTER = 60 * 60_000;
 type RiderDoc = InstanceType<typeof Rider>;
 type At = number[];
 const pointAt = (coordinates: At) => ({ type: 'Point' as const, coordinates });
-const centre = (estate: string): At => ESTATE_CENTRES[estate as Estate];
-export const pickupOf = (b: { location?: { coordinates: number[] } | null; estate: string }): At =>
-  b.location?.coordinates ?? centre(b.estate);
-export const dropOf = (o: OrderDoc): At =>
-  o.address?.location?.coordinates ?? centre(o.address?.estate ?? 'Mombasa CBD');
+type Centres = Awaited<ReturnType<typeof centres>>;
+export const pickupOf = (
+  b: { location?: { coordinates: number[] } | null; estate: string },
+  centre: Centres,
+): At => b.location?.coordinates ?? centre(b.estate);
+export const dropOf = (o: OrderDoc, centre: Centres): At =>
+  o.address?.location?.coordinates ?? centre(o.address?.estate ?? '');
 
 interface Leg {
   estate: string;
@@ -57,11 +60,12 @@ export async function dispatch(order: OrderDoc, session: ClientSession): Promise
     throw new ApiError(409, 'OWN_DELIVERY', 'This order was placed for your own staff to deliver.');
   const business = await Business.findById(order.businessId).session(session).orFail();
   const config = await configAt('riderPay');
-  const pickup = pickupOf(business);
+  const centre = await centres();
+  const pickup = pickupOf(business, centre);
   const drop = {
     orderId: order._id,
     estate: order.address?.estate ?? business.estate,
-    location: pointAt(dropOf(order)),
+    location: pointAt(dropOf(order, centre)),
     collectCash: order.paymentMethod === 'cash' ? order.total : 0,
     items: order.items.reduce((n, i) => n + i.qty, 0),
     status: 'waiting' as const,
@@ -104,7 +108,7 @@ const cashOf = (job: JobDoc) => job.drops.reduce((n, d) => n + d.collectCash, 0)
 const cashRoom = (config: ConfigOf<'riderPay'>, rider: RiderDoc) =>
   config.cashLimit ? config.cashLimit - rider.cashInHand : Infinity;
 
-const near = (rider: RiderDoc, job: JobDoc) => {
+const near = (rider: RiderDoc, job: JobDoc, centre: Centres) => {
   const fresh = rider.lastLocation && rider.lastSeenAt && Date.now() - rider.lastSeenAt.getTime() < FRESH;
   const from = fresh ? rider.lastLocation!.coordinates : centre(rider.estate);
   return distanceKm(from, job.pickup.coordinates);
@@ -113,14 +117,17 @@ const near = (rider: RiderDoc, job: JobDoc) => {
 export async function offersFor(rider: RiderDoc, review: boolean): Promise<JobDoc[]> {
   if (rider.status !== 'online' || rider.suspended) return [];
   const config = await configAt('riderPay');
+  const centre = await centres();
   const jobs = await Job.find({ status: 'offered', declinedBy: { $ne: rider._id }, review })
     .sort({ createdAt: 1 })
     .limit(200);
   return (
     jobs
       // A store reviewer's phone is usually on another continent.
-      .filter((j) => (review || near(rider, j) <= OFFER_WITHIN_KM) && cashOf(j) <= cashRoom(config, rider))
-      .sort((a, b) => near(rider, a) - near(rider, b))
+      .filter(
+        (j) => (review || near(rider, j, centre) <= OFFER_WITHIN_KM) && cashOf(j) <= cashRoom(config, rider),
+      )
+      .sort((a, b) => near(rider, a, centre) - near(rider, b, centre))
       .slice(0, 10)
   );
 }
@@ -128,10 +135,11 @@ export async function offersFor(rider: RiderDoc, review: boolean): Promise<JobDo
 /** Riders who would see a job, for telling them about it. */
 export async function ridersNear(job: JobDoc): Promise<Types.ObjectId[]> {
   if (job.review) return [];
+  const centre = await centres();
   const riders = await Rider.find({ status: 'online', suspended: false }).limit(500);
   return riders
-    .filter((r) => near(r, job) <= OFFER_WITHIN_KM)
-    .sort((a, b) => near(a, job) - near(b, job))
+    .filter((r) => near(r, job, centre) <= OFFER_WITHIN_KM)
+    .sort((a, b) => near(a, job, centre) - near(b, job, centre))
     .slice(0, 10)
     .map((r) => r.accountId);
 }
@@ -371,12 +379,11 @@ async function endJob(job: JobDoc, session: ClientSession): Promise<JobDoc> {
   );
   await bookSubsidies(ended, pay.total - undelivered, session);
   if (delivered && config.dailyBonus.drops && config.dailyBonus.amount && !job.review) {
-    // The day in Kenya, UTC+3.
-    const day = new Date(now.getTime() + 3 * 3_600_000).toISOString().slice(0, 10);
+    const day = localTime(now).toISOString().slice(0, 10);
     const today = await Job.find({
       riderId,
       status: 'completed',
-      finishedAt: { $gte: new Date(`${day}T00:00:00+03:00`) },
+      finishedAt: { $gte: fromLocal(day) },
     }).session(session);
     const drops = today.reduce((n, j) => n + j.drops.filter((d) => d.status === 'delivered').length, 0);
     const key = `daily-bonus:${riderId}:${day}`;

@@ -4,7 +4,7 @@ import { useIsFetching, useQueryClient } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
 import { MapPin, Search, Store } from '@kiosk/ui/icons';
 import type { ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useSignIn } from '@/components/guest';
 import { ShopCard, Sponsored } from '@/components/shop';
 import { Bones, Loaded, Notice } from '@kiosk/ui/states';
@@ -17,6 +17,7 @@ import { useLoad } from '@kiosk/api-client/query';
 import { useSession } from '@kiosk/authentication';
 
 const RAIL = 5;
+const TINTS = [colors.yellowTint, colors.greenTint, colors.orangeTint, colors.sand];
 
 function Rail({ title, href, children }: { title: string; href: Href; children: ReactNode }) {
   const router = useRouter();
@@ -133,46 +134,45 @@ export default function Home() {
           <Button small label={t('common.signIn')} onPress={signIn} />
         </Card>
       )}
-      <View style={{ gap: 10 }}>
-        {[0, 4].map((start) => (
-          <Row key={start} gap={8} style={{ alignItems: 'stretch' }}>
-            {categories.slice(start, start + 4).map((category) => (
-              <Pressable
-                key={category}
-                accessibilityRole="button"
-                onPress={() => router.push({ pathname: '/explore', params: { category } })}
-                style={({ pressed }) => [
-                  {
-                    flex: 1,
-                    alignItems: 'center',
-                    gap: 6,
-                    paddingVertical: 8,
-                    paddingHorizontal: 0,
-                    borderRadius: 16,
-                    backgroundColor: colors.white,
-                  },
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Picture
-                  source={CATEGORY_ART[category] ?? CATEGORY_ART.groceries}
-                  size={48}
-                  contain
-                  style={{ backgroundColor: 'transparent' }}
-                />
-                <Text
-                  center
-                  maxFontSizeMultiplier={1.2}
-                  color={colors.charcoal}
-                  style={{ fontFamily: font.semibold, fontSize: 11, lineHeight: 14 }}
-                >
-                  {t(`category.${category}`)}
-                </Text>
-              </Pressable>
-            ))}
-          </Row>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={{ marginHorizontal: -16, flexGrow: 0 }}
+        contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}
+      >
+        {categories.map((category, i) => (
+          <Pressable
+            key={category}
+            accessibilityRole="button"
+            onPress={() => router.push({ pathname: '/explore', params: { category } })}
+            style={({ pressed }) => [
+              {
+                width: 104,
+                gap: 8,
+                padding: 10,
+                borderRadius: 20,
+                backgroundColor: TINTS[i % TINTS.length],
+              },
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text
+              numberOfLines={2}
+              maxFontSizeMultiplier={1.2}
+              color={colors.charcoal}
+              style={{ fontFamily: font.bold, fontSize: 13, lineHeight: 16, minHeight: 32 }}
+            >
+              {t(`category.${category}`)}
+            </Text>
+            <Picture
+              source={CATEGORY_ART[category] ?? CATEGORY_ART.groceries}
+              size={56}
+              contain
+              style={{ backgroundColor: 'transparent', alignSelf: 'flex-end' }}
+            />
+          </Pressable>
         ))}
-      </View>
+      </ScrollView>
       <Sponsored placement="home_banner" />
       <Sponsored placement="featured_store" />
       <Sponsored placement="featured_product" />

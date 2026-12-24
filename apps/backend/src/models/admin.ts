@@ -1,11 +1,14 @@
-import { ADMIN_ROLES } from '@kiosk/shared-types';
+import { ADMIN_ROLES, COUNTRY_CODES, HOME_COUNTRY } from '@kiosk/shared-types';
 import { model, Schema, type InferSchemaType, type Types } from 'mongoose';
+import { countryField, perCountry } from '../country';
 
 const adminUserSchema = new Schema(
   {
     email: { type: String, required: true, unique: true, lowercase: true },
     name: { type: String, required: true },
     role: { type: String, enum: ADMIN_ROLES, required: true },
+    /** The countries they may work in. A super admin may work in all of them. */
+    countries: { type: [{ type: String, enum: COUNTRY_CODES }], required: true, default: [HOME_COUNTRY] },
     passwordHash: { type: String, required: true, select: false },
     /** AES-256-GCM, never plain text. */
     totpSecret: { type: String, required: true, select: false },
@@ -32,6 +35,7 @@ export const AdminSession = model('AdminSession', adminSessionSchema);
 
 const auditLogSchema = new Schema(
   {
+    ...countryField,
     actor: { type: String, required: true },
     actorRole: { type: String },
     action: { type: String, required: true },
@@ -54,4 +58,5 @@ auditLogSchema.pre(['deleteOne', 'deleteMany'], refuse);
 auditLogSchema.pre('save', function () {
   if (!this.isNew) refuse();
 });
+perCountry(auditLogSchema);
 export const AuditLog = model('AuditLog', auditLogSchema);

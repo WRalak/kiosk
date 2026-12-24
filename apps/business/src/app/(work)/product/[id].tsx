@@ -2,6 +2,8 @@ import { businessProduct, okResponse, productBody, type BusinessProduct } from '
 import { useMutation } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Camera, Plus, Trash2 } from '@kiosk/ui/icons';
+import { here } from '@kiosk/shared-types';
+import { moneyText, parseMoney } from '@kiosk/utilities';
 import { useState } from 'react';
 import { Image, View } from 'react-native';
 import { fieldError, problems } from '@kiosk/api-client/check';
@@ -57,18 +59,19 @@ interface Option {
   price: string;
 }
 const toOptions = (list: { label: string; price: number }[] = []): Option[] =>
-  list.map((o) => ({ label: o.label, price: String(o.price) }));
+  list.map((o) => ({ label: o.label, price: moneyText(o.price) }));
+const cash = (text: string) => parseMoney(text) ?? Number.NaN;
 const number = (text: string) => (/^\d+$/.test(text.trim()) ? Number(text) : Number.NaN);
 const fromOptions = (list: Option[]) =>
-  list.filter((o) => o.label.trim() || o.price).map((o) => ({ label: o.label, price: number(o.price) }));
+  list.filter((o) => o.label.trim() || o.price).map((o) => ({ label: o.label, price: cash(o.price) }));
 
 const startOf = (p: BusinessProduct | undefined) => ({
   form: {
     name: p?.name ?? '',
     description: p?.description ?? '',
     section: p?.section ?? '',
-    price: p ? String(p.price) : '',
-    wasPrice: p?.wasPrice ? String(p.wasPrice) : '',
+    price: p ? moneyText(p.price) : '',
+    wasPrice: p?.wasPrice ? moneyText(p.wasPrice) : '',
     lowStockAt: String(p?.lowStockAt ?? 5),
     stock: '0',
     prescription: p?.prescription ?? false,
@@ -111,8 +114,8 @@ function Editor({ product: p }: { product?: BusinessProduct | undefined }) {
     name: form.name,
     description: form.description,
     section: form.section,
-    price: number(form.price),
-    wasPrice: form.wasPrice.trim() ? number(form.wasPrice) : null,
+    price: cash(form.price),
+    wasPrice: form.wasPrice.trim() ? cash(form.wasPrice) : null,
     variants: fromOptions(variants),
     addons: fromOptions(addons),
     lowStockAt: number(form.lowStockAt),
@@ -146,7 +149,9 @@ function Editor({ product: p }: { product?: BusinessProduct | undefined }) {
     props: Partial<Parameters<typeof Field>[0]> = {},
   ) => (
     <Field
-      label={t(key === 'stock' ? 'products.stockNow' : `products.${key}`)}
+      label={t(key === 'stock' ? 'products.stockNow' : `products.${key}`, {
+        currency: here().currency.label,
+      })}
       value={form[key]}
       onChangeText={(v) => put({ [key]: v })}
       error={error(key)}
@@ -319,8 +324,8 @@ function Options({
           </View>
           <View style={{ flex: 1 }}>
             <Field
-              label="KSh"
-              accessibilityLabel={`${name} ${i + 1}, KSh`}
+              label={here().currency.label}
+              accessibilityLabel={`${name} ${i + 1}, ${here().currency.label}`}
               value={o.price}
               onChangeText={(price) => set(i, { price })}
               keyboardType="number-pad"

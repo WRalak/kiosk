@@ -1,3 +1,4 @@
+import { formatMoney } from '@kiosk/utilities';
 import mongoose, { type ClientSession, Types } from 'mongoose';
 import type { Deps } from '../app';
 import { ApiError, notFound } from '../http/errors';
@@ -6,11 +7,19 @@ import { Account } from '../models/identity';
 import { Business, Order, Rider, Staff } from '../models/marketplace';
 import { Payment, Refund } from '../models/payments';
 import { configAt } from './config';
+import { countryNow, inCountry } from '../country';
+import { countryOfPhone } from '@kiosk/shared-types';
 import { balance, lockPayee, post, type Posting } from './ledger';
 import { PayRefused } from './mpesa';
 import { notify } from './notify';
 import { moveRiderCash } from './settle';
 
+const providerNames = {
+  mpesa: 'the M-Pesa portal',
+  airtel: 'Airtel’s website',
+  mtn: 'MTN’s website',
+  paystack: 'Paystack’s website',
+};
 type Payee = 'business' | 'rider';
 /** Money that arrived without an order. Only staff can say what it was for. */
 export const UNMATCHED = {
@@ -19,6 +28,9 @@ export const UNMATCHED = {
   riderId: { $exists: false },
   returned: { $ne: true },
 };
+
+/** Where KIOSK's money for payouts sits. Only Daraja, in Kenya, can be told to send it. */
+const payer = () => (countryNow() === 'KE' ? ('mpesa' as const) : ('bank' as const));
 
 const REAL = { simulated: { $ne: true } };
 
@@ -112,6 +124,7 @@ async function prepareOne(
             net,
             channel: destination.channel,
             destination: destination.to,
+            provider: payer(),
             preparedBy: actor,
           },
         ],
@@ -167,7 +180,7 @@ export async function requestPayout(riderId: Types.ObjectId, phone: string): Pro
     throw new ApiError(
       409,
       'NOTHING_TO_PAY',
-      `A payout is already on its way, or there’s less than KSh ${minimumPayout} to send.`,
+      `A payout is already on its way, or there’s less than ${formatMoney(minimumPayout)} to send.`,
     );
   return payout;
 }
@@ -186,7 +199,7 @@ export async function refundPayout(
     Account.findById(order.customerId),
   ]);
   // Safaricom hides the number in some callbacks; money can't be sent to a hidden one.
-  const phone = /^254\d{9}$/.test(paid?.phone ?? '')
+  const phone = countryOfPhone(paid?.phone ?? '')
     ? paid!.phone!
     : account?.deletion
       ? undefined
@@ -202,10 +215,13 @@ export async function refundPayout(
         gross: refund.amount,
         net: refund.amount,
         channel: 'b2c',
+        // A card or another wallet gets its money back the way it came.
+        provider: paid?.provider ?? payer(),
         destination: phone,
         preparedBy: actor,
         // Test money goes back as test money.
-        simulated: order.review || Boolean(paid?.simulated) || !deps.mpesa,
+        simulated:
+          order.review || (paid ? paid.simulated : !deps.mpesa && deps.env.KIOSK_ENV !== 'production'),
       },
     ],
     { session },
@@ -227,8 +243,8 @@ export async function returnPayment(
     { session },
   );
   if (!payment) throw new ApiError(409, 'NOT_UNMATCHED', 'This payment has already been dealt with.');
-  if (!/^254\d{9}$/.test(payment.phone ?? ''))
-    throw new ApiError(409, 'NO_PHONE', 'Safaricom hid this number. Return it from the M-Pesa portal.');
+  if (!countryOfPhone(payment.phone ?? ''))
+    throw new ApiError(409, 'NO_PHONE', 'The number was hidden. Return it from the provider’s own website.');
   await post(
     [
       {
@@ -253,6 +269,7 @@ export async function returnPayment(
         gross: payment.amount,
         net: payment.amount,
         channel: 'b2c',
+        provider: payment.provider,
         destination: payment.phone!,
         preparedBy: actor,
         simulated: payment.simulated,
@@ -292,13 +309,22 @@ export async function approve(
     return claimed;
   });
 
-  if (!deps.mpesa || (payout.payeeType === 'customer' && payout.simulated)) {
+  const pretend =
+    payout.payeeType === 'customer' ? payout.simulated : !deps.mpesa && deps.env.KIOSK_ENV !== 'production';
+  if (!pretend && (payout.provider !== 'mpesa' || !deps.mpesa)) {
+    // Nothing here can send it, so a person does, and records the reference like any payout without an answer.
+    const from = payout.provider === 'bank' ? 'the bank' : providerNames[payout.provider];
+    await Payout.updateOne(
+      { _id: payout._id, status: 'sending' },
+      { $set: { status: 'unknown', failure: `Send this from ${from}, then record the reference here.` } },
+    );
+  } else if (pretend) {
     // Never in production, except for store reviewers: the API won't start there without Daraja.
     await Payout.updateOne({ _id: payout._id }, { $set: { simulated: true } });
     await settle(deps, payout._id, { ok: true, receipt: `SIM${String(payout._id).slice(-9).toUpperCase()}` });
   } else {
     try {
-      const { conversationId } = await deps.mpesa.pay({
+      const { conversationId } = await deps.mpesa!.pay({
         requestId,
         channel: payout.channel,
         to: payout.destination,
@@ -348,7 +374,7 @@ export async function settle(deps: Deps, id: Types.ObjectId, outcome: Outcome, a
         key: `payout-sent:${id}`,
         type: 'payout',
         debit: 'payouts_in_transit',
-        credit: 'mpesa',
+        credit: payout.provider,
         amount: payout.net,
       },
       {
@@ -356,7 +382,7 @@ export async function settle(deps: Deps, id: Types.ObjectId, outcome: Outcome, a
         key: `payout-fee:${id}`,
         type: 'processing_fee',
         debit: 'payment_cost',
-        credit: 'mpesa',
+        credit: payout.provider,
         amount: payoutFee,
       },
     ];
@@ -378,9 +404,9 @@ async function tellPayee(deps: Deps, payout: PayoutDoc): Promise<void> {
         : (await Staff.findOne({ businessId: payeeId, staffRole: 'owner', active: true }))?.accountId;
   if (!accountId) return;
   const [title, body, path] = {
-    customer: ['Refund sent', `KSh ${net} is on its way to your M-Pesa.`, '/customer/orders'],
-    rider: ['You’ve been paid', `KSh ${net} of your earnings has been sent.`, '/rider/earnings'],
-    business: ['Payout sent', `KSh ${net} from your sales has been sent.`, '/business/sales'],
+    customer: ['Refund sent', `${formatMoney(net)} is on its way back to you.`, '/customer/orders'],
+    rider: ['You’ve been paid', `${formatMoney(net)} of your earnings has been sent.`, '/rider/earnings'],
+    business: ['Payout sent', `${formatMoney(net)} from your sales has been sent.`, '/business/sales'],
   }[payeeType] as [string, string, string];
   // M-Pesa sends its own SMS.
   await notify(deps, [accountId], { title, body, path }, { to: payeeType, sms: false });
@@ -414,7 +440,10 @@ export async function cancelPayout(id: Types.ObjectId | string, actor: string, s
 }
 
 /** Safaricom's result for a B2C or B2B payment, matched to the exact request we sent. */
-export async function handleResult(deps: Deps, raw: unknown): Promise<void> {
+export const handleResult = (deps: Deps, raw: unknown): Promise<void> =>
+  inCountry('KE', () => darajaResult(deps, raw));
+
+async function darajaResult(deps: Deps, raw: unknown): Promise<void> {
   const result = (raw as { Result?: Record<string, unknown> } | null)?.Result;
   const conversationId = result?.ConversationID;
   if (!result || typeof conversationId !== 'string')

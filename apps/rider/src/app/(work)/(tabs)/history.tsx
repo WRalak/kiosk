@@ -1,4 +1,4 @@
-import { formatKsh } from '@kiosk/utilities';
+import { formatMoney } from '@kiosk/utilities';
 import { riderHistoryResponse } from '@kiosk/validation';
 import { History as HistoryIcon } from '@kiosk/ui/icons';
 import { Fragment } from 'react';
@@ -38,7 +38,7 @@ export default function History() {
                       ? t(`failed.${drop.failReason}` as Key)
                       : drop.status === 'delivered' &&
                         (drop.collectCash
-                          ? t('ride.cashTaken', { amount: formatKsh(drop.collectCash) })
+                          ? t('ride.cashTaken', { amount: formatMoney(drop.collectCash) })
                           : t('track.paidMpesa')),
                   ]
                     .filter(Boolean)
@@ -47,7 +47,7 @@ export default function History() {
               </Fragment>
             ))}
             <Text v="name" color={colors.greenDark} style={{ textAlign: 'right' }}>
-              {`+ ${formatKsh(job.earnings)}`}
+              {`+ ${formatMoney(job.earnings)}`}
             </Text>
           </Card>
         );

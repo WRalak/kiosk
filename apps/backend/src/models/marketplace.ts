@@ -1,8 +1,8 @@
 import {
   BUSINESS_STATUSES,
   CATEGORY_KEYS,
+  COUNTER_METHODS,
   DELIVERY_MODES,
-  ESTATES,
   ORDER_STATUSES,
   PAYMENT_METHODS,
   PAYMENT_STATUSES,
@@ -11,15 +11,17 @@ import {
   VEHICLES,
 } from '@kiosk/shared-types';
 import { model, Schema } from 'mongoose';
+import { countryField, perCountry } from '../country';
 import { document, ksh, point } from './types';
 
 const ref = (name: string, required = true) => ({ type: Schema.Types.ObjectId, ref: name, required });
 
 const businessSchema = new Schema(
   {
+    ...countryField,
     name: { type: String, required: true },
     category: { type: String, enum: CATEGORY_KEYS, required: true },
-    estate: { type: String, enum: ESTATES, required: true },
+    estate: { type: String, required: true },
     landmark: { type: String, required: true },
     location: { type: point },
     opensAt: { type: String, required: true },
@@ -40,6 +42,8 @@ const businessSchema = new Schema(
     /** Owned by a store-review login: hidden from everyone else. */
     review: { type: Boolean, required: true, default: false },
     documents: [document],
+    /** The shop this one is a branch of. Each branch has its own stock, staff, till and approval. */
+    parentId: ref('Business', false),
     /** Staff have paused payouts, for example during a dispute. */
     payoutHold: { type: Boolean, required: true, default: false },
   },
@@ -47,11 +51,14 @@ const businessSchema = new Schema(
 );
 businessSchema.index({ location: '2dsphere' });
 businessSchema.index({ status: 1, category: 1, estate: 1 });
+businessSchema.index({ parentId: 1 }, { sparse: true });
+perCountry(businessSchema);
 export const Business = model('Business', businessSchema);
 export type BusinessDoc = InstanceType<typeof Business>;
 
 const staffSchema = new Schema(
   {
+    ...countryField,
     businessId: ref('Business'),
     accountId: ref('Account'),
     staffRole: { type: String, enum: STAFF_ROLES, required: true },
@@ -60,14 +67,16 @@ const staffSchema = new Schema(
   { timestamps: true, collection: 'staff' },
 );
 staffSchema.index({ businessId: 1, accountId: 1 }, { unique: true });
+perCountry(staffSchema);
 export const Staff = model('Staff', staffSchema);
 
 const riderSchema = new Schema(
   {
+    ...countryField,
     accountId: { ...ref('Account'), unique: true },
     vehicle: { type: String, enum: VEHICLES, required: true },
     plate: { type: String },
-    estate: { type: String, enum: ESTATES, required: true },
+    estate: { type: String, required: true },
     status: { type: String, enum: RIDER_STATUSES, required: true, default: 'offline' },
     lastLocation: { type: point },
     lastSeenAt: { type: Date },
@@ -78,17 +87,21 @@ const riderSchema = new Schema(
     drops: { type: Number, required: true, default: 0 },
     lateDrops: { type: Number, required: true, default: 0 },
     documents: [document],
+    /** Who KIOSK tells if the rider asks for help. */
+    emergency: { type: new Schema({ name: String, phone: String }, { _id: false }) },
     payoutHold: { type: Boolean, required: true, default: false },
   },
   { timestamps: true },
 );
 riderSchema.index({ lastLocation: '2dsphere' });
+perCountry(riderSchema);
 export const Rider = model('Rider', riderSchema);
 
 const priced = new Schema({ label: { type: String, required: true }, price: ksh() }, { _id: false });
 
 const productSchema = new Schema(
   {
+    ...countryField,
     businessId: ref('Business'),
     name: { type: String, required: true },
     description: { type: String, default: '' },
@@ -113,18 +126,26 @@ const productSchema = new Schema(
   { timestamps: true },
 );
 productSchema.index({ businessId: 1, section: 1, name: 1 });
+perCountry(productSchema);
 export const Product = model('Product', productSchema);
 export type ProductDoc = InstanceType<typeof Product>;
 
 const productReportSchema = new Schema(
-  { productId: ref('Product'), accountId: ref('Account'), reason: { type: String, required: true } },
+  {
+    ...countryField,
+    productId: ref('Product'),
+    accountId: ref('Account'),
+    reason: { type: String, required: true },
+  },
   { timestamps: true, collection: 'productReports' },
 );
 productReportSchema.index({ productId: 1, accountId: 1 }, { unique: true });
+perCountry(productReportSchema);
 export const ProductReport = model('ProductReport', productReportSchema);
 
 const orderSchema = new Schema(
   {
+    ...countryField,
     number: { type: String, required: true, unique: true },
     customerId: ref('Account'),
     businessId: ref('Business'),
@@ -204,7 +225,19 @@ const orderSchema = new Schema(
     scheduledFor: { type: Date },
     address: {
       type: new Schema(
-        { label: String, estate: String, landmark: String, building: String, location: point },
+        {
+          label: String,
+          estate: String,
+          city: String,
+          region: String,
+          street: String,
+          landmark: String,
+          building: String,
+          house: String,
+          directions: String,
+          phone: String,
+          location: point,
+        },
         { _id: false },
       ),
     },
@@ -249,5 +282,79 @@ orderSchema.index(
 orderSchema.index({ status: 1, paymentStatus: 1, createdAt: 1 });
 orderSchema.index({ riderId: 1, createdAt: -1 });
 orderSchema.index({ deliveredAt: -1 }, { sparse: true });
+perCountry(orderSchema);
 export const Order = model('Order', orderSchema);
 export type OrderDoc = InstanceType<typeof Order>;
+
+/** A sale made at the counter, outside KIOSK. The shop's own record: none of this money is KIOSK's. */
+const counterSaleSchema = new Schema(
+  {
+    ...countryField,
+    businessId: ref('Business'),
+    by: ref('Account'),
+    clientKey: { type: String, required: true },
+    items: [
+      new Schema(
+        {
+          productId: { type: Schema.Types.ObjectId, ref: 'Product' },
+          name: { type: String, required: true },
+          qty: { type: Number, required: true, min: 1 },
+          total: ksh(),
+        },
+        { _id: false },
+      ),
+    ],
+    total: ksh(),
+    method: { type: String, enum: COUNTER_METHODS, required: true },
+    reference: { type: String },
+    note: { type: String },
+    /** Undone by mistake or by the customer. It stays in the list, crossed out. */
+    voidedAt: { type: Date },
+    voidedBy: ref('Account', false),
+  },
+  { timestamps: true, collection: 'counterSales' },
+);
+counterSaleSchema.index({ businessId: 1, createdAt: -1 });
+counterSaleSchema.index({ businessId: 1, clientKey: 1 }, { unique: true });
+/** One M-Pesa message can't be shown for two sales. */
+counterSaleSchema.index(
+  { businessId: 1, reference: 1 },
+  { unique: true, partialFilterExpression: { reference: { $exists: true } } },
+);
+perCountry(counterSaleSchema);
+export const CounterSale = model('CounterSale', counterSaleSchema);
+
+/** People choosing together from one shop. The host takes it all to their own basket, and it goes after a day. */
+const groupSchema = new Schema(
+  {
+    ...countryField,
+    code: { type: String, required: true, unique: true },
+    hostId: ref('Account'),
+    businessId: ref('Business'),
+    status: { type: String, enum: ['open', 'closed'], required: true, default: 'open' },
+    people: [
+      new Schema(
+        {
+          accountId: ref('Account'),
+          items: [
+            new Schema(
+              {
+                productId: ref('Product'),
+                variant: { type: String },
+                addons: [String],
+                note: { type: String },
+                qty: { type: Number, required: true, min: 1 },
+              },
+              { _id: false },
+            ),
+          ],
+        },
+        { _id: false },
+      ),
+    ],
+    expiresAt: { type: Date, required: true, expires: 0 },
+  },
+  { timestamps: true },
+);
+perCountry(groupSchema);
+export const GroupBasket = model('GroupBasket', groupSchema);

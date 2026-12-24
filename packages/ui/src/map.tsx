@@ -2,6 +2,7 @@ import Constants from 'expo-constants';
 import { House, Motorbike, Store, type LucideIcon } from './icons';
 import { Platform, View } from 'react-native';
 import MapView, { Marker, Polyline } from 'react-native-maps';
+import { useSettings } from '@kiosk/api-client/settings';
 import { SketchMap, type MapProps, type Point } from './sketch';
 import { colors } from '.';
 
@@ -39,7 +40,8 @@ const Pin = ({
 );
 
 export function RouteMap(props: MapProps) {
-  if (!TILES) return <SketchMap {...props} />;
+  const saver = useSettings((s) => s.saver);
+  if (!TILES || saver) return <SketchMap {...props} />;
   const { pickup, drop, rider, collected, height } = props;
   const lngs = [pickup.lng, drop.lng, rider?.lng ?? pickup.lng];
   const lats = [pickup.lat, drop.lat, rider?.lat ?? pickup.lat];

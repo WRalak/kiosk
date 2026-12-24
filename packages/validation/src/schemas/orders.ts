@@ -2,18 +2,18 @@ import { z } from 'zod';
 import {
   CATEGORY_KEYS,
   DELIVERY_MODES,
-  ESTATES,
   ORDER_STATUSES,
   PAYMENT_METHODS,
   PAYMENT_STATUSES,
   VEHICLES,
 } from '@kiosk/shared-types';
-import { isoDate, money, objectId } from './common';
+import { isoDate, money, objectId, estate, phoneInput } from './common';
 
 const text = (min: number, max: number) => z.string().trim().min(min).max(max);
 export const coordinates = z.strictObject({
-  lng: z.number().min(33).max(42),
-  lat: z.number().min(-5).max(6),
+  // Africa, with its islands. The apps only ever ask about places in one country.
+  lng: z.number().min(-26).max(58),
+  lat: z.number().min(-35).max(38),
 });
 
 // ---- Catalog ----
@@ -45,7 +45,7 @@ export const businessCard = z.object({
   id: objectId,
   name: z.string(),
   category: z.enum(CATEGORY_KEYS),
-  estate: z.enum(ESTATES),
+  estate,
   landmark: z.string(),
   rating: z.number().nullable(),
   ratingCount: z.number().int(),
@@ -99,17 +99,28 @@ export const reviewsResponse = z.object({
 
 export const addressBody = z.strictObject({
   label: text(1, 40),
-  estate: z.enum(ESTATES),
+  estate,
+  /** Everything but the landmark is optional: many homes have no street name or number. */
   landmark: text(3, 160),
-  building: text(1, 120),
+  street: text(0, 120).optional(),
+  building: text(0, 120).default(''),
+  house: text(0, 60).optional(),
+  directions: text(0, 300).optional(),
+  phone: z.union([z.literal(''), phoneInput]).optional(),
   location: coordinates.optional(),
 });
 export const address = z.object({
   id: objectId,
   label: z.string(),
-  estate: z.enum(ESTATES),
+  estate,
   landmark: z.string(),
   building: z.string(),
+  city: z.string().nullable(),
+  region: z.string().nullable(),
+  street: z.string().nullable(),
+  house: z.string().nullable(),
+  directions: z.string().nullable(),
+  phone: z.string().nullable(),
   hasLocation: z.boolean(),
 });
 export const addressesResponse = z.object({ addresses: z.array(address) });
@@ -170,6 +181,11 @@ export const orderAddress = z.object({
   estate: z.string(),
   landmark: z.string(),
   building: z.string(),
+  city: z.string().nullable(),
+  street: z.string().nullable(),
+  house: z.string().nullable(),
+  directions: z.string().nullable(),
+  phone: z.string().nullable(),
 });
 
 const totals = {
@@ -248,7 +264,12 @@ export const rateOrderBody = z.strictObject({ rating: z.number().int().min(1).ma
 
 // ---- Payments ----
 
-export const stkBody = z.strictObject({ orderId: objectId, phone: z.string().max(20).optional() });
+export const startPaymentBody = z.strictObject({
+  orderId: objectId,
+  phone: z.string().max(20).optional(),
+  /** To pay another way than the order says. */
+  method: z.enum(PAYMENT_METHODS).optional(),
+});
 export const paymentStatusResponse = z.object({
   orderId: objectId,
   paymentStatus: z.enum(PAYMENT_STATUSES),
@@ -259,6 +280,8 @@ export const paymentStatusResponse = z.object({
   message: z.string().nullable(),
   /** When the current prompt stops being worth waiting for. */
   waitUntil: isoDate.nullable(),
+  /** The provider's page to finish on, for cards, bank transfers and USSD. */
+  checkoutUrl: z.string().nullable(),
   simulated: z.boolean(),
 });
 export type PaymentStatusResponse = z.infer<typeof paymentStatusResponse>;

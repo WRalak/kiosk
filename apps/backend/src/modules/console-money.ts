@@ -1,5 +1,5 @@
 import { hasPower } from '@kiosk/shared-types';
-import { formatPhone } from '@kiosk/utilities';
+import { formatPhone, formatMoney } from '@kiosk/utilities';
 import {
   adminFinance,
   adminLedger,
@@ -39,7 +39,7 @@ import { Account } from '../models/identity';
 import { Business, Order, Rider } from '../models/marketplace';
 import { Payment, Refund } from '../models/payments';
 import { orderArrived } from '../services/events';
-import { kenyaDay, REAL, toPayout } from '../services/finance';
+import { dayStart, REAL, toPayout } from '../services/finance';
 import { configAt } from '../services/config';
 import { balance, post, reverse, trialBalance } from '../services/ledger';
 import { marginNow } from '../services/margin';
@@ -224,7 +224,7 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
         );
       await act(
         req,
-        `Reversed a ${entry.type} entry of KSh ${entry.amount}: ${body.reason}`,
+        `Reversed a ${entry.type} entry of ${formatMoney(entry.amount)}: ${body.reason}`,
         `${entry.reference} (${params.id})`,
         (session) => reverse(entry._id, body.reason, adminOf(req).user.email, session),
       );
@@ -245,23 +245,27 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
       if (at > new Date(Date.now() + 86_400_000) || at < new Date(Date.now() - 366 * 86_400_000))
         throw new ApiError(400, 'BAD_DATE', 'Choose a date in the last year.');
       await once(
-        act(req, `Recorded a ${body.category} cost of KSh ${body.amount}`, body.reference, (session) =>
-          post(
-            [
-              {
-                key: `expense:${body.key}`,
-                type: 'operating_expense',
-                debit: 'operating_expense',
-                credit: body.paidFrom,
-                amount: body.amount,
-                reference: body.reference,
-                meta: { category: body.category },
-                at: at > new Date() ? new Date() : at,
-              },
-            ],
-            adminOf(req).user.email,
-            session,
-          ),
+        act(
+          req,
+          `Recorded a ${body.category} cost of ${formatMoney(body.amount)}`,
+          body.reference,
+          (session) =>
+            post(
+              [
+                {
+                  key: `expense:${body.key}`,
+                  type: 'operating_expense',
+                  debit: 'operating_expense',
+                  credit: body.paidFrom,
+                  amount: body.amount,
+                  reference: body.reference,
+                  meta: { category: body.category },
+                  at: at > new Date() ? new Date() : at,
+                },
+              ],
+              adminOf(req).user.email,
+              session,
+            ),
         ),
       );
       return { ok: true as const };
@@ -279,7 +283,7 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
       await once(
         act(
           req,
-          `Recorded a transfer of KSh ${body.amount} from ${body.from} to ${body.to}`,
+          `Recorded a transfer of ${formatMoney(body.amount)} from ${body.from} to ${body.to}`,
           body.reference,
           (session) =>
             post(
@@ -384,7 +388,7 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
       await needPower(req, 'payouts');
       const made = await prepareBatch(body.payeeType, adminOf(req).user.email);
       const amount = made.reduce((n, p) => n + p.net, 0);
-      await record(req, `Prepared ${made.length} ${body.payeeType} payouts`, `KSh ${amount}`);
+      await record(req, `Prepared ${made.length} ${body.payeeType} payouts`, `${formatMoney(amount)}`);
       return { prepared: made.length, amount };
     },
   });
@@ -405,7 +409,7 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
             record(
               req,
               p.attempts > 1 ? `Sent a payout again (try ${p.attempts})` : 'Approved a payout',
-              `KSh ${p.net} to ${p.destination} (${p._id})`,
+              `${formatMoney(p.net)} to ${p.destination} (${p._id})`,
               session,
             ),
           );
@@ -461,7 +465,7 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
         body.outcome === 'paid'
           ? `Confirmed a payout from the statement (${body.receipt})`
           : `Marked a payout as not sent: ${body.reason}`,
-        `KSh ${payout.net} (${payout._id})`,
+        `${formatMoney(payout.net)} (${payout._id})`,
       );
       return { ok: true as const };
     },
@@ -536,11 +540,11 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
         }),
       };
       const { skip, limit } = paging(query.page);
-      const today = { createdAt: { $gte: kenyaDay() } };
+      const today = { createdAt: { $gte: dayStart() } };
       const [rows, total, confirmedToday, pending, unmatched, failedToday] = await Promise.all([
         Payment.find(match).sort({ createdAt: -1 }).skip(skip).limit(limit),
         Payment.countDocuments(match),
-        tally(Payment, { status: 'confirmed', verifiedAt: { $gte: kenyaDay() } }, 'amount'),
+        tally(Payment, { status: 'confirmed', verifiedAt: { $gte: dayStart() } }, 'amount'),
         tally(Payment, { status: 'pending' }, 'amount'),
         tally(Payment, UNMATCHED, 'amount'),
         tally(Payment, { status: { $in: ['failed', 'expired'] }, ...today }, 'amount'),
@@ -747,7 +751,7 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
       );
       await sendNow(payout._id, user.email);
       deps.background(
-        tell(orderId, 'Refund approved', `KSh ${amount} is on its way back to your M-Pesa.`),
+        tell(orderId, 'Refund approved', `${formatMoney(amount)} is on its way back to your M-Pesa.`),
         'Refund notice',
       );
       return { ok: true as const };

@@ -5,6 +5,7 @@ import type { Deps } from '../app';
 import { ApiError, notFound } from '../http/errors';
 import { Account, RoleGrant } from '../models/identity';
 import { Business, Rider, Staff } from '../models/marketplace';
+import { zoneNamed } from './zones';
 import { attachFile, type Storage } from './storage';
 
 type Files = { type: string; fileKey: string; verified: boolean }[];
@@ -16,6 +17,7 @@ export async function apply(
   review: boolean,
   storage: Storage,
 ): Promise<void> {
+  await zoneNamed(input.estate);
   for (const f of files) await attachFile(storage, f.key, 'document', accountId);
   const documents = files.map((f) => ({ type: f.type, fileKey: f.key, verified: false }));
   try {

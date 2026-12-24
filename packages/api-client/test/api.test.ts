@@ -90,7 +90,7 @@ describe('a bad connection', () => {
   it('sends an order or payment once only: the person decides whether to try again', async () => {
     const calls = vi.fn(async () => Promise.reject(new TypeError('Network request failed')));
     vi.stubGlobal('fetch', calls);
-    await expect(api('POST', '/v1/payments/mpesa/stk', ok, { orderId: 'o1' })).rejects.toBeInstanceOf(
+    await expect(api('POST', '/v1/payments/start', ok, { orderId: 'o1' })).rejects.toBeInstanceOf(
       OfflineError,
     );
     expect(calls).toHaveBeenCalledOnce();

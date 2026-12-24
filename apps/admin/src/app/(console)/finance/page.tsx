@@ -3,6 +3,7 @@ import { adminFinance, EXPENSE_CATEGORIES, type Profitability } from '@kiosk/val
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { load, whoAmI } from '@/lib/api';
+import { pickCountry } from '@/lib/country';
 import { readFilters } from '@/lib/filters';
 import { change, isoDay, ksh, period, share, whole, words } from '@/lib/format';
 import { Act } from '@/ui/act';
@@ -18,6 +19,8 @@ const PLACES: [string, string][] = [
 ];
 
 export default async function Finance({ searchParams }: PageProps<'/finance'>) {
+  // Days start and end on that country’s clock.
+  await pickCountry();
   const chosen = readFilters(await searchParams);
   const [d, me] = await Promise.all([load(`/finance?${chosen.query}`, adminFinance), whoAmI()]);
   const [s, was] = [d.summary, d.previous];

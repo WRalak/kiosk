@@ -1,4 +1,4 @@
-import { formatKsh } from '@kiosk/utilities';
+import { formatMoney } from '@kiosk/utilities';
 import { okResponse, riderJob, type RiderJob } from '@kiosk/validation';
 import { useRouter } from 'expo-router';
 import { Briefcase, MapPin, Store } from '@kiosk/ui/icons';
@@ -101,7 +101,7 @@ function JobCard({ job, children }: { job: RiderJob; children: ReactNode }) {
         <View style={{ flex: 1 }}>
           <Text v="tiny">{t('ride.youEarn')}</Text>
           <Text v="h1" color={colors.green}>
-            {formatKsh(job.earnings)}
+            {formatMoney(job.earnings)}
           </Text>
         </View>
         <View style={{ alignItems: 'flex-end', gap: 6 }}>
@@ -111,11 +111,16 @@ function JobCard({ job, children }: { job: RiderJob; children: ReactNode }) {
       </Row>
       {stop(Store, job.pickup.name, `${job.pickup.estate} · ${job.pickup.landmark}`, 'pickup')}
       {job.drops.map((d) =>
-        stop(MapPin, d.estate, [d.building, d.landmark].filter(Boolean).join(', '), d.orderId),
+        stop(
+          MapPin,
+          d.estate,
+          [d.house, d.building, d.street, d.landmark].filter(Boolean).join(', '),
+          d.orderId,
+        ),
       )}
       {job.cash > 0 && (
         <View style={{ alignSelf: 'flex-start' }}>
-          <Badge tone="orange" label={t('ride.collect', { amount: formatKsh(job.cash) })} />
+          <Badge tone="orange" label={t('ride.collect', { amount: formatMoney(job.cash) })} />
         </View>
       )}
       {children}

@@ -1,3 +1,4 @@
+import { formatMoney } from '@kiosk/utilities';
 import { Payout, LedgerEntry } from '../models/finance';
 import { Order, Rider } from '../models/marketplace';
 import { Payment } from '../models/payments';
@@ -28,7 +29,7 @@ export async function reconcile(days = 7, now = new Date()): Promise<Mismatch[]>
   if (!trial.balanced)
     found.push({
       title: 'The ledger doesn’t balance',
-      detail: `Debits KSh ${trial.debits}, credits KSh ${trial.credits}`,
+      detail: `Debits ${formatMoney(trial.debits)}, credits ${formatMoney(trial.credits)}`,
     });
 
   // Work through what should have been booked, and look for the entry.
@@ -43,7 +44,7 @@ export async function reconcile(days = 7, now = new Date()): Promise<Mismatch[]>
 
   const payments = await Payment.find({ status: 'confirmed', verifiedAt: { $gte: since } });
   list(
-    'confirmed M-Pesa payments missing from the ledger',
+    'confirmed payments missing from the ledger',
     await missing(
       payments.map((p) => ({
         name: p.mpesaReceipt ?? p.checkoutRequestId,
@@ -63,7 +64,7 @@ export async function reconcile(days = 7, now = new Date()): Promise<Mismatch[]>
   );
 
   const paid = await Order.find({
-    paymentMethod: 'mpesa',
+    paymentMethod: { $ne: 'cash' },
     paymentStatus: 'paid',
     total: { $gt: 0 },
     createdAt: { $gte: since },
@@ -99,7 +100,7 @@ export async function reconcile(days = 7, now = new Date()): Promise<Mismatch[]>
 
   const same = (what: string, ledger: number, records: number) => {
     if (ledger !== records)
-      found.push({ title: what, detail: `Ledger KSh ${ledger}, records KSh ${records}` });
+      found.push({ title: what, detail: `Ledger ${formatMoney(ledger)}, records ${formatMoney(records)}` });
   };
   const [held] = await Rider.aggregate<{ sum: number }>([
     { $group: { _id: null, sum: { $sum: '$cashInHand' } } },

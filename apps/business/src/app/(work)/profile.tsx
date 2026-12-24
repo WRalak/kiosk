@@ -1,5 +1,5 @@
-import { DELIVERY_MODES } from '@kiosk/shared-types';
-import { formatPhone } from '@kiosk/utilities';
+import { DELIVERY_MODES, here } from '@kiosk/shared-types';
+import { formatPhone, moneyText, parseMoney } from '@kiosk/utilities';
 import { businessResponse, updateBusinessBody } from '@kiosk/validation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
@@ -47,7 +47,7 @@ function Editor({ shop }: { shop: Shop }) {
     landmark: shop.landmark,
     opensAt: shop.opensAt,
     closesAt: shop.closesAt,
-    minOrder: String(shop.minOrder),
+    minOrder: moneyText(shop.minOrder),
     deliveryModes: shop.deliveryModes,
   });
   const [form, setForm] = useState(start);
@@ -55,7 +55,7 @@ function Editor({ shop }: { shop: Shop }) {
   const [tried, setTried] = useState(false);
   const put = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
   const { phone, ...rest } = form;
-  const body = { ...rest, minOrder: Number(form.minOrder || Number.NaN), ...(phone && { phone }) };
+  const body = { ...rest, minOrder: parseMoney(form.minOrder) ?? Number.NaN, ...(phone && { phone }) };
   const bad = problems(updateBusinessBody, body);
   const save = useAct(
     () => api('PATCH', '/v1/business/me', businessResponse, body),
@@ -78,7 +78,7 @@ function Editor({ shop }: { shop: Shop }) {
     props: Partial<Parameters<typeof Field>[0]> = {},
   ) => (
     <Field
-      label={t(`profileShop.${name}`)}
+      label={t(`profileShop.${name}`, { currency: here().currency.label })}
       value={form[name]}
       onChangeText={(v) => put({ [name]: v })}
       editable={may}
@@ -122,7 +122,7 @@ function Editor({ shop }: { shop: Shop }) {
         <View style={{ flex: 1 }}>{field('opensAt', { maxLength: 5 })}</View>
         <View style={{ flex: 1 }}>{field('closesAt', { maxLength: 5 })}</View>
       </Row>
-      {field('minOrder', { keyboardType: 'number-pad', maxLength: 6 })}
+      {field('minOrder', { keyboardType: 'decimal-pad', maxLength: 10 })}
       <Pick
         label={t('apply.modes')}
         options={DELIVERY_MODES.map((k) => ({ key: k, label: t(`mode.${k}`) }))}

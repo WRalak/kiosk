@@ -64,7 +64,7 @@ const deliver = async (order: { _id: unknown }) => {
   return mongoose.connection.transaction((s) => completeOrder({ _id: order._id }, ['on_the_way'], s));
 };
 const payNow = async (order: { id: string }) => {
-  await amina.call('post', '/v1/payments/mpesa/stk', { orderId: order.id }).expect(200);
+  await amina.call('post', '/v1/payments/start', { orderId: order.id }).expect(200);
   await amina.call('post', `/v1/payments/${order.id}/simulate`, { outcome: 'paid' }).expect(200);
 };
 

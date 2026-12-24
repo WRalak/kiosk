@@ -241,7 +241,7 @@ describe('a delivery', () => {
 
   it('returns stock and refunds the customer when a paid delivery fails', async () => {
     const order = await place({ paymentMethod: 'mpesa' });
-    await amina.call('post', '/v1/payments/mpesa/stk', { orderId: order.id }).expect(200);
+    await amina.call('post', '/v1/payments/start', { orderId: order.id }).expect(200);
     await amina.call('post', `/v1/payments/${order.id}/simulate`, { outcome: 'paid' }).expect(200);
     await ready(order.id);
     await online();

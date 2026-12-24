@@ -1,5 +1,10 @@
-import { CLOSED_ORDER_STATUSES, ESTATE_CENTRES, type Estate, type OrderStatus } from '@kiosk/shared-types';
-import { deliveryPrice, distanceKm, serviceFee, isWithinHours } from '@kiosk/utilities';
+import {
+  CLOSED_ORDER_STATUSES,
+  PAYMENT_LABELS,
+  type PaymentMethod,
+  type OrderStatus,
+} from '@kiosk/shared-types';
+import { deliveryPrice, distanceKm, serviceFee, isWithinHours, formatMoney } from '@kiosk/utilities';
 import type { Basket, ConfigOf, CreateOrder } from '@kiosk/validation';
 import mongoose, { Types, type ClientSession } from 'mongoose';
 import type { Deps } from '../app';
@@ -9,10 +14,12 @@ import type { AccountDoc } from '../models/identity';
 import { Business, Order, Product, type BusinessDoc, type OrderDoc } from '../models/marketplace';
 import { Refund } from '../models/payments';
 import { assessDelivery, closeSubsidy, openBudget, reserveSubsidy } from './margin';
+import { paymentMethods } from './countries';
 import { commissionFor, configAt } from './config';
 import { priceLines, priceOrder, type Price } from './pricing';
 import { moveCredit } from './rewards';
 import { settleOrder } from './settle';
+import { centreOf } from './zones';
 import { moveStock } from './stock';
 
 const NOT_COUNTED = ['cancelled', 'rejected'] as const;
@@ -84,9 +91,10 @@ async function gather(
     const from = zones.find((z) => z.estate === business.estate);
     if (!from || (address && !zones.some((z) => z.estate === address.estate)))
       throw new ApiError(409, 'NO_DELIVERY', 'KIOSK doesn’t deliver there at the moment.');
-    const start = business.location?.coordinates ?? ESTATE_CENTRES[business.estate];
+    const to = zones.find((z) => z.estate === address?.estate);
+    const start = business.location?.coordinates ?? centreOf(from);
     // Without an address yet, show the price for a delivery close by.
-    km = address ? distanceKm(start, address.location?.coordinates ?? ESTATE_CENTRES[address.estate]) : 0;
+    km = address ? distanceKm(start, address.location?.coordinates ?? centreOf(to!)) : 0;
     const charge = deliveryPrice(deliveryRules, {
       km,
       from: business.estate,
@@ -114,7 +122,7 @@ async function gather(
     creditAvailable: basket.useCredit ? account.credit : 0,
     commissionPct: rate.pct,
     codeUses,
-    estate: delivery ? (address?.estate as Estate | undefined) : undefined,
+    estate: delivery ? address?.estate : undefined,
     isFirstOrder,
     now: new Date(),
   });
@@ -139,15 +147,29 @@ export async function quote(deps: Deps, account: AccountDoc, basket: Basket) {
   return { business, price, surge, km, checkout, credit: account.credit };
 }
 
+/** The app only offers ways to pay that work here. This is for one that has just been switched off. */
+export async function checkMethod(deps: Deps, method: PaymentMethod): Promise<void> {
+  if (method !== 'cash' && !(await paymentMethods(deps)).includes(method))
+    throw new ApiError(
+      409,
+      'METHOD_OFF',
+      `${PAYMENT_LABELS[method]} isn’t available. Choose another way to pay.`,
+    );
+}
+
 export async function checkCash(
   config: ConfigOf<'checkout'>,
   account: AccountDoc,
   total: number,
 ): Promise<void> {
   if (!config.cashOnDelivery)
-    throw new ApiError(409, 'NO_CASH', 'Cash on delivery isn’t available. Pay by M-Pesa.');
+    throw new ApiError(409, 'NO_CASH', 'Cash on delivery isn’t available. Pay in the app.');
   if (config.cashMaxOrder && total > config.cashMaxOrder)
-    throw new ApiError(409, 'NO_CASH', `Orders over KSh ${config.cashMaxOrder} are paid by M-Pesa.`);
+    throw new ApiError(
+      409,
+      'NO_CASH',
+      `Orders over ${formatMoney(config.cashMaxOrder)} are paid in the app.`,
+    );
   if (config.cashBlockAfterFails) {
     const failed = await Order.countDocuments({
       customerId: account._id,
@@ -155,7 +177,7 @@ export async function checkCash(
       failReason: { $in: ['no_answer', 'refused', 'no_cash'] },
     });
     if (failed >= config.cashBlockAfterFails)
-      throw new ApiError(409, 'NO_CASH', 'Earlier cash deliveries failed, so pay by M-Pesa this time.');
+      throw new ApiError(409, 'NO_CASH', 'Earlier cash deliveries failed, so pay in the app this time.');
   }
 }
 
@@ -220,12 +242,13 @@ export async function placeOrder(deps: Deps, account: AccountDoc, input: CreateO
     account,
     input,
   );
+  await checkMethod(deps, input.paymentMethod);
   if (input.paymentMethod === 'cash') await checkCash(checkout, account, price.total);
   const scheduledFor = input.scheduledFor ? new Date(input.scheduledFor) : undefined;
   checkTiming(business, scheduledFor);
   const minimum = Math.max(business.minOrder, checkout.minimumOrder);
   if (price.subtotal < minimum)
-    throw new ApiError(409, 'BELOW_MINIMUM', `The minimum order here is KSh ${minimum}.`);
+    throw new ApiError(409, 'BELOW_MINIMUM', `The minimum order here is ${formatMoney(minimum)}.`);
   if (price.lines.some((l) => l.product.flags?.ageRestricted) && !input.confirmAdult)
     throw new ApiError(409, 'ADULT_ONLY', 'Confirm you’re 18 or older to order this.');
   if (input.expectedTotal !== undefined && input.expectedTotal !== price.total)
@@ -289,8 +312,14 @@ export async function placeOrder(deps: Deps, account: AccountDoc, input: CreateO
             address: address && {
               label: address.label,
               estate: address.estate,
+              city: address.city,
+              region: address.region,
+              street: address.street,
               landmark: address.landmark,
               building: address.building,
+              house: address.house,
+              directions: address.directions,
+              phone: address.phone,
               location: address.location,
             },
             instructions: input.instructions || undefined,

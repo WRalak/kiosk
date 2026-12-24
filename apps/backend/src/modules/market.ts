@@ -1,0 +1,239 @@
+import { here, VEHICLES } from '@kiosk/shared-types';
+import {
+  groupBody,
+  groupCode,
+  groupItemsBody,
+  groupResponse,
+  marketResponse,
+  okResponse,
+  shownCategories,
+} from '@kiosk/validation';
+import type { Request } from 'express';
+import { randomInt } from 'node:crypto';
+import type { z } from 'zod';
+import type { Deps } from '../app';
+import { ApiError, notFound } from '../http/errors';
+import type { Api } from '../http/route';
+import { auth, guards } from '../middleware/auth';
+import { Zone } from '../models/commerce';
+import { Account } from '../models/identity';
+import { Business, GroupBasket, Product } from '../models/marketplace';
+import { configAt } from '../services/config';
+import { openCountries, paymentMethods } from '../services/countries';
+import { isReviewer } from '../services/orders';
+import { priceLines } from '../services/pricing';
+import { consume } from '../services/rate-limit';
+import { centreOf } from '../services/zones';
+
+/** No 0, 1, I or O, so a code can be read out over the phone. */
+const LETTERS = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+const newCode = () => Array.from({ length: 8 }, () => LETTERS[randomInt(LETTERS.length)]).join('');
+const MAX_PEOPLE = 20;
+
+export function marketRoutes(api: Api, deps: Deps): void {
+  const { requireRole } = guards(deps);
+
+  api.route({
+    method: 'get',
+    path: '/v1/market',
+    summary: 'This country’s neighbourhoods, languages, categories and ways to pay',
+    tag: 'Catalog',
+    security: 'public',
+    response: marketResponse,
+    handler: async () => {
+      const [open, zones, languages, catalog, methods] = await Promise.all([
+        openCountries(),
+        Zone.find({ active: true }).sort({ city: 1, estate: 1 }),
+        configAt('languages'),
+        configAt('catalog'),
+        paymentMethods(deps),
+      ]);
+      return {
+        country: here().code,
+        open,
+        languages: languages.on,
+        paymentMethods: methods,
+        categories: shownCategories(catalog),
+        vehicles: [...VEHICLES],
+        zones: zones.map((z) => {
+          const [lng, lat] = centreOf(z);
+          return { estate: z.estate, city: z.city, region: z.region, lng: lng!, lat: lat! };
+        }),
+      };
+    },
+  });
+
+  // ---- Group orders: friends or neighbours choose together, one person pays ----
+  const common = { tag: 'Customer', security: 'session', use: requireRole('customer') } as const;
+  type GroupDoc = InstanceType<typeof GroupBasket>;
+  const find = async (code: string) => {
+    const group = await GroupBasket.findOne({ code, expiresAt: { $gt: new Date() } });
+    if (!group) throw notFound('That group order has ended, or the code is wrong.');
+    return group;
+  };
+
+  const view = async (group: GroupDoc, req: Request): Promise<z.input<typeof groupResponse>> => {
+    const me = auth(req).account._id;
+    const ids = [group.hostId, ...group.people.map((p) => p.accountId)];
+    const [business, people, products] = await Promise.all([
+      Business.findById(group.businessId).orFail(),
+      Account.find({ _id: { $in: ids } }).select('name'),
+      Product.find({
+        _id: { $in: group.people.flatMap((p) => p.items.map((i) => i.productId)) },
+        businessId: group.businessId,
+      }),
+    ]);
+    // First names only: a code can reach people who don't know each other.
+    const name = (id: (typeof ids)[number]) =>
+      people.find((p) => p._id.equals(id))?.name?.split(' ')[0] || 'Someone';
+    const shown = group.people.map((person) => {
+      const items = person.items.flatMap((i) => {
+        const pick = {
+          productId: String(i.productId),
+          variant: i.variant ?? undefined,
+          addons: i.addons,
+          note: i.note ?? undefined,
+          qty: i.qty,
+        };
+        try {
+          const [line] = priceLines([pick], products);
+          const { product, unitPrice } = line!;
+          return [
+            {
+              ...pick,
+              variant: i.variant ?? null,
+              note: i.note ?? null,
+              name: product.name,
+              total: unitPrice * i.qty,
+            },
+          ];
+        } catch (err) {
+          // Sold out or changed since they chose it.
+          if (err instanceof ApiError) return [];
+          throw err;
+        }
+      });
+      return {
+        name: name(person.accountId),
+        you: person.accountId.equals(me),
+        items,
+        total: items.reduce((n, i) => n + i.total, 0),
+      };
+    });
+    return {
+      code: group.code,
+      businessId: String(group.businessId),
+      businessName: business.name,
+      host: group.hostId.equals(me),
+      hostName: name(group.hostId),
+      status: group.status,
+      expiresAt: group.expiresAt.toISOString(),
+      people: shown,
+      total: shown.reduce((n, p) => n + p.total, 0),
+    };
+  };
+
+  api.route({
+    ...common,
+    method: 'post',
+    path: '/v1/customer/groups',
+    summary: 'Start choosing together from one shop',
+    status: 201,
+    body: groupBody,
+    response: groupResponse,
+    handler: async ({ body }, req) => {
+      const { account } = auth(req);
+      await consume(`group:${account._id}`, 10, 3600);
+      const business = await Business.exists({
+        _id: body.businessId,
+        status: 'active',
+        review: isReviewer(deps, account.phone),
+      });
+      if (!business) throw notFound('Business not found.');
+      const group = await GroupBasket.create({
+        code: newCode(),
+        hostId: account._id,
+        businessId: body.businessId,
+        people: [{ accountId: account._id, items: [] }],
+        expiresAt: new Date(Date.now() + 86_400_000),
+      });
+      return view(group, req);
+    },
+  });
+  api.route({
+    ...common,
+    method: 'get',
+    path: '/v1/customer/groups/:code',
+    summary: 'What everyone has chosen',
+    params: groupCode,
+    response: groupResponse,
+    handler: async ({ params }, req) => {
+      // Codes are long, but nobody should get to try many.
+      await consume(`group-look:${auth(req).account._id}`, 600, 3600);
+      return view(await find(params.code), req);
+    },
+  });
+  api.route({
+    ...common,
+    method: 'put',
+    path: '/v1/customer/groups/:code/items',
+    summary: 'What you would like. It replaces what you chose before.',
+    params: groupCode,
+    body: groupItemsBody,
+    response: groupResponse,
+    handler: async ({ params, body }, req) => {
+      const accountId = auth(req).account._id;
+      const group = await find(params.code);
+      const products = await Product.find({
+        _id: { $in: body.items.map((i) => i.productId) },
+        businessId: group.businessId,
+      });
+      // Refuses anything that shop doesn't sell. Prices are only for show here.
+      priceLines(body.items, products);
+      const open = { _id: group._id, status: 'open' as const };
+      const changed = await GroupBasket.updateOne({ ...open, 'people.accountId': accountId }, {
+        $set: { 'people.$.items': body.items },
+      } as never);
+      if (!changed.matchedCount && body.items.length) {
+        const joined = await GroupBasket.updateOne(
+          {
+            ...open,
+            'people.accountId': { $ne: accountId },
+            [`people.${MAX_PEOPLE - 1}`]: { $exists: false },
+          } as never,
+          { $push: { people: { accountId, items: body.items } } } as never,
+        );
+        if (!joined.modifiedCount)
+          throw new ApiError(409, 'GROUP_CLOSED', 'This group order is closed or full.');
+      }
+      return view(await find(params.code), req);
+    },
+  });
+  api.route({
+    ...common,
+    method: 'post',
+    path: '/v1/customer/groups/:code/close',
+    summary: 'Stop new choices, so the host can take everything to checkout',
+    params: groupCode,
+    response: groupResponse,
+    handler: async ({ params }, req) => {
+      const group = await find(params.code);
+      if (!group.hostId.equals(auth(req).account._id))
+        throw new ApiError(403, 'NOT_HOST', 'Only the person who started it can close it.');
+      await GroupBasket.updateOne({ _id: group._id }, { $set: { status: 'closed' } });
+      return view(await find(params.code), req);
+    },
+  });
+  api.route({
+    ...common,
+    method: 'delete',
+    path: '/v1/customer/groups/:code',
+    summary: 'Cancel a group order you started',
+    params: groupCode,
+    response: okResponse,
+    handler: async ({ params }, req) => {
+      await GroupBasket.deleteOne({ code: params.code, hostId: auth(req).account._id });
+      return { ok: true as const };
+    },
+  });
+}

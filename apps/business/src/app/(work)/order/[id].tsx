@@ -1,11 +1,12 @@
 import type { DELIVERY_MODES } from '@kiosk/shared-types';
-import { formatKsh, formatPhone } from '@kiosk/utilities';
+import { formatMoney, formatPhone } from '@kiosk/utilities';
 import { businessOrder } from '@kiosk/validation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   Check,
   MapPin,
+  MessageCircle,
   MessageSquare,
   Motorbike,
   Phone,
@@ -36,6 +37,7 @@ import {
   Sheet,
   Text,
 } from '@kiosk/ui';
+import { shareOnWhatsApp } from '@kiosk/ui/share';
 import { t, type Key } from '@/i18n';
 import { api } from '@kiosk/api-client';
 import { avatars } from '@kiosk/ui/brand';
@@ -158,7 +160,7 @@ export default function BusinessOrder() {
           move.error
             ? message(move.error)
             : t(o?.paymentMethod === 'cash' ? 'shopOrder.handCash' : 'shopOrder.handBody', {
-                amount: formatKsh(o?.total ?? 0),
+                amount: formatMoney(o?.total ?? 0),
               })
         }
         yes={t(pickup ? 'shopOrder.collected' : 'shopOrder.delivered')}
@@ -298,7 +300,16 @@ function Details({ order: o }: { order: Order }) {
           <MapPin size={16} color={colors.muted} style={{ marginTop: 2 }} />
           <Text v="small" style={{ flex: 1 }}>
             {o.address
-              ? [o.address.estate, o.address.building, o.address.landmark].join(' · ')
+              ? [
+                  o.address.estate,
+                  o.address.house,
+                  o.address.building,
+                  o.address.street,
+                  o.address.landmark,
+                  o.address.directions,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')
               : t('shopOrder.collects')}
           </Text>
         </Row>
@@ -358,13 +369,13 @@ function Details({ order: o }: { order: Order }) {
                 </Text>
               )}
             </View>
-            <Text v="strong">{formatKsh(item.qty * item.unitPrice)}</Text>
+            <Text v="strong">{formatMoney(item.qty * item.unitPrice)}</Text>
           </Row>
         ))}
         <Divider />
-        {o.discount > 0 && <Line label={t('basket.discount')} value={`− ${formatKsh(o.discount)}`} />}
-        {fees > 0 && <Line label={t('shopOrder.fees')} value={formatKsh(fees)} />}
-        <Line total label={t('shopOrder.customerPays')} value={formatKsh(o.total)} />
+        {o.discount > 0 && <Line label={t('basket.discount')} value={`− ${formatMoney(o.discount)}`} />}
+        {fees > 0 && <Line label={t('shopOrder.fees')} value={formatMoney(fees)} />}
+        <Line total label={t('shopOrder.customerPays')} value={formatMoney(o.total)} />
         <Row>
           <Text style={{ flex: 1 }}>{t('pay.title')}</Text>
           <Badge label={t(paid.label)} tone={paid.tone} />
@@ -394,6 +405,28 @@ function Details({ order: o }: { order: Order }) {
           ))}
         </Card>
       )}
+      <Button
+        kind="quiet"
+        icon={MessageCircle}
+        label={t('share.whatsapp')}
+        onPress={() =>
+          // For the kitchen or the shop floor: what to pack and when. Never who the customer is or where they live.
+          void shareOnWhatsApp(
+            t('shopOrder.shareText', {
+              number: o.number,
+              items: o.items
+                .map(
+                  (i) =>
+                    `${i.qty} × ${[i.name, i.variant, ...i.addons.map((a) => a.label), i.note].filter(Boolean).join(', ')}`,
+                )
+                .join('\n'),
+              when: o.scheduledFor
+                ? `${dayName(o.scheduledFor)}, ${clock(o.scheduledFor)}`
+                : t('checkout.asap'),
+            }),
+          )
+        }
+      />
       <Button
         kind="quiet"
         label={t('shopOrder.problem')}

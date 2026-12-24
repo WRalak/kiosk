@@ -1,10 +1,12 @@
 import Link from 'next/link';
-import { CHOICES, type Chosen } from '@/lib/filters';
+import { choices, type Chosen } from '@/lib/filters';
+import { whoAmI } from '@/lib/api';
 import { isoDay, search } from '@/lib/format';
 import { Lookup } from './act';
 
 /** A plain form, so the filters live in the address and can be shared or bookmarked. */
-export function FilterForm({ path, chosen }: { path: string; chosen: Chosen }) {
+export async function FilterForm({ path, chosen }: { path: string; chosen: Chosen }) {
+  const picks = choices((await whoAmI()).zones.map((z) => z.estate));
   const today = new Date();
   const back = (days: number) => isoDay(new Date(today.getTime() - days * 86_400_000));
   const presets: [string, string, string][] = [
@@ -15,7 +17,7 @@ export function FilterForm({ path, chosen }: { path: string; chosen: Chosen }) {
     ['This year', `${isoDay(today).slice(0, 4)}-01-01`, back(0)],
   ];
   const f = chosen.filters;
-  const more = CHOICES.some(([k]) => f[k]) || f.businessId || f.riderId || f.customerId;
+  const more = picks.some(([k]) => f[k]) || f.businessId || f.riderId || f.customerId;
   return (
     <form action={path} key={chosen.query} className="card mb-5 p-4">
       <div className="flex flex-wrap items-end gap-3">
@@ -48,7 +50,7 @@ export function FilterForm({ path, chosen }: { path: string; chosen: Chosen }) {
       <details className="mt-3" open={Boolean(more)}>
         <summary className="link">More filters</summary>
         <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {CHOICES.map(([name, label, options]) => (
+          {picks.map(([name, label, options]) => (
             <div key={name}>
               <label className="label" htmlFor={name}>
                 {label}

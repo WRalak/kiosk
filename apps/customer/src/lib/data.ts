@@ -1,4 +1,3 @@
-import { ESTATE_CENTRES, type Estate } from '@kiosk/shared-types';
 import {
   addressesResponse,
   businessesResponse,
@@ -15,9 +14,21 @@ import { useEffect } from 'react';
 import { useSession } from '@kiosk/authentication';
 import { usePlace } from '@/stores/place';
 import { api } from '@kiosk/api-client';
+import { marketNow, zoneAt } from '@kiosk/api-client/market';
 import { usePolled, useLoad } from '@kiosk/api-client/query';
 
-export const nearParam = (estate: Estate) => `near=${ESTATE_CENTRES[estate].join(',')}`;
+/** Where to look from. An estate this phone doesn't know yet looks from the first one it does. */
+export const nearParam = (estate: string) => {
+  const zone = zoneAt(estate) ?? marketNow().zones[0];
+  return zone ? `near=${zone.lng},${zone.lat}` : '';
+};
+/** An address the way people there say it, most useful part first. */
+export const addressLine = (a: {
+  house: string | null;
+  building: string;
+  street: string | null;
+  landmark: string;
+}) => [a.house, a.building, a.street, a.landmark].filter(Boolean).join(' · ');
 
 export function useAddresses() {
   const signedIn = useSession((s) => s.signedIn);

@@ -45,8 +45,8 @@ export async function settleOrder(order: OrderDoc, session: ClientSession): Prom
   const s = split(order);
   const { businessId, customerId: accountId } = order;
   const riderId = order.riderId ?? undefined;
-  const mpesa = order.paymentMethod === 'mpesa';
-  const byRider = !mpesa && order.deliveryMode === 'kiosk_rider';
+  const inApp = order.paymentMethod !== 'cash';
+  const byRider = !inApp && order.deliveryMode === 'kiosk_rider';
   const base = { orderId: order._id, reference: order.number, simulated: order.review };
   const rows: Posting[] = [
     {
@@ -54,7 +54,7 @@ export async function settleOrder(order: OrderDoc, session: ClientSession): Prom
       key: `money:${order._id}`,
       type: 'customer_payment',
       // Cash taken by the business's own staff stays with it, so it comes off what KIOSK owes them.
-      debit: mpesa ? 'customer_deposits' : byRider ? 'rider_cash' : 'business_payable',
+      debit: inApp ? 'customer_deposits' : byRider ? 'rider_cash' : 'business_payable',
       credit: 'order_clearing',
       amount: order.total,
       accountId,

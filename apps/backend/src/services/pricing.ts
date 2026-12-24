@@ -1,5 +1,4 @@
-import type { Estate } from '@kiosk/shared-types';
-import { percentOf } from '@kiosk/utilities';
+import { percentOf, formatMoney } from '@kiosk/utilities';
 import type { Basket } from '@kiosk/validation';
 import { ApiError } from '../http/errors';
 import type { BusinessDoc, ProductDoc } from '../models/marketplace';
@@ -141,7 +140,7 @@ export interface PriceInput {
   /** Times this customer has already used the code. */
   codeUses: number;
   /** Where it is going; undefined for pickup or before an address is chosen. */
-  estate?: Estate | undefined;
+  estate?: string | undefined;
   isFirstOrder: boolean;
   now: Date;
 }
@@ -167,7 +166,7 @@ export function priceOrder(input: PriceInput): Price {
     if (code.perCustomer != null && input.codeUses >= code.perCustomer)
       throw refuse('You’ve already used that code.');
     if (afterOffers < code.minSpend)
-      throw refuse(`Spend KSh ${code.minSpend.toLocaleString('en-KE')} or more to use that code.`);
+      throw refuse(`Spend ${formatMoney(code.minSpend)} or more to use that code.`);
     if (code.estates.length && (!input.estate || !code.estates.includes(input.estate)))
       throw refuse(`That code is only for deliveries to ${code.estates.join(', ')}.`);
     if (code.type === 'free_delivery') codeDiscount = input.deliveryFee;

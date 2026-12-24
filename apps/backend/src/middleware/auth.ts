@@ -5,6 +5,7 @@ import {
   type Role,
   type StaffPermission,
 } from '@kiosk/shared-types';
+import { countryOfPhone, HOME_COUNTRY } from '@kiosk/shared-types';
 import type { Request, RequestHandler } from 'express';
 import type { Types } from 'mongoose';
 import type { Deps } from '../app';
@@ -12,6 +13,8 @@ import { ApiError, forbidden, unauthenticated } from '../http/errors';
 import { AdminSession, AdminUser, type AdminUserDoc } from '../models/admin';
 import { Account, Session, type AccountDoc } from '../models/identity';
 import { openRole, type StaffContext } from '../services/accounts';
+import { acrossCountries, countryNow, enterCountry } from '../country';
+import { notOpen, openCountries } from '../services/countries';
 import { audit } from '../services/audit';
 import { safeEqual } from '../services/crypto';
 
@@ -64,8 +67,12 @@ export function guards({ env, vault }: Deps) {
       accessExpiresAt: { $gt: new Date() },
       expiresAt: { $gt: new Date() },
     });
-    const account = session && (await Account.findById(session.accountId));
+    const account = session && (await acrossCountries(() => Account.findById(session.accountId).exec()));
     if (!account || account.deletion) throw unauthenticated();
+    // An account belongs to the country of its number, whatever the app says.
+    const country = countryOfPhone(account.phone) ?? HOME_COUNTRY;
+    if (!(await openCountries()).includes(country)) throw notOpen(country);
+    enterCountry(country);
     // The phone has its new keys, so the ones before them are finished.
     if (!session.used) await Session.updateOne({ _id: session._id }, { $set: { used: true } });
     const { _id: sessionId, activeRole, app, pushToken } = session;
@@ -123,6 +130,8 @@ export function guards({ env, vault }: Deps) {
       const session = await AdminSession.findOne({ tokenHash, expiresAt: { $gt: new Date() } });
       const user = session && (await AdminUser.findById(session.adminUserId));
       if (!user?.active) throw unauthenticated();
+      if (user.role !== 'super_admin' && !user.countries.includes(countryNow()))
+        throw forbidden('You don’t work in that country.');
       admins.set(req, { user, tokenHash });
       next();
     },

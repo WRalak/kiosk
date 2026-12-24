@@ -1,6 +1,7 @@
-import { CATEGORY_KEYS } from '@kiosk/shared-types';
+import { CATEGORY_KEYS, CURRENCY_CODES, here, PAYMENT_PROVIDERS } from '@kiosk/shared-types';
 import { AD_PLACEMENTS, CONFIG_KEYS, PLANS } from '@kiosk/validation';
 import { model, Schema } from 'mongoose';
+import { countryField, perCountry } from '../country';
 import { ksh } from './types';
 
 const ref = (name: string, required = true) => ({ type: Schema.Types.ObjectId, ref: name, required });
@@ -23,6 +24,7 @@ function appendOnly(schema: Schema, what: string): void {
 /** One version of one group of settings. The newest that has started is in force. */
 const configVersionSchema = new Schema(
   {
+    ...countryField,
     key: { type: String, enum: CONFIG_KEYS, required: true },
     value: { type: Schema.Types.Mixed, required: true },
     effectiveFrom: { type: Date, required: true },
@@ -31,13 +33,15 @@ const configVersionSchema = new Schema(
   },
   { timestamps: { createdAt: true, updatedAt: false }, collection: 'configVersions' },
 );
-configVersionSchema.index({ key: 1, effectiveFrom: -1, _id: -1 });
+configVersionSchema.index({ country: 1, key: 1, effectiveFrom: -1, _id: -1 });
 appendOnly(configVersionSchema, 'Settings history');
+perCountry(configVersionSchema);
 export const ConfigVersion = model('ConfigVersion', configVersionSchema);
 
 /** A commission rate for everyone, one category or one business. Rates are added, never edited. */
 const commissionRuleSchema = new Schema(
   {
+    ...countryField,
     category: { type: String, enum: CATEGORY_KEYS },
     businessId: ref('Business', false),
     pct: { type: Number, required: true, min: 0, max: 100 },
@@ -52,10 +56,14 @@ const commissionRuleSchema = new Schema(
 );
 commissionRuleSchema.index({ effectiveFrom: -1, _id: -1 });
 appendOnly(commissionRuleSchema, 'Commission history');
+perCountry(commissionRuleSchema);
 export const CommissionRule = model('CommissionRule', commissionRuleSchema);
 
 export const LEDGER_ACCOUNTS = {
   mpesa: 'asset',
+  airtel: 'asset',
+  mtn: 'asset',
+  paystack: 'asset',
   bank: 'asset',
   rider_cash: 'asset',
   customer_deposits: 'liability',
@@ -82,6 +90,8 @@ export const LEDGER_ACCOUNTS = {
   payment_cost: 'expense',
   operating_expense: 'expense',
 } as const;
+/** Where payouts leave from. */
+export const PAID_FROM = ['mpesa', 'airtel', 'mtn', 'paystack', 'bank'] as const;
 export type LedgerAccount = keyof typeof LEDGER_ACCOUNTS;
 const ACCOUNTS = Object.keys(LEDGER_ACCOUNTS) as LedgerAccount[];
 
@@ -115,13 +125,14 @@ export type LedgerType = (typeof LEDGER_TYPES)[number];
  */
 const ledgerSchema = new Schema(
   {
+    ...countryField,
     /** Built from what happened (for example `sale:<order>`), so nothing can be posted twice. */
     key: { type: String, required: true, unique: true },
     type: { type: String, enum: LEDGER_TYPES, required: true },
     debit: { type: String, enum: ACCOUNTS, required: true },
     credit: { type: String, enum: ACCOUNTS, required: true },
     amount: ksh({ min: 1 }),
-    currency: { type: String, enum: ['KES'], required: true, default: 'KES' },
+    currency: { type: String, enum: CURRENCY_CODES, required: true, default: () => here().currency.code },
     status: { type: String, enum: ['posted'], required: true, default: 'posted' },
     at: { type: Date, required: true },
     /** A staff email, or `system:<process>`. */
@@ -147,11 +158,13 @@ ledgerSchema.index(
   { unique: true, partialFilterExpression: { reverses: { $exists: true } } },
 );
 appendOnly(ledgerSchema, 'The ledger');
+perCountry(ledgerSchema);
 export const LedgerEntry = model('LedgerEntry', ledgerSchema);
 
 const OPEN_PAYOUT = ['waiting', 'sending', 'unknown', 'failed'] as const;
 const payoutSchema = new Schema(
   {
+    ...countryField,
     payeeType: { type: String, enum: ['business', 'rider', 'customer'], required: true },
     payeeId: { type: Schema.Types.ObjectId, required: true },
     refundId: ref('Refund', false),
@@ -164,6 +177,9 @@ const payoutSchema = new Schema(
     deductions: ksh({ default: 0 }),
     net: ksh({ min: 1 }),
     channel: { type: String, enum: ['b2c', 'till', 'paybill'], required: true },
+    /** Whose account the money leaves. Only M-Pesa is sent by KIOSK itself; a person sends the rest and records it. */
+    provider: { type: String, enum: [...PAYMENT_PROVIDERS, 'bank'], required: true, default: 'mpesa' },
+    currency: { type: String, enum: CURRENCY_CODES, required: true, default: () => here().currency.code },
     destination: { type: String, required: true },
     status: {
       type: String,
@@ -209,11 +225,13 @@ payoutSchema.index(
 payoutSchema.index({ requestId: 1 }, { sparse: true });
 payoutSchema.index({ status: 1, createdAt: -1 });
 payoutSchema.index({ payeeType: 1, payeeId: 1, createdAt: -1 });
+perCountry(payoutSchema);
 export const Payout = model('Payout', payoutSchema);
 export type PayoutDoc = InstanceType<typeof Payout>;
 
 const referralSchema = new Schema(
   {
+    ...countryField,
     referrerId: { ...ref('Account'), index: true },
     friendId: { ...ref('Account'), unique: true },
     /** Keyed hash: one referral per phone, even if the account is deleted and made again. */
@@ -230,11 +248,13 @@ const referralSchema = new Schema(
   },
   { timestamps: true },
 );
+perCountry(referralSchema);
 export const Referral = model('Referral', referralSchema);
 
 /** KIOSK credit: spent on orders, never paid out as cash. */
 const creditMoveSchema = new Schema(
   {
+    ...countryField,
     key: { type: String, required: true, unique: true },
     accountId: { ...ref('Account'), index: true },
     change: { type: Number, required: true, validate: Number.isSafeInteger },
@@ -244,11 +264,13 @@ const creditMoveSchema = new Schema(
   { timestamps: { createdAt: true, updatedAt: false }, collection: 'creditMoves' },
 );
 appendOnly(creditMoveSchema, 'Credit history');
+perCountry(creditMoveSchema);
 export const CreditMove = model('CreditMove', creditMoveSchema);
 
 /** Points are kept in lots, so the oldest are used first and each lot expires on its own date. */
 const pointLotSchema = new Schema(
   {
+    ...countryField,
     accountId: ref('Account'),
     orderId: { ...ref('Order'), unique: true },
     earned: { type: Number, required: true, min: 1, validate: Number.isSafeInteger },
@@ -258,10 +280,12 @@ const pointLotSchema = new Schema(
   { timestamps: true, collection: 'pointLots' },
 );
 pointLotSchema.index({ accountId: 1, expiresAt: 1 });
+perCountry(pointLotSchema);
 export const PointLot = model('PointLot', pointLotSchema);
 
 const pointMoveSchema = new Schema(
   {
+    ...countryField,
     accountId: { ...ref('Account'), index: true },
     change: { type: Number, required: true, validate: Number.isSafeInteger },
     kind: { type: String, enum: ['earned', 'redeemed', 'expired', 'refunded'], required: true },
@@ -270,10 +294,12 @@ const pointMoveSchema = new Schema(
   { timestamps: { createdAt: true, updatedAt: false }, collection: 'pointMoves' },
 );
 appendOnly(pointMoveSchema, 'Points history');
+perCountry(pointMoveSchema);
 export const PointMove = model('PointMove', pointMoveSchema);
 
 const campaignSchema = new Schema(
   {
+    ...countryField,
     businessId: { ...ref('Business'), index: true },
     productId: ref('Product', false),
     placement: { type: String, enum: AD_PLACEMENTS, required: true },
@@ -297,6 +323,7 @@ const campaignSchema = new Schema(
   { timestamps: true },
 );
 campaignSchema.index({ status: 1, placement: 1, startsAt: 1, endsAt: 1 });
+perCountry(campaignSchema);
 export const Campaign = model('Campaign', campaignSchema);
 
 /** One view or click per person per hour, so refreshing a screen can't inflate the numbers. */
@@ -311,6 +338,7 @@ export const AdEvent = model('AdEvent', adEventSchema);
 
 const subscriptionSchema = new Schema(
   {
+    ...countryField,
     businessId: { ...ref('Business'), unique: true },
     plan: { type: String, enum: PLANS, required: true, default: 'free' },
     price: ksh({ default: 0 }),
@@ -319,4 +347,5 @@ const subscriptionSchema = new Schema(
   },
   { timestamps: true },
 );
+perCountry(subscriptionSchema);
 export const Subscription = model('Subscription', subscriptionSchema);

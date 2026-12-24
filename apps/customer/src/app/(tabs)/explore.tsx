@@ -1,5 +1,5 @@
 import { CATEGORIES, type Category } from '@kiosk/shared-types';
-import { formatKsh } from '@kiosk/utilities';
+import { formatMoney } from '@kiosk/utilities';
 import {
   businessesResponse,
   productsResponse,
@@ -322,7 +322,7 @@ const ProductRow = memo(function ProductRow({ product: p }: { product: Found }) 
           {p.businessName}
         </Text>
       </View>
-      <Text v="strong">{p.inStock ? formatKsh(p.price) : t('store.soldOut')}</Text>
+      <Text v="strong">{p.inStock ? formatMoney(p.price) : t('store.soldOut')}</Text>
     </Pressable>
   );
 });

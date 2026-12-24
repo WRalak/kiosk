@@ -1,14 +1,28 @@
 /** npm run migrate   brings an older database up to date. Safe to run again: finished steps are skipped. */
-import type { Category } from '@kiosk/shared-types';
+import { ESTATE_CENTRES, type Category } from '@kiosk/shared-types';
 import { LAUNCH_COMMISSION, DEFAULT_COMMISSION } from '@kiosk/validation';
 import mongoose from 'mongoose';
 import { connectDb, disconnectDb } from '../src/db';
 import { loadEnv } from '../src/env';
-import { Counter } from '../src/models/commerce';
+import { Counter, Promotion, Zone } from '../src/models/commerce';
+import '../src/models/delivery';
+import '../src/models/finance';
+import '../src/models/payments';
 import { Account } from '../src/models/identity';
 import { Business, Order, Product, Rider } from '../src/models/marketplace';
 import { audit } from '../src/services/audit';
 import { addCommissionRule } from '../src/services/config';
+
+/** Never edited, not even to add a field. */
+const HISTORY = [
+  'LedgerEntry',
+  'AuditLog',
+  'ConfigVersion',
+  'CommissionRule',
+  'CreditMove',
+  'PointMove',
+  'StockMove',
+];
 
 const steps: Record<string, () => Promise<string>> = {
   /** Rates used to sit on each business. One that differs from its category becomes that business's own rate. */
@@ -65,6 +79,38 @@ const steps: Record<string, () => Promise<string>> = {
       { $unset: { pushToken: 1 } },
     );
     return `${modifiedCount} accounts`;
+  },
+  /**
+   * Everything so far is Kenya's. Records that can still change say so; ledger entries, audit entries and other
+   * history are left exactly as written, and are read as Kenya's because they name no country.
+   */
+  async '2027-01-countries'() {
+    const db = mongoose.connection;
+    for (const [name, index] of [
+      ['zones', 'estate_1'],
+      ['promotions', 'code_1'],
+    ] as const)
+      await db
+        .collection(name)
+        .dropIndex(index)
+        .catch((err: { codeName?: string }) => {
+          if (!['IndexNotFound', 'NamespaceNotFound'].includes(err.codeName ?? '')) throw err;
+        });
+    let filled = 0;
+    for (const name of Object.keys(mongoose.models)) {
+      const { collection, schema } = mongoose.model(name);
+      if (!schema.path('country') || HISTORY.includes(name)) continue;
+      filled += (await collection.updateMany({ country: { $exists: false } }, { $set: { country: 'KE' } }))
+        .modifiedCount;
+    }
+    for (const [estate, centre] of Object.entries(ESTATE_CENTRES))
+      await Zone.collection.updateOne(
+        { estate, city: { $exists: false } },
+        { $set: { centre, city: 'Mombasa', region: 'Mombasa' } },
+      );
+    // Indexes that name the country replace the two dropped above.
+    await Promise.all([Zone.syncIndexes(), Promotion.syncIndexes()]);
+    return `${filled} records`;
   },
 };
 

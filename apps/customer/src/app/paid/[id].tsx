@@ -1,4 +1,4 @@
-import { formatKsh } from '@kiosk/utilities';
+import { formatMoney } from '@kiosk/utilities';
 import { paymentStatusResponse } from '@kiosk/validation';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Check } from '@kiosk/ui/icons';
@@ -47,8 +47,15 @@ export default function Paid() {
             </Text>
             <Text center>
               {p.receipt
-                ? t('paid.receipt', { receipt: p.receipt, amount: formatKsh(p.amount) })
-                : t('paid.noReceipt', { amount: formatKsh(p.amount) })}
+                ? t('paid.receipt', {
+                    method: t(`pay.method.${p.paymentMethod}`),
+                    receipt: p.receipt,
+                    amount: formatMoney(p.amount),
+                  })
+                : t('paid.noReceipt', {
+                    method: t(`pay.method.${p.paymentMethod}`),
+                    amount: formatMoney(p.amount),
+                  })}
             </Text>
           </View>
         )}

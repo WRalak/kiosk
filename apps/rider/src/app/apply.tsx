@@ -1,10 +1,13 @@
-import { ESTATES, REQUIRED_DOCUMENTS, VEHICLES, type Estate } from '@kiosk/shared-types';
+import type { VEHICLES } from '@kiosk/shared-types';
+import { REQUIRED_DOCUMENTS, type Estate } from '@kiosk/shared-types';
 import { meResponse, riderApplication } from '@kiosk/validation';
 import { useMutation } from '@tanstack/react-query';
 import { Redirect, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { DocumentCard, documentList, missing, type Sent } from '@kiosk/ui/documents';
 import { Pick } from '@kiosk/ui/form';
+import { EstatePick } from '@kiosk/ui/place';
+import { useMarket } from '@kiosk/api-client/market';
 import { problems } from '@kiosk/api-client/check';
 import { message } from '@kiosk/ui/states';
 import { Button, Card, colors, ErrorText, Field, Line, Screen, Steps, Text, Tip } from '@kiosk/ui';
@@ -15,6 +18,7 @@ import { useSession } from '@kiosk/authentication';
 export default function ApplyRider() {
   const router = useRouter();
   const { signedIn, me, setMe } = useSession();
+  const { vehicles } = useMarket();
   const [page, setPage] = useState(0);
   const [tried, setTried] = useState(false);
   const [vehicle, setVehicle] = useState<(typeof VEHICLES)[number]>('motorbike');
@@ -71,7 +75,7 @@ export default function ApplyRider() {
           <Pick
             accent="green"
             label={t('apply.vehicle')}
-            options={VEHICLES.map((key) => ({ key, label: t(`vehicle.${key}`) }))}
+            options={vehicles.map((key) => ({ key, label: t(`vehicle.${key}`) }))}
             on={[vehicle]}
             onPick={setVehicle}
           />
@@ -87,11 +91,10 @@ export default function ApplyRider() {
               error={tried && bad.plate ? t('apply.bad.plate') : undefined}
             />
           )}
-          <Pick
+          <EstatePick
             accent="green"
             label={t('apply.where')}
-            options={ESTATES.map((key) => ({ key, label: key }))}
-            on={estate ? [estate] : []}
+            value={estate ?? undefined}
             onPick={setEstate}
             error={tried && bad.estate ? t('apply.bad.estate') : undefined}
           />

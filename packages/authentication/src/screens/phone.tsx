@@ -1,4 +1,4 @@
-import { OTP_RESEND_SECONDS } from '@kiosk/shared-types';
+import { COUNTRIES, OTP_RESEND_SECONDS } from '@kiosk/shared-types';
 import { normalisePhone, requestOtpResponse } from '@kiosk/validation';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
@@ -9,9 +9,15 @@ import { message } from '@kiosk/ui/states';
 import { Button, Card, colors, ErrorText, font, Row, Screen, Text } from '@kiosk/ui';
 import { t } from '@kiosk/ui/i18n';
 import { api, ApiError } from '@kiosk/api-client';
+import { useMarket } from '@kiosk/api-client/market';
+import { useSettings } from '@kiosk/api-client/settings';
+import { Pick } from '@kiosk/ui/form';
 
 export default function Phone() {
   const router = useRouter();
+  const { open } = useMarket();
+  const { country: code, set } = useSettings();
+  const country = COUNTRIES[code];
   const [input, setInput] = useState('');
   const [invalid, setInvalid] = useState(false);
   const send = useMutation({
@@ -38,6 +44,15 @@ export default function Phone() {
     >
       <Text v="h1">{t('phone.title')}</Text>
       <Text>{t('phone.intro')}</Text>
+      {/* Only once KIOSK has opened somewhere else. */}
+      {open.length > 1 && (
+        <Pick
+          label={t('country.title')}
+          options={open.map((key) => ({ key, label: COUNTRIES[key].name }))}
+          on={[code]}
+          onPick={(country) => set({ country })}
+        />
+      )}
       <View style={{ gap: 6 }}>
         <Text v="label">{t('phone.label')}</Text>
         <Row
@@ -51,7 +66,7 @@ export default function Phone() {
           }}
         >
           <Text v="strong" style={{ fontSize: 16 }}>
-            +254
+            {`+${country.phone.prefix}`}
           </Text>
           <View style={{ width: 1, height: 24, backgroundColor: colors.line }} />
           <TextInput
@@ -67,7 +82,7 @@ export default function Phone() {
             autoComplete="tel"
             textContentType="telephoneNumber"
             maxLength={17}
-            placeholder="712 345 678"
+            placeholder={country.phone.example}
             placeholderTextColor={colors.muted}
             style={{
               flex: 1,
@@ -82,7 +97,7 @@ export default function Phone() {
             }}
           />
         </Row>
-        {invalid && <ErrorText>{t('phone.invalid')}</ErrorText>}
+        {invalid && <ErrorText>{t('phone.invalid', { hint: country.phone.hint })}</ErrorText>}
         {send.error && !send.isPending && <ErrorText>{message(send.error)}</ErrorText>}
       </View>
       <Card tint={colors.greenTint}>

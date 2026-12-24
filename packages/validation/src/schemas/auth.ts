@@ -4,14 +4,15 @@ import {
   CATEGORY_KEYS,
   DELIVERY_MODES,
   DOCUMENT_TYPES,
-  ESTATES,
   GRANT_STATUSES,
   ROLES,
   STAFF_PERMISSIONS,
   STAFF_ROLES,
   VEHICLES,
+  here,
+  LANGUAGE_CODES,
 } from '@kiosk/shared-types';
-import { isoDate, objectId, phoneInput, timeOfDay } from './common';
+import { isoDate, objectId, phoneInput, timeOfDay, estate } from './common';
 
 export const requestOtpBody = z.strictObject({ phone: phoneInput });
 export const requestOtpResponse = z.object({ phone: z.string(), resendAfter: z.number().int() });
@@ -51,6 +52,7 @@ export const meResponse = z.object({
   activeRole: z.enum(ROLES),
   /** Whether this app, on this phone, gets push notifications. */
   push: z.boolean(),
+  language: z.enum(LANGUAGE_CODES),
   roles: z.array(grant),
 });
 export type Me = z.infer<typeof meResponse>;
@@ -75,6 +77,8 @@ const personName = z.string().trim().min(2, 'Enter your name').max(80);
 
 export const updateMeBody = z
   .strictObject({
+    /** Messages KIOSK sends are in this language, once a person has checked the translation. */
+    language: z.enum(LANGUAGE_CODES).optional(),
     name: personName.optional(),
     email: z
       .union([z.email().max(254), z.literal('')])
@@ -101,27 +105,38 @@ export const pushTokenBody = z.strictObject({
     .nullable(),
 });
 
+const inKenya = () => here().code === 'KE';
+
 /** Strict objects: a client that sends status, businessId or commission is refused, not ignored. */
 export const businessApplication = z
   .strictObject({
     role: z.literal('business'),
     name: z.string().trim().min(2).max(80),
     category: z.enum(CATEGORY_KEYS),
-    estate: z.enum(ESTATES),
+    estate,
     landmark: z.string().trim().min(3).max(160),
-    location: z.strictObject({ lng: z.number().min(33).max(42), lat: z.number().min(-5).max(6) }).optional(),
+    location: z
+      .strictObject({ lng: z.number().min(-26).max(58), lat: z.number().min(-35).max(38) })
+      .optional(),
     opensAt: timeOfDay,
     closesAt: timeOfDay,
     deliveryModes: z.array(z.enum(DELIVERY_MODES)).min(1).max(DELIVERY_MODES.length),
     /** For customers with an order; it can be a shop line. */
     phone: phoneInput,
-    till: z.string().regex(/^\d{5,7}$/, 'Enter a Till or Paybill number'),
+    /** Where the shop is paid: a Till or Paybill in Kenya, a wallet or bank account number elsewhere. */
+    till: z
+      .string()
+      .trim()
+      .refine((v) => (inKenya() ? /^\d{5,7}$/ : /^[\w +-]{4,30}$/).test(v), 'Enter a Till or Paybill number'),
     tillKind: z.enum(['till', 'paybill']).default('till'),
     kraPin: z
       .string()
       .trim()
       .toUpperCase()
-      .regex(/^[AP]\d{9}[A-Z]$/, 'A KRA PIN looks like A123456789B'),
+      .refine(
+        (v) => (inKenya() ? /^[AP]\d{9}[A-Z]$/ : /^[A-Z0-9-]{6,20}$/).test(v),
+        'A KRA PIN looks like A123456789B',
+      ),
     documents,
   })
   .refine((b) => b.opensAt !== b.closesAt, { path: ['closesAt'], message: 'Choose different times' });
@@ -134,14 +149,17 @@ export const riderApplication = z
       .string()
       .trim()
       .toUpperCase()
-      .regex(/^[A-Z]{3,4} ?\d{3}[A-Z]$/, 'Enter a plate like KMFA 123B')
+      .refine(
+        (v) => (inKenya() ? /^[A-Z]{3,4} ?\d{3}[A-Z]$/ : /^[A-Z0-9 -]{4,12}$/).test(v),
+        'Enter a plate like KMFA 123B',
+      )
       .optional(),
-    estate: z.enum(ESTATES),
+    estate,
     documents,
   })
   .refine((r) => (r.vehicle === 'bicycle') === !r.plate, {
     path: ['plate'],
-    message: 'Motorbikes and tuk-tuks need a plate; bicycles don’t have one',
+    message: 'Everything but a bicycle needs a plate',
   });
 
 export const applicationBody = z.discriminatedUnion('role', [businessApplication, riderApplication]);

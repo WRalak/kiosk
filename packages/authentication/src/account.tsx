@@ -2,7 +2,7 @@ import { formatPhone } from '@kiosk/utilities';
 import { meResponse, okResponse } from '@kiosk/validation';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { Bell, FileText, Globe, LogOut, MessageCircle, Phone, Shield, Trash2 } from '@kiosk/ui/icons';
+import { Bell, FileText, Globe, LogOut, MessageCircle, Phone, Shield, Signal, Trash2 } from '@kiosk/ui/icons';
 import { useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { t } from '@kiosk/ui/i18n';
@@ -12,7 +12,10 @@ import { APP, PRIVACY_URL, SUPPORT_PHONE } from '@kiosk/api-client/config';
 import { askForPush, pushSupported } from './push';
 import { leave, useSession } from '.';
 import { message } from '@kiosk/ui/states';
-import { Button, ErrorText, Menu, MenuRow, Picture, Sheet, Text } from '@kiosk/ui';
+import { useMarket } from '@kiosk/api-client/market';
+import { useSettings } from '@kiosk/api-client/settings';
+import { LANGUAGES } from '@kiosk/shared-types';
+import { Button, Choice, ErrorText, Toggle, Menu, MenuRow, Picture, Sheet, Text } from '@kiosk/ui';
 
 /** Who is signed in. Tap to change the name or email. */
 export function AccountTop() {
@@ -59,6 +62,8 @@ export function AccountRest() {
       router.replace('/');
     },
   });
+  const settings = useSettings();
+  const market = useMarket();
   const close = () => setOpen(null);
   const call = () => void Linking.openURL(`tel:${SUPPORT_PHONE.replace(/ /g, '')}`);
   return (
@@ -78,8 +83,20 @@ export function AccountRest() {
         <MenuRow
           icon={Globe}
           label={t('account.language')}
-          note={t('account.languageNow')}
+          note={LANGUAGES[settings.language].name}
           onPress={() => setOpen('language')}
+        />
+        <MenuRow
+          icon={Signal}
+          label={t('saver.title')}
+          note={t('saver.note')}
+          end={
+            <Toggle
+              on={settings.saver}
+              label={t('saver.title')}
+              onChange={(saver) => settings.set({ saver })}
+            />
+          }
         />
         <MenuRow
           last
@@ -139,6 +156,18 @@ export function AccountRest() {
       </Sheet>
       <Sheet open={open === 'language'} onClose={close} title={t('account.language')}>
         <Text>{t('account.languageBody')}</Text>
+        {market.languages.map((key) => (
+          <Choice
+            key={key}
+            label={LANGUAGES[key].name}
+            on={settings.language === key}
+            onPress={() => {
+              close();
+              settings.set({ language: key });
+              if (signedIn) void api('PATCH', '/v1/me', meResponse, { language: key }).then(setMe, () => {});
+            }}
+          />
+        ))}
         <Button kind="outline" label={t('common.close')} onPress={close} />
       </Sheet>
       <Sheet open={open === 'support'} onClose={close} title={t('account.support')}>

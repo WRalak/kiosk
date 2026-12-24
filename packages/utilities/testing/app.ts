@@ -20,7 +20,7 @@ export function checkApp(
   const own = files(join(folder, 'src'));
   const pages = files(join(folder, 'src/app'))
     .map(([f]) => `/${f.replace(/\.tsx$/, '').replace(/\([^)]+\)\//g, '')}`)
-    .map((p) => (p === '/index' ? '/' : p))
+    .map((p) => p.replace(/\/index$/, '') || '/')
     .filter((p) => !p.endsWith('_layout') && !p.startsWith('/+'));
 
   describe(`KIOSK ${app}`, () => {

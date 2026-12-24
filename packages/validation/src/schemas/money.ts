@@ -1,3 +1,4 @@
+import { PAYMENT_METHODS } from '@kiosk/shared-types';
 import { z } from 'zod';
 import { AD_PLACEMENTS, PLANS } from '../config';
 import { isoDate, money, objectId } from './common';
@@ -132,7 +133,7 @@ export const businessTransactions = z.object({
       customer: z.string(),
       order: z.string(),
       amount: money,
-      method: z.enum(['mpesa', 'cash']),
+      method: z.enum(PAYMENT_METHODS),
       at: isoDate,
       status: z.string(),
     }),

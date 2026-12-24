@@ -1,4 +1,4 @@
-import { COAST, ESTATE_CENTRES } from '@kiosk/shared-types';
+import { COAST, ESTATE_CENTRES, here } from '@kiosk/shared-types';
 import { useState } from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, G, Path, Text as SvgText } from 'react-native-svg';
@@ -81,22 +81,26 @@ export function SketchMap({ pickup, drop, rider, collected, height }: MapProps) 
             stroke={colors.white}
             strokeWidth={6}
           />
-          <Path
-            d={`${path(COAST)} L${width * 4 + 2000} ${height * 4} L${width * 4 + 2000} -4000 Z`}
-            fill="#BFDDEC"
-          />
-          {Object.entries(ESTATE_CENTRES).map(([name, [lng, lat]]) => (
-            <SvgText
-              key={name}
-              x={x(lng)}
-              y={y(lat) - 20}
-              fontSize={11}
-              fill={colors.muted}
-              textAnchor="middle"
-            >
-              {name}
-            </SvgText>
-          ))}
+          {/* The coast and the names are Mombasa's. Elsewhere the drawing is just the two ends and the road. */}
+          {here().code === 'KE' && (
+            <Path
+              d={`${path(COAST)} L${width * 4 + 2000} ${height * 4} L${width * 4 + 2000} -4000 Z`}
+              fill="#BFDDEC"
+            />
+          )}
+          {here().code === 'KE' &&
+            Object.entries(ESTATE_CENTRES).map(([name, [lng, lat]]) => (
+              <SvgText
+                key={name}
+                x={x(lng)}
+                y={y(lat) - 20}
+                fontSize={11}
+                fill={colors.muted}
+                textAnchor="middle"
+              >
+                {name}
+              </SvgText>
+            ))}
           <Path d={line(pickup, drop)} stroke="#8FCBA8" strokeWidth={5} strokeLinecap="round" />
           {rider && (
             <Path

@@ -1,4 +1,11 @@
-import { FAULT_KINDS, INCIDENT_LEVELS, ADMIN_SECTIONS, ROLES } from '@kiosk/shared-types';
+import {
+  COUNTRY_CODES,
+  FAULT_KINDS,
+  LAUNCH_CHECKS,
+  INCIDENT_LEVELS,
+  ADMIN_SECTIONS,
+  ROLES,
+} from '@kiosk/shared-types';
 import { model, Schema } from 'mongoose';
 
 /** Something that broke. Kept two weeks, with numbers that could be a phone or a code taken out. */
@@ -55,3 +62,26 @@ const incidentSchema = new Schema(
 incidentSchema.index({ key: 1 }, { unique: true, partialFilterExpression: { open: true }, name: 'one_open' });
 incidentSchema.index({ openedAt: -1 });
 export const Incident = model('Incident', incidentSchema);
+
+/** Whether a country is open, and who signed for each thing that had to be right first. */
+const countrySchema = new Schema(
+  {
+    _id: { type: String, enum: COUNTRY_CODES, required: true },
+    open: { type: Boolean, required: true, default: false },
+    checks: [
+      new Schema(
+        {
+          check: { type: String, enum: LAUNCH_CHECKS, required: true },
+          note: { type: String, required: true },
+          by: { type: String, required: true },
+          at: { type: Date, required: true },
+        },
+        { _id: false },
+      ),
+    ],
+    openedAt: { type: Date },
+    openedBy: { type: String },
+  },
+  { timestamps: true, versionKey: false },
+);
+export const CountryState = model('CountryState', countrySchema, 'countries');

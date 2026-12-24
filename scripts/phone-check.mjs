@@ -1,8 +1,9 @@
 /**
- * node mobile/scripts/phone-check.mjs
+ * node scripts/phone-check.mjs customer|business|rider
  *
  * Runs a release build on whatever Android phone or emulator adb is connected to: how fast it opens, how it
  * scrolls, its memory, and what happens with no server, a slow one, little memory and after being closed.
+ * All three are checked for the basics, and the customer app for its shops, menus and basket too.
  * The app must be built with EXPO_PUBLIC_API_URL=http://10.0.2.2:8787 (an emulator's name for this computer)
  * and the API must be running on port 8788. Everything goes through a small go-between here, so the
  * connection can be made slow or cut. Pictures and numbers go to phone-check/.
@@ -12,7 +13,21 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer, request } from 'node:http';
 import { setTimeout as wait } from 'node:timers/promises';
 
-const APP = 'co.ke.kiosk.app';
+/** Seeded people, and words that only show on the page named. */
+const APPS = {
+  customer: {
+    phone: '0712345678',
+    welcome: /Start shopping/,
+    signIn: /I already have an account/,
+    home: /Deliver to/,
+  },
+  business: { phone: '0722000002', welcome: /Register or sign in/, home: /Orders today/ },
+  rider: { phone: '0798551220', welcome: /Register or sign in/, home: /Go online to receive/ },
+};
+const which = process.argv[2];
+const me = APPS[which];
+if (!me) throw new Error(`Say which app: ${Object.keys(APPS).join(', ')}`);
+const APP = `ke.kiosk.${which}.dev`;
 const OUT = 'phone-check';
 mkdirSync(OUT, { recursive: true });
 const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 1 << 26 });
@@ -78,7 +93,7 @@ async function tap(text) {
   if (!at) throw new Error(`Nothing to tap: ${text}`);
   sh(`input tap ${(at[0] + at[2]) >> 1} ${(at[1] + at[3]) >> 1}`);
 }
-const open = (path) => sh(`am start -W -a android.intent.action.VIEW -d "kiosk://${path}" ${APP}`);
+const open = (path) => sh(`am start -W -a android.intent.action.VIEW -d "kiosk-${which}://${path}" ${APP}`);
 const launch = () => {
   const out = sh(`am start -W -n ${APP}/.MainActivity`);
   return Number(/TotalTime: (\d+)/.exec(out)?.[1]);
@@ -102,6 +117,38 @@ async function scrolling(name, app = APP) {
   console.log(name, JSON.stringify(results[name]));
 }
 
+/** The shops and the longest menu, scrolled, with one thing left in the basket. */
+async function browse() {
+  open('explore');
+  await see(/businesses/);
+  await wait(2500);
+  await scrolling('scrollShops');
+  const find = async (words, wanted) => {
+    const res = await fetch(
+      `http://127.0.0.1:8788/v1/catalog/businesses?near=39.7165,-4.0219&q=${encodeURIComponent(words)}`,
+    );
+    return (await res.json()).businesses.find((b) => wanted.test(b.name));
+  };
+  const shop = await find('Test Shop 0', /^Test Shop 0$/);
+  const unseen = await find('Test Shop', /^Test Shop [1-9]/);
+  open(`store/${shop.id}`);
+  await see(/Bread 0-/);
+  await picture('store');
+  await tap(/content-desc="Add Bread 0-/);
+  await see(/View basket/);
+  await scrolling('scrollMenuOf400');
+  results.memoryMenuMb = memory();
+  await wait(3000);
+  return { shop, unseen };
+}
+
+async function withoutServer(shop) {
+  open(`store/${shop.id}`);
+  check('opens a menu seen earlier with no server', Boolean(await see(/Bread 0-/)));
+  check('keeps the basket', Boolean(await see(/View basket/)));
+  check('says that prices may be out of date', Boolean(await see(/reach KIOSK/, 20)));
+}
+
 async function main() {
   const prop = (name) => sh(`getprop ${name}`).trim();
   results.phone = `${prop('ro.product.model')}, Android ${prop('ro.build.version.release')}`;
@@ -110,24 +157,25 @@ async function main() {
   sh(`pm clear ${APP}`);
   // The first start after installing is always slower, so it is counted on its own.
   results.firstStartMs = launch();
-  check('opens', Boolean(await see(/Discover and order/, 60)));
+  check('opens', Boolean(await see(me.welcome, 60)));
   await picture('welcome');
 
-  await tap(/I already have an account/);
+  await tap(me.signIn ?? me.welcome);
   await see(/Phone number/);
   await tap(/class="android\.widget\.EditText"/);
-  sh('input text 0712345678');
+  sh(`input text ${me.phone}`);
   await wait(800);
   await picture('keyboard');
   await tap(/Send code/);
   await see(/Enter the code/);
   await wait(500);
   sh('input text 246810');
-  check('signs in', Boolean(await see(/Deliver to/)), net.posts.join(' '));
+  check('signs in', Boolean(await see(me.home)), net.posts.join(' '));
   await picture('signed-in');
   sh('input keyevent 4');
-  open('customer/home');
-  await see(/Near you/);
+  await wait(500);
+  open('home');
+  await see(me.home);
   await wait(3000);
   await picture('home');
 
@@ -144,7 +192,7 @@ async function main() {
   results.coldFirstFrameMs = cold;
   results.coldReadyMs = net.starts.map((s) => s.startMs);
   results.coldReadyMiddleMs = middle(results.coldReadyMs.filter((n) => n !== null));
-  check('stays signed in after being closed', Boolean(await see(/Deliver to|Near you/)));
+  check('stays signed in after being closed', Boolean(await see(me.home)));
   check('did not think it had crashed', !net.starts.some((s) => s.broke));
   const warm = [];
   for (let i = 0; i < 5; i++) {
@@ -157,27 +205,7 @@ async function main() {
   results.memoryHomeMb = memory();
   console.log(JSON.stringify(results));
 
-  open('customer/explore');
-  await see(/businesses/);
-  await wait(2500);
-  await scrolling('scrollShops');
-  const find = async (words, wanted) => {
-    const res = await fetch(
-      `http://127.0.0.1:8788/v1/catalog/businesses?near=39.7165,-4.0219&q=${encodeURIComponent(words)}`,
-    );
-    return (await res.json()).businesses.find((b) => wanted.test(b.name));
-  };
-  const shop = await find('Test Shop 0', /^Test Shop 0$/);
-  const unseen = await find('Test Shop', /^Test Shop [1-9]/);
-  const number = unseen.name.split(' ')[2];
-  open(`customer/store/${shop.id}`);
-  await see(/Bread 0-/);
-  await picture('store');
-  await tap(/content-desc="Add Bread 0-/);
-  await see(/View basket/);
-  await scrolling('scrollMenuOf400');
-  results.memoryMenuMb = memory();
-  await wait(3000);
+  const shops = which === 'customer' ? await browse() : null;
 
   sh(`am send-trim-memory ${APP} RUNNING_CRITICAL`);
   await wait(1000);
@@ -191,16 +219,20 @@ async function main() {
   net.mode = 'down';
   launch();
   await wait(5000);
-  open(`customer/store/${shop.id}`);
-  check('opens a menu seen earlier with no server', Boolean(await see(/Bread 0-/)));
-  check('keeps the basket', Boolean(await see(/View basket/)));
-  check('says that prices may be out of date', Boolean(await see(/reach KIOSK/, 20)));
+  if (!shops) check('opens with no server, and says so', Boolean(await see(/reach KIOSK|offline/i, 30)));
+  else await withoutServer(shops.shop);
   await picture('no-server');
   net.mode = 'slow';
-  open(`customer/store/${unseen.id}`);
-  check('opens a new menu on a slow connection', Boolean(await see(new RegExp(`Add \\w+ ${number}-`), 40)));
+  if (shops) {
+    open(`store/${shops.unseen.id}`);
+    const number = shops.unseen.name.split(' ')[2];
+    check('opens a new menu on a slow connection', Boolean(await see(new RegExp(`Add \\w+ ${number}-`), 40)));
+  } else {
+    open('account');
+    check('carries on over a slow connection', Boolean(await see(/Log out|Language/, 40)));
+  }
   net.mode = 'ok';
-
+  await wait(4000);
   check('stops saying it once KIOSK answers', !/reach KIOSK/.test(screen()));
 
   // The same swipes in an app that comes with Android show how much of the time is this emulator's own drawing.
@@ -228,7 +260,10 @@ async function main() {
   const own = crashes.length - 1;
   check('never crashed by itself', own <= 0, own > 0 ? `${own} crashes` : '');
   const log = adb('logcat', '-d');
-  check('writes no phone number or code to the phone’s log', !/0?712345678|246810/.test(log));
+  check(
+    'writes no phone number or code to the phone’s log',
+    !log.includes(me.phone.slice(1)) && !log.includes('246810'),
+  );
   check('asked for a code once only', net.posts.filter((p) => p === '/v1/auth/otp').length === 1);
 }
 

@@ -1,11 +1,13 @@
 import type { DocumentType } from '@kiosk/shared-types';
-import { Check, Clock, Motorbike } from '@kiosk/ui/icons';
+import { Check, Clock, Motorbike, Shield } from '@kiosk/ui/icons';
 import { AccountRest, AccountTop } from '@kiosk/authentication/account';
 import { Menu, MenuRow, Screen } from '@kiosk/ui';
 import { t } from '@/i18n';
+import { useRouter } from 'expo-router';
 import { useRider } from '@/lib/work';
 
 export default function RiderAccount() {
+  const router = useRouter();
   const rider = useRider().data;
   return (
     <Screen top={18}>
@@ -29,6 +31,15 @@ export default function RiderAccount() {
           ))}
         </Menu>
       )}
+      <Menu title={t('safety.menu')}>
+        <MenuRow
+          last
+          icon={Shield}
+          label={t('safety.title')}
+          note={t('safety.menuNote')}
+          onPress={() => router.push('/safety')}
+        />
+      </Menu>
       <AccountRest />
     </Screen>
   );

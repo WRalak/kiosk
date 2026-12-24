@@ -1,14 +1,13 @@
 import { onLeave } from '@kiosk/authentication';
-import type { Estate } from '@kiosk/shared-types';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 /** Where this phone is ordering to: a saved address, or just an estate for guests. */
 interface PlaceState {
-  estate: Estate;
+  estate: string;
   addressId: string | null;
-  choose(place: { estate: Estate; addressId?: string }): void;
+  choose(place: { estate: string; addressId?: string }): void;
   forget(): void;
 }
 const FIRST = { estate: 'Bamburi', addressId: null } as const;

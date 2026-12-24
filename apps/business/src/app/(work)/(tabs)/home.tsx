@@ -1,14 +1,29 @@
-import { formatKsh } from '@kiosk/utilities';
+import { formatMoney } from '@kiosk/utilities';
 import { businessHome, businessResponse } from '@kiosk/validation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { Boxes } from '@kiosk/ui/icons';
+import { Boxes, Calculator, Eye, EyeOff } from '@kiosk/ui/icons';
+import { useSession } from '@kiosk/authentication';
+import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { ShopOrderCard } from '@/components/shop-order';
 import { Bones, Loaded, message } from '@kiosk/ui/states';
 import { TrackMap } from '@kiosk/ui/track';
 import { stageText } from '@kiosk/ui/stage';
-import { Badge, Card, colors, ErrorText, Row, Screen, Stat, Text, Tip, Toggle } from '@kiosk/ui';
+import {
+  Badge,
+  Card,
+  colors,
+  ErrorText,
+  Hero,
+  IconButton,
+  Row,
+  Screen,
+  Stat,
+  Text,
+  Tip,
+  Toggle,
+} from '@kiosk/ui';
 import { t } from '@/i18n';
 import { api } from '@kiosk/api-client';
 import { useTracking } from '@kiosk/api-client/live';
@@ -18,6 +33,9 @@ import { useCan, useShop, useShopOrders } from '@/lib/work';
 
 export default function BusinessHome() {
   const router = useRouter();
+  const me = useSession((s) => s.me);
+  // For when a customer can see the phone.
+  const [hidden, setHidden] = useState(false);
   const client = useQueryClient();
   const shop = useShop();
   const home = useLoad(['home'], () => api('GET', '/v1/business/home', businessHome), {
@@ -35,22 +53,71 @@ export default function BusinessHome() {
   const waiting = (orders.data?.orders ?? []).filter((o) => o.status === 'pending');
   return (
     <Screen
-      top={18}
+      top={0}
+      dark={shop.data !== undefined}
       refresh={{
         busy: home.isRefetching && !home.isPending,
         go: () => void client.invalidateQueries({ queryKey: [] }),
       }}
     >
-      <Loaded query={shop} bones={<Bones of="row" count={4} />}>
+      <Loaded
+        query={shop}
+        bones={
+          <View style={{ paddingTop: 18, gap: 12 }}>
+            <Bones of="row" count={4} />
+          </View>
+        }
+      >
         {(s) => {
           const on = open.isPending ? open.variables : s.open;
           const paused = s.status === 'suspended';
           return (
             <>
-              <View>
-                <Text v="small">{`${t(`staff.${s.staffRole}`)} · ${s.estate}`}</Text>
-                <Text v="h1">{s.name}</Text>
-              </View>
+              <Hero>
+                <Row>
+                  <View style={{ flex: 1 }}>
+                    <Text v="small" color={colors.line}>
+                      {t('shop.hello', { name: me?.name.split(' ')[0] ?? '' })}
+                    </Text>
+                    <Text v="h2" color={colors.white}>
+                      {s.name}
+                    </Text>
+                    <Text v="small" color={colors.line}>{`${t(`staff.${s.staffRole}`)} · ${s.estate}`}</Text>
+                  </View>
+                  {s.permissions.includes('sales') && (
+                    <IconButton
+                      icon={Calculator}
+                      size={20}
+                      label={t('day.title')}
+                      onPress={() => router.push('/day')}
+                    />
+                  )}
+                </Row>
+                {home.data?.salesToday !== null && (
+                  <Card tint={colors.yellow} gap={2}>
+                    <Row>
+                      <Text v="small" color={colors.charcoal} style={{ flex: 1 }}>
+                        {t('shop.salesToday')}
+                      </Text>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={t(hidden ? 'shop.show' : 'shop.hide')}
+                        hitSlop={14}
+                        onPress={() => setHidden(!hidden)}
+                      >
+                        {hidden ? (
+                          <EyeOff size={20} color={colors.charcoal} />
+                        ) : (
+                          <Eye size={20} color={colors.charcoal} />
+                        )}
+                      </Pressable>
+                    </Row>
+                    <Text v="display">
+                      {hidden ? '••••' : home.data ? formatMoney(home.data.salesToday!) : '–'}
+                    </Text>
+                  </Card>
+                )}
+              </Hero>
               {paused ? (
                 <Card tint={colors.redTint}>
                   <Text v="strong">{t('shop.suspended')}</Text>
@@ -78,9 +145,6 @@ export default function BusinessHome() {
       {open.error && <ErrorText>{message(open.error)}</ErrorText>}
       <Row style={{ alignItems: 'stretch' }}>
         <Stat label={t('shop.ordersToday')} value={String(home.data?.ordersToday ?? '–')} />
-        {home.data?.salesToday !== null && (
-          <Stat label={t('shop.salesToday')} value={home.data ? formatKsh(home.data.salesToday!) : '–'} />
-        )}
         <Stat label={t('shop.waiting')} value={String(home.data?.waiting ?? '–')} />
       </Row>
       {live && track && track.stage !== 'none' && track.stage !== 'delivered' && (

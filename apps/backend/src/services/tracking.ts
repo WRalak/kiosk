@@ -5,7 +5,7 @@ import { Types } from 'mongoose';
 import { Server, type Socket } from 'socket.io';
 import { z } from 'zod';
 import type { Deps } from '../app';
-import { ADMIN_ACCESS, STAFF_ACCESS } from '@kiosk/shared-types';
+import { ADMIN_ACCESS, STAFF_ACCESS, type CountryCode, type Vehicle } from '@kiosk/shared-types';
 import { AdminUser } from '../models/admin';
 import { Job, LocationPing, type JobDoc } from '../models/delivery';
 import { Account, Session } from '../models/identity';
@@ -14,10 +14,12 @@ import { openRole } from './accounts';
 import { safeEqual } from './crypto';
 import { activeJob, dropOf, pickupOf } from './jobs';
 import { isClosed } from './orders';
+import { centres } from './zones';
+import { acrossCountries, countryNow, inCountry } from '../country';
 
 /** Straight-line kilometres to road kilometres, and town speeds. */
 const DETOUR = 1.35;
-const KMH = { motorbike: 24, tuktuk: 18, bicycle: 12 } as const;
+const KMH: Record<Vehicle, number> = { motorbike: 24, tuktuk: 18, bicycle: 12, car: 20, van: 17 };
 const STOP_MINUTES = 3;
 const NEAR_KM = 0.15;
 const STALE = 60_000;
@@ -37,8 +39,9 @@ export async function trackingOf(order: OrderDoc): Promise<Tracking> {
     Job.findOne({ 'drops.orderId': order._id, status: { $in: ['accepted', 'picked_up'] } }),
     order.riderId ? Rider.findById(order.riderId) : null,
   ]);
-  const pickup = pickupOf(business);
-  const drop = dropOf(order);
+  const centre = await centres();
+  const pickup = pickupOf(business, centre);
+  const drop = dropOf(order, centre);
   const to = ([lng, lat]: number[]) => ({ lng: lng!, lat: lat! });
   const base = {
     orderId: String(order._id),
@@ -102,7 +105,7 @@ const orderRoom = (id: Types.ObjectId | string) => `order:${id}`;
 const riderRoom = (id: Types.ObjectId | string, riderId: Types.ObjectId) => `order:${id}:rider:${riderId}`;
 export const sessionRoom = (id: Types.ObjectId) => `session:${id}`;
 export const accountRoom = (id: Types.ObjectId) => `account:${id}`;
-const RIDERS = 'admin:riders';
+const ridersRoom = () => `admin:riders:${countryNow()}`;
 
 export async function broadcastOrder(deps: Deps, orderId: Types.ObjectId): Promise<void> {
   const order = await Order.findById(orderId);
@@ -110,7 +113,7 @@ export async function broadcastOrder(deps: Deps, orderId: Types.ObjectId): Promi
   const tracking = await trackingOf(order);
   deps.live.emit(orderRoom(orderId), 'order:tracking', tracking);
   if (order.riderId) deps.live.emit(riderRoom(orderId, order.riderId), 'order:tracking', tracking);
-  deps.live.emit(RIDERS, 'admin:tracking', tracking);
+  deps.live.emit(ridersRoom(), 'admin:tracking', tracking);
 }
 
 /** Saves a rider's position and tells everyone allowed to follow it. */
@@ -134,7 +137,12 @@ export async function moveRider(
   );
   if (!rider) return;
   const job = await activeJob(riderId);
-  deps.live.emit(RIDERS, 'admin:rider', { riderId: String(riderId), ...at, status: rider.status, simulated });
+  deps.live.emit(ridersRoom(), 'admin:rider', {
+    riderId: String(riderId),
+    ...at,
+    status: rider.status,
+    simulated,
+  });
   if (!job) return;
   await LocationPing.create({ riderId, jobId: job._id, location, at: now, simulated });
   if (
@@ -165,14 +173,14 @@ async function person(deps: Deps, socket: Socket) {
       : { tokenHash: deps.vault.hash('session', auth.token), accessExpiresAt: { $gt: now } }),
     expiresAt: { $gt: now },
   });
-  const account = session && (await Account.findById(session.accountId));
+  const account = session && (await acrossCountries(() => Account.findById(session.accountId).exec()));
   if (!session || !account || account.deletion) return null;
-  Object.assign(socket.data as object, { sessionId: session._id });
+  Object.assign(socket.data as object, { sessionId: session._id, country: account.country });
   return {
     sessionId: session._id,
     accountId: account._id,
     role: session.activeRole,
-    ...(await openRole(account._id, session.activeRole)),
+    ...(await inCountry(account.country, () => openRole(account._id, session.activeRole))),
   };
 }
 
@@ -181,21 +189,23 @@ async function person(deps: Deps, socket: Socket) {
  * instead. It opens a live connection within a minute and nothing else.
  */
 export const makeTicket = (deps: Deps, userId: Types.ObjectId): string => {
-  const claim = `${userId}.${Date.now() + 60_000}`;
+  const claim = `${userId}.${countryNow()}.${Date.now() + 60_000}`;
   return `${claim}.${deps.vault.hash('live-ticket', claim)}`;
 };
-function readTicket(deps: Deps, ticket: string): string | null {
-  const [userId = '', until = '', signature = ''] = ticket.split('.');
-  const good = safeEqual(signature, deps.vault.hash('live-ticket', `${userId}.${until}`));
-  return good && Number(until) > Date.now() ? userId : null;
+function readTicket(deps: Deps, ticket: string): { userId: string; country: CountryCode } | null {
+  const [userId = '', country = '', until = '', signature = ''] = ticket.split('.');
+  const good = safeEqual(signature, deps.vault.hash('live-ticket', `${userId}.${country}.${until}`));
+  return good && Number(until) > Date.now() ? { userId, country: country as CountryCode } : null;
 }
 
 async function staffMember(deps: Deps, socket: Socket) {
   const auth = token.parse(socket.handshake.auth);
   if (auth.kind !== 'admin') return null;
-  const userId = readTicket(deps, auth.token);
-  const user = userId ? await AdminUser.findById(userId) : null;
-  return user?.active ? user : null;
+  const ticket = readTicket(deps, auth.token);
+  const user = ticket && (await AdminUser.findById(ticket.userId));
+  if (!ticket || !user?.active) return null;
+  Object.assign(socket.data as object, { country: ticket.country });
+  return user;
 }
 
 export async function mayFollow(deps: Deps, socket: Socket, orderId: string): Promise<boolean> {
@@ -240,14 +250,17 @@ export function attachSockets(server: HttpServer, deps: Deps): Server {
     // Someone taken off a shop's staff, or who has switched role, stops hearing about its orders.
     const recheck = setInterval(() => {
       for (const id of following)
-        void mayFollow(deps, socket, id).then(
+        void inTheirs(() => mayFollow(deps, socket, id)).then(
           (ok) => ok || leave(id),
           () => leave(id),
         );
     }, 60_000).unref();
     socket.on('disconnect', () => clearInterval(recheck));
+    // Set when they connected, from who they are.
+    const { country } = socket.data as { country: CountryCode };
+    const inTheirs = <T>(work: () => T) => inCountry(country, work);
     const run = (work: () => Promise<boolean>) => (ack?: unknown) =>
-      work().then(
+      inTheirs(work).then(
         (ok) => typeof ack === 'function' && (ack as (r: object) => void)({ ok }),
         (err: unknown) => {
           deps.logger.warn({ err }, 'Live request failed');
@@ -278,7 +291,7 @@ export function attachSockets(server: HttpServer, deps: Deps): Server {
         const user = await staffMember(deps, socket);
         const access = user ? ADMIN_ACCESS[user.role] : [];
         if (!access.includes('orders') && !access.includes('riders')) return false;
-        await socket.join(RIDERS);
+        await socket.join(ridersRoom());
         // The console asks for a new ticket and reconnects, so signing out ends this within minutes.
         setTimeout(() => socket.disconnect(true), 10 * 60_000).unref();
         return true;

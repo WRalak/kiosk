@@ -1,4 +1,5 @@
-import { formatKsh } from '@kiosk/utilities';
+import { here } from '@kiosk/shared-types';
+import { formatMoney, moneyText, parseMoney } from '@kiosk/utilities';
 import { cashInResponse } from '@kiosk/validation';
 import { useRouter } from 'expo-router';
 import { CircleCheck } from '@kiosk/ui/icons';
@@ -18,7 +19,7 @@ export default function CashIn() {
   const held = earnings.data?.cashHeld ?? 0;
   const [typed, setTyped] = useState<string | null>(null);
   const [id, setId] = useState<string | null>(null);
-  const amount = Number((typed ?? String(held)) || Number.NaN);
+  const amount = parseMoney(typed ?? moneyText(held)) ?? Number.NaN;
   const start = useAct(
     () => api('POST', '/v1/rider/cash-in', cashInResponse, { amount }),
     ['earnings'],
@@ -44,7 +45,7 @@ export default function CashIn() {
         <Notice
           icon={CircleCheck}
           title={t('cash.done')}
-          body={t('cash.doneBody', { amount: formatKsh(now.amount) })}
+          body={t('cash.doneBody', { amount: formatMoney(now.amount) })}
           action={{ label: t('common.back'), go: () => router.back() }}
         />
       </Screen>
@@ -59,7 +60,7 @@ export default function CashIn() {
           {start.error && <ErrorText>{message(start.error)}</ErrorText>}
           <Button
             kind="green"
-            label={t('cash.button', { amount: Number.isInteger(amount) ? formatKsh(amount) : '…' })}
+            label={t('cash.button', { amount: Number.isInteger(amount) ? formatMoney(amount) : '…' })}
             disabled={!Number.isInteger(amount) || amount < 1 || amount > held || waiting}
             busy={start.isPending}
             onPress={() => start.mutate()}
@@ -68,12 +69,12 @@ export default function CashIn() {
       }
     >
       <Card>
-        <Line total label={t('earn.holding')} value={formatKsh(held)} />
+        <Line total label={t('earn.holding')} value={formatMoney(held)} />
       </Card>
       <Text>{t('cash.body')}</Text>
       <Field
-        label={t('cash.amount')}
-        value={typed ?? String(held)}
+        label={t('cash.amount', { currency: here().currency.label })}
+        value={typed ?? moneyText(held)}
         onChangeText={setTyped}
         editable={!waiting}
         keyboardType="number-pad"

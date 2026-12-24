@@ -1,2 +1,2 @@
-export * from './kenya';
+export * from './local';
 export * from './finance';

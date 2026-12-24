@@ -1,6 +1,7 @@
 import { colors, radius, sizes } from '@kiosk/design-tokens';
 import { Image, type ImageProps } from 'expo-image';
 import { useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { Check, ChevronLeft, ChevronRight, Minus, Plus, type LucideIcon } from './icons';
 import type { ReactElement, ReactNode } from 'react';
 import {
@@ -99,17 +100,21 @@ interface Frame {
   footer?: ReactNode;
   top?: number;
   refresh?: { busy: boolean; go: () => void };
+  /** The page starts with a dark `Hero`, so the clock and battery above it are drawn in white. */
+  dark?: boolean;
 }
-function Shell({ title, back, onBack, footer, children }: Frame & { children: ReactNode }) {
+function Shell({ title, back, onBack, footer, dark = false, children }: Frame & { children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const goBack = onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')));
   return (
     <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: colors.cream, paddingTop: insets.top }}
+      style={{ flex: 1, backgroundColor: colors.cream }}
       // On Android too: the app draws behind the keyboard, which would otherwise cover the button at the bottom.
       behavior="padding"
     >
+      {dark && <StatusBar style="light" />}
+      <View style={{ height: insets.top, backgroundColor: dark ? colors.charcoal : undefined }} />
       {title !== undefined && (
         <Row gap={8} style={{ paddingHorizontal: 16, paddingTop: 18, paddingBottom: 10 }}>
           {back !== false && <IconButton icon={ChevronLeft} label={t('common.back')} onPress={goBack} />}
@@ -123,6 +128,27 @@ function Shell({ title, back, onBack, footer, children }: Frame & { children: Re
     </KeyboardAvoidingView>
   );
 }
+/** The dark top of a work page, with rounded corners below. What matters most now goes in it, large. */
+export const Hero = ({ children, tint = colors.charcoal }: { children: ReactNode; tint?: string }) => (
+  <View
+    style={{
+      marginHorizontal: -16,
+      marginTop: -HERO_LIFT,
+      paddingTop: HERO_LIFT + 16,
+      paddingHorizontal: 20,
+      paddingBottom: 22,
+      gap: 14,
+      backgroundColor: tint,
+      borderBottomLeftRadius: 32,
+      borderBottomRightRadius: 32,
+    }}
+  >
+    {children}
+  </View>
+);
+/** Enough to colour what shows when the page is pulled down. */
+const HERO_LIFT = 400;
+
 const puller = (refresh: Frame['refresh']) =>
   refresh && <RefreshControl refreshing={refresh.busy} onRefresh={refresh.go} tintColor={colors.orange} />;
 
@@ -599,9 +625,12 @@ export function MenuRow({
   label,
   note,
   onPress,
+  end,
   danger = false,
   last = false,
 }: {
+  /** Something at the right instead of the arrow, such as a switch. */
+  end?: ReactNode;
   icon: LucideIcon;
   label: string;
   note?: string;
@@ -634,7 +663,7 @@ export function MenuRow({
           </Text>
         )}
       </View>
-      {onPress && <ChevronRight size={18} color={colors.charcoal} />}
+      {end ?? (onPress && <ChevronRight size={18} color={colors.charcoal} />)}
     </Pressable>
   );
 }

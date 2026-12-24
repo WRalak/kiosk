@@ -1,6 +1,5 @@
 'use client';
 
-import { ESTATES } from '@kiosk/shared-types';
 import type { newLogin } from '@kiosk/validation';
 import { X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
@@ -9,7 +8,8 @@ import type { z } from 'zod';
 import { lookup, run } from '@/lib/actions';
 import type { ActionName } from '@/lib/actions-list';
 import { isShown, toBody, type FieldSpec, type Values } from '@/lib/fields';
-import { ksh } from '@/lib/format';
+import { inMoney, ksh } from '@/lib/format';
+import { useZones } from './country';
 import { toast } from './toast';
 
 type Kind = 'plain' | 'navy' | 'green' | 'red' | 'yellow';
@@ -104,8 +104,8 @@ function Ask({
         f.name,
         f.type === 'checkbox'
           ? Boolean(f.value)
-          : f.type === 'estates'
-            ? []
+          : f.type === 'estates' || f.type === 'many'
+            ? ((f.value as string[] | undefined) ?? [])
             : String(f.value ?? f.options?.[0]?.[0] ?? ''),
       ]),
     ),
@@ -202,7 +202,9 @@ export function Input({
   onChange: (value: Values[string]) => void;
   error?: string | undefined;
 }) {
+  const zones = useZones();
   const id = useId();
+  const label = inMoney(f.label);
   const about = f.note || error ? `${id}-note` : undefined;
   const common = {
     id,
@@ -222,18 +224,19 @@ export function Input({
           onChange={(e) => onChange(e.target.checked)}
         />
         <span>
-          {f.label}
+          {label}
           {f.note && <span className="block text-xs font-normal text-muted">{f.note}</span>}
         </span>
       </label>
     );
-  if (f.type === 'estates') {
+  if (f.type === 'estates' || f.type === 'many') {
     const on = value as string[];
+    const all = f.options ?? zones.map((z) => [z.estate, z.estate] as const);
     return (
       <fieldset>
-        <legend className="label">{f.label}</legend>
+        <legend className="label">{label}</legend>
         <div className="flex flex-wrap gap-x-4 gap-y-2">
-          {ESTATES.map((e) => (
+          {all.map(([e, name]) => (
             <label key={e} className="flex items-center gap-2">
               <input
                 type="checkbox"
@@ -241,7 +244,7 @@ export function Input({
                 checked={on.includes(e)}
                 onChange={(x) => onChange(x.target.checked ? [...on, e] : on.filter((o) => o !== e))}
               />
-              {e}
+              {name}
             </label>
           ))}
         </div>
@@ -252,7 +255,7 @@ export function Input({
   return (
     <div>
       <label htmlFor={id} className="label">
-        {f.label}
+        {label}
       </label>
       {f.type === 'textarea' ? (
         <textarea {...common} value={text} onChange={change} maxLength={f.max ?? 400} />

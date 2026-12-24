@@ -63,7 +63,11 @@ export function meRoutes(api: Api, deps: Deps): void {
       const updated = await Account.findByIdAndUpdate(
         account._id,
         {
-          $set: { ...(body.name && { name: body.name }), ...(body.email && { email: body.email }) },
+          $set: {
+            ...(body.language && { language: body.language }),
+            ...(body.name && { name: body.name }),
+            ...(body.email && { email: body.email }),
+          },
           ...(body.email === null && { $unset: { email: 1 } }),
         },
         { returnDocument: 'after' },

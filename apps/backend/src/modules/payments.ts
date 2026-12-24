@@ -1,4 +1,11 @@
-import { normalisePhone, objectId, paymentStatusResponse, simulateBody, stkBody } from '@kiosk/validation';
+import {
+  normalisePhone,
+  objectId,
+  okResponse,
+  paymentStatusResponse,
+  simulateBody,
+  startPaymentBody,
+} from '@kiosk/validation';
 import type { Request } from 'express';
 import { z } from 'zod';
 import type { Deps } from '../app';
@@ -6,9 +13,33 @@ import { ApiError, notFound } from '../http/errors';
 import type { Api } from '../http/route';
 import { auth, guards } from '../middleware/auth';
 import { Order } from '../models/marketplace';
+import { COUNTRY_CODES, here, type PaymentProvider } from '@kiosk/shared-types';
+import { inCountry } from '../country';
+import { gatewayFor, isProvider, Paystack } from '../services/gateways';
 import { safeEqual } from '../services/crypto';
 import { handleResult, markStuck } from '../services/payouts';
-import { handleCallback, paymentStatus, payWithCash, simulateOutcome, startStk } from '../services/payments';
+import {
+  handleCallback,
+  handleHook,
+  paymentStatus,
+  payWithCash,
+  simulateOutcome,
+  startPayment,
+} from '../services/payments';
+
+/** Where each provider puts the payment's name: Airtel `transaction.id`, Paystack `data.reference`, MTN `referenceId`. */
+const hookReference = (body: unknown): string | null => {
+  const found = z
+    .object({
+      transaction: z.object({ id: z.string().max(100) }).optional(),
+      data: z.object({ reference: z.string().max(100) }).optional(),
+      referenceId: z.string().max(100).optional(),
+    })
+    .safeParse(body);
+  return found.success
+    ? (found.data.transaction?.id ?? found.data.data?.reference ?? found.data.referenceId ?? null)
+    : null;
+};
 
 export function paymentRoutes(api: Api, deps: Deps): void {
   const { requireRole } = guards(deps);
@@ -23,16 +54,17 @@ export function paymentRoutes(api: Api, deps: Deps): void {
   api.route({
     ...common,
     method: 'post',
-    path: '/v1/payments/mpesa/stk',
-    summary: 'Send an M-Pesa prompt. The amount comes from the order.',
-    body: stkBody,
+    path: '/v1/payments/start',
+    summary:
+      'Ask for an order’s money: a prompt on a phone, or a payment page. The amount comes from the order.',
+    body: startPaymentBody,
     response: paymentStatusResponse,
     handler: async ({ body }, req) => {
       const { account } = auth(req);
       const order = await own(body.orderId, req);
       const phone = body.phone ? normalisePhone(body.phone) : account.phone;
-      if (!phone) throw new ApiError(400, 'BAD_PHONE', 'Enter a Kenyan number: 07XX, 01XX or +254.');
-      await startStk(deps, account, order._id, phone);
+      if (!phone) throw new ApiError(400, 'BAD_PHONE', `${here().phone.hint}.`);
+      await startPayment(deps, account, order._id, phone, body.method);
       return paymentStatus(deps, order);
     },
   });
@@ -41,7 +73,7 @@ export function paymentRoutes(api: Api, deps: Deps): void {
     ...common,
     method: 'get',
     path: '/v1/payments/:orderId/status',
-    summary: 'Where the payment is. Only Safaricom’s confirmation makes it "paid".',
+    summary: 'Where the payment is. Only the provider’s own confirmation makes it "paid".',
     params,
     response: paymentStatusResponse,
     handler: async ({ params: p }, req) => paymentStatus(deps, await own(p.orderId, req)),
@@ -90,6 +122,30 @@ export function paymentRoutes(api: Api, deps: Deps): void {
       if (!secret || !safeEqual(p.secret, secret)) throw notFound();
       deps.background(handleCallback(deps, body), 'M-Pesa callback');
       return { ResultCode: 0 as const, ResultDesc: 'Accepted' };
+    },
+  });
+
+  api.route({
+    method: 'post',
+    path: '/v1/payments/hooks/:provider/:country/:secret',
+    summary: 'Airtel, MTN and Paystack call this. It is acknowledged at once, then checked with them.',
+    tag: 'Payments',
+    security: 'public',
+    params: z.object({ provider: z.string(), country: z.enum(COUNTRY_CODES), secret: z.string() }),
+    body: z.unknown(),
+    response: okResponse,
+    handler: async ({ params: p, body }, req) => {
+      const secret = deps.env.MPESA_CALLBACK_SECRET;
+      if (!secret || !safeEqual(p.secret, secret) || !isProvider(p.provider)) throw notFound();
+      const gateway = await inCountry(p.country, async () => gatewayFor(deps, p.provider as PaymentProvider));
+      if (!gateway) throw notFound();
+      if (gateway instanceof Paystack) {
+        const { raw } = req as Request & { raw?: Buffer };
+        if (!raw || !gateway.signed(raw, req.get('x-paystack-signature') ?? '')) throw notFound();
+      }
+      const reference = hookReference(body);
+      if (reference) deps.background(handleHook(deps, p.provider, reference), 'Payment message');
+      return { ok: true as const };
     },
   });
 

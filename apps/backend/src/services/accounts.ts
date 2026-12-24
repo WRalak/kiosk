@@ -181,6 +181,7 @@ export async function describeMe(
     name: account.name,
     email: account.email ?? null,
     activeRole,
+    language: account.language,
     push: Boolean(pushToken),
     roles,
   };

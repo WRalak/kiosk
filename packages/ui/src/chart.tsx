@@ -1,4 +1,4 @@
-import { formatKsh } from '@kiosk/utilities';
+import { formatMoney } from '@kiosk/utilities';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { t } from './i18n';
@@ -24,7 +24,7 @@ export function DayBars({
   return (
     <View style={{ gap: 6 }}>
       <Text v="tiny" accessibilityLiveRegion="polite">
-        {shown ? `${dayName(`${shown.day}T09:00:00Z`)} · ${formatKsh(shown.amount)}` : t('chart.tap')}
+        {shown ? `${dayName(`${shown.day}T09:00:00Z`)} · ${formatMoney(shown.amount)}` : t('chart.tap')}
       </Text>
       <View
         style={{
@@ -40,7 +40,7 @@ export function DayBars({
           <Pressable
             key={d.day}
             accessibilityRole="button"
-            accessibilityLabel={`${dayName(`${d.day}T09:00:00Z`)}, ${formatKsh(d.amount)}`}
+            accessibilityLabel={`${dayName(`${d.day}T09:00:00Z`)}, ${formatMoney(d.amount)}`}
             onPress={() => setPicked(i)}
             style={{ flex: 1, height: 88, justifyContent: 'flex-end' }}
           >

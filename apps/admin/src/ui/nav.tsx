@@ -30,6 +30,8 @@ import {
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
+import type { AdminUser } from '@kiosk/validation';
+import { CountrySwitch } from './country';
 import { signOut } from '@/lib/actions';
 import { GROUPS, initials, SECTIONS } from '@/lib/format';
 
@@ -56,7 +58,8 @@ const ICONS: Record<AdminSection, LucideIcon> = {
   settings: Settings,
 };
 
-export function Nav({ name, role, sections }: { name: string; role: string; sections: AdminSection[] }) {
+export function Nav({ me, role }: { me: AdminUser; role: string }) {
+  const { name, sections } = me;
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const active = (at: string) => (at === '/' ? path === '/' : path === at || path.startsWith(`${at}/`));
@@ -116,6 +119,9 @@ export function Nav({ name, role, sections }: { name: string; role: string; sect
           );
         })}
       </nav>
+      <div className={open ? '' : 'hidden lg:block'}>
+        <CountrySwitch me={me} />
+      </div>
       <div
         className={`${open ? 'flex' : 'hidden'} m-2.5 items-center gap-2.5 rounded-xl bg-white/10 p-3 lg:flex`}
       >

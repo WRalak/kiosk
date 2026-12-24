@@ -1,4 +1,4 @@
-import { hasPower, type AdminPower } from '@kiosk/shared-types';
+import { hasPower, here, type AdminPower } from '@kiosk/shared-types';
 import type { Request } from 'express';
 import mongoose, { type ClientSession } from 'mongoose';
 import { forbidden } from '../http/errors';
@@ -10,7 +10,8 @@ export const paging = (page: number) => ({ skip: (page - 1) * PAGE, limit: PAGE 
 /** Text from a search box, safe to use as a pattern. */
 export const like = (q: string) => new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
 /** 0712… as people type it, matched against 254712… as it is stored. */
-export const phoneLike = (q: string) => like(q.replace(/\D/g, '').replace(/^0/, '254') || '\u0000');
+export const phoneLike = (q: string) =>
+  like(q.replace(/\D/g, '').replace(/^0/, here().phone.prefix) || '\u0000');
 
 const entry = (req: Request, action: string, target: string) => {
   const { user } = adminOf(req);

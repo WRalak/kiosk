@@ -1,4 +1,4 @@
-import { formatKsh } from '@kiosk/utilities';
+import { formatMoney } from '@kiosk/utilities';
 import { quoteResponse } from '@kiosk/validation';
 import { keepPreviousData } from '@tanstack/react-query';
 import type { z } from 'zod';
@@ -39,11 +39,11 @@ interface Amounts {
 /** Every part of what a customer pays, the same way everywhere it is shown. */
 export const AmountRows = ({ of: a, itemsLine = true }: { of: Amounts; itemsLine?: boolean }) => (
   <>
-    {itemsLine && <Line label={t('basket.items')} value={formatKsh(a.subtotal)} />}
-    <Line label={t('basket.delivery')} value={formatKsh(a.deliveryFee)} />
-    {a.serviceFee > 0 && <Line label={t('basket.service')} value={formatKsh(a.serviceFee)} />}
-    {a.discount > 0 && <Line label={t('basket.discount')} value={`− ${formatKsh(a.discount)}`} />}
-    {a.credit > 0 && <Line label={t('basket.credit')} value={`− ${formatKsh(a.credit)}`} />}
+    {itemsLine && <Line label={t('basket.items')} value={formatMoney(a.subtotal)} />}
+    <Line label={t('basket.delivery')} value={formatMoney(a.deliveryFee)} />
+    {a.serviceFee > 0 && <Line label={t('basket.service')} value={formatMoney(a.serviceFee)} />}
+    {a.discount > 0 && <Line label={t('basket.discount')} value={`− ${formatMoney(a.discount)}`} />}
+    {a.credit > 0 && <Line label={t('basket.credit')} value={`− ${formatMoney(a.credit)}`} />}
   </>
 );
 
@@ -53,16 +53,16 @@ export function Totals({ quote }: { quote: z.output<typeof quoteResponse> | unde
   if (!quote)
     return (
       <Card>
-        <Line label={t('basket.items')} value={formatKsh(itemsTotal(basket))} />
+        <Line label={t('basket.items')} value={formatMoney(itemsTotal(basket))} />
         {!signedIn && <Text v="tiny">{t('basket.guestNote')}</Text>}
       </Card>
     );
   return (
     <Card>
       <AmountRows of={quote} />
-      {quote.surge > 0 && <Text v="tiny">{t('basket.surge', { amount: formatKsh(quote.surge) })}</Text>}
+      {quote.surge > 0 && <Text v="tiny">{t('basket.surge', { amount: formatMoney(quote.surge) })}</Text>}
       <Divider />
-      <Line total label={t('basket.total')} value={formatKsh(quote.total)} />
+      <Line total label={t('basket.total')} value={formatMoney(quote.total)} />
     </Card>
   );
 }

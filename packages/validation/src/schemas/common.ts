@@ -1,21 +1,23 @@
-import { ROLES } from '@kiosk/shared-types';
+import { here, ROLES } from '@kiosk/shared-types';
 import { z } from 'zod';
 import { normalisePhone } from '../phone';
 
-/** Any accepted Kenyan format in, 254XXXXXXXXX out. */
+/** Any way people write a number there in, the full number out. */
 export const phoneInput = z
   .string()
   .max(20)
   .transform((value, ctx) => {
     const phone = normalisePhone(value);
     if (!phone) {
-      ctx.addIssue({ code: 'custom', message: 'Enter a Kenyan number: 07XX, 01XX or +254' });
+      ctx.addIssue({ code: 'custom', message: here().phone.hint });
       return z.NEVER;
     }
     return phone;
   });
 
 export const objectId = z.string().regex(/^[0-9a-f]{24}$/, 'Not a valid id');
+/** A delivery zone's name. The API checks that it exists. */
+export const estate = z.string().trim().min(2).max(60);
 export const isoDate = z.iso.datetime();
 export const money = z.number().int().nonnegative();
 export const timeOfDay = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use 24-hour time, for example 07:00');

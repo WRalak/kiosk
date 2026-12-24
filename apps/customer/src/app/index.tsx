@@ -1,6 +1,7 @@
 import { useSession } from '@kiosk/authentication';
-import { Button, Picture, Screen, Text } from '@kiosk/ui';
-import { logo, roleArt } from '@kiosk/ui/brand';
+import { Button, colors, Hero, Picture, Screen, Text } from '@kiosk/ui';
+import { CATEGORY_ART } from '@kiosk/ui/art';
+import { logo } from '@kiosk/ui/brand';
 import { Redirect, useRouter } from 'expo-router';
 import { View } from 'react-native';
 import { t } from '@/i18n';
@@ -13,7 +14,8 @@ export default function Welcome() {
   if (signedIn || browsing) return <Redirect href="/home" />;
   return (
     <Screen
-      top={48}
+      top={0}
+      dark
       footer={
         <>
           <Button
@@ -38,21 +40,25 @@ export default function Welcome() {
         </>
       }
     >
-      <Picture
-        source={logo}
-        size={64}
-        round={18}
-        accessible
-        accessibilityLabel="KIOSK"
-        style={{ backgroundColor: 'transparent' }}
-      />
-      <Text v="display" style={{ marginTop: 6 }}>
-        {t('app.tagline')}
-      </Text>
-      <Text>{t('welcome.intro')}</Text>
-      <View style={{ alignItems: 'center', paddingVertical: 24 }}>
-        <Picture source={roleArt.customer} size={200} round={48} />
-      </View>
+      <Hero>
+        <Picture
+          source={logo}
+          size={64}
+          round={18}
+          accessible
+          accessibilityLabel="KIOSK"
+          style={{ backgroundColor: 'transparent' }}
+        />
+        <Text v="display" color={colors.white} style={{ marginTop: 6 }}>
+          {t('app.tagline')}
+        </Text>
+        <Text color={colors.line}>{t('welcome.intro')}</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingTop: 16 }}>
+          {(['restaurants', 'groceries', 'mama_mboga', 'gas'] as const).map((key) => (
+            <Picture key={key} source={CATEGORY_ART[key]!} size={118} round={28} contain />
+          ))}
+        </View>
+      </Hero>
     </Screen>
   );
 }

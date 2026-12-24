@@ -8,10 +8,14 @@ import {
   okResponse,
   ticketResponse,
 } from '@kiosk/validation';
+import { COUNTRY_CODES, type CountryCode } from '@kiosk/shared-types';
+import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { ApiFailure, call, endSession, startSession } from './api';
 import { resolve } from './actions-list';
+import { COOKIE, pickCountry } from './country';
+import { env } from './env';
 
 export type Outcome =
   { ok: true; data: unknown } | { ok: false; message: string; fields?: Record<string, string[]> };
@@ -41,7 +45,7 @@ export async function signIn(_before: string | null, form: FormData): Promise<st
   });
   if (!body.success) return 'Enter your work email, password and 6-digit code.';
   try {
-    const { token, expiresAt } = await call(
+    const { token, expiresAt, user } = await call(
       'POST',
       '/v1/admin/auth/sign-in',
       adminSignInResponse,
@@ -49,10 +53,30 @@ export async function signIn(_before: string | null, form: FormData): Promise<st
       null,
     );
     await startSession(token, expiresAt);
+    await keepCountry(user.countries);
   } catch (e) {
     if (e instanceof ApiFailure) return e.message;
     throw e;
   }
+  redirect('/');
+}
+/** Staff who don't work in the country chosen last start in one they do. */
+async function keepCountry(allowed: CountryCode[]) {
+  const now = await pickCountry();
+  if (!allowed.includes(now) && allowed[0]) await setCountry(allowed[0]);
+}
+const setCountry = async (code: CountryCode) =>
+  (await cookies()).set(COOKIE, code, {
+    httpOnly: true,
+    sameSite: 'strict',
+    secure: env().KIOSK_ENV !== 'development',
+    path: '/',
+    maxAge: 365 * 86_400,
+  });
+/** Only a preference: the API refuses a country this person doesn't work in. */
+export async function chooseCountry(form: FormData) {
+  const code = COUNTRY_CODES.find((c) => c === form.get('country'));
+  if (code) await setCountry(code);
   redirect('/');
 }
 export async function signOut() {

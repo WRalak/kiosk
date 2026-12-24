@@ -1,11 +1,11 @@
-import { MPESA_WAIT_SECONDS } from '@kiosk/shared-types';
-import { formatKsh, formatPhone } from '@kiosk/utilities';
+import { MPESA_WAIT_SECONDS, PROMPT_METHODS, type PaymentMethod } from '@kiosk/shared-types';
+import { formatMoney, formatPhone } from '@kiosk/utilities';
 import { paymentStatusResponse, type PaymentStatusResponse } from '@kiosk/validation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { CircleAlert, Phone } from '@kiosk/ui/icons';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Linking, View } from 'react-native';
 import { Bone, Loaded, message } from '@kiosk/ui/states';
 import { Bar, Button, Card, colors, ErrorText, Row, Screen, Text } from '@kiosk/ui';
 import { t } from '@/i18n';
@@ -16,7 +16,15 @@ import { useSession } from '@kiosk/authentication';
 const WAIT = MPESA_WAIT_SECONDS * 1000;
 
 export default function Pay() {
-  const { id, phone: chosen } = useLocalSearchParams<{ id: string; phone?: string }>();
+  const {
+    id,
+    phone: chosen,
+    method: picked,
+  } = useLocalSearchParams<{
+    id: string;
+    phone?: string;
+    method?: PaymentMethod;
+  }>();
   const router = useRouter();
   const client = useQueryClient();
   const me = useSession((s) => s.me);
@@ -41,6 +49,11 @@ export default function Pay() {
     return () => clearInterval(timer);
   }, []);
 
+  const data = payment.data;
+  const method = picked ?? data?.paymentMethod;
+  const byPhone = method === undefined || (PROMPT_METHODS as readonly string[]).includes(method);
+  const named = method ? t(`pay.method.${method}`) : '';
+
   const settle = {
     onSuccess: (data: PaymentStatusResponse) => {
       client.setQueryData(key, data);
@@ -50,7 +63,12 @@ export default function Pay() {
     onError: () => void client.invalidateQueries({ queryKey: key }),
   };
   const send = useMutation({
-    mutationFn: () => api('POST', '/v1/payments/mpesa/stk', paymentStatusResponse, { orderId: id, phone }),
+    mutationFn: () =>
+      api('POST', '/v1/payments/start', paymentStatusResponse, {
+        orderId: id,
+        ...(method && { method }),
+        ...(byPhone && { phone }),
+      }),
     ...settle,
   });
   const cash = useMutation({
@@ -63,7 +81,6 @@ export default function Pay() {
     ...settle,
   });
 
-  const data = payment.data;
   // "Paid" comes only from the server, never from anything that happened on this screen.
   if (data?.paymentStatus === 'paid') return <Redirect href={{ pathname: '/paid/[id]', params: { id } }} />;
   if (data?.paymentMethod === 'cash') return <Redirect href={{ pathname: '/track/[id]', params: { id } }} />;
@@ -124,19 +141,33 @@ export default function Pay() {
               </Text>
               <Text center accessibilityLiveRegion="polite">
                 {waiting
-                  ? t('pay.enterPin', { phone: formatPhone(phone), amount: formatKsh(p.amount) })
+                  ? p.checkoutUrl
+                    ? t('pay.finishPage', { amount: formatMoney(p.amount) })
+                    : t('pay.enterPin', {
+                        method: named,
+                        phone: formatPhone(phone),
+                        amount: formatMoney(p.amount),
+                      })
                   : (p.message ?? t('pay.notStarted'))}
               </Text>
             </View>
+            {waiting && p.checkoutUrl && (
+              <Button
+                kind="green"
+                label={t('pay.openPage')}
+                onPress={() => void Linking.openURL(p.checkoutUrl!)}
+              />
+            )}
             {waiting && (
               <>
                 <Bar fraction={left / WAIT} />
                 <Text v="small">
                   {seconds > 0
                     ? t('pay.waiting', {
+                        method: named,
                         time: `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`,
                       })
-                    : t('pay.stillWaiting')}
+                    : t('pay.stillWaiting', { method: named })}
                 </Text>
               </>
             )}

@@ -1,3 +1,4 @@
+import { aheadBy, localTime, zoneOffset } from '@kiosk/utilities';
 import type { BusinessStatement, PayoutView } from '@kiosk/validation';
 import type { Types } from 'mongoose';
 import { LedgerEntry, type LedgerAccount, type PayoutDoc } from '../models/finance';
@@ -5,14 +6,14 @@ import { LedgerEntry, type LedgerAccount, type PayoutDoc } from '../models/finan
 const HOUR = 3_600_000;
 export const REAL = { simulated: { $ne: true } };
 
-/** Midnight in Kenya, `days` ago. */
-export function kenyaDay(daysAgo = 0, now = new Date()): Date {
-  const local = new Date(now.getTime() + 3 * HOUR);
+/** Midnight where the business is, `days` ago. */
+export function dayStart(daysAgo = 0, now = new Date()): Date {
+  const local = localTime(now);
   local.setUTCHours(0, 0, 0, 0);
-  return new Date(local.getTime() - daysAgo * 24 * HOUR - 3 * HOUR);
+  return new Date(local.getTime() - daysAgo * 24 * HOUR - aheadBy());
 }
 export const periodStart = (period: 'today' | 'week' | 'month') =>
-  kenyaDay({ today: 0, week: 6, month: 29 }[period]);
+  dayStart({ today: 0, week: 6, month: 29 }[period]);
 
 interface Sum {
   _id: { type: string; debit: LedgerAccount; credit: LedgerAccount };
@@ -78,19 +79,19 @@ export async function businessStatement(
 
 /** One bar a day, oldest first, with empty days included. */
 export async function daily(match: object, days: number, amount: object | string = '$amount') {
-  const start = kenyaDay(days - 1);
+  const start = dayStart(days - 1);
   const rows = await LedgerEntry.aggregate<{ _id: string; amount: number }>([
     { $match: { ...match, ...REAL, at: { $gte: start } } },
     {
       $group: {
-        _id: { $dateToString: { date: '$at', format: '%Y-%m-%d', timezone: '+03:00' } },
+        _id: { $dateToString: { date: '$at', format: '%Y-%m-%d', timezone: zoneOffset() } },
         amount: { $sum: amount },
       },
     },
   ]);
   const found = new Map(rows.map((r) => [r._id, r.amount]));
   return Array.from({ length: days }, (_, i) => {
-    const day = new Date(start.getTime() + i * 24 * HOUR + 3 * HOUR).toISOString().slice(0, 10);
+    const day = new Date(start.getTime() + i * 24 * HOUR + aheadBy()).toISOString().slice(0, 10);
     return { day, amount: found.get(day) ?? 0 };
   });
 }

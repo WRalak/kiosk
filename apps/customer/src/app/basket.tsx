@@ -1,4 +1,4 @@
-import { formatKsh } from '@kiosk/utilities';
+import { formatMoney } from '@kiosk/utilities';
 import { useRouter } from 'expo-router';
 import { ShoppingBasket, Tag } from '@kiosk/ui/icons';
 import { Fragment, useState } from 'react';
@@ -108,7 +108,7 @@ export default function Basket() {
                 )}
                 {line.note && <Text v="tiny">“{line.note}”</Text>}
                 <Text v="name" style={{ fontFamily: font.heavy, fontSize: 14 }}>
-                  {formatKsh(quote.data?.items[i]?.unitPrice ?? line.unitPrice)}
+                  {formatMoney(quote.data?.items[i]?.unitPrice ?? line.unitPrice)}
                 </Text>
               </View>
               <Stepper small qty={line.qty} onChange={(n) => basket.setQty(line.key, n)} />
@@ -132,7 +132,7 @@ export default function Basket() {
                 {t('basket.applied', { code: basket.code })}
               </Text>
               <Text bold color={colors.greenDark}>
-                {`− ${formatKsh(quote.data?.codeDiscount ?? 0)}`}
+                {`− ${formatMoney(quote.data?.codeDiscount ?? 0)}`}
               </Text>
               <Pressable
                 accessibilityRole="button"
@@ -179,7 +179,7 @@ export default function Basket() {
       <Totals quote={quote.data} />
       {short > 0 && (
         <Text v="small" color={colors.orangeText}>
-          {t('basket.minimum', { amount: formatKsh(short), min: formatKsh(minimum) })}
+          {t('basket.minimum', { amount: formatMoney(short), min: formatMoney(minimum) })}
         </Text>
       )}
     </Screen>

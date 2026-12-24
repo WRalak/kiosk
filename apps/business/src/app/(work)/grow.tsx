@@ -1,4 +1,4 @@
-import { formatKsh } from '@kiosk/utilities';
+import { formatMoney } from '@kiosk/utilities';
 import { AD_PLACEMENTS, growResponse, type AdPlacement } from '@kiosk/validation';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -80,7 +80,7 @@ export default function Grow() {
                       {p.price === null
                         ? t('grow.agreed')
                         : p.price
-                          ? t('grow.perMonth', { amount: formatKsh(p.price) })
+                          ? t('grow.perMonth', { amount: formatMoney(p.price) })
                           : t('store.free')}
                     </Text>
                   </Row>
@@ -123,7 +123,7 @@ export default function Grow() {
                       tone={c.status === 'approved' ? 'green' : c.status === 'review' ? 'orange' : 'sand'}
                     />
                   </Row>
-                  <Line label={t('grow.budget')} value={formatKsh(c.budget)} />
+                  <Line label={t('grow.budget')} value={formatMoney(c.budget)} />
                   <Line label={t('grow.seen')} value={String(c.impressions)} />
                   <Line label={t('grow.tapped')} value={String(c.clicks)} />
                   {c.note && <Text v="small">{c.note}</Text>}
@@ -159,8 +159,8 @@ export default function Grow() {
                   />
                   <Line
                     total
-                    label={t('grow.cost', { amount: formatKsh(ads.perDay[placement]) })}
-                    value={formatKsh(ads.perDay[placement] * (count || 0))}
+                    label={t('grow.cost', { amount: formatMoney(ads.perDay[placement]) })}
+                    value={formatMoney(ads.perDay[placement] * (count || 0))}
                   />
                   <Text v="tiny">{t('grow.costNote')}</Text>
                   {ask.error && <ErrorText>{message(ask.error)}</ErrorText>}

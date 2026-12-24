@@ -21,5 +21,10 @@ export const toOrderAddress = (o: OrderDoc): z.input<typeof orderAddress> | null
         estate: o.address.estate ?? '',
         landmark: o.address.landmark ?? '',
         building: o.address.building ?? '',
+        city: o.address.city ?? null,
+        street: o.address.street ?? null,
+        house: o.address.house ?? null,
+        directions: o.address.directions ?? null,
+        phone: o.address.phone ?? null,
       }
     : null;

@@ -1,6 +1,7 @@
 import type { Category, PhotoSize } from '@kiosk/shared-types';
 import type { ImageSource } from 'expo-image';
 import { API_URL } from '@kiosk/api-client/config';
+import { saving } from '@kiosk/api-client/settings';
 
 type Art = ImageSource | number;
 
@@ -34,12 +35,16 @@ export const CATEGORY_ART: Partial<Record<Category, Art>> = {
   butchery: ART.eggs,
   mama_mboga: ART.greens,
   drinks: ART.juice,
+  kiosks: ART['cover-mama-wanjiku'],
+  supermarkets: ART.flour,
+  convenience: ART.milk,
+  farm: ART.greens,
 };
 
-/** Lists ask for the small size, 480 pixels; only a photo across the whole screen needs the large one. */
+/** Lists ask for the small size, 480 pixels; only a photo across the whole screen needs the large one. Data saver takes 240. */
 export function picture(name: string | null | undefined, size: PhotoSize = 'small'): Art | null {
   if (!name) return null;
   if (name.startsWith('art:')) return ART[name.slice(4)] ?? null;
-  if (name.startsWith('/v1/photos/')) return { uri: `${API_URL}${name}?size=${size}` };
+  if (name.startsWith('/v1/photos/')) return { uri: `${API_URL}${name}?size=${saving() ? 'tiny' : size}` };
   return name.startsWith('https://') ? { uri: name } : null;
 }

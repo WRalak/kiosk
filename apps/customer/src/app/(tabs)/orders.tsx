@@ -1,5 +1,5 @@
 import type { customerOrderSummary } from '@kiosk/validation';
-import { formatKsh } from '@kiosk/utilities';
+import { formatMoney } from '@kiosk/utilities';
 import { useRouter } from 'expo-router';
 import { ReceiptText } from '@kiosk/ui/icons';
 import { memo, useState } from 'react';
@@ -40,7 +40,7 @@ const OrderRow = memo(function OrderRow({ order }: { order: Summary }) {
       <View style={{ flex: 1 }}>
         <Text v="strong">{order.business.name}</Text>
         <Text v="tiny" style={{ marginTop: 2 }}>
-          {`#${order.number} · ${what} · ${formatKsh(order.total)}`}
+          {`#${order.number} · ${what} · ${formatMoney(order.total)}`}
         </Text>
       </View>
       <Badge label={t(label)} tone={tone} />

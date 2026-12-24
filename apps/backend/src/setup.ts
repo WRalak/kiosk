@@ -1,10 +1,11 @@
-import { ESTATE_CENTRES, ESTATES, type Estate } from '@kiosk/shared-types';
+import { ESTATE_CENTRES, MOMBASA_ESTATES } from '@kiosk/shared-types';
 import type { Env } from './env';
 import { Address, Zone } from './models/commerce';
 import { Account, RoleGrant } from './models/identity';
 import { Business, Product, Rider, Staff } from './models/marketplace';
+import { squareAround } from './services/zones';
 
-const FEES: Record<Estate, number> = {
+const FEES: Record<(typeof MOMBASA_ESTATES)[number], number> = {
   Bamburi: 60,
   Nyali: 70,
   Kisauni: 60,
@@ -15,28 +16,18 @@ const FEES: Record<Estate, number> = {
   'Mombasa CBD': 60,
 };
 
-/** Adds any delivery zone that isn't there yet. Zones staff have changed are left alone. */
+/** The launch city. Adds any of its delivery zones that isn't there yet. Zones staff have changed are left alone. */
 export async function setupZones(): Promise<number> {
   const existing = new Set((await Zone.find()).map((z) => z.estate));
-  const missing = ESTATES.filter((estate) => !existing.has(estate));
+  const missing = MOMBASA_ESTATES.filter((estate) => !existing.has(estate));
   await Zone.create(
-    missing.map((estate) => {
-      // Rough squares around each estate, until staff draw the real zones.
-      const [lng, lat] = ESTATE_CENTRES[estate];
-      const d = 0.012;
-      const ring = [
-        [lng - d, lat - d],
-        [lng + d, lat - d],
-        [lng + d, lat + d],
-        [lng - d, lat + d],
-        [lng - d, lat - d],
-      ];
-      return {
-        estate,
-        deliveryFee: FEES[estate],
-        polygon: { type: 'Polygon' as const, coordinates: [ring] },
-      };
-    }),
+    // Rough squares around each estate, until staff draw the real zones.
+    missing.map((estate) => ({
+      estate,
+      deliveryFee: FEES[estate],
+      centre: ESTATE_CENTRES[estate],
+      polygon: squareAround(ESTATE_CENTRES[estate], 1.33),
+    })),
   );
   return missing.length;
 }

@@ -1,5 +1,6 @@
 import {
   adminCategories,
+  adminCountries,
   adminPromotions,
   adminSettings,
   adminStaff,
@@ -58,6 +59,10 @@ export const ACTIONS = {
   'staff.add': ['POST', '/staff', newLogin],
   'staff.set': ['PATCH', '/staff/:id', adminStaff],
   'staff.reset': ['POST', '/staff/:id/reset', newLogin],
+  'country.check': ['POST', '/countries/check', adminCountries],
+  'country.open': ['POST', '/countries/open', adminCountries],
+  'staff.countries': ['PUT', '/staff/:id/countries', okResponse],
+  'zone.add': ['POST', '/zones', adminZones],
   'me.password': ['POST', '/me/password', okResponse],
 } as const satisfies Record<string, readonly [string, string, z.ZodType]>;
 export type ActionName = keyof typeof ACTIONS;

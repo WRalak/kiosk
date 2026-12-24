@@ -1,5 +1,5 @@
 import type { commissionRule } from '@kiosk/validation';
-import { CATEGORIES, CATEGORY_KEYS, type DocumentType } from '@kiosk/shared-types';
+import { COUNTRY_CODES, CATEGORIES, CATEGORY_KEYS, type DocumentType } from '@kiosk/shared-types';
 import {
   adminAudit,
   adminExpiring,
@@ -42,7 +42,7 @@ import { Ticket } from '../models/payments';
 import { hashPassword } from '../services/admin-auth';
 import { addCommissionRule, configAt, pickRate, saveConfig } from '../services/config';
 import { newTotpSecret } from '../services/crypto';
-import { kenyaDay } from '../services/finance';
+import { dayStart } from '../services/finance';
 import { losingRows, marginNow } from '../services/margin';
 import { choosePlan } from '../services/growth';
 import { appWeek, BEATS, type Beat } from '../services/monitor';
@@ -200,7 +200,7 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
             .limit(limit),
           Ticket.countDocuments(match),
           Ticket.countDocuments({ kind, status: 'open' }),
-          Ticket.countDocuments({ kind, status: 'resolved', updatedAt: { $gte: kenyaDay() } }),
+          Ticket.countDocuments({ kind, status: 'resolved', updatedAt: { $gte: dayStart() } }),
         ]);
         const [accounts, orders] = await Promise.all([
           Account.find({ _id: { $in: rows.map((t) => t.accountId) } }),
@@ -535,6 +535,7 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
         role: u.role,
         active: u.active,
         lastActive: seen.find((s) => s._id === u.email)?.at.toISOString() ?? null,
+        countries: u.role === 'super_admin' ? [...COUNTRY_CODES] : u.countries,
         you: u._id.equals(me),
       })),
     };

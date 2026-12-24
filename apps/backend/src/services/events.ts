@@ -1,3 +1,4 @@
+import { formatMoney } from '@kiosk/utilities';
 import type { Types } from 'mongoose';
 import { STAFF_ACCESS, STAFF_ROLES, type OrderStatus } from '@kiosk/shared-types';
 import type { Deps } from '../app';
@@ -89,7 +90,7 @@ export function orderChanged(deps: Deps, orderId: Types.ObjectId): void {
           deps,
           await ridersNear(job),
           {
-            title: `New job: KSh ${job.earnings}`,
+            title: `New job: ${formatMoney(job.earnings)}`,
             body: `Collect from ${business.name}, ${job.estate}.`,
             path: '/rider/jobs',
           },
@@ -108,7 +109,7 @@ export function paymentArrived(deps: Deps, order: OrderDoc): void {
       [order.customerId],
       {
         title: 'Payment received',
-        body: `KSh ${order.total} for order ${order.number} is confirmed.`,
+        body: `${formatMoney(order.total)} for order ${order.number} is confirmed.`,
         path: `/customer/track/${order._id}`,
       },
       { to: 'customer', sms: false },
@@ -130,7 +131,7 @@ export function orderArrived(deps: Deps, order: OrderDoc): void {
       staff.filter((s) => s.staffRole !== 'owner').map((s) => s.accountId),
       {
         title: 'New order',
-        body: `Order ${order.number}, KSh ${order.total}.`,
+        body: `Order ${order.number}, ${formatMoney(order.total)}.`,
         path: `/business/order/${order._id}`,
       },
       { to: 'business', sms: false },
@@ -140,7 +141,7 @@ export function orderArrived(deps: Deps, order: OrderDoc): void {
       staff.filter((s) => s.staffRole === 'owner').map((s) => s.accountId),
       {
         title: 'New order',
-        body: `New order ${order.number}, KSh ${order.total}. Open the app to accept it.`,
+        body: `New order ${order.number}, ${formatMoney(order.total)}. Open the app to accept it.`,
         path: `/business/order/${order._id}`,
       },
       { to: 'business', sms: true },

@@ -4,13 +4,13 @@ import { t } from '@/i18n';
 import { tabBar } from '@kiosk/ui/tabs';
 import { colors } from '@kiosk/ui';
 
-const TabBar = tabBar('rider', {
+const TabBar = tabBar('rider', () => ({
   home: { icon: House, label: t('tab.home') },
   jobs: { icon: Briefcase, label: t('tab.jobs') },
   earnings: { icon: Wallet, label: t('tab.earnings') },
   history: { icon: History, label: t('tab.history') },
   account: { icon: User, label: t('tab.account') },
-});
+}));
 
 export default function RiderTabs() {
   return (

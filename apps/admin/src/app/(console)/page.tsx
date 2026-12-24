@@ -1,4 +1,6 @@
 import { adminLive, adminOrders, adminOverview } from '@kiosk/validation';
+import { here } from '@kiosk/shared-types';
+import { localTime } from '@kiosk/utilities';
 import { TriangleAlert } from 'lucide-react';
 import Link from 'next/link';
 import { load, whoAmI } from '@/lib/api';
@@ -17,13 +19,10 @@ export default async function Overview() {
     may('orders') || may('riders') ? load('/live', adminLive) : null,
     may('orders') ? load('/orders', adminOrders) : null,
   ]);
-  const hour = Number(
-    new Intl.DateTimeFormat('en-GB', { hour: 'numeric', timeZone: 'Africa/Nairobi' }).format(now),
-  );
-  const last = new Date(now.getTime() - 7 * 86_400_000).toLocaleDateString('en-KE', {
-    weekday: 'short',
-    timeZone: 'Africa/Nairobi',
-  });
+  const hour = localTime(now).getUTCHours();
+  const last = weekday(new Date(now.getTime() - 7 * 86_400_000))
+    .split(' ')[0]!
+    .replace(',', '');
   const against = (a: number, b: number) => {
     const c = change(a, b);
     return c ? `${c} vs last ${last}` : 'No figure for last week';
@@ -31,7 +30,7 @@ export default async function Overview() {
   return (
     <>
       <Head
-        title={`Good ${hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening'}, Mombasa`}
+        title={`Good ${hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening'}, ${here().name}`}
         note={weekday(now)}
       >
         {may('reports') && <Export report="orders_by_estate" label="Download report" />}

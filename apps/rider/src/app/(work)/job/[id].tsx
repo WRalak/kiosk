@@ -1,8 +1,8 @@
-import { formatKsh } from '@kiosk/utilities';
+import { formatMoney } from '@kiosk/utilities';
 import { okResponse, riderJob, type RiderJob } from '@kiosk/validation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Check, Navigation, Phone, Store } from '@kiosk/ui/icons';
+import { Check, MapPin, Navigation, Phone, Shield, Store } from '@kiosk/ui/icons';
 import { useRef, useState, type ComponentRef } from 'react';
 import { Linking, Platform, Pressable, TextInput, View } from 'react-native';
 import { Bone, Loaded, message } from '@kiosk/ui/states';
@@ -157,6 +157,13 @@ function Job({ job }: { job: RiderJob }) {
         />
       }
     >
+      <Button
+        small
+        kind="quiet"
+        icon={Shield}
+        label={t('safety.title')}
+        onPress={() => router.push('/safety')}
+      />
       {map}
       <Card>
         <Row gap={12}>
@@ -166,13 +173,20 @@ function Job({ job }: { job: RiderJob }) {
             <Text v="small">{`${drop.estate} · #${drop.number}`}</Text>
           </View>
         </Row>
-        <Text color={colors.charcoal}>{`${drop.building} · ${drop.landmark}`}</Text>
+        <Text color={colors.charcoal}>
+          {[drop.house, drop.building, drop.street].filter(Boolean).join(' · ')}
+        </Text>
+        {/* What people there would say out loud, so it is the easiest line to read. */}
+        <Tip icon={MapPin} tint={colors.yellowTint}>
+          {drop.landmark}
+        </Tip>
+        {drop.directions && <Text color={colors.charcoal}>{drop.directions}</Text>}
         {drop.instructions && <Text v="small">“{drop.instructions}”</Text>}
         <Links at={drop.at} label={drop.customer} phone={drop.phone} call={t('common.call')} />
       </Card>
       {drop.collectCash > 0 && (
         <Card tint={colors.orangeTint}>
-          <Text v="h3">{t('job.cash', { amount: formatKsh(drop.collectCash) })}</Text>
+          <Text v="h3">{t('job.cash', { amount: formatMoney(drop.collectCash) })}</Text>
           <Text v="small" color={colors.charcoal}>
             {t('job.cashNote')}
           </Text>
@@ -311,8 +325,8 @@ function Done({ job, home }: { job: RiderJob; home: () => void }) {
           {t(job.status === 'cancelled' ? 'job.cancelled' : 'job.done')}
         </Text>
         <Text center>
-          {t('job.earned', { amount: formatKsh(job.earnings) })}{' '}
-          {cash > 0 && t('job.cashAdded', { amount: formatKsh(cash) })}
+          {t('job.earned', { amount: formatMoney(job.earnings) })}{' '}
+          {cash > 0 && t('job.cashAdded', { amount: formatMoney(cash) })}
         </Text>
       </View>
       <Card>
@@ -324,7 +338,7 @@ function Done({ job, home }: { job: RiderJob; home: () => void }) {
         <Card>
           <Text v="h3">{t('job.how')}</Text>
           {job.earningLines.map((l, i) => (
-            <Line key={i} label={l.label} value={formatKsh(l.amount)} />
+            <Line key={i} label={l.label} value={formatMoney(l.amount)} />
           ))}
         </Card>
       )}

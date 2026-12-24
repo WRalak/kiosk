@@ -1,13 +1,17 @@
-import { formatKsh } from '@kiosk/utilities';
+import { formatMoney } from '@kiosk/utilities';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ChevronLeft, Heart, Plus, Store, Tag } from '@kiosk/ui/icons';
+import { ChevronLeft, Heart, MessageCircle, Plus, Store, Tag, Users } from '@kiosk/ui/icons';
+import { shareOnWhatsApp } from '@kiosk/ui/share';
+import { api } from '@kiosk/api-client';
+import { groupResponse } from '@kiosk/validation';
+import { useMutation } from '@tanstack/react-query';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSignIn } from '@/components/guest';
 import { Cover, ProductPicture } from '@kiosk/ui/product';
 import { place, useAddToBasket } from '@/components/shop';
-import { Bone, Bones, Loaded, NoRows, Notice, rowsOf } from '@kiosk/ui/states';
+import { Bone, Bones, Loaded, message, NoRows, Notice, rowsOf } from '@kiosk/ui/states';
 import {
   Badge,
   Button,
@@ -15,6 +19,7 @@ import {
   Chip,
   Chips,
   colors,
+  ErrorText,
   font,
   Footer,
   IconButton,
@@ -39,6 +44,10 @@ export default function Storefront() {
   const signIn = useSignIn();
   const favourites = useFavourites();
   const save = useSaveFavourite({ id });
+  const group = useMutation({
+    mutationFn: () => api('POST', '/v1/customer/groups', groupResponse, { businessId: id }),
+    onSuccess: (g) => router.push({ pathname: '/group/[code]', params: { code: g.code } }),
+  });
   const [section, setSection] = useState<string | null>(null);
   const { add, dialog } = useAddToBasket();
 
@@ -116,8 +125,8 @@ export default function Storefront() {
                         ? [t('store.new'), t('store.noRatings')]
                         : [`${s.rating.toFixed(1)}★`, t('store.ratings', { n: s.ratingCount })],
                       [`${s.minutes.from}–${s.minutes.to}`, t('store.minutes')],
-                      [s.deliveryFee ? formatKsh(s.deliveryFee) : t('store.free'), t('store.delivery')],
-                      [formatKsh(s.minOrder), t('store.minOrder')],
+                      [s.deliveryFee ? formatMoney(s.deliveryFee) : t('store.free'), t('store.delivery')],
+                      [formatMoney(s.minOrder), t('store.minOrder')],
                     ].map(([value, label]) => (
                       <Card
                         key={label}
@@ -152,6 +161,26 @@ export default function Storefront() {
                       </Row>
                     </Card>
                   ))}
+                  <Row style={{ alignItems: 'stretch' }}>
+                    <Button
+                      small
+                      kind="outline"
+                      icon={Users}
+                      style={{ flex: 1 }}
+                      label={t('group.start')}
+                      busy={group.isPending}
+                      onPress={() => (signedIn ? group.mutate() : signIn())}
+                    />
+                    <IconButton
+                      icon={MessageCircle}
+                      size={20}
+                      label={t('store.share')}
+                      onPress={() =>
+                        void shareOnWhatsApp(t('store.shareText', { shop: s.name, estate: s.estate }))
+                      }
+                    />
+                  </Row>
+                  {group.error && <ErrorText>{message(group.error)}</ErrorText>}
                   {s.sections.length > 1 && (
                     <Chips>
                       <Chip label={t('store.all')} on={section === null} onPress={() => setSection(null)} />
@@ -210,7 +239,7 @@ function BasketBar({ shop }: { shop: string }) {
         kind="orange"
         label={t('store.basket', {
           items: countItems(itemCount(basket)),
-          total: formatKsh(itemsTotal(basket)),
+          total: formatMoney(itemsTotal(basket)),
         })}
         onPress={() => router.push('/basket')}
       />
@@ -244,7 +273,7 @@ const ProductTile = memo(function ProductTile({
     >
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${p.name}, ${formatKsh(p.price)}`}
+        accessibilityLabel={`${p.name}, ${formatMoney(p.price)}`}
         onPress={() => router.push({ pathname: '/product/[id]', params: { id: p.id, shop } })}
         style={{ gap: 6 }}
       >
@@ -268,7 +297,7 @@ const ProductTile = memo(function ProductTile({
           style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 6 }}
         >
           <Text v="name" style={{ fontFamily: font.heavy, fontSize: 15 }}>
-            {p.inStock ? formatKsh(p.price) : t('store.soldOut')}
+            {p.inStock ? formatMoney(p.price) : t('store.soldOut')}
           </Text>
           {p.inStock && p.wasPrice !== null && (
             <Text v="tiny" style={{ textDecorationLine: 'line-through' }}>

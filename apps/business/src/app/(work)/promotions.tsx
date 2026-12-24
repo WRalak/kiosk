@@ -1,4 +1,5 @@
-import { formatKsh } from '@kiosk/utilities';
+import { here } from '@kiosk/shared-types';
+import { formatMoney, parseMoney } from '@kiosk/utilities';
 import { businessPromotions, promotionBody, type businessPromotion } from '@kiosk/validation';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -21,9 +22,9 @@ const about = (p: Promo) =>
   p.type === 'percent'
     ? t('promos.percentOff', { n: p.value })
     : p.type === 'fixed'
-      ? t('promos.fixedOff', { amount: formatKsh(p.value) })
+      ? t('promos.fixedOff', { amount: formatMoney(p.value) })
       : p.type === 'deal'
-        ? t('promos.dealFor', { amount: formatKsh(p.value) })
+        ? t('promos.dealFor', { amount: formatMoney(p.value) })
         : t('promos.bogo');
 
 export default function Promotions() {
@@ -40,7 +41,9 @@ export default function Promotions() {
     type,
     productIds,
     days: Number(days || Number.NaN),
-    ...(type !== 'bogo' && { value: Number(value || Number.NaN) }),
+    ...(type !== 'bogo' && {
+      value: type === 'percent' ? Number(value || Number.NaN) : (parseMoney(value) ?? Number.NaN),
+    }),
   };
   const bad = problems(promotionBody, body);
   const start = useAct(
@@ -125,7 +128,7 @@ export default function Promotions() {
           {type !== 'bogo' && (
             <View style={{ flex: 1 }}>
               <Field
-                label={t(`promos.value.${type}`)}
+                label={t(`promos.value.${type}`, { currency: here().currency.label })}
                 value={value}
                 onChangeText={setValue}
                 keyboardType="number-pad"
@@ -159,7 +162,7 @@ export default function Promotions() {
               many
               tint={colors.yellow}
               label={p.name}
-              detail={formatKsh(p.price)}
+              detail={formatMoney(p.price)}
               on={productIds.includes(p.id)}
               onPress={() =>
                 setProductIds((ids) => (ids.includes(p.id) ? ids.filter((x) => x !== p.id) : [...ids, p.id]))

@@ -18,6 +18,7 @@ import { usePushTaps } from './push';
 import { queryClient } from '@kiosk/api-client/query';
 import { watchHealth } from '@kiosk/api-client/health';
 import { keepSaving, restore } from '@kiosk/api-client/saved';
+import { useSettings } from '@kiosk/api-client/settings';
 import { leave, useSession } from '.';
 
 void SplashScreen.preventAutoHideAsync();
@@ -99,7 +100,13 @@ export function AppShell({ onExpired }: { onExpired?: () => void }) {
   useEffect(() => {
     session.expired = () => void leave().then(onExpired);
   }, [onExpired]);
-  const go = ready && (fontsReady || fontError !== null);
+  const language = useSettings((s) => s.language);
+  const settled = useSyncExternalStore(
+    (change) => useSettings.persist.onFinishHydration(change),
+    () => useSettings.persist.hasHydrated(),
+    () => true,
+  );
+  const go = ready && settled && (fontsReady || fontError !== null);
   useEffect(() => {
     // Saved details first, then the token, so nothing overwrites a signed-out state.
     const start = () =>
@@ -122,7 +129,11 @@ export function AppShell({ onExpired }: { onExpired?: () => void }) {
         <StatusBar style="dark" />
         <Keeper />
         <OfflineBar />
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.cream } }} />
+        {/* A new language draws every page again, on the page it was. */}
+        <Stack
+          key={language}
+          screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.cream } }}
+        />
       </QueryClientProvider>
     </SafeAreaProvider>
   );

@@ -1,4 +1,4 @@
-import { CATEGORY_KEYS, DELIVERY_MODES, ESTATES, type Category, type Estate } from '@kiosk/shared-types';
+import { CATEGORY_KEYS, DELIVERY_MODES, type Category, type Estate } from '@kiosk/shared-types';
 import { formatPhone } from '@kiosk/utilities';
 import { businessApplication, meResponse } from '@kiosk/validation';
 import { useMutation } from '@tanstack/react-query';
@@ -8,6 +8,8 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { DocumentCard, documentList, missing, type Sent } from '@kiosk/ui/documents';
 import { Pick } from '@kiosk/ui/form';
+import { EstatePick } from '@kiosk/ui/place';
+import { useMarket } from '@kiosk/api-client/market';
 import { problems } from '@kiosk/api-client/check';
 import { message } from '@kiosk/ui/states';
 import { useUnsaved } from '@/components/unsaved';
@@ -28,6 +30,7 @@ const PAGES = [
 export default function ApplyBusiness() {
   const router = useRouter();
   const { signedIn, me, setMe } = useSession();
+  const { categories } = useMarket();
   const [page, setPage] = useState(0);
   const [tried, setTried] = useState(false);
   const [form, setForm] = useState({
@@ -115,7 +118,10 @@ export default function ApplyBusiness() {
           />
           <Pick
             label={t('apply.sell')}
-            options={CATEGORY_KEYS.map((key) => ({ key, label: t(`category.${key}`) }))}
+            options={(categories.length ? categories : CATEGORY_KEYS).map((key) => ({
+              key,
+              label: t(`category.${key}`),
+            }))}
             on={form.category ? [form.category] : []}
             onPick={(category) => put({ category })}
             error={error('category')}
@@ -133,10 +139,10 @@ export default function ApplyBusiness() {
       )}
       {page === 1 && (
         <>
-          <Pick
+          <EstatePick
+            accent="dark"
             label={t('address.estate')}
-            options={ESTATES.map((key) => ({ key, label: key }))}
-            on={form.estate ? [form.estate] : []}
+            value={form.estate ?? undefined}
             onPick={(estate) => put({ estate })}
             error={error('estate')}
           />

@@ -1,3 +1,4 @@
+import { aheadBy, localTime, zoneOffset } from '@kiosk/utilities';
 import { CATEGORIES } from '@kiosk/shared-types';
 import { REPORTS, type Profitability, type ReportFilters, type ReportKey } from '@kiosk/validation';
 import { Types } from 'mongoose';
@@ -15,12 +16,12 @@ import {
 import { Account } from '../models/identity';
 import { Business, Order, Rider } from '../models/marketplace';
 import { Payment, Refund } from '../models/payments';
-import { kenyaDay, toCsv } from './finance';
+import { dayStart, toCsv } from './finance';
 
 const DAY = 86_400_000;
 const id = (value: string) => new Types.ObjectId(value);
 export const kenyaTime = (d: Date | null | undefined) =>
-  d ? new Date(d.getTime() + 3 * 3_600_000).toISOString().slice(0, 16).replace('T', ' ') : '';
+  d ? localTime(d).toISOString().slice(0, 16).replace('T', ' ') : '';
 const dayOf = (d: Date) => kenyaTime(d).slice(0, 10);
 
 export interface Range {
@@ -29,7 +30,7 @@ export interface Range {
 }
 export function rangeOf(f: ReportFilters): Range {
   const to = f.to ? new Date(f.to) : new Date();
-  return { from: f.from ? new Date(f.from) : kenyaDay(29, to), to };
+  return { from: f.from ? new Date(f.from) : dayStart(29, to), to };
 }
 
 /** The same filters, applied to orders. Reviewer orders are never real business. */
@@ -145,16 +146,16 @@ export async function profitabilityOf(f: ReportFilters, { from, to }: Range): Pr
   };
 }
 
-/** Consecutive periods covering a range, in Kenyan days. */
+/** Consecutive periods covering a range, in that country's days. */
 export function buckets({ from, to }: Range, unit: 'day' | 'week' | 'month'): (Range & { label: string })[] {
   const out: (Range & { label: string })[] = [];
   let start = from;
   while (start < to && out.length < 400) {
-    const local = new Date(start.getTime() + 3 * 3_600_000);
+    const local = localTime(start);
     const step =
       unit === 'month'
-        ? Date.UTC(local.getUTCFullYear(), local.getUTCMonth() + 1, 1) - 3 * 3_600_000
-        : kenyaDay(0, start).getTime() + (unit === 'day' ? 1 : 7) * DAY;
+        ? Date.UTC(local.getUTCFullYear(), local.getUTCMonth() + 1, 1) - aheadBy()
+        : dayStart(0, start).getTime() + (unit === 'day' ? 1 : 7) * DAY;
     const end = new Date(Math.min(step, to.getTime()));
     const last = dayOf(new Date(end.getTime() - 1));
     out.push({ from: start, to: end, label: dayOf(start) === last ? last : `${dayOf(start)} to ${last}` });
@@ -254,7 +255,7 @@ const BUILD: Record<ReportKey, (f: ReportFilters, r: Range) => Promise<Table>> =
       {
         $group: {
           _id: {
-            day: { $dateToString: { date: '$createdAt', format: '%Y-%m-%d', timezone: '+03:00' } },
+            day: { $dateToString: { date: '$createdAt', format: '%Y-%m-%d', timezone: zoneOffset() } },
             estate: '$address.estate',
           },
           orders: { $sum: 1 },

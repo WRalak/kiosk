@@ -7,9 +7,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, font } from '.';
 
 /** The bar in the designs: a pill in the role's colour behind the current tab's icon. */
-export const tabBar = (role: Role, tabs: Record<string, { icon: LucideIcon; label: string }>) =>
+export const tabBar = (role: Role, tabs: () => Record<string, { icon: LucideIcon; label: string }>) =>
   function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
     const insets = useSafeAreaInsets();
+    // Asked for each time, so the words follow the chosen language.
+    const shown = tabs();
+    // The two work apps have a dark bar, so nobody mistakes them for the shopping one.
+    const dark = role !== 'customer';
+    const quiet = dark ? '#C9CCD1' : colors.muted;
     return (
       <View
         accessibilityRole="tablist"
@@ -18,13 +23,14 @@ export const tabBar = (role: Role, tabs: Record<string, { icon: LucideIcon; labe
           paddingTop: 6,
           paddingHorizontal: 6,
           paddingBottom: Math.max(14, insets.bottom),
-          backgroundColor: colors.white,
-          borderTopWidth: 1,
+          backgroundColor: dark ? colors.charcoal : colors.white,
+          borderTopWidth: dark ? 0 : 1,
           borderColor: colors.line,
+          ...(dark && { borderTopLeftRadius: 24, borderTopRightRadius: 24 }),
         }}
       >
         {state.routes.map((route, i) => {
-          const tab = tabs[route.name];
+          const tab = shown[route.name];
           if (!tab) return null;
           const on = state.index === i;
           const Icon = tab.icon;
@@ -54,7 +60,7 @@ export const tabBar = (role: Role, tabs: Record<string, { icon: LucideIcon; labe
                   backgroundColor: on ? roleColors[role].background : 'transparent',
                 }}
               >
-                <Icon size={20} color={on ? roleColors[role].text : colors.muted} />
+                <Icon size={20} color={on ? roleColors[role].text : quiet} />
               </View>
               <Text
                 numberOfLines={1}
@@ -62,7 +68,7 @@ export const tabBar = (role: Role, tabs: Record<string, { icon: LucideIcon; labe
                 style={{
                   fontFamily: on ? font.bold : font.medium,
                   fontSize: 11,
-                  color: on ? colors.charcoal : colors.muted,
+                  color: on ? (dark ? colors.white : colors.charcoal) : quiet,
                 }}
               >
                 {tab.label}

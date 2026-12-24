@@ -8,8 +8,11 @@ import { Payout } from '../models/finance';
 import { SignInEvent } from '../models/identity';
 import { Order } from '../models/marketplace';
 import { AppDay, Fault, Incident } from '../models/ops';
-import { Payment } from '../models/payments';
+import { Payment, Ticket } from '../models/payments';
 import { UNMATCHED } from './payouts';
+import { COUNTRIES, HOME_COUNTRY } from '@kiosk/shared-types';
+import { inCountry } from '../country';
+import { openCountries } from './countries';
 import { reconcile } from './reconcile';
 
 const MINUTE = 60_000;
@@ -73,6 +76,23 @@ export async function appWeek(now = new Date(), days = 7) {
 const ENOUGH_STARTS = 200;
 const CRASH_FREE = 99.5;
 
+/** Looks in each open country. What is the same everywhere, such as SMS trouble, is reported once. */
+async function everywhere<T extends { title: string; detail: string; key?: string }>(
+  look: () => Promise<T[]>,
+): Promise<T[]> {
+  const found: T[] = [];
+  for (const country of await openCountries())
+    for (const p of await inCountry(country, look))
+      if (country === HOME_COUNTRY) found.push(p);
+      else if (!found.some((f) => f.key === p.key && f.detail === p.detail))
+        found.push({
+          ...p,
+          title: `${COUNTRIES[country].name}: ${p.title}`,
+          ...(p.key && { key: `${country}:${p.key}` }),
+        });
+  return found;
+}
+
 /** Everything wrong right now. Read only. */
 export async function findProblems(now = new Date()): Promise<Finding[]> {
   const since = (ms: number) => new Date(now.getTime() - ms);
@@ -105,6 +125,7 @@ export async function findProblems(now = new Date()): Promise<Finding[]> {
     slow,
     beats,
     apps,
+    sos,
   ] = await Promise.all([
     faults('server', 15 * MINUTE),
     faults('sms', 15 * MINUTE),
@@ -140,6 +161,7 @@ export async function findProblems(now = new Date()): Promise<Finding[]> {
     // The monitor's own marks are for the console: it can't notice that it has stopped itself.
     Counter.find({ _id: { $in: ['beat:payments', 'beat:money'] } }),
     appWeek(now, 2),
+    Ticket.countDocuments({ kind: 'safety', status: 'open' }),
   ]);
 
   const out: Finding[] = [];
@@ -154,11 +176,18 @@ export async function findProblems(now = new Date()): Promise<Finding[]> {
     detail: `${shaky?.platform} ${shaky?.version}: ${shaky?.withoutCrash}% of ${shaky?.starts} uses ended well. The aim is ${CRASH_FREE}%`,
     section: 'health',
   });
+  add(sos > 0, {
+    key: 'sos',
+    level: 'critical',
+    title: 'A rider asked for help',
+    detail: `${n(sos, 'request is', 'requests are')} open. Call them now, then close it in Support`,
+    section: 'support',
+  });
   add(money > 0, {
     key: 'money',
     level: 'critical',
-    title: 'M-Pesa reported something that doesn’t add up',
-    detail: `${n(money, 'case', 'cases')} in 24 hours. Compare with the Safaricom statement before approving payouts`,
+    title: 'A payment provider reported something that doesn’t add up',
+    detail: `${n(money, 'case', 'cases')} in 24 hours. Compare with the provider’s statement before approving payouts`,
     section: 'transactions',
   });
   add(mpesa >= 3, {
@@ -330,7 +359,7 @@ let ledgerProblems: Finding[] = [];
 async function checkLedger(now: Date): Promise<void> {
   const last = await Counter.findById('beat:reconcile');
   if (last && now.getTime() - last.value < HOUR) return;
-  ledgerProblems = (await reconcile(7, now)).map((m, i) => ({
+  ledgerProblems = (await everywhere(() => reconcile(7, now))).map((m, i) => ({
     key: `ledger-${i}`,
     level: 'critical' as const,
     title: m.title,
@@ -362,7 +391,7 @@ export async function runMonitor(deps: Deps, now = new Date()): Promise<void> {
   if (!mine || (!mine.modifiedCount && !mine.upsertedCount)) return;
 
   await checkLedger(now);
-  const problems = [...(await findProblems(now)), ...ledgerProblems];
+  const problems = [...(await everywhere(() => findProblems(now))), ...ledgerProblems];
   for (const p of problems) {
     const incident = await Incident.findOneAndUpdate(
       { key: p.key, open: true },

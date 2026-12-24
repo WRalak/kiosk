@@ -7,7 +7,7 @@
 import { createServer } from 'node:http';
 import { gzipSync } from 'node:zlib';
 import type { AddressInfo } from 'node:net';
-import { CATEGORY_KEYS, ESTATE_CENTRES, ESTATES } from '@kiosk/shared-types';
+import { CATEGORY_KEYS, ESTATE_CENTRES, MOMBASA_ESTATES } from '@kiosk/shared-types';
 import mongoose from 'mongoose';
 import { createApp, createDeps } from '../src/app';
 import { connectDb, disconnectDb } from '../src/db';
@@ -33,7 +33,7 @@ if ((await Business.countDocuments()) < SHOPS) {
   await seed(deps.vault);
   const words = ['Unga', 'Milk', 'Bread', 'Rice', 'Sugar', 'Chicken', 'Soap', 'Tea', 'Juice', 'Beans'];
   const shops = Array.from({ length: SHOPS }, (_, i) => {
-    const estate = ESTATES[i % ESTATES.length]!;
+    const estate = MOMBASA_ESTATES[i % MOMBASA_ESTATES.length]!;
     const centre = ESTATE_CENTRES[estate];
     return {
       name: `Test Shop ${i}`,

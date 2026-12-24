@@ -1,4 +1,5 @@
 import type { Deps } from '../app';
+import { acrossCountries } from '../country';
 import { Upload } from '../models/delivery';
 import { Account } from '../models/identity';
 import { Business, Order, Rider, Staff } from '../models/marketplace';
@@ -20,10 +21,24 @@ export async function purgeDeletedAccounts(
       await storage.remove(key);
       await Upload.deleteOne({ _id });
     }
-    await Rider.updateOne({ accountId }, { $set: { documents: [] }, $unset: { plate: 1, lastLocation: 1 } });
+    await Rider.updateOne(
+      { accountId },
+      { $set: { documents: [] }, $unset: { plate: 1, lastLocation: 1, emergency: 1 } },
+    );
     await Order.updateMany(
       { customerId: accountId },
-      { $unset: { 'address.landmark': 1, 'address.building': 1, 'address.location': 1, instructions: 1 } },
+      {
+        $unset: {
+          'address.landmark': 1,
+          'address.building': 1,
+          'address.street': 1,
+          'address.house': 1,
+          'address.directions': 1,
+          'address.phone': 1,
+          'address.location': 1,
+          instructions: 1,
+        },
+      },
     );
     const owned = await Staff.distinct('businessId', { accountId, staffRole: 'owner' });
     await Business.updateMany(
@@ -38,7 +53,7 @@ export async function purgeDeletedAccounts(
 export function schedulePurge(deps: Deps): NodeJS.Timeout {
   const { logger, report } = deps;
   const run = () =>
-    purgeDeletedAccounts(deps).then(
+    acrossCountries(() => purgeDeletedAccounts(deps)).then(
       (count) => count && logger.info({ count }, 'Purged deleted accounts'),
       (err: unknown) => report('job', err, { message: 'Purge failed' }),
     );

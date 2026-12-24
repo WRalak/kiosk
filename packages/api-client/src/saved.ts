@@ -17,13 +17,14 @@ const MOST = 25;
 const version = Constants.expoConfig?.version ?? '';
 
 /**
- * What is worth opening without a connection: shops and menus, which are public, and the delivery in a rider's
- * hands. Orders, addresses, sales and earnings are never written to the phone's storage.
+ * What is worth opening without a connection: shops and menus, which are public, what this country has, and the
+ * delivery in a rider's hands. Orders, addresses, sales and earnings are never written to the phone's storage.
  */
 const savedKind = ([what, which]: readonly unknown[]): boolean =>
-  APP === 'customer'
+  what === 'market' ||
+  (APP === 'customer'
     ? what === 'categories' || what === 'store' || (what === 'businesses' && which !== 'search')
-    : APP === 'rider' && what === 'jobs';
+    : APP === 'rider' && what === 'jobs');
 
 export function worthSaving({ queryKey, state }: Pick<Query, 'queryKey' | 'state'>): boolean {
   if (state.status !== 'success' || !savedKind(queryKey)) return false;

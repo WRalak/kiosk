@@ -1,4 +1,4 @@
-import { formatKsh } from '@kiosk/utilities';
+import { formatMoney } from '@kiosk/utilities';
 import { okResponse } from '@kiosk/validation';
 import { useMutation } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -42,7 +42,7 @@ export default function Product() {
               kind="orange"
               style={{ flex: 1 }}
               disabled={!ready}
-              label={product.inStock ? t('product.add', { price: formatKsh(price) }) : t('store.soldOut')}
+              label={product.inStock ? t('product.add', { price: formatMoney(price) }) : t('store.soldOut')}
               onPress={() => {
                 const s = store.data;
                 if (s)
@@ -98,7 +98,7 @@ export default function Product() {
                 <Choice
                   key={v.label}
                   label={v.label}
-                  detail={formatKsh(v.price)}
+                  detail={formatMoney(v.price)}
                   on={v.label === variant}
                   onPress={() => setChosen(v.label)}
                 />
@@ -109,7 +109,7 @@ export default function Product() {
                   key={a.label}
                   many
                   label={a.label}
-                  detail={`+ ${formatKsh(a.price)}`}
+                  detail={`+ ${formatMoney(a.price)}`}
                   on={addons.includes(a.label)}
                   onPress={() =>
                     setAddons((now) =>

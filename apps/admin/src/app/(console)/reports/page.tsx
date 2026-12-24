@@ -1,6 +1,7 @@
 import { okResponse, REPORT_KEYS, REPORTS } from '@kiosk/validation';
 import type { Metadata } from 'next';
 import { load, whoAmI } from '@/lib/api';
+import { pickCountry } from '@/lib/country';
 import { readFilters } from '@/lib/filters';
 import { FilterForm } from '@/ui/filter-form';
 import { Export, Head } from '@/ui/parts';
@@ -9,6 +10,8 @@ export const metadata: Metadata = { title: 'Reports' };
 
 export default async function Reports({ searchParams }: PageProps<'/reports'>) {
   const [me] = await Promise.all([whoAmI(), load('/open/reports', okResponse)]);
+  // Days start and end on that country’s clock.
+  await pickCountry();
   const chosen = readFilters(await searchParams);
   return (
     <>

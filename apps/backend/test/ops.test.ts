@@ -190,7 +190,7 @@ describe('the ledger check', () => {
       verifiedAt: new Date(),
     });
     expect((await reconcile()).map((m) => `${m.title}: ${m.detail}`)).toEqual([
-      '1 confirmed M-Pesa payments missing from the ledger: TLK4H7XQ2M',
+      '1 confirmed payments missing from the ledger: TLK4H7XQ2M',
       `1 delivered orders missing from the ledger: ${order.number}`,
     ]);
     await runMonitor(deps);

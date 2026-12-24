@@ -10,6 +10,7 @@
     "./documents": "./src/documents.tsx",
     "./form": "./src/form.tsx",
     "./money": "./src/money.tsx",
+    "./place": "./src/place.tsx",
     "./product": "./src/product.tsx",
     "./sketch": "./src/sketch.tsx",
     "./states": "./src/states.tsx",
@@ -21,7 +22,8 @@
     "./i18n": "./src/i18n.ts",
     "./icons": "./src/icons.ts",
     "./stage": "./src/stage.ts",
-    "./words": "./src/words.ts"
+    "./words": "./src/words.ts",
+    "./share": "./src/share.ts"
   },
   "scripts": {
     "typecheck": "tsc -p ."

@@ -1,12 +1,12 @@
-import { ESTATES } from '@kiosk/shared-types';
 import { useRouter } from 'expo-router';
 import { MapPin, Pencil } from '@kiosk/ui/icons';
 import { useSignIn } from '@/components/guest';
 import { Bones, Loaded, Notice } from '@kiosk/ui/states';
-import { Button, Chip, Chips, Choice, IconButton, Row, Screen, Text } from '@kiosk/ui';
+import { Button, Choice, IconButton, Row, Screen, Text } from '@kiosk/ui';
+import { EstatePick } from '@kiosk/ui/place';
 import { View } from 'react-native';
 import { t } from '@/i18n';
-import { useAddresses, useChosenAddress } from '@/lib/data';
+import { addressLine, useAddresses, useChosenAddress } from '@/lib/data';
 import { usePlace } from '@/stores/place';
 import { useSession } from '@kiosk/authentication';
 
@@ -23,20 +23,13 @@ export default function Addresses() {
     return (
       <Screen title={t('address.guestTitle')} footer={<Button label={t('common.signIn')} onPress={signIn} />}>
         <Text>{t('address.guestBody')}</Text>
-        <Chips>
-          {ESTATES.map((e) => (
-            <Chip
-              key={e}
-              accent="orange"
-              label={e}
-              on={e === estate}
-              onPress={() => {
-                choose({ estate: e });
-                router.back();
-              }}
-            />
-          ))}
-        </Chips>
+        <EstatePick
+          value={estate}
+          onPick={(estate) => {
+            choose({ estate });
+            router.back();
+          }}
+        />
       </Screen>
     );
   return (
@@ -56,7 +49,7 @@ export default function Addresses() {
               <View style={{ flex: 1 }}>
                 <Choice
                   label={`${a.label} · ${a.estate}`}
-                  note={`${a.building} · ${a.landmark}`}
+                  note={addressLine(a)}
                   on={a.id === chosen?.id}
                   onPress={() => {
                     choose({ estate: a.estate, addressId: a.id });

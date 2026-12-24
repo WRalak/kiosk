@@ -3,6 +3,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { session as wire, type Keys } from '@kiosk/api-client';
+import { settleCountry } from '@kiosk/api-client/settings';
 import { hangUp } from '@kiosk/api-client/live';
 import { queryClient } from '@kiosk/api-client/query';
 import { forgetSaved } from '@kiosk/api-client/saved';
@@ -50,6 +51,7 @@ export const useSession = create<SessionState>()(
       },
       signIn: async (keys, me) => {
         await saveKeys(keys);
+        settleCountry(me.phone);
         set({ signedIn: true, me });
       },
       setMe: (me) => set({ me }),

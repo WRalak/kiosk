@@ -1,5 +1,6 @@
 import { FAIL_REASON_KEYS } from '@kiosk/shared-types';
 import { model, Schema } from 'mongoose';
+import { countryField, perCountry } from '../country';
 import { ksh, point } from './types';
 
 const ref = (name: string, required = true) => ({ type: Schema.Types.ObjectId, ref: name, required });
@@ -7,6 +8,7 @@ const ref = (name: string, required = true) => ({ type: Schema.Types.ObjectId, r
 /** One trip: a pickup and up to three drops on the way. */
 const jobSchema = new Schema(
   {
+    ...countryField,
     businessId: { ...ref('Business'), index: true },
     pickup: { type: point, required: true },
     estate: { type: String, required: true },
@@ -64,6 +66,7 @@ jobSchema.index(
 jobSchema.index({ status: 1, createdAt: 1 });
 jobSchema.index({ riderId: 1, createdAt: -1 });
 jobSchema.index({ 'drops.orderId': 1 });
+perCountry(jobSchema);
 export const Job = model('Job', jobSchema);
 export type JobDoc = InstanceType<typeof Job>;
 

@@ -1,4 +1,4 @@
-import { KIOSK_ENVS, TEST_OTP } from '@kiosk/shared-types';
+import { COUNTRY_CODES, KIOSK_ENVS, TEST_OTP } from '@kiosk/shared-types';
 import { phoneInput } from '@kiosk/validation';
 import { z } from 'zod';
 
@@ -117,6 +117,32 @@ const schema = z
     DARAJA_SECURITY_CREDENTIAL: optional,
     /** The shortcode money is sent from, if it isn't the Paybill that collects it. */
     DARAJA_PAYOUT_SHORTCODE: optional.pipe(shortcode.optional()),
+    /** Other payment providers. Each is off until its settings are filled in. */
+    AIRTEL_CLIENT_ID: optional,
+    AIRTEL_CLIENT_SECRET: optional,
+    /** Where Airtel has approved the app, such as KE,UG. */
+    AIRTEL_COUNTRIES: z
+      .string()
+      .default('')
+      .transform((v) =>
+        v
+          .split(',')
+          .map((c) => c.trim().toUpperCase())
+          .filter(Boolean),
+      )
+      .pipe(z.array(z.enum(COUNTRY_CODES))),
+    MTN_SUBSCRIPTION_KEY_UG: optional,
+    MTN_API_USER_UG: optional,
+    MTN_API_KEY_UG: optional,
+    MTN_SUBSCRIPTION_KEY_RW: optional,
+    MTN_API_USER_RW: optional,
+    MTN_API_KEY_RW: optional,
+    MTN_SUBSCRIPTION_KEY_GH: optional,
+    MTN_API_USER_GH: optional,
+    MTN_API_KEY_GH: optional,
+    PAYSTACK_SECRET_KEY_KE: optional,
+    PAYSTACK_SECRET_KEY_GH: optional,
+    PAYSTACK_SECRET_KEY_NG: optional,
     AT_API_KEY: optional,
     AT_USERNAME: optional,
     AT_SENDER_ID: optional,
@@ -149,6 +175,32 @@ const schema = z
     RELEASE: optional,
   })
   .superRefine((env, ctx) => {
+    // Several accounts and keys go together. Half of a set would look ready and then fail.
+    const whole = [
+      ['AIRTEL_CLIENT_ID', 'AIRTEL_CLIENT_SECRET', 'AIRTEL_COUNTRIES'],
+      ...(['UG', 'RW', 'GH'] as const).map((c) =>
+        (['MTN_SUBSCRIPTION_KEY', 'MTN_API_USER', 'MTN_API_KEY'] as const).map((k) => `${k}_${c}` as const),
+      ),
+    ] as (keyof typeof env)[][];
+    for (const set of whole) {
+      const missing = set.filter((k) => !String((env[k] as unknown) ?? ''));
+      if (missing.length && missing.length < set.length)
+        for (const key of missing)
+          ctx.addIssue({
+            code: 'custom',
+            path: [key],
+            message: `is missing. It goes with ${set.join(', ')}`,
+          });
+    }
+    for (const c of ['KE', 'GH', 'NG'] as const) {
+      const key = env[`PAYSTACK_SECRET_KEY_${c}`];
+      if (key && key.startsWith('sk_live_') !== (env.KIOSK_ENV === 'production'))
+        ctx.addIssue({
+          code: 'custom',
+          path: [`PAYSTACK_SECRET_KEY_${c}`],
+          message: 'must start with sk_live_ in production and sk_test_ everywhere else',
+        });
+    }
     if (env.KIOSK_ENV !== 'production') {
       // Half a service looks set up but quietly does nothing, so say which half is missing.
       for (const service of serviceStates(env))

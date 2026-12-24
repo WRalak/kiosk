@@ -1,18 +1,21 @@
 import {
   ADMIN_ROLE_LABELS,
   CATEGORIES,
+  here,
+  PAYMENT_LABELS,
   type AdminRole,
   type AdminSection,
   type Category,
   type OrderStatus,
+  type PaymentMethod,
 } from '@kiosk/shared-types';
-import { formatKsh } from '@kiosk/utilities';
+import { formatMoney, localTime } from '@kiosk/utilities';
 
 export type Tone = 'green' | 'yellow' | 'orange' | 'red' | 'navy' | 'grey';
-const TZ = 'Africa/Nairobi';
+/** On the clock of the country being looked at. */
 const fmt = (options: Intl.DateTimeFormatOptions) => {
-  const f = new Intl.DateTimeFormat('en-KE', { timeZone: TZ, ...options });
-  return (at: string | Date) => f.format(new Date(at));
+  const f = new Intl.DateTimeFormat('en-KE', { timeZone: 'UTC', ...options });
+  return (at: string | Date) => f.format(localTime(at));
 };
 export const time = fmt({ hour: '2-digit', minute: '2-digit', hour12: false });
 export const date = fmt({ day: 'numeric', month: 'short', year: 'numeric' });
@@ -30,16 +33,23 @@ export const period = (label: string) =>
         .map((d) => dayMonth(`${d}T12:00:00Z`))
         .join(' – ')
     : label;
-/** yyyy-mm-dd in Kenya, for date fields. */
-export const isoDay = (at: Date = new Date()) =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(at);
+/** yyyy-mm-dd there, for date fields. */
+export const isoDay = (at: Date = new Date()) => localTime(at).toISOString().slice(0, 10);
 export const ago = (at: string, now = Date.now()) => {
   const m = Math.max(0, Math.round((now - Date.parse(at)) / 60_000));
   if (m < 60) return `${m} min`;
   return m < 48 * 60 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} days`;
 };
 
-export const ksh = (n: number) => (n < 0 ? `−${formatKsh(-n)}` : formatKsh(n));
+/**
+ * "Fee (KSh)" in the money of the country being looked at. Amounts are typed as whole numbers of its smallest coin, so
+ * where cents count the label says so.
+ */
+export const inMoney = (label: string) => {
+  const { label: name, minor } = here().currency;
+  return label.replace(/KSh/g, minor === 1 ? name : `hundredths of ${name}`);
+};
+export const ksh = (n: number) => (n < 0 ? `−${formatMoney(-n)}` : formatMoney(n));
 export const whole = (n: number) => n.toLocaleString('en-KE');
 /** The change against an earlier figure; null when there is nothing to compare with. */
 export const change = (now: number, before: number) =>
@@ -79,9 +89,10 @@ export const ORDER: Record<OrderStatus, [string, Tone]> = {
 export function payment(method: string, status: string): [string, Tone] {
   if (status === 'refunded') return ['Refunded', 'grey'];
   if (method === 'cash') return status === 'paid' ? ['Cash paid', 'green'] : ['Cash', 'grey'];
-  if (status === 'paid') return ['M-Pesa paid', 'green'];
-  if (status === 'failed') return ['M-Pesa failed', 'red'];
-  return status === 'processing' ? ['M-Pesa pending', 'orange'] : ['Not paid', 'grey'];
+  const by = PAYMENT_LABELS[method as PaymentMethod] ?? words(method);
+  if (status === 'paid') return [`${by} paid`, 'green'];
+  if (status === 'failed') return [`${by} failed`, 'red'];
+  return status === 'processing' ? [`${by} pending`, 'orange'] : ['Not paid', 'grey'];
 }
 const TONES: Record<string, Tone> = {
   active: 'green',
@@ -131,7 +142,7 @@ export const SECTIONS: Record<AdminSection, { label: string; path: string }> = {
   promotions: { label: 'Promotions', path: '/promotions' },
   finance: { label: 'Finance', path: '/finance' },
   payouts: { label: 'Payouts', path: '/payouts' },
-  transactions: { label: 'M-Pesa reconciliation', path: '/transactions' },
+  transactions: { label: 'Payment reconciliation', path: '/transactions' },
   refunds: { label: 'Refunds', path: '/refunds' },
   disputes: { label: 'Disputes', path: '/disputes' },
   support: { label: 'Support', path: '/support' },

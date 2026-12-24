@@ -51,8 +51,7 @@ const place = async (paymentMethod = 'mpesa'): Promise<string> => {
     .expect(201);
   return res.body.id;
 };
-const stk = (orderId: string, extra = {}) =>
-  amina.call('post', '/v1/payments/mpesa/stk', { orderId, ...extra });
+const stk = (orderId: string, extra = {}) => amina.call('post', '/v1/payments/start', { orderId, ...extra });
 const status = async (orderId: string) =>
   (await amina.call('get', `/v1/payments/${orderId}/status`).expect(200)).body;
 const callback = async (
@@ -158,7 +157,7 @@ describe('paying by M-Pesa', () => {
   it('won’t pay, check or simulate someone else’s order', async () => {
     const id = await place();
     const other = await signIn(app, '0700000009');
-    await other.call('post', '/v1/payments/mpesa/stk', { orderId: id }).expect(404);
+    await other.call('post', '/v1/payments/start', { orderId: id }).expect(404);
     await other.call('get', `/v1/payments/${id}/status`).expect(404);
     await other.call('post', `/v1/payments/${id}/cash`).expect(404);
     expect(mpesa.push).not.toHaveBeenCalled();

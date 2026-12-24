@@ -4,13 +4,13 @@ import { t } from '@/i18n';
 import { tabBar } from '@kiosk/ui/tabs';
 import { colors } from '@kiosk/ui';
 
-const TabBar = tabBar('business', {
+const TabBar = tabBar('business', () => ({
   home: { icon: House, label: t('tab.home') },
   orders: { icon: ReceiptText, label: t('tab.orders') },
   products: { icon: Package, label: t('tab.products') },
   sales: { icon: TrendingUp, label: t('tab.sales') },
   account: { icon: User, label: t('tab.account') },
-});
+}));
 
 export default function BusinessTabs() {
   return (

@@ -29,6 +29,10 @@ import { meRoutes } from './modules/me';
 import { paymentRoutes } from './modules/payments';
 import { riderRoutes } from './modules/rider';
 import { Vault } from './services/crypto';
+import { marketRoutes } from './modules/market';
+import { counterRoutes } from './modules/counter';
+import { createGateways, type Gateways } from './services/gateways';
+import { country } from './middleware/country';
 import { createMpesa, type Mpesa } from './services/mpesa';
 import { expoPush, type PushSender } from './services/notify';
 import { createStorage, type Storage } from './services/storage';
@@ -43,6 +47,8 @@ export interface Deps {
   sms: SmsSender;
   /** Null when Daraja isn't configured; payments are then simulated. Never null in production. */
   mpesa: Mpesa | null;
+  /** The other payment providers that have been set up, by country. */
+  gateways: Gateways;
   storage: Storage;
   push: PushSender;
   /** Sends to people following an order live. Replaced once the socket server is attached. */
@@ -70,6 +76,7 @@ export function createDeps(env: Env, logger: Logger): Deps {
     live: silent,
     sms: createSms(env, logger),
     mpesa: createMpesa(env),
+    gateways: createGateways(env),
     report,
     http: fetch,
     background: (work, label) => {
@@ -88,10 +95,12 @@ export function buildApi(deps: Deps): Api {
   authRoutes(api, deps);
   meRoutes(api, deps);
   catalogRoutes(api, deps);
+  marketRoutes(api, deps);
   customerRoutes(api, deps);
   paymentRoutes(api, deps);
   businessRoutes(api, deps);
   shopRoutes(api, deps);
+  counterRoutes(api, deps);
   salesRoutes(api, deps);
   riderRoutes(api, deps);
   fileRoutes(api, deps);
@@ -131,7 +140,9 @@ export function createApp(deps: Deps): Express {
         req: (req: { id: unknown; method: string; url: string }) => ({
           id: req.id,
           method: req.method,
-          path: req.url.split('?')[0]!.replace(/(\/mpesa\/(?:callback|result|timeout)\/).*/, '$1[redacted]'),
+          path: req.url
+            .split('?')[0]!
+            .replace(/(\/(?:mpesa\/(?:callback|result|timeout)|hooks\/\w+\/\w+)\/).*/, '$1[redacted]'),
         }),
         res: (res: { statusCode: number }) => ({ statusCode: res.statusCode }),
       },
@@ -151,7 +162,7 @@ export function createApp(deps: Deps): Express {
       // Safaricom calls from few addresses; losing a callback would delay a payment.
       skip: (req) =>
         req.path.startsWith('/health') ||
-        /^\/v1\/payments\/mpesa\/(callback|result|timeout)\//.test(req.path),
+        /^\/v1\/payments\/(mpesa\/(callback|result|timeout)|hooks)\//.test(req.path),
       handler: (_req, _res, next) => next(tooMany(60, 'Too many requests. Try again in a minute.')),
     });
   const byAddress = (req: express.Request) => ipKeyGenerator(req.ip ?? 'unknown');
@@ -164,7 +175,16 @@ export function createApp(deps: Deps): Express {
       return deviceOf(req) ?? `ip:${byAddress(req)}`;
     }),
   );
-  app.use(express.json({ limit: '100kb' }));
+  app.use(
+    express.json({
+      limit: '100kb',
+      // Some providers sign the exact bytes they send.
+      verify: (req, _res, raw) => {
+        if (req.url?.startsWith('/v1/payments/hooks/')) Object.assign(req, { raw: Buffer.from(raw) });
+      },
+    }),
+  );
+  app.use(country);
 
   const api = buildApi(deps);
   app.use(api.router);

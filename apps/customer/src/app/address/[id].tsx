@@ -1,13 +1,15 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ESTATES } from '@kiosk/shared-types';
-import { address, coordinates, okResponse } from '@kiosk/validation';
+import { here } from '@kiosk/shared-types';
+import { address, coordinates, normalisePhone, okResponse } from '@kiosk/validation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import * as Location from 'expo-location';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { MapPin, Navigation } from '@kiosk/ui/icons';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { View } from 'react-native';
+import { View, type TextInputProps } from 'react-native';
+import { EstatePick } from '@kiosk/ui/place';
+import { formatPhone } from '@kiosk/utilities';
 import { z } from 'zod';
 import { Bones, Loaded, message } from '@kiosk/ui/states';
 import { Button, Card, Chip, Chips, colors, Confirm, ErrorText, Field, Row, Screen, Text } from '@kiosk/ui';
@@ -19,10 +21,25 @@ import { usePlace } from '@/stores/place';
 const required = (min: number, max: number) => z.string().trim().min(min, t('address.required')).max(max);
 const form = z.object({
   label: required(1, 40),
-  estate: z.enum(ESTATES),
+  estate: required(2, 60),
   landmark: required(3, 160),
-  building: required(1, 120),
+  street: z.string().trim().max(120),
+  building: z.string().trim().max(120),
+  house: z.string().trim().max(60),
+  directions: z.string().trim().max(300),
+  phone: z
+    .string()
+    .trim()
+    .max(17)
+    .refine((v) => !v || normalisePhone(v), { error: () => here().phone.hint }),
 });
+const HINTS = [
+  'address.near',
+  'address.opposite',
+  'address.behind',
+  'address.nextTo',
+  'address.market',
+] as const;
 type Form = z.infer<typeof form>;
 type Saved = z.output<typeof address>;
 
@@ -50,13 +67,18 @@ function AddressForm({ saved }: { saved?: Saved }) {
   const [pin, setPin] = useState<z.infer<typeof coordinates>>();
   const [pinNote, setPinNote] = useState('');
   const [removing, setRemoving] = useState(false);
-  const { control, handleSubmit } = useForm<Form>({
+  const [more, setMore] = useState(Boolean(saved?.street || saved?.building || saved?.house || saved?.phone));
+  const { control, handleSubmit, setValue } = useForm<Form>({
     resolver: zodResolver(form),
     defaultValues: {
       label: saved?.label ?? '',
       estate: saved?.estate ?? place.estate,
       landmark: saved?.landmark ?? '',
       building: saved?.building ?? '',
+      street: saved?.street ?? '',
+      house: saved?.house ?? '',
+      directions: saved?.directions ?? '',
+      phone: saved?.phone ? formatPhone(saved.phone) : '',
     },
   });
   const save = useMutation({
@@ -95,7 +117,12 @@ function AddressForm({ saved }: { saved?: Saved }) {
     },
     onError: () => setPinNote(t('address.pinFailed')),
   });
-  const input = (name: 'label' | 'landmark' | 'building', max: number, note?: string) => (
+  const input = (
+    name: Exclude<keyof Form, 'estate'>,
+    max: number,
+    note?: string,
+    extra: Partial<TextInputProps> = {},
+  ) => (
     <Controller
       control={control}
       name={name}
@@ -109,6 +136,7 @@ function AddressForm({ saved }: { saved?: Saved }) {
           onBlur={field.onBlur}
           error={fieldState.error?.message}
           maxLength={max}
+          {...extra}
         />
       )}
     />
@@ -128,26 +156,31 @@ function AddressForm({ saved }: { saved?: Saved }) {
       }
     >
       {input('label', 40)}
-      <Text v="label">{t('address.estate')}</Text>
       <Controller
         control={control}
         name="estate"
         render={({ field }) => (
-          <Chips>
-            {ESTATES.map((e) => (
-              <Chip
-                key={e}
-                accent="orange"
-                label={e}
-                on={field.value === e}
-                onPress={() => field.onChange(e)}
-              />
-            ))}
-          </Chips>
+          <EstatePick label={t('address.estate')} value={field.value} onPick={field.onChange} />
         )}
       />
       {input('landmark', 160, t('address.landmarkNote'))}
-      {input('building', 120)}
+      {/* Starts people off the way directions are given out loud. */}
+      <Chips>
+        {HINTS.map((key) => (
+          <Chip key={key} label={t(key)} onPress={() => setValue('landmark', `${t(key)} `)} />
+        ))}
+      </Chips>
+      {input('directions', 300, undefined, { multiline: true })}
+      {more ? (
+        <>
+          {input('street', 120)}
+          {input('building', 120)}
+          {input('house', 60)}
+          {input('phone', 17, t('address.phoneNote'), { keyboardType: 'phone-pad' })}
+        </>
+      ) : (
+        <Button small kind="quiet" label={t('address.more')} onPress={() => setMore(true)} />
+      )}
       <Card tint={colors.orangeTint}>
         <Row style={{ alignItems: 'flex-start' }}>
           <MapPin size={22} color={colors.orangeText} />

@@ -1,10 +1,11 @@
-import { formatKsh } from '@kiosk/utilities';
+import { formatMoney } from '@kiosk/utilities';
 import { rewardsResponse, type Rewards } from '@kiosk/validation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Redirect } from 'expo-router';
 import { Share2 } from '@kiosk/ui/icons';
 import { useState } from 'react';
-import { Share, View } from 'react-native';
+import { shareOnWhatsApp } from '@kiosk/ui/share';
+import { View } from 'react-native';
 import { Bones, Loaded, message } from '@kiosk/ui/states';
 import { Button, Card, colors, ErrorText, Field, font, Line, Row, Screen, Text, Tip } from '@kiosk/ui';
 import { t, type Key } from '@/i18n';
@@ -43,7 +44,7 @@ export default function RewardsScreen() {
               <Text v="small" color={colors.charcoal}>
                 {t('rewards.credit')}
               </Text>
-              <Text v="h1">{formatKsh(credit)}</Text>
+              <Text v="h1">{formatMoney(credit)}</Text>
               <Text v="small" color={colors.charcoal}>
                 {t('rewards.creditNote')}
               </Text>
@@ -53,9 +54,9 @@ export default function RewardsScreen() {
                 <Text v="h3">{t('rewards.invite')}</Text>
                 <Text v="small">
                   {t(r.theyGet ? 'rewards.inviteBoth' : 'rewards.inviteBody', {
-                    you: formatKsh(r.youGet),
-                    they: formatKsh(r.theyGet),
-                    min: formatKsh(r.minimumOrder),
+                    you: formatMoney(r.youGet),
+                    they: formatMoney(r.theyGet),
+                    min: formatMoney(r.minimumOrder),
                   })}
                 </Text>
                 <Row>
@@ -76,7 +77,7 @@ export default function RewardsScreen() {
                     small
                     icon={Share2}
                     label={t('rewards.share')}
-                    onPress={() => void Share.share({ message: t('rewards.shareText', { code: r.code }) })}
+                    onPress={() => void shareOnWhatsApp(t('rewards.shareText', { code: r.code }))}
                   />
                 </Row>
                 <Text v="small">{t('rewards.counts', { invited: r.invited, rewarded: r.rewarded })}</Text>
@@ -107,7 +108,7 @@ export default function RewardsScreen() {
             {(p.on || p.balance > 0) && (
               <Card>
                 <Text v="h3">{t('rewards.points', { n: p.balance })}</Text>
-                <Text v="small">{t('rewards.pointsBody', { n: p.shillingsPerPoint })}</Text>
+                <Text v="small">{t('rewards.pointsBody', { n: formatMoney(p.shillingsPerPoint) })}</Text>
                 {p.nextExpiry && <Text v="small">{t('rewards.expiry', { day: dayName(p.nextExpiry) })}</Text>}
                 {p.balance >= p.minimumRedeem && p.balance > 0 ? (
                   <Button
@@ -115,7 +116,7 @@ export default function RewardsScreen() {
                     kind="orange"
                     label={t('rewards.redeem', {
                       n: p.balance,
-                      amount: formatKsh(p.balance * p.pointValue),
+                      amount: formatMoney(p.balance * p.pointValue),
                     })}
                     busy={redeem.isPending}
                     onPress={() => redeem.mutate(p.balance)}
@@ -135,7 +136,7 @@ export default function RewardsScreen() {
                       label={`${t(`rewards.kind.${h.kind}` as Key)} · ${dayName(h.at)}`}
                       value={`${h.change > 0 ? '+' : '−'} ${
                         h.unit === 'credit'
-                          ? formatKsh(Math.abs(h.change))
+                          ? formatMoney(Math.abs(h.change))
                           : t('rewards.pts', { n: Math.abs(h.change) })
                       }`}
                     />

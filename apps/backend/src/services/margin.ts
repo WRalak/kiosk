@@ -7,6 +7,8 @@ import {
   type DeliveryEconomics,
   type MarginConfigs,
   type MarginRow,
+  formatMoney,
+  localTime,
 } from '@kiosk/utilities';
 import { CONFIG, type ConfigKey, type ConfigOf } from '@kiosk/validation';
 import type { ClientSession, Types } from 'mongoose';
@@ -15,6 +17,7 @@ import { Counter, Zone } from '../models/commerce';
 import type { JobDoc } from '../models/delivery';
 import { Order, type OrderDoc } from '../models/marketplace';
 import { configAt } from './config';
+import { ownKey } from '../country';
 import { post } from './ledger';
 
 /** Marks on an order that explain its delivery economics. They are not problems to solve. */
@@ -33,9 +36,13 @@ export const zoneFees = async () =>
   (await Zone.find()).map((z) => ({ estate: z.estate, fee: z.deliveryFee }));
 
 type Subsidy = ConfigOf<'deliveryMargin'>['subsidy'];
-/** The budget's own counter for a day or month in Kenya: what is promised to open orders plus what was used. */
+/** The budget's own counter for a day or month there: what is promised to open orders plus what was used. */
 const budgetKey = (period: Subsidy['period'], at = new Date()) =>
-  `subsidy:${new Date(at.getTime() + 3 * 3_600_000).toISOString().slice(0, period === 'day' ? 10 : 7)}`;
+  ownKey(
+    `subsidy:${localTime(at)
+      .toISOString()
+      .slice(0, period === 'day' ? 10 : 7)}`,
+  );
 export const subsidyUsed = async (period: Subsidy['period']) =>
   (await Counter.findById(budgetKey(period)))?.value ?? 0;
 
@@ -162,7 +169,7 @@ export async function losingRows(key: ConfigKey, value: unknown, at: Date): Prom
   const [configs, zones] = await Promise.all([marginConfigs(at), zoneFees()]);
   return marginTable({ ...configs, [key]: parsed.data }, zones)
     .filter((r) => r.margin < 0)
-    .map((r) => `${r.label} (KSh ${r.margin})`);
+    .map((r) => `${r.label} (${formatMoney(r.margin)})`);
 }
 
 /** What deliveries earn at today's prices, for the console. */

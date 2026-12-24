@@ -234,7 +234,7 @@ describe('changing prices', () => {
     const value = { firstDrop: { bands: [{ upToKm: 8, pay: 90 }], perKmBeyond: 25 } };
     const refused = await admin.put('/v1/admin/settings/riderPay', { value }).expect(409);
     expect(refused.body.error).toMatchObject({ code: 'NEGATIVE_MARGIN' });
-    expect(refused.body.error.message).toContain('0 to 2 km (KSh -30)');
+    expect(refused.body.error.message).toContain('0 to 2 km (− KSh 30)');
     expect((await configAt('riderPay')).firstDrop.bands).toHaveLength(4);
     const saved = await admin.put('/v1/admin/settings/riderPay', { value, acceptLoss: true }).expect(200);
     expect(saved.body.margins.rows[0]).toMatchObject({

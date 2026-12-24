@@ -5,6 +5,7 @@ import { t } from '@/i18n';
 import {
   addLine,
   emptyBasket,
+  fromGroup,
   itemCount,
   itemsTotal,
   makeLine,
@@ -39,6 +40,30 @@ const product = (over: Partial<CatalogProduct> = {}): CatalogProduct => ({
 });
 const shop = { id: 's1', name: 'Swahili Bites', cover: null };
 const large = makeLine(product(), { variant: 'Large', addons: ['Extra kachumbari'], qty: 1 });
+
+it('turns a group’s choices into one basket, each named, at today’s prices', () => {
+  const item = (over: object) => ({
+    productId: 'p1',
+    name: 'x',
+    variant: 'Regular',
+    addons: [],
+    note: null,
+    qty: 1,
+    total: 1,
+    ...over,
+  });
+  const group = {
+    people: [
+      { name: 'Host', you: true, items: [item({ qty: 2 })] },
+      { name: 'Ali', you: false, items: [item({ note: 'Hot' }), item({ productId: 'gone' })] },
+    ],
+  } as never;
+  const basket = fromGroup(group, [product()], shop, (name) => `For ${name}`);
+  expect(basket.lines.map((l) => [l.qty, l.note, l.unitPrice])).toEqual([
+    [2, undefined, 450],
+    [1, 'For Ali: Hot', 450],
+  ]);
+});
 
 describe('basket', () => {
   it('merges the same choice and keeps different ones apart', () => {

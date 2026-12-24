@@ -68,7 +68,18 @@ async function detail(o: OrderDoc): Promise<z.input<typeof businessOrder>> {
       phone: reachable && customer && !customer.deletion ? customer.phone : null,
       estate: o.address?.estate ?? null,
     },
-    address: address && !reachable ? { ...address, landmark: '', building: '' } : address,
+    address:
+      address && !reachable
+        ? {
+            ...address,
+            landmark: '',
+            building: '',
+            street: null,
+            house: null,
+            directions: null,
+            phone: null,
+          }
+        : address,
     instructions: reachable ? (o.instructions ?? null) : null,
     subtotal: o.subtotal,
     discount: o.discount,

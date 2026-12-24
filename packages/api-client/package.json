@@ -11,8 +11,10 @@
     "./crash": "./src/crash.ts",
     "./health": "./src/health.ts",
     "./live": "./src/live.ts",
+    "./market": "./src/market.ts",
     "./query": "./src/query.ts",
-    "./saved": "./src/saved.ts"
+    "./saved": "./src/saved.ts",
+    "./settings": "./src/settings.ts"
   },
   "scripts": {
     "typecheck": "tsc -p ."
@@ -30,6 +32,7 @@
     "expo-constants": "*",
     "expo-router": "*",
     "react": "*",
-    "react-native": "*"
+    "react-native": "*",
+    "zustand": "*"
   }
 }

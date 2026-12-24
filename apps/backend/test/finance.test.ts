@@ -99,7 +99,7 @@ const deliver = async (
   return tx((s) => completeOrder({ _id: order._id }, ['on_the_way'], s));
 };
 const pay = async (order: { id: string }) => {
-  await amina.call('post', '/v1/payments/mpesa/stk', { orderId: order.id }).expect(200);
+  await amina.call('post', '/v1/payments/start', { orderId: order.id }).expect(200);
   await amina.call('post', `/v1/payments/${order.id}/simulate`, { outcome: 'paid' }).expect(200);
 };
 const owed = (businessId = shop._id) => balance('business_payable', { businessId });
@@ -642,9 +642,7 @@ describe('referrals', () => {
     const { friend } = await invite();
     const order = await orderFor(friend);
     await Order.updateOne({ _id: order._id }, { paymentMethod: 'mpesa' });
-    await friend
-      .call('post', '/v1/payments/mpesa/stk', { orderId: order.id, phone: '0712345678' })
-      .expect(200);
+    await friend.call('post', '/v1/payments/start', { orderId: order.id, phone: '0712345678' }).expect(200);
     await friend.call('post', `/v1/payments/${order.id}/simulate`, { outcome: 'paid' }).expect(200);
     await deliver(order);
     expect(await Referral.findOne()).toMatchObject({

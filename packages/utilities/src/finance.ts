@@ -1,7 +1,7 @@
-import { ESTATES, type Estate } from '@kiosk/shared-types';
+import { formatMoney, localMinutes } from './local';
 import type { ConfigOf } from '@kiosk/validation';
 
-/** A percentage of whole shillings, rounded to the nearest shilling using integers only. */
+/** A percentage of an amount, rounded to the nearest whole one using integers only. */
 export const percentOf = (shillings: number, pct: number) =>
   Math.floor((shillings * Math.round(pct * 100) + 5000) / 10_000);
 
@@ -26,14 +26,14 @@ export function deliveryPrice(
   trip: { km: number; from?: string | undefined; to?: string | undefined; zoneFee: number },
 ): DeliveryPrice | null {
   if (trip.km > config.maxKm) return null;
-  let base = config.zoneFees[trip.from as Estate] ?? trip.zoneFee;
+  let base = config.zoneFees[trip.from ?? ''] ?? trip.zoneFee;
   if (config.mode === 'distance') {
     const last = config.bands.at(-1)!;
     base =
       config.bands.find((b) => trip.km <= b.upToKm)?.fee ??
       last.fee + Math.ceil(trip.km - last.upToKm) * config.perKmBeyond;
   }
-  const extra = config.zoneExtra[trip.to as keyof typeof config.zoneExtra] ?? 0;
+  const extra = config.zoneExtra[trip.to ?? ''] ?? 0;
   const before = Math.max(config.minimumFee, base + extra);
   const { on, percent: pct, maxPercent } = config.surge;
   const surge = on ? percentOf(before, Math.min(pct, maxPercent)) : 0;
@@ -46,10 +46,8 @@ export function serviceFee(config: ConfigOf<'serviceFee'>, subtotal: number): nu
 }
 
 const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
-/** Kenya has no daylight saving, so its clock is always UTC+3. */
-export const kenyaMinutes = (at: Date) => (at.getUTCHours() * 60 + at.getUTCMinutes() + 180) % 1440;
 const within = (at: Date, from: string, to: string) => {
-  const [now, start, end] = [kenyaMinutes(at), minutesOf(from), minutesOf(to)];
+  const [now, start, end] = [localMinutes(at), minutesOf(from), minutesOf(to)];
   return start <= end ? now >= start && now < end : now >= start || now < end;
 };
 
@@ -202,7 +200,7 @@ export function marginTable(
               { ...delivery, surge: { ...delivery.surge, on: false } },
               { km, from: trip.from, to: trip.to, zoneFee: trip.zoneFee ?? 0 },
             )!.fee;
-        const bonus = pay.zoneBonus[trip.to as Estate] ?? 0;
+        const bonus = pay.zoneBonus[trip.to ?? ''] ?? 0;
         const rider = firstDropPay(pay, km) + bonus + (trip.bonus ?? 0);
         return { label: '', km, ...deliveryEconomics(configs, { fee, riderPay: rider, km, mpesa: true }) };
       });
@@ -210,7 +208,9 @@ export function marginTable(
       return { ...least, label: `${label}${start} to ${to} km` };
     });
   const least = (rows: MarginRow[]) => rows.reduce((a, b) => (b.margin < a.margin ? b : a));
-  const special = ESTATES.filter((e) => delivery.zoneExtra[e] || pay.zoneBonus[e]);
+  const special = [...new Set([...Object.keys(delivery.zoneExtra), ...Object.keys(pay.zoneBonus)])].filter(
+    (e) => delivery.zoneExtra[e] || pay.zoneBonus[e],
+  );
   const peak = Math.max(0, ...pay.peak.map((p) => p.bonusPerDrop));
   const base =
     delivery.mode === 'distance'
@@ -218,11 +218,7 @@ export function marginTable(
       : zones.map((z) => least(worst(`From ${z.estate}, `, { from: z.estate, zoneFee: z.fee })));
   // Zone prices already differ by estate, so the smallest one stands for the rest.
   const lowest = zones.reduce<{ estate: string; fee: number } | undefined>(
-    (a, b) =>
-      !a ||
-      (delivery.zoneFees[b.estate as Estate] ?? b.fee) < (delivery.zoneFees[a.estate as Estate] ?? a.fee)
-        ? b
-        : a,
+    (a, b) => (!a || (delivery.zoneFees[b.estate] ?? b.fee) < (delivery.zoneFees[a.estate] ?? a.fee) ? b : a),
     undefined,
   );
   return [
@@ -238,7 +234,7 @@ export function marginTable(
         ]
       : []),
     ...(delivery.freeOver
-      ? [least(worst(`Free delivery over KSh ${delivery.freeOver}, `, { free: true }))]
+      ? [least(worst(`Free delivery over ${formatMoney(delivery.freeOver)}, `, { free: true }))]
       : []),
   ];
 }

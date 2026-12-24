@@ -26,7 +26,11 @@ export const STAFF_ACCESS: Record<StaffRole, readonly StaffPermission[]> = {
   inventory_manager: ['products', 'inventory'],
 };
 
-export const ESTATES = [
+/**
+ * Mombasa's neighbourhoods, for the launch. They become delivery zones in the database, and staff add those of other
+ * cities there: nothing may assume this list is complete.
+ */
+export const MOMBASA_ESTATES = [
   'Bamburi',
   'Nyali',
   'Kisauni',
@@ -36,17 +40,22 @@ export const ESTATES = [
   'Changamwe',
   'Mombasa CBD',
 ] as const;
-export type Estate = (typeof ESTATES)[number];
+/** The name of a delivery zone. Which ones exist is up to each country's zones. */
+export type Estate = string;
 
 /** In the order they appear on the customer home screen. */
 export const CATEGORIES = [
   { key: 'groceries', label: 'Groceries' },
+  { key: 'kiosks', label: 'Kiosks and dukas' },
+  { key: 'supermarkets', label: 'Supermarkets' },
+  { key: 'convenience', label: 'Convenience stores' },
   { key: 'restaurants', label: 'Restaurants' },
   { key: 'pharmacy', label: 'Pharmacy' },
   { key: 'gas', label: 'Gas' },
   { key: 'bakery', label: 'Bakery' },
   { key: 'butchery', label: 'Butchery' },
   { key: 'mama_mboga', label: 'Mama mboga' },
+  { key: 'fish', label: 'Fish market' },
   { key: 'drinks', label: 'Drinks' },
   { key: 'electronics', label: 'Electronics' },
   { key: 'fashion', label: 'Fashion' },
@@ -54,12 +63,15 @@ export const CATEGORIES = [
   { key: 'hardware', label: 'Hardware' },
   { key: 'pets', label: 'Pets' },
   { key: 'household', label: 'Household' },
+  { key: 'farm', label: 'Farm supplies' },
+  { key: 'other', label: 'Other shops' },
 ] as const;
 export type Category = (typeof CATEGORIES)[number]['key'];
 export const CATEGORY_KEYS = CATEGORIES.map((c) => c.key) as [Category, ...Category[]];
 
 export const DELIVERY_MODES = ['kiosk_rider', 'own_staff', 'pickup'] as const;
-export const VEHICLES = ['motorbike', 'bicycle', 'tuktuk'] as const;
+export const VEHICLES = ['motorbike', 'bicycle', 'tuktuk', 'car', 'van'] as const;
+export type Vehicle = (typeof VEHICLES)[number];
 export const BUSINESS_STATUSES = ['pending', 'active', 'suspended'] as const;
 export const RIDER_STATUSES = ['offline', 'online', 'on_delivery'] as const;
 
@@ -78,7 +90,6 @@ export const ORDER_STATUSES = [
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 export const CLOSED_ORDER_STATUSES = ['delivered', 'cancelled', 'rejected'] as const satisfies OrderStatus[];
 
-export const PAYMENT_METHODS = ['mpesa', 'cash'] as const;
 export const PAYMENT_STATUSES = ['unpaid', 'processing', 'paid', 'failed', 'refunded'] as const;
 
 export const ADMIN_ROLES = [
@@ -179,7 +190,7 @@ export type KioskEnv = (typeof KIOSK_ENVS)[number];
 /** Works only when KIOSK_ENV is not production. */
 export const TEST_OTP = '246810';
 /** The longest side, in pixels, of the two sizes product photos are served in. */
-export const PHOTO_WIDTHS = { small: 480, large: 1080 } as const;
+export const PHOTO_WIDTHS = { tiny: 240, small: 480, large: 1080 } as const;
 export type PhotoSize = keyof typeof PHOTO_WIDTHS;
 
 /** How long a phone's access key works before the app swaps it for a new one. */
@@ -196,10 +207,14 @@ export type PromotionType = (typeof PROMOTION_TYPES)[number];
 
 export const STOCK_REASONS = ['restock', 'adjustment', 'damaged', 'return'] as const;
 
+/** How a sale at the counter was paid. */
+export const COUNTER_METHODS = ['cash', 'mobile_money', 'credit'] as const;
+export type CounterMethod = (typeof COUNTER_METHODS)[number];
+
 export const MPESA_WAIT_SECONDS = 60;
 
 /** Approximate centres [lng, lat], used when someone picks an estate instead of sharing their location. */
-export const ESTATE_CENTRES: Record<Estate, [number, number]> = {
+export const ESTATE_CENTRES: Record<(typeof MOMBASA_ESTATES)[number], [number, number]> = {
   Bamburi: [39.717, -3.997],
   Nyali: [39.713, -4.033],
   Kisauni: [39.692, -4.012],

@@ -2,6 +2,9 @@ import type { FAIL_REASONS } from '@kiosk/shared-types';
 import {
   cashInBody,
   cashInResponse,
+  emergencyBody,
+  sosBody,
+  sosResponse,
   failBody,
   objectId,
   okResponse,
@@ -26,10 +29,11 @@ import { Job, type JobDoc } from '../models/delivery';
 import { Payout } from '../models/finance';
 import { Account } from '../models/identity';
 import { Business, Order, Rider } from '../models/marketplace';
-import { Payment } from '../models/payments';
+import { consume } from '../services/rate-limit';
+import { Payment, Ticket } from '../models/payments';
 import { configAt } from '../services/config';
 import { orderChanged } from '../services/events';
-import { daily, kenyaDay, REAL, sumOf, toPayout } from '../services/finance';
+import { daily, dayStart, REAL, sumOf, toPayout } from '../services/finance';
 import {
   acceptJob,
   activeJob,
@@ -86,9 +90,13 @@ async function toJobs(jobs: JobDoc[]): Promise<RiderJob[]> {
           estate: d.estate,
           landmark: theirs ? (order.address?.landmark ?? '') : '',
           building: theirs ? (order.address?.building ?? '') : '',
+          street: theirs ? (order.address?.street ?? '') : '',
+          house: theirs ? (order.address?.house ?? '') : '',
+          directions: theirs ? (order.address?.directions ?? '') : '',
           instructions: theirs ? (order.instructions ?? null) : null,
           customer: live ? customer?.name || 'Customer' : 'Customer',
-          phone: theirs && customer && !customer.deletion ? customer.phone : null,
+          // Whoever is at the door, or else the person who ordered.
+          phone: theirs && customer && !customer.deletion ? order.address?.phone || customer.phone : null,
           items: order.items.reduce((n, i) => n + i.qty, 0),
           collectCash: d.collectCash,
           status: d.status,
@@ -130,8 +138,12 @@ export function riderRoutes(api: Api, deps: Deps): void {
         ? Math.round((1 - rider.lateDrops / rider.drops) * 100)
         : (rider.onTimePct ?? null),
       documents: rider.documents.map((d) => ({ type: d.type, verified: d.verified })),
-      earnedToday: await sumOf({ type: 'rider_earning', riderId: rider._id, at: { $gte: kenyaDay() } }),
+      earnedToday: await sumOf({ type: 'rider_earning', riderId: rider._id, at: { $gte: dayStart() } }),
       cashInHand: rider.cashInHand,
+      emergency:
+        rider.emergency?.name && rider.emergency.phone
+          ? { name: rider.emergency.name, phone: rider.emergency.phone }
+          : null,
       busy: [...count]
         .sort((a, b) => b[1] - a[1])
         .slice(0, 2)
@@ -186,6 +198,60 @@ export function riderRoutes(api: Api, deps: Deps): void {
         throw new ApiError(403, 'NOT_IN_PRODUCTION', 'Simulated positions aren’t allowed here.');
       await moveRider(deps, auth(req).riderId!, body, body.simulated);
       return { ok: true as const };
+    },
+  });
+
+  // ---- Safety ----
+  api.route({
+    ...common,
+    method: 'put',
+    path: '/v1/rider/emergency-contact',
+    summary: 'Who KIOSK tells if this rider asks for help',
+    body: emergencyBody,
+    response: riderResponse,
+    handler: async ({ body }, req) => {
+      await Rider.updateOne({ _id: auth(req).riderId! }, { $set: { emergency: body } });
+      return me(req);
+    },
+  });
+  api.route({
+    ...common,
+    method: 'post',
+    path: '/v1/rider/sos',
+    summary: 'Ask for help. KIOSK staff are alerted, and the rider’s own contact gets an SMS.',
+    status: 201,
+    body: sosBody,
+    response: sosResponse,
+    handler: async ({ body }, req) => {
+      const { account } = auth(req);
+      // Generous, because a real one must never be refused for being repeated.
+      await consume(`sos:${account._id}`, 20, 3600);
+      const rider = await riderOf(req);
+      const job = await activeJob(rider._id);
+      const at = body.location;
+      const map = at ? `https://maps.google.com/?q=${at.lat},${at.lng}` : null;
+      await Ticket.create({
+        accountId: account._id,
+        kind: 'safety',
+        role: 'rider',
+        message: `Rider asked for help: ${body.what}.${map ? ` ${map}` : ' No position.'}${job ? ` On job ${job._id}.` : ''}`,
+      });
+      const contact = rider.emergency;
+      let contactTold = false;
+      if (contact?.phone && !isReviewer(deps, account.phone))
+        contactTold = await deps.sms
+          .send(
+            contact.phone,
+            `KIOSK: ${account.name} is riding for KIOSK and asked for help (${body.what}). Call them on +${account.phone}.${map ? ` ${map}` : ''}`,
+          )
+          .then(
+            () => true,
+            async (err: unknown) => {
+              await deps.report('sms', err, { message: 'Safety SMS failed' });
+              return false;
+            },
+          );
+      return { ok: true as const, contactTold };
     },
   });
 
@@ -332,13 +398,13 @@ export function riderRoutes(api: Api, deps: Deps): void {
   const earnings = async (req: Request): Promise<z.input<typeof riderEarnings>> => {
     const rider = await riderOf(req);
     const riderId = rider._id;
-    const week = kenyaDay(6);
+    const week = dayStart(6);
     const earned = { type: 'rider_earning', riderId };
     const [today, thisWeek, month, bonuses, chart, owed, onItsWay, cash, payouts, rules, jobs] =
       await Promise.all([
-        sumOf({ ...earned, at: { $gte: kenyaDay() } }),
+        sumOf({ ...earned, at: { $gte: dayStart() } }),
         sumOf({ ...earned, at: { $gte: week } }),
-        sumOf({ ...earned, at: { $gte: kenyaDay(29) } }),
+        sumOf({ ...earned, at: { $gte: dayStart(29) } }),
         sumOf({ ...earned, at: { $gte: week }, 'meta.bonus': true }),
         daily(earned, 7),
         balance('rider_payable', { riderId, ...REAL }),
@@ -356,7 +422,7 @@ export function riderRoutes(api: Api, deps: Deps): void {
       today,
       week: thisWeek,
       month,
-      deliveriesToday: drops(kenyaDay()),
+      deliveriesToday: drops(dayStart()),
       deliveriesWeek: drops(week),
       chart,
       bonusesWeek: bonuses,

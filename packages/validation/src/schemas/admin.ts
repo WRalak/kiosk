@@ -1,14 +1,14 @@
 import { z } from 'zod';
 import {
+  COUNTRY_CODES,
   ADMIN_ROLES,
   ADMIN_SECTIONS,
   CATEGORY_KEYS,
   DOCUMENT_TYPES,
-  ESTATES,
   GRANT_STATUSES,
   VEHICLES,
 } from '@kiosk/shared-types';
-import { isoDate, objectId } from './common';
+import { isoDate, objectId, estate } from './common';
 
 export const adminSignInBody = z.strictObject({
   email: z.email().max(254).toLowerCase(),
@@ -21,7 +21,15 @@ export const adminUser = z.object({
   name: z.string(),
   role: z.enum(ADMIN_ROLES),
   sections: z.array(z.enum(ADMIN_SECTIONS)),
+  /** The countries this person may work in. */
+  countries: z.array(z.enum(COUNTRY_CODES)),
 });
+/** With the country being looked at, which every page of the console needs. */
+export const adminMe = adminUser.extend({
+  country: z.enum(COUNTRY_CODES),
+  zones: z.array(z.object({ estate: z.string(), lng: z.number(), lat: z.number() })),
+});
+export type AdminUser = z.infer<typeof adminMe>;
 export const adminSignInResponse = z.object({ token: z.string(), expiresAt: isoDate, user: adminUser });
 
 export const applicationsQuery = z.strictObject({
@@ -43,15 +51,13 @@ export const adminApplication = z.object({
     .object({
       name: z.string(),
       category: z.enum(CATEGORY_KEYS),
-      estate: z.enum(ESTATES),
+      estate,
       landmark: z.string(),
       till: z.string(),
       kraPin: z.string(),
     })
     .nullable(),
-  rider: z
-    .object({ vehicle: z.enum(VEHICLES), plate: z.string().nullable(), estate: z.enum(ESTATES) })
-    .nullable(),
+  rider: z.object({ vehicle: z.enum(VEHICLES), plate: z.string().nullable(), estate }).nullable(),
 });
 export const applicationsResponse = z.object({ applications: z.array(adminApplication) });
 

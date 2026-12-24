@@ -8,8 +8,9 @@ sharp.cache(false);
 const MAX_PIXELS = 50_000_000;
 const AT_ONCE = 2;
 
+const PHOTO_SIZES = Object.keys(PHOTO_WIDTHS) as PhotoSize[];
 export const photoSize = (asked: unknown): PhotoSize | null =>
-  asked === undefined ? 'large' : asked === 'small' || asked === 'large' ? asked : null;
+  asked === undefined ? 'large' : (PHOTO_SIZES.find((s) => s === asked) ?? null);
 
 /** Smaller, and without anything the camera wrote in the file, such as where the photo was taken. */
 export async function shrink(original: Buffer, size: PhotoSize): Promise<Buffer> {
@@ -21,7 +22,7 @@ export async function shrink(original: Buffer, size: PhotoSize): Promise<Buffer>
       fit: 'inside',
       withoutEnlargement: true,
     })
-    .webp({ quality: size === 'small' ? 70 : 76 })
+    .webp({ quality: { tiny: 60, small: 70, large: 76 }[size] })
     .toBuffer();
 }
 

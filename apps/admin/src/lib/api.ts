@@ -1,9 +1,10 @@
 import 'server-only';
-import { adminUser } from '@kiosk/validation';
+import { adminMe } from '@kiosk/validation';
 import { cookies, headers } from 'next/headers';
 import { forbidden, notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
 import type { z } from 'zod';
+import { pickCountry } from './country';
 import { env } from './env';
 import { clientIp, seal, unseal } from './seal';
 
@@ -41,6 +42,7 @@ export async function call<S extends z.ZodType>(
   bearer?: string | null,
 ): Promise<z.output<S>> {
   const ip = clientIp((await headers()).get('x-forwarded-for'), env().TRUST_PROXY_HOPS);
+  const country = await pickCountry();
   const using = bearer === undefined ? await token() : bearer;
   let res: Response;
   try {
@@ -49,6 +51,7 @@ export async function call<S extends z.ZodType>(
       cache: 'no-store',
       signal: AbortSignal.timeout(60_000),
       headers: {
+        'X-Country': country,
         'X-Service-Token': env().ADMIN_SERVICE_TOKEN,
         ...(ip && { 'X-Client-Ip': ip }),
         ...(using && { Authorization: `Bearer ${using}` }),
@@ -85,4 +88,4 @@ export async function load<S extends z.ZodType>(path: string, schema: S): Promis
   }
 }
 /** Once per request, however many parts of the page ask. */
-export const whoAmI = cache(() => load('/me', adminUser));
+export const whoAmI = cache(() => load('/me', adminMe));

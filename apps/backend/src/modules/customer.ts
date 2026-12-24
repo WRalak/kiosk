@@ -1,3 +1,4 @@
+import { formatMoney } from '@kiosk/utilities';
 import { CLOSED_ORDER_STATUSES } from '@kiosk/shared-types';
 import {
   nearQuery,
@@ -32,6 +33,7 @@ import { configAt } from '../services/config';
 import { refundable } from '../services/settle';
 import { orderArrived, orderChanged } from '../services/events';
 import { closeOrder, deliveryPin, isClosed, placeOrder, quote } from '../services/orders';
+import { zoneNamed } from '../services/zones';
 import { toItems, toOrderAddress } from './order-view';
 
 type AddressDoc = InstanceType<typeof Address>;
@@ -41,6 +43,12 @@ const toAddress = (a: AddressDoc): z.input<typeof address> => ({
   estate: a.estate,
   landmark: a.landmark,
   building: a.building,
+  city: a.city ?? null,
+  region: a.region ?? null,
+  street: a.street ?? null,
+  house: a.house ?? null,
+  directions: a.directions ?? null,
+  phone: a.phone ?? null,
   hasLocation: Boolean(a.location),
 });
 
@@ -276,6 +284,11 @@ export function customerRoutes(api: Api, deps: Deps): void {
     }),
   });
 
+  /** City and region come from the zone, never from the app. */
+  const placeOf = async (estate: string) => {
+    const { city, region } = await zoneNamed(estate);
+    return { city, region };
+  };
   const locationOf = (l: { lng: number; lat: number } | undefined) =>
     l && { type: 'Point' as const, coordinates: [l.lng, l.lat] };
 
@@ -291,7 +304,14 @@ export function customerRoutes(api: Api, deps: Deps): void {
       const accountId = auth(req).account._id;
       if ((await Address.countDocuments({ accountId })) >= 20)
         throw new ApiError(409, 'TOO_MANY', 'You can save up to 20 addresses.');
-      return toAddress(await Address.create({ ...body, accountId, location: locationOf(body.location) }));
+      return toAddress(
+        await Address.create({
+          ...body,
+          ...(await placeOf(body.estate)),
+          accountId,
+          location: locationOf(body.location),
+        }),
+      );
     },
   });
 
@@ -304,7 +324,8 @@ export function customerRoutes(api: Api, deps: Deps): void {
     body: addressBody,
     response: addressesResponse.shape.addresses.element,
     handler: async ({ params, body }, req) => {
-      const { location, ...details } = body;
+      const { location, ...given } = body;
+      const details = { ...given, ...(await placeOf(body.estate)) };
       const updated = await Address.findOneAndUpdate(
         { _id: params.id, accountId: auth(req).account._id },
         location
@@ -413,7 +434,7 @@ export function customerRoutes(api: Api, deps: Deps): void {
             409,
             'TOO_MUCH',
             left > 0
-              ? `You can ask for up to KSh ${left}.`
+              ? `You can ask for up to ${formatMoney(left)}.`
               : 'A refund for this order is already in progress.',
           );
         await Refund.create([{ orderId: order._id, amount, reason: body.reason }], { session });

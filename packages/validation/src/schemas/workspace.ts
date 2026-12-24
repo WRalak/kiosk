@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import {
+  COUNTER_METHODS,
   CATEGORY_KEYS,
   DELIVERY_MODES,
-  ESTATES,
   ORDER_STATUSES,
   PAYMENT_METHODS,
   PAYMENT_STATUSES,
@@ -11,7 +11,7 @@ import {
   VEHICLES,
 } from '@kiosk/shared-types';
 import { FAIL_REASON_KEYS, PROMOTION_TYPES, STAFF_PERMISSIONS, STAFF_ROLES } from '@kiosk/shared-types';
-import { isoDate, money, objectId, phoneInput, timeOfDay } from './common';
+import { isoDate, money, objectId, phoneInput, timeOfDay, estate } from './common';
 import { fileKey } from './money';
 import { coordinates, orderAddress, orderEvent, orderItem } from './orders';
 
@@ -19,7 +19,7 @@ export const businessResponse = z.object({
   id: objectId,
   name: z.string(),
   category: z.enum(CATEGORY_KEYS),
-  estate: z.enum(ESTATES),
+  estate,
   landmark: z.string(),
   opensAt: z.string(),
   closesAt: z.string(),
@@ -122,7 +122,7 @@ export const stockHistoryResponse = z.object({
 });
 export const businessOrdersResponse = z.object({ orders: z.array(businessOrderSummary) });
 
-const option = z.strictObject({ label: z.string().trim().min(1).max(60), price: money.max(1_000_000) });
+const option = z.strictObject({ label: z.string().trim().min(1).max(60), price: money.max(100_000_000) });
 export const businessProduct = z.object({
   id: objectId,
   name: z.string(),
@@ -147,8 +147,8 @@ export const productBody = z
     name: z.string().trim().min(2).max(80),
     description: z.string().trim().max(500).default(''),
     section: z.string().trim().min(2).max(40),
-    price: money.min(1).max(1_000_000),
-    wasPrice: money.max(1_000_000).nullable().default(null),
+    price: money.min(1).max(100_000_000),
+    wasPrice: money.max(100_000_000).nullable().default(null),
     variants: z.array(option).max(12).refine(unique, 'Give each size its own name').default([]),
     addons: z.array(option).max(20).refine(unique, 'Give each extra its own name').default([]),
     lowStockAt: z.number().int().min(0).max(100_000).default(5),
@@ -204,11 +204,95 @@ export const staffResponse = z.object({
 export const addStaffBody = z.strictObject({ phone: phoneInput, staffRole: hired });
 export const changeStaffBody = z.strictObject({ staffRole: hired });
 
+// ---- Branches ----
+
+export const branchesResponse = z.object({
+  branches: z.array(
+    z.object({
+      id: objectId,
+      name: z.string(),
+      estate,
+      status: z.string(),
+      open: z.boolean(),
+      /** The one this app is showing. */
+      current: z.boolean(),
+      main: z.boolean(),
+    }),
+  ),
+});
+export const branchBody = z.strictObject({
+  name: z.string().trim().min(2).max(80),
+  estate,
+  landmark: z.string().trim().min(3).max(160),
+  location: coordinates.optional(),
+  phone: phoneInput,
+});
+
+// ---- Sales at the counter ----
+
+export const counterSaleBody = z
+  .strictObject({
+    /** Made by the app for each sale, so a retry on a weak network can't record it twice. */
+    clientKey: z.uuid(),
+    items: z
+      .array(
+        z.strictObject({
+          productId: objectId,
+          variant: z.string().max(60).optional(),
+          qty: z.number().int().min(1).max(999),
+        }),
+      )
+      .max(50)
+      .default([]),
+    /** Money for something that isn't in the product list. */
+    other: money.max(100_000_000).default(0),
+    method: z.enum(COUNTER_METHODS),
+    /** The code in the customer's M-Pesa message. */
+    reference: z.string().trim().toUpperCase().max(30).optional(),
+    note: z.string().trim().max(120).optional(),
+  })
+  .refine((s) => s.items.length > 0 || s.other > 0, 'Add something to the sale');
+const counterSale = z.object({
+  id: objectId,
+  at: isoDate,
+  by: z.string(),
+  method: z.enum(COUNTER_METHODS),
+  reference: z.string().nullable(),
+  note: z.string().nullable(),
+  items: z.array(z.object({ name: z.string(), qty: z.number().int(), total: money })),
+  total: money,
+  voided: z.boolean(),
+});
+export const daySummary = z.object({
+  day: z.string(),
+  online: z.object({ orders: z.number().int(), total: money, inApp: money, cash: money }),
+  counter: z.object({
+    sales: z.number().int(),
+    total: money,
+    cash: money,
+    mobileMoney: money,
+    credit: money,
+  }),
+  total: money,
+  /** Cash that should be in the drawer from today: counter sales, and deliveries by the shop's own staff. */
+  cashExpected: money,
+  best: z.array(z.object({ name: z.string(), qty: z.number().int(), total: money })),
+  lowStock: z.array(z.object({ name: z.string(), stock: z.number().int() })),
+  sales: z.array(counterSale),
+});
+export type DaySummary = z.infer<typeof daySummary>;
+export const dayQuery = z.strictObject({
+  day: z
+    .string()
+    .regex(/^\d{4}-\d\d-\d\d$/)
+    .optional(),
+});
+
 export const riderResponse = z.object({
   id: objectId,
   vehicle: z.enum(VEHICLES),
   plate: z.string().nullable(),
-  estate: z.enum(ESTATES),
+  estate,
   status: z.enum(RIDER_STATUSES),
   suspended: z.boolean(),
   rating: z.number().nullable(),
@@ -217,7 +301,17 @@ export const riderResponse = z.object({
   earnedToday: money,
   cashInHand: money,
   busy: z.array(z.string()),
+  /** Who hears if they ask for help. */
+  emergency: z.object({ name: z.string(), phone: z.string() }).nullable(),
 });
+export const emergencyBody = z.strictObject({ name: z.string().trim().min(2).max(60), phone: phoneInput });
+export const sosBody = z.strictObject({
+  what: z.enum(['accident', 'threat', 'breakdown', 'medical', 'other']),
+  /** Sent only if the rider's phone knows it. */
+  location: coordinates.optional(),
+});
+export type SosBody = z.infer<typeof sosBody>;
+export const sosResponse = z.object({ ok: z.literal(true), contactTold: z.boolean() });
 export const riderStatusBody = z.strictObject({
   status: z.enum(['online', 'offline']),
   location: coordinates.optional(),
@@ -249,6 +343,9 @@ export const riderJob = z.object({
       estate: z.string(),
       landmark: z.string(),
       building: z.string(),
+      street: z.string(),
+      house: z.string(),
+      directions: z.string(),
       instructions: z.string().nullable(),
       customer: z.string(),
       phone: z.string().nullable(),

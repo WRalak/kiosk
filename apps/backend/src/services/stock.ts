@@ -8,7 +8,7 @@ interface Change {
   productId: Types.ObjectId;
   businessId: Types.ObjectId;
   change: number;
-  reason: (typeof STOCK_REASONS)[number] | 'order';
+  reason: (typeof STOCK_REASONS)[number] | 'order' | 'counter';
   by: Types.ObjectId;
 }
 

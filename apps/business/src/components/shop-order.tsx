@@ -1,5 +1,5 @@
 import type { OrderStatus } from '@kiosk/shared-types';
-import { formatKsh } from '@kiosk/utilities';
+import { formatMoney } from '@kiosk/utilities';
 import type { businessOrderSummary } from '@kiosk/validation';
 import { useRouter } from 'expo-router';
 import { Lock } from '@kiosk/ui/icons';
@@ -40,7 +40,7 @@ export const paidLabel = (
   o.paymentStatus === 'refunded'
     ? { label: 'status.refunded', tone: 'sand' }
     : o.paymentStatus === 'paid'
-      ? { label: o.paymentMethod === 'mpesa' ? 'shopOrder.mpesaPaid' : 'track.paidCash', tone: 'green' }
+      ? { label: o.paymentMethod === 'cash' ? 'track.paidCash' : 'shopOrder.mpesaPaid', tone: 'green' }
       : { label: o.paymentMethod === 'cash' ? 'shopOrder.cash' : 'status.unpaid', tone: 'sand' };
 
 export function ago(at: string): string {
@@ -69,7 +69,7 @@ export function ShopOrderCard({ order }: { order: ShopOrder }) {
         order.customer.name,
         about,
         items,
-        formatKsh(order.total),
+        formatMoney(order.total),
         t(state.label),
         t(paid.label),
       ].join(', ')}
@@ -89,7 +89,7 @@ export function ShopOrderCard({ order }: { order: ShopOrder }) {
         </Text>
         <Row>
           <Text v="name" style={{ flex: 1 }}>
-            {formatKsh(order.total)}
+            {formatMoney(order.total)}
           </Text>
           <Badge label={t(paid.label)} tone={paid.tone} />
         </Row>

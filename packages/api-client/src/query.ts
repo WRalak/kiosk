@@ -13,6 +13,7 @@ import {
 import { useIsFocused } from 'expo-router';
 import { AppState, Platform } from 'react-native';
 import { ApiError } from '.';
+import { useSettings } from './settings';
 
 onlineManager.setEventListener(watchNetwork);
 
@@ -70,9 +71,11 @@ export function usePolled<T>(
   options: Omit<UseQueryOptions<T>, 'queryKey' | 'queryFn'> = {},
 ) {
   const showing = useIsFocused();
+  const saver = useSettings((s) => s.saver);
   return useLoad(key, queryFn, {
     ...options,
-    ...(every && { refetchInterval: every, staleTime: every }),
+    // Data saver asks a third as often. Pulling to refresh still works at once.
+    ...(every && { refetchInterval: saver ? every * 3 : every, staleTime: every }),
     subscribed: showing,
   });
 }

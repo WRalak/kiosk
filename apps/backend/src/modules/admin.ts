@@ -1,8 +1,15 @@
-import { ADMIN_ACCESS, ADMIN_SECTIONS, REQUIRED_DOCUMENTS, type DocumentType } from '@kiosk/shared-types';
+import {
+  ADMIN_ACCESS,
+  ADMIN_SECTIONS,
+  COUNTRY_CODES,
+  REQUIRED_DOCUMENTS,
+  type DocumentType,
+} from '@kiosk/shared-types';
 import {
   adminSignInBody,
   adminSignInResponse,
-  adminUser,
+  adminMe,
+  type adminUser,
   applicationsQuery,
   applicationsResponse,
   decisionBody,
@@ -20,6 +27,9 @@ import { Account, RoleGrant } from '../models/identity';
 import { Business, Rider } from '../models/marketplace';
 import { adminSignIn } from '../services/admin-auth';
 import { decide } from '../services/applications';
+import { countryNow } from '../country';
+import { Zone } from '../models/commerce';
+import { centreOf } from '../services/zones';
 import { audit } from '../services/audit';
 
 const toUser = (u: AdminUserDoc): z.input<typeof adminUser> => ({
@@ -28,6 +38,7 @@ const toUser = (u: AdminUserDoc): z.input<typeof adminUser> => ({
   name: u.name,
   role: u.role,
   sections: [...ADMIN_ACCESS[u.role]],
+  countries: u.role === 'super_admin' ? [...COUNTRY_CODES] : u.countries,
 });
 const sectionFor = (role: 'business' | 'rider') => (role === 'business' ? 'approvals' : 'riders');
 
@@ -77,8 +88,15 @@ export function adminRoutes(api: Api, deps: Deps): void {
     path: '/v1/admin/me',
     summary: 'The signed-in staff member',
     use: adminSignedIn,
-    response: adminUser,
-    handler: async (_input, req) => toUser(adminOf(req).user),
+    response: adminMe,
+    handler: async (_input, req) => ({
+      ...toUser(adminOf(req).user),
+      country: countryNow(),
+      zones: (await Zone.find().sort({ city: 1, estate: 1 })).map((z) => {
+        const [lng, lat] = centreOf(z);
+        return { estate: z.estate, lng: lng!, lat: lat! };
+      }),
+    }),
   });
 
   api.route({

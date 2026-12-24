@@ -1,12 +1,12 @@
-import { formatKsh } from '@kiosk/utilities';
+import { formatMoney } from '@kiosk/utilities';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { MapPin } from '@kiosk/ui/icons';
+import { MapPin, Shield } from '@kiosk/ui/icons';
 import { View } from 'react-native';
 import { OnlineCard } from '@/components/online';
 import { Bones, Loaded } from '@kiosk/ui/states';
 import { TrackMap } from '@kiosk/ui/track';
-import { Button, Card, Picture, Row, Screen, Stat, Text, Tip } from '@kiosk/ui';
+import { Button, Card, colors, Hero, IconButton, Picture, Row, Screen, Stat, Text, Tip } from '@kiosk/ui';
 import { t } from '@/i18n';
 import { avatars } from '@kiosk/ui/brand';
 import { useTracking } from '@kiosk/api-client/live';
@@ -25,28 +25,55 @@ export default function RiderHome() {
   const offers = jobs.data?.offers.length ?? 0;
   return (
     <Screen
-      top={18}
+      top={0}
+      dark={rider.data !== undefined}
       refresh={{
         busy: rider.isRefetching && !rider.isPending,
         go: () => void client.invalidateQueries({ queryKey: [] }),
       }}
     >
-      <Loaded query={rider} bones={<Bones of="row" count={4} />}>
+      <Loaded
+        query={rider}
+        bones={
+          <View style={{ paddingTop: 18, gap: 12 }}>
+            <Bones of="row" count={4} />
+          </View>
+        }
+      >
         {(r) => (
           <>
-            <Row gap={12}>
-              <Picture source={avatars.rider} size={48} round={24} />
-              <View style={{ flex: 1 }}>
-                <Text v="small">{[t(`vehicle.${r.vehicle}`), r.plate].filter(Boolean).join(' · ')}</Text>
-                <Text v="h1">{t('ride.hi', { name: me?.name.split(' ')[0] ?? '' })}</Text>
-              </View>
-            </Row>
-            <OnlineCard />
+            <Hero>
+              <Row gap={12}>
+                <View style={{ flex: 1 }}>
+                  <Text v="small" color={colors.line}>
+                    {[t(`vehicle.${r.vehicle}`), r.plate, r.estate].filter(Boolean).join(' · ')}
+                  </Text>
+                  <Text v="h2" color={colors.white}>
+                    {t('ride.hi', { name: me?.name.split(' ')[0] ?? '' })}
+                  </Text>
+                </View>
+                <IconButton
+                  icon={Shield}
+                  size={20}
+                  label={t('safety.title')}
+                  onPress={() => router.push('/safety')}
+                />
+              </Row>
+              <Row style={{ alignItems: 'flex-end' }}>
+                <View style={{ flex: 1 }}>
+                  <Text v="small" color={colors.line}>
+                    {t('ride.hiLabel')}
+                  </Text>
+                  <Text v="display" color={colors.yellow}>
+                    {formatMoney(r.earnedToday)}
+                  </Text>
+                </View>
+                <Picture source={avatars.rider} size={72} round={36} />
+              </Row>
+              <OnlineCard />
+            </Hero>
             <Row style={{ alignItems: 'stretch' }}>
-              <Stat label={t('period.today')} value={formatKsh(r.earnedToday)} />
-              <Stat label={t('ride.cash')} value={formatKsh(r.cashInHand)} />
-            </Row>
-            <Row style={{ alignItems: 'stretch' }}>
+              <Stat label={t('ride.cash')} value={formatMoney(r.cashInHand)} />
               <Stat label={t('ride.rating')} value={r.rating ? `★ ${r.rating.toFixed(1)}` : t('store.new')} />
               <Stat label={t('ride.onTime')} value={r.onTimePct === null ? '–' : `${r.onTimePct}%`} />
             </Row>

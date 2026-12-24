@@ -1,4 +1,4 @@
-import { formatKsh } from '@kiosk/utilities';
+import { formatMoney } from '@kiosk/utilities';
 import { payoutOrders } from '@kiosk/validation';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { View } from 'react-native';
@@ -34,14 +34,16 @@ export default function Payout() {
                   </View>
                   <Text v="strong">{signed(o.net)}</Text>
                 </Row>
-                <Line label={t('sales.sales')} value={formatKsh(o.sales)} />
-                {o.discount > 0 && <Line label={t('sales.discounts')} value={`− ${formatKsh(o.discount)}`} />}
+                <Line label={t('sales.sales')} value={formatMoney(o.sales)} />
+                {o.discount > 0 && (
+                  <Line label={t('sales.discounts')} value={`− ${formatMoney(o.discount)}`} />
+                )}
                 <Line
                   label={t('sales.commissionPct', { pct: o.commissionPct })}
-                  value={`− ${formatKsh(o.commission)}`}
+                  value={`− ${formatMoney(o.commission)}`}
                 />
                 {o.delivery > 0 && (
-                  <Line label={t('sales.deliveryKept')} value={`+ ${formatKsh(o.delivery)}`} />
+                  <Line label={t('sales.deliveryKept')} value={`+ ${formatMoney(o.delivery)}`} />
                 )}
               </Card>
             ))}

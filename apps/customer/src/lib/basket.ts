@@ -1,5 +1,6 @@
+import type { PaymentMethod } from '@kiosk/shared-types';
 import type { z } from 'zod';
-import type { catalogProduct, customerOrder, quoteBody } from '@kiosk/validation';
+import type { catalogProduct, customerOrder, Group, quoteBody } from '@kiosk/validation';
 
 export type CatalogProduct = z.output<typeof catalogProduct>;
 
@@ -33,7 +34,7 @@ export interface BasketState {
 }
 export interface Choices {
   fulfilment?: 'delivery' | 'pickup';
-  method?: 'mpesa' | 'cash';
+  method?: PaymentMethod;
   later?: boolean;
   /** The start of the chosen time, if one was picked. */
   slot?: number | null;
@@ -47,6 +48,7 @@ export const emptyBasket: BasketState = {
   choices: {},
 };
 const MAX_QTY = 99;
+const NOTE_MAX = 200;
 
 export const unitPrice = (product: CatalogProduct, variant: string | undefined, addons: string[]): number =>
   (product.variants.find((v) => v.label === variant)?.price ?? product.price) +
@@ -112,6 +114,29 @@ export const toItems = (basket: BasketState): z.input<typeof quoteBody>['items']
     note,
     qty,
   }));
+
+/** What everyone in a group chose, as one basket for the host to pay. Each line says who it is for. */
+export function fromGroup(
+  group: Group,
+  products: CatalogProduct[],
+  shop: Shop,
+  label: (name: string) => string,
+): BasketState {
+  let basket = emptyBasket;
+  for (const person of group.people)
+    for (const item of person.items) {
+      const product = products.find((p) => p.id === item.productId);
+      if (!product?.inStock) continue;
+      const note = [person.you ? '' : label(person.name), item.note].filter(Boolean).join(': ');
+      const { addons, qty } = item;
+      basket = addLine(
+        basket,
+        shop,
+        makeLine(product, { variant: item.variant ?? undefined, addons, note: note.slice(0, NOTE_MAX), qty }),
+      );
+    }
+  return basket;
+}
 
 /** Rebuilds a past order from what the business sells today, leaving out what has gone. */
 export function reorder(

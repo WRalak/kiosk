@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { formatKsh } from '@kiosk/utilities';
+import { formatMoney } from '@kiosk/utilities';
 import { okResponse, refundsResponse } from '@kiosk/validation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Redirect, useLocalSearchParams } from 'expo-router';
@@ -104,7 +104,7 @@ export default function Refunds() {
             <Row>
               <View style={{ flex: 1 }}>
                 <Text v="strong">
-                  {[r.amount !== null && formatKsh(r.amount), `#${r.orderNumber}`]
+                  {[r.amount !== null && formatMoney(r.amount), `#${r.orderNumber}`]
                     .filter(Boolean)
                     .join(' · ')}
                 </Text>

@@ -28,7 +28,7 @@ import { Business, Order, Product, Rider, Staff, type ProductDoc } from '../mode
 import { findOrCreateAccount } from '../services/accounts';
 import { photo } from '../services/catalog';
 import { configAt } from '../services/config';
-import { kenyaDay } from '../services/finance';
+import { dayStart } from '../services/finance';
 import { consume } from '../services/rate-limit';
 import { attachFile } from '../services/storage';
 import { toBusiness, VISIBLE } from './business';
@@ -66,13 +66,13 @@ export function shopRoutes(api: Api, deps: Deps): void {
     handler: async (_input, req) => {
       const { businessId, staffRole } = staffOf(req);
       const can = STAFF_ACCESS[staffRole];
-      const today = { businessId, createdAt: { $gte: kenyaDay() }, ...VISIBLE };
+      const today = { businessId, createdAt: { $gte: dayStart() }, ...VISIBLE };
       const [orders, waiting, lowStock, sales, live] = await Promise.all([
         Order.countDocuments({ ...today, status: { $nin: ['cancelled', 'rejected'] } }),
         Order.countDocuments({ businessId, status: 'pending', ...VISIBLE }),
         Product.countDocuments({ businessId, available: true, $expr: { $lte: ['$stock', '$lowStockAt'] } }),
         Order.aggregate<{ total: number }>([
-          { $match: { businessId, status: 'delivered', deliveredAt: { $gte: kenyaDay() } } },
+          { $match: { businessId, status: 'delivered', deliveredAt: { $gte: dayStart() } } },
           { $group: { _id: null, total: { $sum: '$subtotal' } } },
         ]),
         Order.findOne({

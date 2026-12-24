@@ -1,3 +1,4 @@
+import { localTime } from '@kiosk/utilities';
 import {
   AD_PLACEMENTS,
   businessFinance,
@@ -20,7 +21,7 @@ import type { Deps } from '../app';
 import { ApiError, notFound } from '../http/errors';
 import type { Api } from '../http/route';
 import { auth, guards, staffOf } from '../middleware/auth';
-import { Campaign, Payout, Subscription } from '../models/finance';
+import { Campaign, PAID_FROM, Payout, Subscription } from '../models/finance';
 import { Account } from '../models/identity';
 import { Business, Order, Product } from '../models/marketplace';
 import { Payment, Refund } from '../models/payments';
@@ -28,7 +29,7 @@ import { commissionFor, configAt } from '../services/config';
 import {
   businessStatement,
   daily,
-  kenyaDay,
+  dayStart,
   periodStart,
   REAL,
   sumOf,
@@ -73,7 +74,7 @@ export function salesRoutes(api: Api, deps: Deps): void {
         }),
         balance('business_payable', { businessId, ...REAL }),
         balance('payouts_in_transit', { businessId, ...REAL }),
-        sumOf({ businessId, type: 'payout', credit: 'mpesa' }),
+        sumOf({ businessId, type: 'payout', credit: { $in: PAID_FROM } }),
         configAt('settlements'),
         commissionFor(business),
       ]);
@@ -104,7 +105,7 @@ export function salesRoutes(api: Api, deps: Deps): void {
     response: z.object({ filename: z.string(), csv: z.string() }),
     handler: async ({ query }, req) => {
       const { businessId } = staffOf(req);
-      const from = query.from ? new Date(query.from) : kenyaDay(29);
+      const from = query.from ? new Date(query.from) : dayStart(29);
       const to = query.to ? new Date(query.to) : new Date();
       if (to.getTime() - from.getTime() > 366 * 86_400_000)
         throw new ApiError(400, 'TOO_LONG', 'Choose a year or less.');
@@ -150,7 +151,7 @@ export function salesRoutes(api: Api, deps: Deps): void {
         ['Corrections', s.corrections],
         ['Net earnings', s.net],
       ]);
-      const day = (d: Date) => new Date(d.getTime() + 3 * 3_600_000).toISOString().slice(0, 10);
+      const day = (d: Date) => localTime(d).toISOString().slice(0, 10);
       return { filename: `kiosk-statement-${day(from)}-to-${day(to)}.csv`, csv };
     },
   });

@@ -79,6 +79,21 @@ M-Pesa sandbox.
 | `DARAJA_INITIATOR`           | Yes, payouts                 | Yes    | The API operator that sends money                                                                         | M-Pesa                                                     |
 | `DARAJA_SECURITY_CREDENTIAL` | Yes, payouts                 | Yes    | That operator's password, encrypted                                                                       | M-Pesa                                                     |
 | `DARAJA_PAYOUT_SHORTCODE`    | No                           | No     | Only if money leaves from another shortcode                                                               | Safaricom                                                  |
+| `AIRTEL_CLIENT_ID`           | No                           | Yes    | Airtel Money, one app for every country listed below                                                      | [Other ways to pay](#other-ways-to-pay)                    |
+| `AIRTEL_CLIENT_SECRET`       | No                           | Yes    | That app's secret                                                                                         | [Other ways to pay](#other-ways-to-pay)                    |
+| `AIRTEL_COUNTRIES`           | No                           | No     | Where Airtel has approved the app, such as `KE,UG`                                                        | [Other ways to pay](#other-ways-to-pay)                    |
+| `MTN_SUBSCRIPTION_KEY_UG`    | No                           | Yes    | MTN MoMo Collections in Uganda                                                                            | [Other ways to pay](#other-ways-to-pay)                    |
+| `MTN_API_USER_UG`            | No                           | Yes    | The API user MTN gives you for Uganda                                                                     | [Other ways to pay](#other-ways-to-pay)                    |
+| `MTN_API_KEY_UG`             | No                           | Yes    | That user's key                                                                                           | [Other ways to pay](#other-ways-to-pay)                    |
+| `MTN_SUBSCRIPTION_KEY_RW`    | No                           | Yes    | MTN MoMo Collections in Rwanda                                                                            | [Other ways to pay](#other-ways-to-pay)                    |
+| `MTN_API_USER_RW`            | No                           | Yes    | The API user MTN gives you for Rwanda                                                                     | [Other ways to pay](#other-ways-to-pay)                    |
+| `MTN_API_KEY_RW`             | No                           | Yes    | That user's key                                                                                           | [Other ways to pay](#other-ways-to-pay)                    |
+| `MTN_SUBSCRIPTION_KEY_GH`    | No                           | Yes    | MTN MoMo Collections in Ghana                                                                             | [Other ways to pay](#other-ways-to-pay)                    |
+| `MTN_API_USER_GH`            | No                           | Yes    | The API user MTN gives you for Ghana                                                                      | [Other ways to pay](#other-ways-to-pay)                    |
+| `MTN_API_KEY_GH`             | No                           | Yes    | That user's key                                                                                           | [Other ways to pay](#other-ways-to-pay)                    |
+| `PAYSTACK_SECRET_KEY_KE`     | No                           | Yes    | Cards in Kenya                                                                                            | [Other ways to pay](#other-ways-to-pay)                    |
+| `PAYSTACK_SECRET_KEY_GH`     | No                           | Yes    | Cards and Telecel Cash in Ghana                                                                           | [Other ways to pay](#other-ways-to-pay)                    |
+| `PAYSTACK_SECRET_KEY_NG`     | No                           | Yes    | Cards, bank transfers and USSD in Nigeria                                                                 | [Other ways to pay](#other-ways-to-pay)                    |
 | `AT_API_KEY`                 | Yes                          | Yes    | Sends SMS                                                                                                 | [SMS](#sms-and-sign-in-codes-africas-talking)              |
 | `AT_USERNAME`                | Yes                          | No     | Your Africa's Talking app's username. `sandbox` is refused in production                                  | SMS                                                        |
 | `AT_SENDER_ID`               | Recommended                  | No     | The name people see on the SMS                                                                            | SMS                                                        |
@@ -190,6 +205,18 @@ read -rs P && printf %s "$P" | openssl pkeyutl -encrypt -certin -inkey Certifica
 
 The type of transaction is always `CustomerPayBillOnline`, which is for a Paybill. A Buy Goods Till as the **collecting**
 number isn't supported.
+
+### Other ways to pay
+
+All optional. Each is off until every setting in its group is filled in, and the API refuses to start on half a group. The code follows each company's published API and is tested against stand-ins. **None has been tried with a real account yet**: make a small payment in each company's test system, then a real one, before switching it on in Settings.
+
+- **Airtel Money**: make an app at developers.airtel.africa with the Collection product, and ask Airtel to approve it for each country. Test systems use Airtel's own test address by themselves.
+- **MTN MoMo**: subscribe to Collections at momodeveloper.mtn.com for a test key. Real keys come from MTN in each country.
+- **Paystack**: the secret key from the dashboard's API page. `sk_live_` works only in production, `sk_test_` everywhere else.
+
+Give each company this address for its messages, with your own API address, country and `MPESA_CALLBACK_SECRET`: `https://<api>/v1/payments/hooks/<airtel|mtn|paystack>/<country>/<secret>`. A message only makes KIOSK go and ask the company itself.
+
+Refunds and payouts by these companies aren't automatic: staff send them from the company's website and record the reference in the console.
 
 ### SMS and sign-in codes (Africa's Talking)
 

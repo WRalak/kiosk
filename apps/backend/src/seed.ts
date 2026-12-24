@@ -256,7 +256,7 @@ export async function seed(vault: Vault): Promise<AdminLogin[]> {
   const startsAt = new Date();
   const days = (n: number) => new Date(startsAt.getTime() + n * 86_400_000);
   for (const [index, shop] of SHOPS.entries()) {
-    const [lng, lat] = ESTATE_CENTRES[shop.estate];
+    const [lng, lat] = ESTATE_CENTRES[shop.estate as 'Nyali'];
     const business = await Business.create({
       name: shop.name,
       category: shop.category,

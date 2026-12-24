@@ -1,12 +1,12 @@
 import { z } from 'zod';
 import {
+  COUNTRY_CODES,
   ADMIN_ROLES,
   ADMIN_SECTIONS,
   BUSINESS_STATUSES,
   CATEGORY_KEYS,
   DELIVERY_MODES,
   DOCUMENT_TYPES,
-  ESTATES,
   FAULT_KINDS,
   INCIDENT_LEVELS,
   ORDER_STATUSES,
@@ -18,7 +18,7 @@ import {
   VEHICLES,
 } from '@kiosk/shared-types';
 import { AD_PLACEMENTS, CONFIG_KEYS, PLANS, percent } from '../config';
-import { isoDate, money, objectId } from './common';
+import { isoDate, money, objectId, estate } from './common';
 import { tracking } from './live';
 import { payoutView } from './money';
 
@@ -169,7 +169,9 @@ export const adminZones = z.object({
   zones: z.array(
     z.object({
       id: objectId,
-      estate: z.enum(ESTATES),
+      estate,
+      city: z.string(),
+      region: z.string(),
       ridersOnline: z.number().int(),
       ordersLastHour: z.number().int(),
       averageMinutes: z.number().int().nullable(),
@@ -189,7 +191,7 @@ const businessRow = z.object({
   name: z.string(),
   owner: z.string(),
   category: z.enum(CATEGORY_KEYS),
-  estate: z.enum(ESTATES),
+  estate,
   rating: z.number().nullable(),
   orders30: z.number().int(),
   commissionPct: z.number(),
@@ -213,6 +215,8 @@ const documentRow = z.object({
   expiresAt: isoDate.nullable(),
 });
 export const adminBusiness = businessRow.extend({
+  /** The main shop, when this one is a branch. */
+  branchOf: z.string().nullable(),
   landmark: z.string(),
   hours: z.string(),
   phone: z.string().nullable(),
@@ -241,7 +245,7 @@ const riderRow = z.object({
   phone: z.string(),
   vehicle: z.enum(VEHICLES),
   plate: z.string().nullable(),
-  estate: z.enum(ESTATES),
+  estate,
   status: z.enum(RIDER_STATUSES),
   suspended: z.boolean(),
   rating: z.number().nullable(),
@@ -370,7 +374,7 @@ export const newPromotionBody = z
     value: money.max(100_000).default(0),
     minSpend: money.max(1_000_000).default(0),
     maxDiscount: money.min(1).max(100_000).nullable().default(null),
-    estates: z.array(z.enum(ESTATES)).max(ESTATES.length).default([]),
+    estates: z.array(estate).max(200).default([]),
     firstOrderOnly: z.boolean().default(false),
     perCustomer: z.number().int().min(1).max(1000).nullable().default(null),
     maxUses: z.number().int().min(1).max(10_000_000).nullable().default(null),
@@ -399,7 +403,7 @@ export const reportFilters = z.strictObject({
   category: z.enum(CATEGORY_KEYS).optional(),
   riderId: objectId.optional(),
   customerId: objectId.optional(),
-  estate: z.enum(ESTATES).optional(),
+  estate: estate.optional(),
   paymentMethod: z.enum(PAYMENT_METHODS).optional(),
   status: z.enum(ORDER_STATUSES).optional(),
 });
@@ -721,7 +725,7 @@ export const adminSettings = z.object({
   }),
   /** What one delivery earns at each distance with the prices in force. */
   margins: z.object({
-    zones: z.array(z.object({ estate: z.enum(ESTATES), fee: money })),
+    zones: z.array(z.object({ estate, fee: money })),
     rows: z.array(economics.extend({ label: z.string(), km: z.number() })),
     /** Rows that lose money with no budget to cover them, so orders there are refused. */
     refused: z.array(z.string()),
@@ -760,6 +764,7 @@ const staffMember = z.object({
   role: z.enum(ADMIN_ROLES),
   active: z.boolean(),
   lastActive: isoDate.nullable(),
+  countries: z.array(z.enum(COUNTRY_CODES)),
   you: z.boolean(),
 });
 export const adminStaff = z.object({ staff: z.array(staffMember) });

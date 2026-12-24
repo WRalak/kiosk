@@ -1,8 +1,9 @@
-import { formatKsh } from '@kiosk/utilities';
+import { formatMoney } from '@kiosk/utilities';
 import { customerOrder, okResponse, type CustomerOrder } from '@kiosk/validation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Check, Phone, Shield, Star } from '@kiosk/ui/icons';
+import { Check, MessageCircle, Phone, Shield, Star } from '@kiosk/ui/icons';
+import { shareOnWhatsApp } from '@kiosk/ui/share';
 import { useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { AmountRows } from '@/components/quote';
@@ -80,7 +81,7 @@ function OrderDetail({ order }: { order: CustomerOrder }) {
   const lost = order.status === 'cancelled' || order.status === 'rejected';
   const { label, tone } = badge(order);
   const unpaid =
-    !closed && order.paymentMethod === 'mpesa' && !['paid', 'refunded'].includes(order.paymentStatus);
+    !closed && order.paymentMethod !== 'cash' && !['paid', 'refunded'].includes(order.paymentStatus);
   const pay = () => router.push({ pathname: '/pay/[id]', params: { id: order.id } });
 
   return (
@@ -110,7 +111,7 @@ function OrderDetail({ order }: { order: CustomerOrder }) {
           <Text v="small" color={colors.charcoal}>
             {t('track.unpaid', { shop })}
           </Text>
-          <Button kind="green" label={t('track.payNow', { total: formatKsh(order.total) })} onPress={pay} />
+          <Button kind="green" label={t('track.payNow', { total: formatMoney(order.total) })} onPress={pay} />
         </Card>
       )}
       {live && live.stage !== 'none' && live.stage !== 'delivered' && (
@@ -188,7 +189,7 @@ function OrderDetail({ order }: { order: CustomerOrder }) {
             label={`${item.qty} × ${[item.name, item.variant, ...item.addons.map((a) => a.label)]
               .filter(Boolean)
               .join(' · ')}`}
-            value={formatKsh(item.qty * item.unitPrice)}
+            value={formatMoney(item.qty * item.unitPrice)}
           />
         ))}
         <AmountRows of={order} itemsLine={false} />
@@ -198,11 +199,11 @@ function OrderDetail({ order }: { order: CustomerOrder }) {
           label={
             unpaid || lost
               ? t('basket.total')
-              : order.paymentMethod === 'mpesa'
-                ? t('track.paidMpesa')
+              : order.paymentMethod !== 'cash'
+                ? t('track.paidMpesa', { method: t(`pay.method.${order.paymentMethod}`) })
                 : t(order.paymentStatus === 'paid' ? 'track.paidCash' : 'track.payCash')
           }
-          value={formatKsh(order.total)}
+          value={formatMoney(order.total)}
         />
       </Card>
       {cancel.error && <ErrorText>{message(cancel.error)}</ErrorText>}
@@ -231,6 +232,15 @@ function OrderDetail({ order }: { order: CustomerOrder }) {
           onPress={() => router.push({ pathname: '/refund', params: { number: order.number } })}
         />
       </Row>
+      <Button
+        kind="quiet"
+        icon={MessageCircle}
+        label={t('share.whatsapp')}
+        onPress={() =>
+          // Never the PIN, the address or anyone's number.
+          void shareOnWhatsApp(t('track.shareText', { number: order.number, shop, status: t(label) }))
+        }
+      />
       <Confirm
         open={asking}
         title={t('track.cancelTitle')}

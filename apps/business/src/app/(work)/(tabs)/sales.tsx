@@ -1,4 +1,4 @@
-import { formatKsh } from '@kiosk/utilities';
+import { formatMoney } from '@kiosk/utilities';
 import {
   businessFinance,
   businessRefunds,
@@ -8,7 +8,7 @@ import {
 } from '@kiosk/validation';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { Download, Smartphone, Undo2, Wallet } from '@kiosk/ui/icons';
+import { Calculator, Download, Smartphone, Undo2, Wallet } from '@kiosk/ui/icons';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { z } from 'zod';
@@ -41,6 +41,7 @@ import { useCan, useShop } from '@/lib/work';
 const TABS = ['overview', 'payouts', 'mpesa', 'refunds'] as const;
 
 export default function Sales() {
+  const router = useRouter();
   const shop = useShop();
   const allowed = useCan('sales');
   const [tab, setTab] = useState<(typeof TABS)[number]>('overview');
@@ -51,6 +52,13 @@ export default function Sales() {
         <NoAccess />
       ) : (
         <>
+          <Button
+            small
+            kind="yellow"
+            icon={Calculator}
+            label={t('day.title')}
+            onPress={() => router.push('/day')}
+          />
           <Segments
             value={tab}
             onChange={setTab}
@@ -83,7 +91,7 @@ function Overview() {
           <>
             <Card>
               <Text v="small">{t('sales.delivered', { n: f.statement.orders })}</Text>
-              <Text v="h1">{formatKsh(f.statement.productSales)}</Text>
+              <Text v="h1">{formatMoney(f.statement.productSales)}</Text>
               {f.chart.length > 1 && <DayBars days={f.chart} color={colors.yellow} rest={colors.sand} />}
             </Card>
             <Card>
@@ -95,14 +103,14 @@ function Overview() {
                 {t('sales.owed')}
               </Text>
               <Text v="h1">{signed(f.owed)}</Text>
-              {f.onItsWay > 0 && <Line label={t('sales.onItsWay')} value={formatKsh(f.onItsWay)} />}
-              <Line label={t('sales.paidOut')} value={formatKsh(f.paidOut)} />
+              {f.onItsWay > 0 && <Line label={t('sales.onItsWay')} value={formatMoney(f.onItsWay)} />}
+              <Line label={t('sales.paidOut')} value={formatMoney(f.paidOut)} />
               <Text v="small" color={colors.charcoal}>
                 {t('sales.next', {
                   where: f.destination,
                   day: f.nextPayout.day,
                   time: f.nextPayout.time,
-                  min: formatKsh(f.nextPayout.minimum),
+                  min: formatMoney(f.nextPayout.minimum),
                 })}
               </Text>
               {f.owed < 0 && <Text v="small">{t('sales.negative')}</Text>}
@@ -173,12 +181,12 @@ function Payments() {
             <Row>
               <View style={{ flex: 1 }}>
                 <Text v="strong">
-                  {p.receipt ?? t(p.method === 'cash' ? 'sales.cash' : 'checkout.mpesa')}
+                  {p.receipt ?? t(p.method === 'cash' ? 'sales.cash' : `pay.method.${p.method}`)}
                 </Text>
                 <Text v="tiny">{`${p.customer} · #${p.order} · ${dayName(p.at)} ${clock(p.at)}`}</Text>
               </View>
               <View style={{ alignItems: 'flex-end', gap: 4 }}>
-                <Text v="strong">{formatKsh(p.amount)}</Text>
+                <Text v="strong">{formatMoney(p.amount)}</Text>
                 <Badge
                   label={t(`paid.status.${p.status}` as Key)}
                   tone={p.status === 'paid' ? 'green' : p.status === 'failed' ? 'red' : 'sand'}
@@ -214,7 +222,7 @@ function Refunds() {
             <Card key={r.id}>
               <Row>
                 <View style={{ flex: 1 }}>
-                  <Text v="strong">{`${formatKsh(r.amount)} · #${r.order}`}</Text>
+                  <Text v="strong">{`${formatMoney(r.amount)} · #${r.order}`}</Text>
                   <Text v="tiny">{`${r.customer} · ${dayName(r.at)}`}</Text>
                 </View>
                 <Badge
@@ -225,7 +233,7 @@ function Refunds() {
               <Text>{r.reason}</Text>
               {r.yourPart > 0 && (
                 <Text v="small" color={colors.orangeText}>
-                  {t('sales.yourPart', { amount: formatKsh(r.yourPart) })}
+                  {t('sales.yourPart', { amount: formatMoney(r.yourPart) })}
                 </Text>
               )}
               {r.status === 'requested' && (

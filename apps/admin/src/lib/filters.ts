@@ -1,5 +1,6 @@
-import { CATEGORIES, ESTATES, ORDER_STATUSES, PAYMENT_METHODS } from '@kiosk/shared-types';
+import { CATEGORIES, ORDER_STATUSES, PAYMENT_LABELS, PAYMENT_METHODS } from '@kiosk/shared-types';
 import { reportFilters, type ReportFilters } from '@kiosk/validation';
+import { fromLocal } from '@kiosk/utilities';
 import { isoDay, ORDER, search } from './format';
 
 const DAY = 86_400_000;
@@ -22,7 +23,7 @@ export interface Chosen {
   invalid: boolean;
 }
 
-/** Dates in the address are Kenyan days, both included. The API takes exact times. */
+/** Dates in the address are days there, both included. The API takes exact times. */
 export function readFilters(params: Record<string, string | string[] | undefined>, now = new Date()): Chosen {
   const day = (key: string) => {
     const v = params[key];
@@ -31,8 +32,8 @@ export function readFilters(params: Record<string, string | string[] | undefined
   const to = day('to') ?? isoDay(now);
   const from = day('from') ?? isoDay(new Date(Date.parse(to) - 29 * DAY));
   const range = {
-    from: new Date(`${from}T00:00:00+03:00`).toISOString(),
-    to: new Date(Date.parse(`${to}T00:00:00+03:00`) + DAY).toISOString(),
+    from: fromLocal(from).toISOString(),
+    to: new Date(fromLocal(to).getTime() + DAY).toISOString(),
   };
   const picked = Object.fromEntries(
     FIELDS.flatMap((f) => (typeof params[f] === 'string' && params[f] ? [[f, params[f]]] : [])),
@@ -41,9 +42,9 @@ export function readFilters(params: Record<string, string | string[] | undefined
   const filters = parsed.success ? parsed.data : range;
   return { from, to, filters, query: search(filters).slice(1), invalid: !parsed.success || from > to };
 }
-export const CHOICES: [(typeof FIELDS)[number], string, [string, string][]][] = [
+export const choices = (estates: string[]): [(typeof FIELDS)[number], string, [string, string][]][] => [
   ['category', 'Category', CATEGORIES.map((c) => [c.key, c.label])],
-  ['estate', 'Estate', ESTATES.map((e) => [e, e])],
-  ['paymentMethod', 'Payment', PAYMENT_METHODS.map((m) => [m, m === 'mpesa' ? 'M-Pesa' : 'Cash'])],
+  ['estate', 'Estate', estates.map((e) => [e, e])],
+  ['paymentMethod', 'Payment', PAYMENT_METHODS.map((m) => [m, PAYMENT_LABELS[m]])],
   ['status', 'Order status', ORDER_STATUSES.map((s) => [s, ORDER[s][0]])],
 ];

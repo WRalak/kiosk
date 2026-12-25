@@ -34,14 +34,14 @@ export default function Proof() {
   const error = send.error ?? shoot.error;
   return (
     <Screen
-      title={t('proof.title')}
+      title={t('hand.photo')}
       footer={
         <>
           {error && <ErrorText>{message(error)}</ErrorText>}
           {photo && (
             <Button
               kind="green"
-              label={t('proof.send')}
+              label={t('hand.photoSend')}
               busy={send.isPending}
               disabled={Boolean(age) && !idSeen}
               onPress={() => send.mutate()}
@@ -71,7 +71,7 @@ export default function Proof() {
       {photo ? (
         <Image
           source={{ uri: photo.uri }}
-          accessibilityLabel={t('proof.title')}
+          accessibilityLabel={t('hand.photo')}
           resizeMode="cover"
           style={{ flex: 1, minHeight: 320, borderRadius: 18 }}
         />

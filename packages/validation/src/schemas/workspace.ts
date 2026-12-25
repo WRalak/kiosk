@@ -112,6 +112,7 @@ export const carriersResponse = z.object({
   staff: z.array(z.object({ id: objectId, name: z.string(), you: z.boolean() })),
 });
 
+const pin = z.string().regex(/^\d{4}$/, 'Enter the 4-digit PIN');
 const reason = z.string().trim().min(3, 'Give a reason; the customer sees it').max(300);
 export const businessOrderStatusBody = z.discriminatedUnion('status', [
   z.strictObject({ status: z.literal('accepted') }),
@@ -120,7 +121,13 @@ export const businessOrderStatusBody = z.discriminatedUnion('status', [
   z.strictObject({ status: z.literal('ready'), deliveryMode: z.enum(DELIVERY_MODES) }),
   z.strictObject({ status: z.literal('cancelled'), reason }),
   z.strictObject({ status: z.literal('on_the_way'), staffId: objectId.optional() }),
-  z.strictObject({ status: z.literal('delivered'), idChecked: z.boolean().default(false) }),
+  // The customer's PIN, or the key of a photo when they can't give it. The server refuses one with neither.
+  z.strictObject({
+    status: z.literal('delivered'),
+    pin: pin.optional(),
+    photo: fileKey.optional(),
+    idChecked: z.boolean().default(false),
+  }),
 ]);
 
 export const openBody = z.strictObject({ open: z.boolean() });
@@ -424,10 +431,7 @@ export const riderJobsResponse = z.object({ active: riderJob.nullable(), offers:
 export const riderHistoryResponse = z.object({ jobs: z.array(riderJob) });
 /** Whoever hands over goods with a minimum age says that they looked at ID. */
 const idChecked = z.boolean().default(false);
-export const pinBody = z.strictObject({
-  pin: z.string().regex(/^\d{4}$/, 'Enter the 4-digit PIN'),
-  idChecked,
-});
+export const pinBody = z.strictObject({ pin, idChecked });
 export const photoBody = z.strictObject({ key: fileKey, idChecked });
 export const failBody = z.strictObject({
   reason: z.enum(FAIL_REASON_KEYS),

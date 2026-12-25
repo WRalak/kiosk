@@ -12409,6 +12409,14 @@
                           "delivered"
                         ]
                       },
+                      "pin": {
+                        "type": "string",
+                        "pattern": "^\\d{4}$"
+                      },
+                      "photo": {
+                        "type": "string",
+                        "maxLength": 120
+                      },
                       "idChecked": {
                         "type": "boolean",
                         "default": false

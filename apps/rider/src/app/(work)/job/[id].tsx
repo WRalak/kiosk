@@ -3,9 +3,10 @@ import { okResponse, riderJob, type RiderJob } from '@kiosk/validation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Check, MapPin, Navigation, Phone, Shield, Store } from '@kiosk/ui/icons';
-import { useRef, useState, type ComponentRef } from 'react';
-import { Linking, Platform, Pressable, TextInput, View } from 'react-native';
+import { useState } from 'react';
+import { Linking, Platform, View } from 'react-native';
 import { Bone, Loaded, message } from '@kiosk/ui/states';
+import { PinBoxes } from '@kiosk/ui/pin';
 import { TrackMap } from '@kiosk/ui/track';
 import {
   Button,
@@ -14,7 +15,6 @@ import {
   colors,
   Confirm,
   ErrorText,
-  font,
   Line,
   Picture,
   Row,
@@ -238,14 +238,12 @@ function Links({
   );
 }
 
-/** Four boxes over one real text field, so the keyboard, paste and screen readers all work normally. */
 function Pin({ drop, jobId }: { drop: Drop; jobId: string }) {
   const router = useRouter();
   const client = useQueryClient();
   const key = ['jobs', jobId];
   const [pin, setPin] = useState('');
   const [idSeen, setIdSeen] = useState(false);
-  const input = useRef<ComponentRef<typeof TextInput>>(null);
   const confirm = useAct(
     () => api('POST', `/v1/rider/drops/${drop.orderId}/confirm`, riderJob, { pin, idChecked: idSeen }),
     MONEY,
@@ -253,41 +251,16 @@ function Pin({ drop, jobId }: { drop: Drop; jobId: string }) {
   );
   return (
     <Card>
-      <Text v="h3">{t('job.pin')}</Text>
-      <Text v="small">{t('job.pinNote')}</Text>
-      <Pressable accessible={false} onPress={() => input.current?.focus()}>
-        <Row gap={10}>
-          {[0, 1, 2, 3].map((i) => (
-            <View
-              key={i}
-              style={{
-                flex: 1,
-                height: 58,
-                borderRadius: 12,
-                borderWidth: 2,
-                borderColor: confirm.error ? colors.red : pin.length > i ? colors.charcoal : colors.line,
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
-            >
-              <Text v="h2">{pin[i] ?? ''}</Text>
-            </View>
-          ))}
-        </Row>
-        <TextInput
-          ref={input}
-          accessibilityLabel={t('job.pin')}
-          value={pin}
-          onChangeText={(v) => {
-            confirm.reset();
-            setPin(v.replace(/\D/g, '').slice(0, 4));
-          }}
-          keyboardType="number-pad"
-          maxLength={4}
-          caretHidden
-          style={{ position: 'absolute', inset: 0, opacity: 0.02, fontFamily: font.regular, fontSize: 16 }}
-        />
-      </Pressable>
+      <Text v="h3">{t('hand.pin')}</Text>
+      <Text v="small">{t('hand.pinNote')}</Text>
+      <PinBoxes
+        value={pin}
+        wrong={Boolean(confirm.error)}
+        onChange={(v) => {
+          confirm.reset();
+          setPin(v);
+        }}
+      />
       {drop.idAge && (
         <Choice
           many
@@ -308,7 +281,7 @@ function Pin({ drop, jobId }: { drop: Drop; jobId: string }) {
       <Button
         small
         kind="quiet"
-        label={t('job.noPin')}
+        label={t('hand.noPin')}
         onPress={() =>
           router.push({
             pathname: '/proof/[id]',

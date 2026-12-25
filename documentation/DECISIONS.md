@@ -173,6 +173,7 @@ For the console only; the three apps are not affected. Deploy the API and the co
 | Licences, hours, places and terms start empty. The form starts at 18, and whoever switches it on must check that too                                                                  | A list in the code would look as if someone had checked it                                          |
 | Four things must all be true before anyone can see or buy it: the country is on and in date, the shop has every licence in date, the place is on the list, and it is inside the hours | Any one missing hides the goods and refuses the order                                               |
 | The buyer says their age and accepts the terms. Whoever hands it over must say they looked at ID                                                                                      | The PIN alone doesn't show how old someone is. KIOSK records what they said; it doesn't read the ID |
+| A shop finishes its own deliveries and collections with the customer's PIN, or a flagged photo, as a rider does                                                                       | Otherwise a shop could say that an order arrived when it hadn't, and be paid for it                 |
 | Names such as beer, wine and vodka count as alcohol even when a shop doesn't mark them                                                                                                | A shop could forget, or hope nobody notices. Staff can clear a wrong match                          |
 | A shop can mark a product as having a minimum age but can't take that off                                                                                                             | Only staff can, with a reason                                                                       |
 | A shop that is only for these goods is paused when a licence runs out, and comes back when a new one is approved. Others only lose those goods                                        | A supermarket can go on selling bread                                                               |
@@ -184,8 +185,8 @@ For the console only; the three apps are not affected. Deploy the API and the co
 
 ### What changed in the API
 
-Old versions of the apps keep working, with two limits: they can't order goods with a minimum age, or clothes that need
-measurements. Update the API first, then the console and the apps.
+Old versions of the apps keep working, with three limits: they can't order goods with a minimum age, or clothes that need
+measurements, and an old business app can't finish an order that the shop hands over itself. It is told to update. Update the API first, then the console and the apps.
 
 - `GET /v1/market` answers with `categoryList`: names, pictures and what is under what. `categories` is still the keys.
 - `category` is any key from that list, no longer one of twenty.
@@ -193,4 +194,7 @@ measurements. Update the API first, then the console and the apps.
   from the closest neighbourhood to `near`.
 - A quote answers with `restricted` and `makeDays`. An order takes `acceptTerms`, and `measurements` on each item.
 - `delivered`, `confirm` and `photo` take `idChecked`, and refuse without it when the order has goods with a minimum age.
+- A shop's `delivered` needs `pin` or `photo`, and answers `PIN_NEEDED` without either. A customer who collects now sees
+  a `deliveryPin` until they have the order.
+- An address answers with `location`, to its owner only.
 - New: `/v1/business/licences`, `/v1/business/carriers`, `/v1/admin/licences`, `/v1/admin/restricted`.

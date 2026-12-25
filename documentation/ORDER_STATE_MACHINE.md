@@ -43,8 +43,8 @@ Nothing was renamed: the apps and saved orders use these names, and renaming the
 | `rider_assigned`          | `picked_up`      | The same rider             |                                                                                    |
 | `picked_up`               | `on_the_way`     | By itself                  | This drop is next                                                                  |
 | `ready`                   | `on_the_way`     | Shop                       | Its own staff deliver                                                              |
-| `ready`                   | `delivered`      | Shop                       | The customer collects                                                              |
-| `on_the_way`              | `delivered`      | Shop                       | Its own staff deliver                                                              |
+| `ready`                   | `delivered`      | Shop                       | The customer collects, and gives their PIN, or a photo                             |
+| `on_the_way`              | `delivered`      | Shop                       | Its own staff deliver, with the customer's PIN, or a photo                         |
 | `on_the_way`, `picked_up` | `delivered`      | The same rider             | The customer's PIN, or a photo                                                     |
 | `on_the_way`, `picked_up` | `cancelled`      | The same rider             | One of five reasons                                                                |
 | any open state            | `cancelled`      | KIOSK staff                | A reason is given. Audited                                                         |

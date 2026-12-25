@@ -34,7 +34,7 @@ export function fileRoutes(api: Api, deps: Deps): void {
       const { account, activeRole, app } = auth(req);
       if (body.contentType === 'application/pdf' && body.purpose !== 'document')
         throw new ApiError(400, 'NOT_A_PHOTO', 'Choose a photo.');
-      if (body.purpose === 'proof' && activeRole !== 'rider') throw notFound();
+      if (body.purpose === 'proof' && activeRole !== 'rider' && activeRole !== 'business') throw notFound();
       if (body.purpose === 'product' && activeRole !== 'business') throw notFound();
       if (body.purpose === 'document' && app === 'customer') throw notFound();
       await consume(`upload:${account.id}`, 60, 3600);

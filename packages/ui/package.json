@@ -11,6 +11,7 @@
     "./documents": "./src/documents.tsx",
     "./form": "./src/form.tsx",
     "./money": "./src/money.tsx",
+    "./pin": "./src/pin.tsx",
     "./place": "./src/place.tsx",
     "./product": "./src/product.tsx",
     "./sketch": "./src/sketch.tsx",

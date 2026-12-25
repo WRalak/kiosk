@@ -103,7 +103,7 @@ export const wordsSw: Partial<Record<keyof typeof words, string>> = {
   'track.status': 'Hali',
   'track.expected': 'Kwa kawaida huchukua',
   'track.pin': 'PIN ya kupokea · mpe mpelekaji',
-  'track.pinPickup': 'PIN ya oda · ionyeshe unapochukua',
+  'track.pinPickup': 'PIN ya oda · itoe ukishapata oda yako',
   'track.accepted': 'Imekubaliwa na {shop}',
   'track.preparing': 'Inaandaliwa',
   'track.ready': 'Tayari kuchukuliwa',

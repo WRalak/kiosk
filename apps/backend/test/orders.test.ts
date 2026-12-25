@@ -12,7 +12,7 @@ import { seed } from '../src/seed';
 import { completeOrder } from '../src/services/orders';
 import { purgeDeletedAccounts } from '../src/services/purge';
 import { setupReviewers, setupZones } from '../src/setup';
-import { productionEnv, settled, signIn, testDeps, type Client } from './helpers';
+import { productionEnv, sendProof, settled, signIn, testDeps, type Client } from './helpers';
 
 let deps = testDeps();
 let app = createApp(deps);
@@ -262,7 +262,7 @@ describe('the life of an order', () => {
   });
 
   it('goes step by step, and only forwards', async () => {
-    const { id } = (await place().expect(201)).body;
+    const { id, deliveryPin: pin } = (await place().expect(201)).body;
     await move(id, { status: 'preparing' }).expect(409);
     await move(id, { status: 'accepted' }).expect(200);
     await move(id, { status: 'accepted' }).expect(409);
@@ -270,9 +270,9 @@ describe('the life of an order', () => {
     await move(id, { status: 'preparing' }).expect(200);
     await move(id, { status: 'ready', deliveryMode: 'pickup' }).expect(409);
     await move(id, { status: 'ready', deliveryMode: 'own_staff' }).expect(200);
-    await move(id, { status: 'delivered' }).expect(409);
+    await move(id, { status: 'delivered', pin }).expect(409);
     await move(id, { status: 'on_the_way' }).expect(200);
-    const done = await move(id, { status: 'delivered' }).expect(200);
+    const done = await move(id, { status: 'delivered', pin }).expect(200);
     expect(done.body.paymentStatus).toBe('paid');
     expect(done.body.history).toHaveLength(6);
     await amina.call('post', `/v1/customer/orders/${id}/rating`, { rating: 5 }).expect(200);
@@ -280,13 +280,41 @@ describe('the life of an order', () => {
     expect((await Business.findById(swahili))!.ratingCount).toBe(313);
   });
 
+  it.each(['own_staff', 'pickup'])('is finished by the shop only with the PIN: %s', async (deliveryMode) => {
+    const how = deliveryMode === 'pickup' ? { fulfilment: 'pickup' } : {};
+    const { id, deliveryPin: pin } = (await place(how).expect(201)).body;
+    const refused = async (body: object, code: string) =>
+      expect((await move(id, { status: 'delivered', ...body })).body.error.code).toBe(code);
+    for (const status of ['accepted', 'preparing']) await move(id, { status }).expect(200);
+    await move(id, { status: 'ready', deliveryMode }).expect(200);
+    if (deliveryMode === 'own_staff') await move(id, { status: 'on_the_way' }).expect(200);
+    // The customer can still read it out, and the shop is never told it.
+    const mine = (await amina.call('get', `/v1/customer/orders/${id}`).expect(200)).body;
+    expect(mine.deliveryPin).toBe(pin);
+    await refused({}, 'PIN_NEEDED');
+    const wrong = String((Number(pin) + 1) % 10_000).padStart(4, '0');
+    for (let i = 0; i < 5; i++) await refused({ pin: wrong }, 'WRONG_PIN');
+    await refused({ pin }, 'RATE_LIMITED');
+    await refused({ photo: 'proof/6b2e7b948bc135a394678a67/x.jpg' }, 'BAD_FILE');
+    const order = await Order.findById(id).orFail();
+    expect([order.status === 'delivered', order.paymentStatus]).toEqual([false, 'unpaid']);
+    const photo = await sendProof(app, hassan);
+    const done = (await move(id, { status: 'delivered', photo }).expect(200)).body;
+    expect(done).toMatchObject({ status: 'delivered', paymentStatus: 'paid' });
+    expect(JSON.stringify(done)).not.toContain('proof/');
+    const kept = await Order.findById(id).orFail();
+    expect(kept.proofPhotoKey).toBe(photo);
+    expect(kept.flags).toEqual(['photo_proof', 'cash_without_pin']);
+    expect((await amina.call('get', `/v1/customer/orders/${id}`)).body.deliveryPin).toBeNull();
+  });
+
   it('won’t let a business finish a KIOSK rider’s delivery', async () => {
-    const { id } = (await place()).body;
+    const { id, deliveryPin: pin } = (await place()).body;
     await move(id, { status: 'accepted' });
     await move(id, { status: 'preparing' });
     await move(id, { status: 'ready', deliveryMode: 'kiosk_rider' }).expect(200);
     await move(id, { status: 'on_the_way' }).expect(409);
-    await move(id, { status: 'delivered' }).expect(409);
+    await move(id, { status: 'delivered', pin }).expect(409);
   });
 
   it('shows the delivery PIN to the customer only', async () => {

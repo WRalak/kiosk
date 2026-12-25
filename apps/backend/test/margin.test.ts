@@ -210,7 +210,7 @@ describe('after the order', () => {
     expect(await spent()).toBe(15);
     expect((await ready(b.id, 'own_staff')).status).toBe(200);
     await move(b.id, { status: 'on_the_way' }).expect(200);
-    await move(b.id, { status: 'delivered' }).expect(200);
+    await move(b.id, { status: 'delivered', pin: b.deliveryPin }).expect(200);
     expect(await spent()).toBe(0);
     expect(await balance('delivery_subsidy_cost')).toBe(0);
   });

@@ -506,9 +506,11 @@ describe('alcohol', () => {
     expect(await codeOf(move({ status: 'delivered' }))).toBe('CHECK_ID');
     vi.setSystemTime(new Date('2026-12-22T18:00:00Z')); // 21:00
     await owner.renew();
-    expect(await codeOf(move({ status: 'delivered', idChecked: true }))).toBe('PAST_HOURS');
+    expect(await codeOf(move({ status: 'delivered', idChecked: true, pin: body.deliveryPin }))).toBe(
+      'PAST_HOURS',
+    );
     vi.setSystemTime(new Date('2026-12-22T10:00:00Z'));
-    await move({ status: 'delivered', idChecked: true }).expect(200);
+    await move({ status: 'delivered', idChecked: true, pin: body.deliveryPin }).expect(200);
     expect((await Order.findById(body.id).orFail()).idCheckedAt).toBeInstanceOf(Date);
     expect((await events()).at(-1)).toBe('id_checked');
   });
@@ -658,7 +660,7 @@ describe('where a shop delivers', () => {
       'Grace Achieng',
     );
     expect((await amina.call('get', `/v1/customer/orders/${body.id}`)).body.carrier).toBe('Grace');
-    await move({ status: 'delivered' }).expect(200);
+    await move({ status: 'delivered', pin: body.deliveryPin }).expect(200);
     expect(await Rider.count({ status: 'on_job' as never })).toBe(0);
   });
 });

@@ -12,14 +12,12 @@ import { Job, type JobDoc } from '../models/delivery';
 import { LedgerEntry } from '../models/finance';
 import { Business, Order, Rider, type OrderDoc } from '../models/marketplace';
 import { configAt } from './config';
-import { safeEqual } from './crypto';
 import { lockPayee, post } from './ledger';
 import { bookSubsidies } from './margin';
 import { closeOrder, completeOrder, moveOrder } from './orders';
 import { checkHandover, noted } from './restricted';
-import { consume } from './rate-limit';
+import { checkProof, type Proof } from './proof';
 import { centres } from './zones';
-import { attachFile } from './storage';
 
 const MAX_DROPS = 3;
 /** Drops this close together go on one trip. */
@@ -295,8 +293,7 @@ export async function collectJob(riderId: string, jobId: string): Promise<JobDoc
 }
 
 type Finish =
-  | { how: 'pin'; pin: string; idChecked: boolean }
-  | { how: 'photo'; key: string; idChecked: boolean }
+  | (Proof & { idChecked: boolean })
   | { how: 'fail'; reason: (typeof FAIL_REASONS)[number]['key']; note?: string | undefined };
 
 /** Changes one waiting drop of a job. The job is locked first, so two changes to one trip take turns. */
@@ -330,14 +327,7 @@ export async function finishDrop(
   });
   if (!live) throw notFound('This drop isn’t on your current job.');
   if (finish.how !== 'fail') await checkHandover(await Order.findById(orderId).orFail(), finish.idChecked);
-  if (finish.how === 'pin') {
-    // Five tries, then only a photo will do.
-    await consume(`pin:${orderId}`, 5, 86_400, 'Too many wrong PINs. Use photo proof instead.');
-    const { deliveryPinHash } = await Order.findById(orderId).select('+deliveryPinHash').orFail();
-    if (!safeEqual(deps.vault.hash('delivery-pin', `${orderId}:${finish.pin}`), deliveryPinHash ?? ''))
-      throw new ApiError(400, 'WRONG_PIN', 'That PIN isn’t right. Ask the customer to check their app.');
-  }
-  if (finish.how === 'photo') await attachFile(deps.storage, finish.key, 'proof', rider.accountId);
+  if (finish.how !== 'fail') await checkProof(deps, orderId, finish, rider.accountId);
 
   const drop = live.drops.find((d) => String(d.orderId) === orderId)!;
   const at = rider.lastLocation?.coordinates;

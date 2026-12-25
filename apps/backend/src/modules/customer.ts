@@ -93,7 +93,7 @@ async function toCustomerOrder(deps: Deps, o: OrderDoc): Promise<z.input<typeof 
     address: toOrderAddress(o),
     instructions: o.instructions ?? null,
     deliveryMode: o.deliveryMode ?? null,
-    deliveryPin: o.deliveryMode === 'pickup' || isClosed(o.status) ? null : deliveryPin(deps, o.id),
+    deliveryPin: isClosed(o.status) ? null : deliveryPin(deps, o.id),
     rider:
       rider && riderAccount
         ? {

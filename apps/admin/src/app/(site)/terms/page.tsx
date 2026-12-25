@@ -25,9 +25,9 @@ export default function Terms() {
       </p>
       <h2>Delivery</h2>
       <p>
-        Delivery times are estimates. Give your rider the 4-digit PIN from the app only when you have your
-        order. If the rider can’t reach you, the order may be closed and you may not get the delivery fee
-        back.
+        Delivery times are estimates. Give the 4-digit PIN from the app to your rider or the shop only when
+        you have your order. If the rider can’t reach you, the order may be closed and you may not get the
+        delivery fee back.
       </p>
       <h2>Cancelling and refunds</h2>
       <p>

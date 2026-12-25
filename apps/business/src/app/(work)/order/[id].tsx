@@ -1,9 +1,10 @@
 import type { DELIVERY_MODES } from '@kiosk/shared-types';
 import { formatMoney, formatPhone } from '@kiosk/utilities';
 import { businessOrder, carriersResponse } from '@kiosk/validation';
-import { useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
+  Camera,
   Check,
   MapPin,
   MessageCircle,
@@ -15,7 +16,7 @@ import {
   type LucideIcon,
 } from '@kiosk/ui/icons';
 import { useState } from 'react';
-import { Linking, Pressable, View } from 'react-native';
+import { Image, Linking, Pressable, View } from 'react-native';
 import type { z } from 'zod';
 import { paidLabel, shopBadge } from '@/components/shop-order';
 import { ProductPicture } from '@kiosk/ui/product';
@@ -27,7 +28,6 @@ import {
   Card,
   Choice,
   colors,
-  Confirm,
   Divider,
   ErrorText,
   Field,
@@ -38,6 +38,8 @@ import {
   Sheet,
   Text,
 } from '@kiosk/ui';
+import { takePhoto, upload, type Picked } from '@kiosk/ui/files';
+import { PinBoxes } from '@kiosk/ui/pin';
 import { shareOnWhatsApp } from '@kiosk/ui/share';
 import { t, type Key } from '@/i18n';
 import { api } from '@kiosk/api-client';
@@ -49,7 +51,7 @@ import { useShop, useShopOrder, useShopProducts } from '@/lib/work';
 
 type Mode = (typeof DELIVERY_MODES)[number];
 type Order = z.output<typeof businessOrder>;
-type Move = { status: string; reason?: string; deliveryMode?: Mode; staffId?: string; idChecked?: boolean };
+type Move = { status: string; reason?: string; deliveryMode?: Mode; staffId?: string };
 const LEAVE: { mode: Mode; icon: LucideIcon }[] = [
   { mode: 'kiosk_rider', icon: Motorbike },
   { mode: 'own_staff', icon: User },
@@ -67,7 +69,6 @@ export default function BusinessOrder() {
   const [leaving, setLeaving] = useState(false);
   const [handing, setHanding] = useState(false);
   const [sending, setSending] = useState(false);
-  const [idSeen, setIdSeen] = useState(false);
   const move = useAct(
     (body: Move) => api('POST', `/v1/business/orders/${id}/status`, businessOrder, body),
     ['orders', 'home', 'finance'],
@@ -75,7 +76,6 @@ export default function BusinessOrder() {
       client.setQueryData(key, next);
       setAsking(null);
       setLeaving(false);
-      setHanding(false);
       setSending(false);
       setReason('');
     },
@@ -151,7 +151,6 @@ export default function BusinessOrder() {
       label={t(pickup ? 'shopOrder.collected' : 'shopOrder.delivered')}
       onPress={() => {
         move.reset();
-        setIdSeen(false);
         setHanding(true);
       }}
     />
@@ -173,49 +172,17 @@ export default function BusinessOrder() {
       <Loaded query={order} bones={<Bones of="row" count={5} />}>
         {(data) => <Details order={data} />}
       </Loaded>
-      <Confirm
-        open={handing && !o?.idAge}
-        danger={false}
-        title={t('shopOrder.handTitle')}
-        body={
-          move.error
-            ? message(move.error)
-            : t(o?.paymentMethod === 'cash' ? 'shopOrder.handCash' : 'shopOrder.handBody', {
-                amount: formatMoney(o?.total ?? 0),
-              })
-        }
-        yes={t(pickup ? 'shopOrder.collected' : 'shopOrder.delivered')}
-        busy={move.isPending}
-        onYes={() => move.mutate({ status: 'delivered' })}
-        onClose={() => setHanding(false)}
-      />
-      <Sheet
-        open={handing && Boolean(o?.idAge)}
-        onClose={() => setHanding(false)}
-        title={t('shopOrder.handTitle')}
-      >
-        <Text>
-          {t(o?.paymentMethod === 'cash' ? 'shopOrder.handCash' : 'shopOrder.handBody', {
-            amount: formatMoney(o?.total ?? 0),
-          })}
-        </Text>
-        <Choice
-          many
-          label={t('hand.id', { age: o?.idAge ?? 0 })}
-          note={t('hand.idNote')}
-          on={idSeen}
-          onPress={() => setIdSeen(!idSeen)}
+      {o && (
+        <HandOver
+          open={handing}
+          order={o}
+          onClose={() => setHanding(false)}
+          onDone={(next) => {
+            client.setQueryData(key, next);
+            setHanding(false);
+          }}
         />
-        {move.error && <ErrorText>{message(move.error)}</ErrorText>}
-        <Button
-          kind="green"
-          label={t(pickup ? 'shopOrder.collected' : 'shopOrder.delivered')}
-          disabled={!idSeen}
-          busy={move.isPending}
-          onPress={() => move.mutate({ status: 'delivered', idChecked: idSeen })}
-        />
-        <Button kind="outline" label={t('common.close')} onPress={() => setHanding(false)} />
-      </Sheet>
+      )}
       <Sheet open={sending} onClose={() => setSending(false)} title={t('shopOrder.who')}>
         {carriers?.map((c) => (
           <Button
@@ -260,6 +227,95 @@ export default function BusinessOrder() {
         <Button kind="outline" label={t('track.keep')} onPress={() => setAsking(null)} />
       </Sheet>
     </Screen>
+  );
+}
+
+/** The customer has the order: their PIN, or a photo when they can't give it. The server checks both. */
+function HandOver({
+  open,
+  order: o,
+  onClose,
+  onDone,
+}: {
+  open: boolean;
+  order: Order;
+  onClose: () => void;
+  onDone: (next: Order) => void;
+}) {
+  const [pin, setPin] = useState('');
+  const [photo, setPhoto] = useState<Picked | null>(null);
+  const [idSeen, setIdSeen] = useState(false);
+  const shoot = useMutation({ mutationFn: takePhoto, onSuccess: (p) => p && setPhoto(p) });
+  const finish = useAct(
+    async () =>
+      api('POST', `/v1/business/orders/${o.id}/status`, businessOrder, {
+        status: 'delivered',
+        idChecked: idSeen,
+        ...(photo ? { photo: await upload('proof', photo) } : { pin }),
+      }),
+    ['orders', 'home', 'finance'],
+    onDone,
+  );
+  const error = finish.error ?? shoot.error;
+  return (
+    <Sheet open={open} onClose={onClose} title={t('shopOrder.handTitle')}>
+      <Text>
+        {t(o.paymentMethod === 'cash' ? 'shopOrder.handCash' : 'shopOrder.handBody', {
+          amount: formatMoney(o.total),
+        })}
+      </Text>
+      {photo ? (
+        <Image
+          source={{ uri: photo.uri }}
+          accessibilityLabel={t('hand.photo')}
+          resizeMode="cover"
+          style={{ height: 200, borderRadius: 14 }}
+        />
+      ) : (
+        <>
+          <Text v="h3">{t('hand.pin')}</Text>
+          <Text v="small">{t('hand.pinNote')}</Text>
+          <PinBoxes
+            value={pin}
+            wrong={Boolean(finish.error)}
+            onChange={(v) => {
+              finish.reset();
+              setPin(v);
+            }}
+          />
+        </>
+      )}
+      {o.idAge && (
+        <Choice
+          many
+          label={t('hand.id', { age: o.idAge })}
+          note={t('hand.idNote')}
+          on={idSeen}
+          onPress={() => setIdSeen(!idSeen)}
+        />
+      )}
+      {error && <ErrorText>{message(error)}</ErrorText>}
+      <Button
+        kind="green"
+        label={t(photo ? 'hand.photoSend' : o.address ? 'shopOrder.delivered' : 'shopOrder.collected')}
+        disabled={(!photo && pin.length < 4) || (Boolean(o.idAge) && !idSeen)}
+        busy={finish.isPending}
+        onPress={() => finish.mutate()}
+      />
+      <Button
+        small
+        kind="quiet"
+        icon={photo ? Camera : undefined}
+        label={t(photo ? 'doc.retake' : 'hand.noPin')}
+        busy={shoot.isPending}
+        disabled={finish.isPending}
+        onPress={() => {
+          finish.reset();
+          shoot.mutate();
+        }}
+      />
+      <Button kind="outline" label={t('common.close')} onPress={onClose} />
+    </Sheet>
   );
 }
 

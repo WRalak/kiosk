@@ -6,11 +6,11 @@
 
 ## Three ways to get an order
 
-| Way           | Who carries it        | Who gets the fee          | Finished by                               |
-| ------------- | --------------------- | ------------------------- | ----------------------------------------- |
-| `kiosk_rider` | A KIOSK rider         | KIOSK, who pays the rider | The customer's PIN, or a photo            |
-| `own_staff`   | The shop's own people | The shop                  | The shop, and the customer can dispute it |
-| `pickup`      | The customer          | Nobody: there is no fee   | The shop                                  |
+| Way           | Who carries it        | Who gets the fee          | Finished by                    |
+| ------------- | --------------------- | ------------------------- | ------------------------------ |
+| `kiosk_rider` | A KIOSK rider         | KIOSK, who pays the rider | The customer's PIN, or a photo |
+| `own_staff`   | The shop's own people | The shop                  | The customer's PIN, or a photo |
+| `pickup`      | The customer          | Nobody: there is no fee   | The customer's PIN, or a photo |
 
 Riders use a motorbike, bicycle, tuk-tuk, car or van. The vehicle sets which documents are needed and how the arrival time is guessed. **It isn't yet matched to
 the size of an order** (P2).
@@ -49,7 +49,8 @@ Only someone who hasn't collected can be replaced. After that they hold the good
 
 ## At the door
 
-- The customer reads out a 4-digit PIN from their app. The rider's phone sends it, and the backend compares it with a hash. The PIN is never sent to the rider or the shop.
+- The customer reads out a 4-digit PIN from their app. Whoever hands the order over types it in, and the backend compares it with a hash. The PIN is never sent to the rider or the shop. One check serves all three ways:
+  [`proof.ts`](../apps/backend/src/services/proof.ts).
 - After five wrong tries, or without a PIN, only a photo works. The order is flagged, also if the rider was over 500 m away or shared no place, or took cash without a
   PIN.
 - If it can't be delivered: one of five reasons, 60 for the rider, the order is cancelled, and a paid customer gets a refund to approve. The goods go back to the shop. **KIOSK

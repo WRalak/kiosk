@@ -102,7 +102,7 @@ export const wordsSw: Partial<Record<keyof typeof words, string>> = {
   'leave.kiosk_riderNote': 'Mpelekaji wa karibu ataambiwa aje aichukue',
   'leave.own_staff': 'Wafanyakazi wangu watapeleka',
   'leave.pickup': 'Mteja atachukua',
-  'leave.pickupNote': 'Ataonyesha PIN ya oda',
+  'leave.pickupNote': 'Unamaliza kwa PIN ya mteja',
   'products.search': 'Tafuta bidhaa zako',
   'products.all': 'Zote',
   'products.low': 'Zimepungua',

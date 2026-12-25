@@ -80,7 +80,9 @@ describe('one account in three apps', () => {
     expect(await upload('customer', 'document')).toBe(404);
     expect(await upload('customer', 'product')).toBe(404);
     expect(await upload('rider', 'product')).toBe(404);
-    expect(await upload('business', 'proof')).toBe(404);
+    expect(await upload('customer', 'proof')).toBe(404);
+    // A shop hands over its own deliveries and collections, so it can send a photo too.
+    expect(await upload('business', 'proof')).toBe(201);
   });
 
   it('hides one customer’s order from the other apps of the same person', async () => {

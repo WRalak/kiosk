@@ -136,7 +136,7 @@ export const words = {
   'track.status': 'Status',
   'track.expected': 'Usually takes',
   'track.pin': 'Delivery PIN · give it to the rider',
-  'track.pinPickup': 'Order PIN · show it when you collect',
+  'track.pinPickup': 'Order PIN · give it when you have your order',
   'track.accepted': 'Accepted by {shop}',
   'track.preparing': 'Being prepared',
   'track.ready': 'Ready for pickup',

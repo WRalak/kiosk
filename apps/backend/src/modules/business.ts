@@ -32,10 +32,19 @@ import {
 import { photo, serviceOf } from '../services/catalog';
 import { orderChanged } from '../services/events';
 import { dispatch } from '../services/jobs';
+import { checkProof } from '../services/proof';
 import { checkHandover } from '../services/restricted';
 import { closeOrder, completeOrder, isClosed, moveOrder } from '../services/orders';
 import { moveStock } from '../services/stock';
 import { toItems, toOrderAddress } from './order-view';
+
+/** An order that the shop hands over itself: at its counter, or by its own staff at the door. */
+const BY_THE_SHOP = {
+  $or: [
+    { deliveryMode: 'pickup' as const, status: 'ready' as const },
+    { deliveryMode: 'own_staff' as const, status: 'on_the_way' as const },
+  ],
+};
 
 const summary = (o: OrderDoc, customer: AccountDoc | undefined): z.input<typeof businessOrderSummary> => ({
   id: String(o.id),
@@ -209,8 +218,23 @@ export function businessRoutes(api: Api, deps: Deps): void {
       const scope = { id: params.id, businessId, ...VISIBLE };
       const from = BUSINESS_ORDER_MOVES[body.status];
       if (body.status === 'delivered') {
-        const waiting = await Order.findOne({ ...scope, status: { $in: from } });
-        if (waiting) await checkHandover(waiting, body.idChecked);
+        // Only an order that the shop itself hands over. Nobody may try PINs on a KIOSK rider's delivery here.
+        const waiting = await Order.findOne({ ...scope, status: { $in: from }, ...BY_THE_SHOP });
+        if (waiting) {
+          await checkHandover(waiting, body.idChecked);
+          if (!body.pin && !body.photo)
+            throw new ApiError(
+              400,
+              'PIN_NEEDED',
+              'Enter the customer’s 4-digit PIN, or take a photo if they can’t give it. If KIOSK doesn’t ask for it, update the app.',
+            );
+          await checkProof(
+            deps,
+            waiting.id,
+            body.pin ? { how: 'pin', pin: body.pin } : { how: 'photo', key: body.photo! },
+            by,
+          );
+        }
       }
       const order = await transaction(async (session) => {
         switch (body.status) {
@@ -253,18 +277,24 @@ export function businessRoutes(api: Api, deps: Deps): void {
               { carrierId: body.staffId },
               { deliveryMode: 'own_staff' },
             );
-          case 'delivered':
-            // KIOSK riders finish their own deliveries, with the customer's PIN.
-            return completeOrder(scope, from, by, session, {
-              $and: [
+          case 'delivered': {
+            // KIOSK riders finish their own deliveries.
+            const done = await completeOrder(scope, from, by, session, { $and: [BY_THE_SHOP] });
+            if (!body.pin && body.photo)
+              await Order.updateOne(
+                { id: done.id },
                 {
-                  $or: [
-                    { deliveryMode: 'pickup', status: 'ready' },
-                    { deliveryMode: 'own_staff', status: 'on_the_way' },
-                  ],
+                  $set: { proofPhotoKey: body.photo },
+                  $addToSet: {
+                    flags: {
+                      $each: ['photo_proof', ...(done.paymentMethod === 'cash' ? ['cash_without_pin'] : [])],
+                    },
+                  },
                 },
-              ],
-            });
+                { session },
+              );
+            return done;
+          }
           default:
             return moveOrder(scope, from, body.status, session);
         }

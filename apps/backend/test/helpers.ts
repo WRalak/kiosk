@@ -195,3 +195,18 @@ export async function createAdmin(deps: Deps, role: string, who: string = role) 
     },
   };
 }
+
+/** Sends a small photo through a one-time link, and gives back its key. */
+export async function sendProof(app: Express, who: Client): Promise<string> {
+  const data = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.from('the rest of the file')]);
+  const { body } = await who
+    .call('post', '/v1/uploads', { purpose: 'proof', contentType: 'image/jpeg', size: data.length })
+    .expect(201);
+  const url = new URL(body.url);
+  await request(app)
+    .put(url.pathname + url.search)
+    .set('Content-Type', 'image/jpeg')
+    .send(data)
+    .expect(200);
+  return body.key;
+}

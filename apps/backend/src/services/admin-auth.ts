@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { randomInt } from 'node:crypto';
 import { hash, verify } from '@node-rs/argon2';
 import type { Deps } from '../app';
 import { ApiError } from '../http/errors';
@@ -21,15 +21,18 @@ export const hashPassword = (password: string) =>
 /** Checked when the email is unknown, so timing doesn't reveal which addresses are staff. */
 let decoy: Promise<string> | undefined;
 
+/** No signs that end a double-click, and nothing that looks like something else. 24 of them are 120 bits. */
+const EASY = 'abcdefghijkmnpqrstuvwxyz23456789';
 /** A password for someone who has to set up their authenticator. The key made here is never shown to anyone. */
 export async function freshLogin(vault: Vault) {
-  const password = randomBytes(15).toString('base64url');
+  const password = Array.from({ length: 24 }, () => EASY[randomInt(EASY.length)]).join('');
   return {
     password,
     stored: {
       passwordHash: await hashPassword(password),
       totpSecret: vault.encrypt(newTotpSecret()),
       lastTotpStep: 0,
+      failedAttempts: 0,
       setUpUntil: new Date(Date.now() + SET_UP_MS),
     },
   };

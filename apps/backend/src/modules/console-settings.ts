@@ -650,7 +650,7 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
             { id: user.id },
             {
               // Whoever reset it has seen it, so from now on the two of them count as one for approvals.
-              $set: { ...stored, failedAttempts: 0, madeBy: adminOf(req).user.id },
+              $set: { ...stored, madeBy: adminOf(req).user.id },
               $unset: { lockedUntil: 1 },
             },
             { session },

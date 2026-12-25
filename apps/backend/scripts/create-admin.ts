@@ -21,7 +21,11 @@ const { stored, password } = await freshLogin(new Vault(env.SESSION_PEPPER));
 const known = await AdminUser.findOne({ email: input.email });
 // Someone who never signed in can start again. Anyone else goes through a colleague, so that it is noticed.
 const renewed =
-  known && (await AdminUser.updateOne({ id: known.id, setUpUntil: { $exists: true } }, { $set: stored }));
+  known &&
+  (await AdminUser.updateOne(
+    { id: known.id, setUpUntil: { $exists: true } },
+    { $set: stored, $unset: { lockedUntil: 1 } },
+  ));
 if (known && !renewed?.matchedCount) {
   console.error(
     `${input.email} already has an account and has signed in with it. If the password or phone is lost, another

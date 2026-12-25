@@ -14,6 +14,7 @@ import { Account, RoleGrant } from '../models/identity';
 import { Business, Order, Product } from '../models/marketplace';
 import { Payment, Refund, Ticket } from '../models/payments';
 import { dayStart, REAL } from './finance';
+import { TURNED_AWAY } from './orders';
 
 const DAY = 86_400_000;
 const o = t.orders;
@@ -98,11 +99,14 @@ const only = (now: number) => ({
   usual: null,
 });
 
+const l = t.ledgerEntries;
+const net = (account: string) =>
+  sql`coalesce(sum(case when ${l.credit} = ${account} then ${l.amount} when ${l.debit} = ${account} then -${l.amount} else 0 end), 0)`;
+/** What KIOSK itself earned, from the ledger. */
+export const REVENUE = sql`${net('commission_revenue')} + ${net('service_fee_revenue')} + ${net('ad_revenue')} + ${net('subscription_revenue')} + ${net('delivery_revenue')} + ${net('rider_cost')}`;
+
 export async function pulseMetrics(now = new Date()): Promise<PulseMetric[]> {
   const n = sql`count(*)`;
-  const l = t.ledgerEntries;
-  const net = (account: string) =>
-    sql`coalesce(sum(case when ${l.credit} = ${account} then ${l.amount} when ${l.debit} = ${account} then -${l.amount} else 0 end), 0)`;
   const waiting = (role: 'business' | 'rider') => RoleGrant.count({ status: 'pending', role });
   const [placed, delivered, trips, people, grants, payments, money, open, shops, riders, tickets] =
     await Promise.all([
@@ -157,7 +161,7 @@ export async function pulseMetrics(now = new Date()): Promise<PulseMetric[]> {
         l.at,
         {
           margin: sql`${net('delivery_revenue')} + ${net('rider_cost')} + ${net('delivery_subsidy_cost')}`,
-          revenue: sql`${net('commission_revenue')} + ${net('service_fee_revenue')} + ${net('ad_revenue')} + ${net('subscription_revenue')} + ${net('delivery_revenue')} + ${net('rider_cost')}`,
+          revenue: REVENUE,
         },
         REAL,
         now,
@@ -395,11 +399,11 @@ export async function signalsNow(now = new Date()): Promise<Signal[]> {
     Order.totals<Row & { of: number }>(
       {
         id: sql`${o.businessId}`,
-        n: sql`count(*) filter (where ${o.status} in ('rejected', 'cancelled') and ${o.closeReason} is not null)`,
+        n: sql`count(*) filter (where ${TURNED_AWAY})`,
         of: count,
       },
       { ...REAL_ORDER, createdAt: month },
-      sql`group by 1 having count(*) filter (where ${o.status} in ('rejected', 'cancelled') and ${o.closeReason} is not null) >= greatest(5, count(*) * 0.3) order by 2 desc limit 10`,
+      sql`group by 1 having count(*) filter (where ${TURNED_AWAY}) >= greatest(5, count(*) * 0.3) order by 2 desc limit 10`,
     ),
     Order.totals<Row>(
       { id: sql`${o.riderId}`, n: count },

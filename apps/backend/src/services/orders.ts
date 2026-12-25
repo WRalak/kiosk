@@ -14,6 +14,7 @@ import { ApiError, notFound } from '../http/errors';
 import { Address, Counter, Promotion, PromotionUse, Zone } from '../models/commerce';
 import type { AccountDoc } from '../models/identity';
 import { Business, Order, Product, type BusinessDoc, type OrderDoc } from '../models/marketplace';
+import { orders } from '../models/marketplace';
 import { Refund } from '../models/payments';
 import { assessDelivery, closeSubsidy, openBudget, reserveSubsidy } from './margin';
 import { stopped } from './accounts';
@@ -396,6 +397,12 @@ export async function moveOrder(
 }
 
 /** Cancels or rejects: returns stock and offers, and opens a refund if the customer had paid. */
+/** Written when nobody at the shop had anything to do with it. */
+export const NOT_THE_SHOP = { customer: 'Cancelled by customer', unpaid: 'Not paid in time' } as const;
+/** The shop said no, cancelled or never answered. A customer who changed their mind isn't the shop's doing. */
+export const TURNED_AWAY = sql`(${orders.status} in ('rejected', 'cancelled') and ${orders.failReason} is null
+  and coalesce(${orders.closeReason}, '') not in (${NOT_THE_SHOP.customer}, ${NOT_THE_SHOP.unpaid}, ''))`;
+
 export async function closeOrder(
   scope: object,
   from: readonly OrderStatus[],

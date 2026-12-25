@@ -24,6 +24,7 @@ export default async function Safety({ searchParams }: PageProps<'/safety'>) {
         views={[
           ['open', 'Open'],
           ['mine', 'Mine'],
+          ['complaints', 'Complaints'],
           ['escalated', 'Escalated'],
           ['closed', 'Closed'],
           ['every', 'All'],

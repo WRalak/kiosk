@@ -22,7 +22,9 @@ export default async function Orders({ searchParams }: PageProps<'/orders'>) {
         placeholder="Number, customer or business"
         views={[
           ['all', 'All'],
-          ['new', 'New'],
+          ['today', 'Today'],
+          ['pending', 'Waiting for the shop'],
+          ['progress', 'In progress'],
           ['unpaid', 'Waiting for payment'],
           ['paid', 'Paid'],
           ['accepted', 'Accepted'],

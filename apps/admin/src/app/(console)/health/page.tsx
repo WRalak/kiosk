@@ -4,7 +4,9 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { load, whoAmI } from '@/lib/api';
 import { ago, SECTIONS, when, whole } from '@/lib/format';
+import { HEALTH } from '@/ui/now';
 import { Chip, Head, Section, Table } from '@/ui/parts';
+import { Refresh } from '@/ui/refresh';
 
 export const metadata: Metadata = { title: 'System health' };
 
@@ -31,12 +33,29 @@ export default async function Health() {
   ].filter(Boolean);
   return (
     <>
+      <Refresh seconds={30} />
       <Head title="System health" note={h.version ? `Version ${h.version}` : 'Checked every minute'} />
       {told.length === 0 && (
         <p role="alert" className="card mb-5 border-red bg-red-tint font-semibold text-red">
           Nobody is told when something breaks. Set ALERT_WEBHOOK_URL or ALERT_PHONES on the API.
         </p>
       )}
+      <Section
+        title="At a glance"
+        note="Measured or counted just now. Not measured never means that all is well."
+      >
+        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {h.board.map((b) => (
+            <li key={b.name} className="card px-4 py-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-semibold">{b.name}</span>
+                <Chip tone={HEALTH[b.state][1]}>{HEALTH[b.state][0]}</Chip>
+              </div>
+              <p className="mt-1 text-[13px] text-muted">{b.detail}</p>
+            </li>
+          ))}
+        </ul>
+      </Section>
       <Section
         title="Needs a person now"
         note={told.length ? `New problems go to ${told.join(' and ')}` : undefined}

@@ -82,6 +82,14 @@ export const adminHealth = z.object({
   ),
   /** Whether the settings are filled in. Not whether the service works, and never what they are. */
   services: z.array(z.object({ name: z.string(), set: z.boolean(), without: z.string() })),
+  /** One line for each part of KIOSK, from what was measured or counted. */
+  board: z.array(
+    z.object({
+      name: z.string(),
+      state: z.enum(['ok', 'warning', 'down', 'off']),
+      detail: z.string(),
+    }),
+  ),
   /** Whether anyone is told when something breaks. */
   alerts: z.object({ webhook: z.boolean(), phones: z.number().int(), heartbeat: z.boolean() }),
 });
@@ -152,6 +160,8 @@ export const adminOrder = adminOrderRow.extend({
   closeReason: z.string().nullable(),
   failReason: z.string().nullable(),
   history: z.array(z.object({ status: z.enum(ORDER_STATUSES), at: isoDate })),
+  /** When it should have arrived, and how long the rider needs from here. Null once it is over. */
+  eta: z.object({ dueAt: isoDate, late: z.boolean(), minutes: z.number().int().nullable() }).nullable(),
   payments: z.array(
     z.object({
       id: objectId,
@@ -172,6 +182,8 @@ export const adminLiveDelivery = z.object({
   order: z.string(),
   rider: z.string(),
   route: z.string(),
+  /** An hour after it was ordered, or after the time the customer chose. */
+  dueAt: isoDate,
   tracking,
 });
 export const adminLive = z.object({
@@ -182,9 +194,10 @@ export const adminLive = z.object({
       riderId: objectId,
       rider: z.string(),
       vehicle: z.string(),
-      lng: z.number(),
-      lat: z.number(),
-      seenAt: isoDate,
+      /** Null once the last position is too old to say where they are. */
+      lng: z.number().nullable(),
+      lat: z.number().nullable(),
+      seenAt: isoDate.nullable(),
     }),
   ),
   /** Orders no rider has taken yet. */
@@ -197,6 +210,17 @@ export const adminLive = z.object({
       lng: z.number().nullable(),
       lat: z.number().nullable(),
       since: isoDate,
+    }),
+  ),
+  /** Today's, at the address the rider couldn't hand it over at. */
+  failed: z.array(
+    z.object({
+      orderId: objectId,
+      order: z.string(),
+      why: z.string(),
+      at: isoDate,
+      lng: z.number(),
+      lat: z.number(),
     }),
   ),
 });

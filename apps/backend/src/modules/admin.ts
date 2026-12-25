@@ -20,7 +20,6 @@ import type { Deps } from '../app';
 import { notFound } from '../http/errors';
 import type { Api } from '../http/route';
 import { adminOf, checkSection, guards } from '../middleware/auth';
-import { Incident } from '../models/ops';
 import { AdminSession, Approval, type AdminUserDoc } from '../models/admin';
 import { Account, RoleGrant } from '../models/identity';
 import { Business, Rider } from '../models/marketplace';
@@ -28,6 +27,7 @@ import { adminSetUp, adminSignIn } from '../services/admin-auth';
 import { decide } from '../services/applications';
 import { countryNow } from '../country';
 import { Zone } from '../models/commerce';
+import { problemsLately } from '../services/now';
 import { centreOf } from '../services/zones';
 import { audit } from '../services/audit';
 import { accessOf, type Access } from '../services/permissions';
@@ -115,10 +115,7 @@ export function adminRoutes(api: Api, deps: Deps): void {
     handler: async (_input, req) => ({
       ...toUser(adminOf(req).user, adminOf(req).access),
       country: countryNow(),
-      alerts: await Incident.count({
-        open: true,
-        section: { $in: [...adminOf(req).access.sections] },
-      }),
+      alerts: (await problemsLately()).filter((p) => adminOf(req).access.sections.includes(p.section)).length,
       requests: await Approval.count({ status: 'waiting', expiresAt: { $gt: new Date() } }),
       zones: (await Zone.find().sort({ city: 1, estate: 1 })).map((z) => {
         const [lng, lat] = centreOf(z);

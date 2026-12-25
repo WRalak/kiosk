@@ -24,6 +24,7 @@ import { appWeek, BACKUP_LATE, BEATS, MARKS, runMonitor, type Beat } from '../se
 import { sweepPayments } from '../services/payments';
 import { purgeNow } from '../services/purge';
 import { consume } from '../services/rate-limit';
+import { healthBoard } from '../services/health-board';
 import { reconcile } from '../services/reconcile';
 import { act, needPower } from './console';
 
@@ -66,6 +67,7 @@ export function consoleSystemRoutes(api: Api, deps: Deps): void {
         ),
         appWeek(new Date(now)),
       ]);
+      const board = await healthBoard(deps, { beats, apps });
       return {
         version: deps.env.RELEASE ?? null,
         incidents: [...open, ...closed].map((i) => ({
@@ -95,6 +97,7 @@ export function consoleSystemRoutes(api: Api, deps: Deps): void {
           version: f.version ?? null,
         })),
         apps,
+        board,
         services: serviceStates(deps.env).map((s) => ({
           name: s.label,
           set: s.state === 'set',
@@ -253,8 +256,8 @@ export function consoleSystemRoutes(api: Api, deps: Deps): void {
         notWatched: [
           { name: 'Redis', why: 'KIOSK doesn’t use it. Limits, queues and counters live in PostgreSQL.' },
           {
-            name: 'Server memory, processor and disk',
-            why: 'Nothing on the server reports them. Your hosting provider’s own page does.',
+            name: 'Server memory, processor and disk over time',
+            why: 'Health shows this moment, on the server that answered. Your hosting provider keeps the history.',
           },
           {
             name: 'Hosting and SMS bills',

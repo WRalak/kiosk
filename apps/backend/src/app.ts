@@ -16,6 +16,7 @@ import { consoleMoneyRoutes } from './modules/console-money';
 import { consoleOpsRoutes } from './modules/console-ops';
 import { consoleCareRoutes } from './modules/console-care';
 import { consoleControlRoutes } from './modules/console-control';
+import { consoleBoardRoutes } from './modules/console-boards';
 import { consoleWatchRoutes } from './modules/console-watch';
 import { consoleInsightRoutes } from './modules/console-insights';
 import { consoleMessageRoutes } from './modules/console-messages';
@@ -122,6 +123,7 @@ export function buildApi(deps: Deps): Api {
   consoleInsightRoutes(api, deps);
   consoleMessageRoutes(api, deps);
   consoleWatchRoutes(api, deps);
+  consoleBoardRoutes(api, deps);
   consoleSystemRoutes(api, deps);
   return api;
 }

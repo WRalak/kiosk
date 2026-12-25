@@ -48,7 +48,7 @@ import { balance } from '../services/ledger';
 import { isReviewer } from '../services/orders';
 import { checkPayment, simulateOutcome, startCashIn } from '../services/payments';
 import { requestPayout } from '../services/payouts';
-import { moveRider } from '../services/tracking';
+import { changed, moveRider } from '../services/tracking';
 
 /** A rider sees who and exactly where only while that drop is theirs to make. The PIN is never here. */
 async function toJobs(jobs: JobDoc[]): Promise<RiderJob[]> {
@@ -183,6 +183,7 @@ export function riderRoutes(api: Api, deps: Deps): void {
           { $set: { status: 'offline' }, $unset: { lastLocation: 1, lastSeenAt: 1 } },
         );
       }
+      changed(deps, 'rider');
       return me(req);
     },
   });

@@ -20,6 +20,7 @@ export default async function Customers({ searchParams }: PageProps<'/customers'
         placeholder="Name or phone"
         views={[
           ['all', 'All'],
+          ['active', 'Using the app now'],
           ['new', 'New this week'],
           ['frequent', 'Frequent'],
           ['never', 'Never ordered'],

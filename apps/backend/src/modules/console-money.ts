@@ -57,6 +57,7 @@ import {
   UNMATCHED,
 } from '../services/payouts';
 import { buckets, payeeNames, profitabilityOf, rangeOf, reportFileOf } from '../services/reports';
+import { VIEWS } from '../services/now';
 import { approveRefund } from '../services/settle';
 import { act, like, may, needPower, PAGE, paging, phoneLike, record, twoPeople } from './console';
 
@@ -363,7 +364,11 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
           Rider.find({ accountId: { $in: people } }).distinct('id'),
         ]);
         search = {
-          $or: [{ payeeId: { $in: [...shops, ...riders, ...people] } }, { mpesaRef: like(query.q) }],
+          $or: [
+            { payeeId: { $in: [...shops, ...riders, ...people] } },
+            { mpesaRef: like(query.q) },
+            { id: query.q },
+          ],
         };
       }
       const match: object = { ...views[query.view], ...search };
@@ -585,6 +590,8 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
         pending: { status: 'pending' },
         confirmed: { status: 'confirmed' },
         failed: { status: { $in: ['failed', 'expired'] } },
+        mpesa: { method: 'mpesa' },
+        failed_today: VIEWS.failedPayments(),
       };
       const orderIds = query.q
         ? await Order.find({ number: like(query.q) })
@@ -778,7 +785,7 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
         : [];
       const match: object = {
         ...(query.view !== 'all' && { status: query.view }),
-        ...(query.q && { orderId: { $in: orderIds } }),
+        ...(query.q && { $or: [{ orderId: { $in: orderIds } }, { id: query.q }] }),
       };
       const { skip, limit } = paging(query.page);
       const [rows, total, waiting] = await Promise.all([

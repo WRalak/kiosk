@@ -452,6 +452,10 @@ export function consoleCareRoutes(api: Api, deps: Deps): void {
         ...(query.view === 'mine' && { status: { $ne: 'closed' as const }, ownerId: adminOf(req).user.id }),
         ...(query.view === 'escalated' && { status: 'escalated' as const }),
         ...(query.view === 'closed' && { status: 'closed' as const }),
+        ...(query.view === 'complaints' && {
+          status: { $ne: 'closed' as const },
+          kind: { $in: ['customer_report', 'business_complaint', 'rider_complaint'] },
+        }),
         ...(query.q && {
           $or: [{ title: like(query.q) }, { number: like(query.q) }, { summary: like(query.q) }],
         }),

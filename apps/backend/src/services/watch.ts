@@ -6,6 +6,7 @@ import { rows } from '../database/model';
 import * as t from '../models';
 import { Account, Session, SignInEvent } from '../models/identity';
 import { Business, Order, Rider } from '../models/marketplace';
+import { TURNED_AWAY } from './orders';
 import { markOf } from './sign-in-guard';
 
 const DAY = 86_400_000;
@@ -70,7 +71,7 @@ export async function orderFlow(now = new Date()) {
       {
         id: sql`${o.businessId}`,
         n: sql`count(*)`,
-        turned: sql`count(*) filter (where ${o.status} in ('rejected', 'cancelled') and ${o.closeReason} is not null and ${o.failReason} is null)`,
+        turned: sql`count(*) filter (where ${TURNED_AWAY})`,
         minutes: sql`(percentile_cont(0.5) within group (order by extract(epoch from ${accepted} - ${o.createdAt}) / 60) filter (where ${o.scheduledFor} is null and ${accepted} is not null))::float8`,
       },
       recent,

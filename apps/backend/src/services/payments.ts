@@ -25,7 +25,7 @@ import { orderArrived, paymentArrived } from './events';
 import { lockPayee, post } from './ledger';
 import { UNMATCHED } from './payouts';
 import { moveRiderCash } from './settle';
-import { checkCash, closeOrder, isReviewer } from './orders';
+import { checkCash, closeOrder, isReviewer, NOT_THE_SHOP } from './orders';
 import { beat } from './monitor';
 import { closeUnanswered, tellMissed } from './order-sweep';
 import { consume } from './rate-limit';
@@ -594,7 +594,7 @@ export async function sweepPayments(deps: Deps): Promise<void> {
         ['pending'],
         'cancelled',
         order.customerId,
-        'Not paid in time',
+        NOT_THE_SHOP.unpaid,
         session,
       ),
     )

@@ -19,11 +19,13 @@ import { centres } from './zones';
 import { acrossCountries, countryNow, inCountry } from '../country';
 
 /** Straight-line kilometres to road kilometres, and town speeds. */
-const DETOUR = 1.35;
+export const DETOUR = 1.35;
 const KMH: Record<Vehicle, number> = { motorbike: 24, tuktuk: 18, bicycle: 12, car: 20, van: 17 };
 const STOP_MINUTES = 3;
-const NEAR_KM = 0.15;
+export const NEAR_KM = 0.15;
 const STALE = 60_000;
+/** Older than this and nobody is told where the rider is, because they probably aren't there. */
+export const TOO_OLD = 5 * STALE;
 const THROTTLE = 4_000;
 
 export interface Live {
@@ -66,7 +68,7 @@ export async function trackingOf(order: OrderDoc): Promise<Tracking> {
   const collected = job.status === 'picked_up';
   const speed = KMH[rider.vehicle] / DETOUR / 60;
   // Location is sent only while the rider shares it; without it there is no pretend position.
-  const fresh = rider.lastLocation && rider.lastSeenAt && Date.now() - rider.lastSeenAt.getTime() < 5 * STALE;
+  const fresh = rider.lastLocation && rider.lastSeenAt && Date.now() - rider.lastSeenAt.getTime() < TOO_OLD;
   const at = fresh ? rider.lastLocation!.coordinates : null;
   let from = at ?? (collected ? pickup : null);
   let minutes = 0;
@@ -105,6 +107,11 @@ const orderRoom = (id: string | string) => `order:${id}`;
 /** Riders have a room of their own for each order, so one who hands a job back stops hearing about it at once. */
 const riderRoom = (id: string | string, riderId: string) => `order:${id}:rider:${riderId}`;
 const ridersRoom = () => `admin:riders:${countryNow()}`;
+
+/** Says only that something moved, so the console asks again, through the same checks as any page. */
+const newsRoom = () => `admin:news:${countryNow()}`;
+export const changed = (deps: Deps, what: 'order' | 'rider'): void =>
+  deps.live.emit(newsRoom(), 'admin:changed', { what });
 
 export async function broadcastOrder(deps: Deps, orderId: string): Promise<void> {
   const order = await Order.findById(orderId);
@@ -291,6 +298,16 @@ export function attachSockets(server: HttpServer, deps: Deps): Server {
         if (!user || !(await accessOf(user.role)).powers.includes('locate')) return false;
         await socket.join(ridersRoom());
         // The console asks for a new ticket and reconnects, so signing out ends this within minutes.
+        setTimeout(() => socket.disconnect(true), 10 * 60_000).unref();
+        return true;
+      })(ack),
+    );
+
+    socket.on('admin:news', (ack: unknown) =>
+      run(async () => {
+        const user = await staffMember(deps, socket);
+        if (!user || !(await accessOf(user.role)).sections.includes('overview')) return false;
+        await socket.join(newsRoom());
         setTimeout(() => socket.disconnect(true), 10 * 60_000).unref();
         return true;
       })(ack),

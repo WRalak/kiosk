@@ -2,64 +2,57 @@
 
 import type { AdminUser } from '@kiosk/validation';
 import {
-  Activity,
   BellRing,
   ChartColumn,
+  ChevronDown,
   CircleDollarSign,
-  FileClock,
+  LayoutDashboard,
   LifeBuoy,
   LogOut,
   Menu,
-  Motorbike,
-  Package,
+  Radar,
   ReceiptText,
   Search,
-  Send,
   Server,
   Settings,
-  ShieldAlert,
   Store,
   UserCheck,
-  Users,
   X,
   type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { signOut } from '@/lib/actions';
-import { initials, mayOpen, SURFACES, whereIs } from '@/lib/format';
+import { initials, menuFor, whereIs } from '@/lib/format';
 import { CountrySwitch } from './country';
 
 const ICONS: Record<string, LucideIcon> = {
-  Pulse: Activity,
-  Accounts: Users,
-  Businesses: Store,
-  'Riders and delivery': Motorbike,
-  Marketplace: Package,
+  Overview: LayoutDashboard,
+  'Live operations': Radar,
+  Marketplace: Store,
   Orders: ReceiptText,
-  Money: CircleDollarSign,
-  Support: LifeBuoy,
-  'Trust and safety': ShieldAlert,
-  Growth: ChartColumn,
+  Finance: CircleDollarSign,
+  'Support and safety': LifeBuoy,
+  Analytics: ChartColumn,
   Configuration: Settings,
-  Messaging: Send,
   System: Server,
-  'Audit and privacy': FileClock,
 };
-const mine = (me: AdminUser) =>
-  SURFACES.flatMap((s) => {
-    const tabs = s.tabs.filter((t) => mayOpen(t, me.sections));
-    return tabs.length ? [{ ...s, tabs }] : [];
-  });
+const usePlace = (me: AdminUser) => {
+  const path = usePathname();
+  const query = useSearchParams();
+  const menu = menuFor(me.sections);
+  return { menu, at: whereIs(menu, path, query) };
+};
+const LINE = 'flex min-h-9 w-full items-center gap-3 rounded-lg px-3 text-[13px] font-semibold';
 
 export function Nav({ me }: { me: AdminUser }) {
-  const path = usePathname();
+  const { menu, at } = usePlace(me);
   const [open, setOpen] = useState(false);
-  const here = whereIs(path)?.surface.name;
-  const surfaces = mine(me);
+  /** Groups someone opened or closed by hand. Otherwise the live group and the one being used are open. */
+  const [chosen, choose] = useState<Record<string, boolean>>({});
   return (
-    <aside className="bg-navy text-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-56 lg:shrink-0 lg:flex-col">
+    <aside className="bg-navy text-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-60 lg:shrink-0 lg:flex-col">
       <div className="flex items-center gap-2.5 px-4 py-3">
         <span
           aria-hidden
@@ -80,37 +73,64 @@ export function Nav({ me }: { me: AdminUser }) {
       </div>
       <nav
         aria-label="Sections"
-        className={`${open ? '' : 'hidden'} flex-1 overflow-y-auto px-2 pb-4 lg:block`}
+        className={`${open ? '' : 'hidden'} flex-1 space-y-0.5 overflow-y-auto px-2 pb-4 lg:block`}
       >
-        {['Now', 'Run', 'Steer'].map((group) => (
-          <div key={group} className="mt-2 first:mt-0">
-            <p className="px-3 py-1.5 text-[11px] font-semibold tracking-wide text-white/65 uppercase">
-              {group}
-            </p>
-            {surfaces
-              .filter((s) => s.group === group)
-              .map((s) => {
-                const Icon = ICONS[s.name]!;
-                const on = here === s.name;
-                return (
-                  <Link
-                    key={s.name}
-                    href={s.tabs[0]!.path}
-                    prefetch={false}
-                    onClick={() => setOpen(false)}
-                    aria-current={on ? 'page' : undefined}
-                    title={`G then ${s.key.toUpperCase()}`}
-                    className={`flex min-h-9 items-center gap-3 rounded-lg px-3 text-[13px] font-semibold ${
-                      on ? 'bg-white text-navy' : 'hover:bg-white/10'
-                    }`}
-                  >
-                    <Icon size={16} aria-hidden />
-                    {s.name}
-                  </Link>
-                );
-              })}
-          </div>
-        ))}
+        {menu.map((g) => {
+          const Icon = ICONS[g.name]!;
+          const inside = at?.group.name === g.name;
+          const shown = chosen[g.name] ?? (inside || g.name === 'Live operations');
+          const only = g.items.length === 1 ? g.items[0]! : null;
+          if (only)
+            return (
+              <Link
+                key={g.name}
+                href={only.path}
+                prefetch={false}
+                onClick={() => setOpen(false)}
+                aria-current={inside ? 'page' : undefined}
+                className={`${LINE} ${inside ? 'bg-white text-navy' : 'hover:bg-white/10'}`}
+              >
+                <Icon size={16} aria-hidden />
+                {g.name}
+              </Link>
+            );
+          return (
+            <div key={g.name}>
+              <button
+                type="button"
+                aria-expanded={shown}
+                onClick={() => choose({ ...chosen, [g.name]: !shown })}
+                className={`${LINE} hover:bg-white/10`}
+              >
+                <Icon size={16} aria-hidden />
+                <span className="flex-1 text-left">{g.name}</span>
+                <ChevronDown size={15} aria-hidden className={shown ? 'rotate-180' : ''} />
+              </button>
+              {shown && (
+                <ul className="mb-1.5 ml-5 border-l border-white/20 pl-2">
+                  {g.items.map((item) => {
+                    const on = inside && at!.item.path === item.path;
+                    return (
+                      <li key={item.path}>
+                        <Link
+                          href={item.path}
+                          prefetch={false}
+                          onClick={() => setOpen(false)}
+                          aria-current={on ? 'page' : undefined}
+                          className={`flex min-h-8 items-center rounded-lg px-2.5 text-[13px] ${
+                            on ? 'bg-white font-semibold text-navy' : 'text-white/85 hover:bg-white/10'
+                          }`}
+                        >
+                          {item.label}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          );
+        })}
       </nav>
       <p className="hidden px-5 py-3 text-xs text-white/65 lg:block">
         Press <kbd className="font-semibold">?</kbd> for shortcuts
@@ -124,7 +144,7 @@ export function TopBar({ me, role }: { me: AdminUser; role: string }) {
   const field = useRef<HTMLInputElement>(null);
   const help = useRef<HTMLDialogElement>(null);
   const router = useRouter();
-  const surfaces = mine(me);
+  const menu = menuFor(me.sections);
   useEffect(() => {
     let after = 0;
     const press = (e: KeyboardEvent) => {
@@ -139,8 +159,8 @@ export function TopBar({ me, role }: { me: AdminUser; role: string }) {
       if (e.key === 'g' && Date.now() - after > 1200) return void (after = Date.now());
       if (Date.now() - after <= 1200) {
         after = 0;
-        const to = surfaces.find((s) => s.key === e.key);
-        if (to) router.push(to.tabs[0]!.path);
+        const to = menu.find((g) => g.key === e.key);
+        if (to) router.push(to.items[0]!.path);
         return;
       }
       // Down and up the first link of each row, then Enter opens it.
@@ -154,7 +174,7 @@ export function TopBar({ me, role }: { me: AdminUser; role: string }) {
     };
     window.addEventListener('keydown', press);
     return () => window.removeEventListener('keydown', press);
-  }, [router, surfaces]);
+  }, [router, menu]);
   return (
     <div className="sticky top-0 z-20 flex flex-wrap items-center gap-2 border-b border-line bg-white px-4 py-2 lg:px-6">
       <form action="/search" role="search" className="relative min-w-48 flex-1 sm:max-w-md">
@@ -188,7 +208,7 @@ export function TopBar({ me, role }: { me: AdminUser; role: string }) {
           <span className="tabular-nums">{me.requests}</span>
         </Link>
         <Link
-          href={me.sections.includes('health') ? '/health' : '/'}
+          href="/alerts"
           prefetch={false}
           className={`btn btn-small ${me.alerts ? 'border-red bg-red-tint text-red' : ''}`}
         >
@@ -228,7 +248,7 @@ export function TopBar({ me, role }: { me: AdminUser; role: string }) {
           {[
             ['/', 'Search every record'],
             ['J K', 'Down and up a list, then Enter opens'],
-            ...surfaces.map((s) => [`G ${s.key.toUpperCase()}`, s.name]),
+            ...menu.map((g) => [`G ${g.key.toUpperCase()}`, g.name]),
           ].map(([k, what]) => (
             <div key={k} className="contents">
               <dt>
@@ -246,14 +266,13 @@ export function TopBar({ me, role }: { me: AdminUser; role: string }) {
   );
 }
 
-/** The pages inside the part of the console that is open. */
+/** The pages behind the line of the menu that is open. */
 export function Tabs({ me }: { me: AdminUser }) {
-  const path = usePathname();
-  const at = whereIs(path);
-  const tabs = at?.surface.tabs.filter((t) => mayOpen(t, me.sections)) ?? [];
+  const { at } = usePlace(me);
+  const tabs = at ? [at.item, ...(at.item.more ?? [])] : [];
   if (tabs.length < 2) return null;
   return (
-    <nav aria-label={at!.surface.name} className="mb-4 flex gap-1 overflow-x-auto border-b border-line">
+    <nav aria-label={at!.item.label} className="mb-4 flex gap-1 overflow-x-auto border-b border-line">
       {tabs.map((t) => (
         <Link
           key={t.path}

@@ -24,7 +24,8 @@ export default async function Riders({ searchParams }: PageProps<'/riders'>) {
         placeholder="Name or phone"
         views={[
           ['all', 'All'],
-          ['online', 'Online'],
+          ['working', 'Online'],
+          ['online', 'Free'],
           ['on_delivery', 'On delivery'],
           ['offline', 'Offline'],
           ['documents', 'Documents due'],

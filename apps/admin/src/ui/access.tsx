@@ -12,7 +12,7 @@ import type { z } from 'zod';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition, type FormEvent } from 'react';
 import { run } from '@/lib/actions';
-import { SECTIONS, SURFACES, when } from '@/lib/format';
+import { SECTIONS, MENU, when } from '@/lib/format';
 import { outcome } from '@/lib/outcome';
 import { toast } from './toast';
 
@@ -64,13 +64,13 @@ export function Access({ role: r }: { role: Role }) {
       {label}
     </label>
   );
-  const pages = SURFACES.map((s) => ({
-    name: s.name,
-    list: [...new Set(s.tabs.flatMap((t) => t.section ?? []))].filter((x) =>
-      // A page that sits in one part and borrows another part's permission is listed once.
-      s.tabs.some((t) => t.section === x && t.path === SECTIONS[x].path),
-    ),
-  }));
+  const pages = MENU.map((g) => ({
+    name: g.name,
+    // A page that borrows another part's permission is listed where that part is.
+    list: g.items
+      .flatMap((item) => [item, ...(item.more ?? [])])
+      .flatMap((t) => (t.section && t.path === SECTIONS[t.section].path ? [t.section] : [])),
+  })).filter((g) => g.list.length);
   return (
     <form onSubmit={save} className="card">
       <div className="flex flex-wrap items-baseline justify-between gap-2">

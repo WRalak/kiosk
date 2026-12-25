@@ -1,12 +1,15 @@
 'use server';
 
 import {
+  adminOrder,
+  adminRiderNow,
   adminSetUpBody,
   adminSetUpResponse,
   adminSignInBody,
   adminSignInResponse,
   lookupQuery,
   lookupResponse,
+  objectId,
   okResponse,
   ticketResponse,
 } from '@kiosk/validation';
@@ -15,6 +18,7 @@ import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { encode } from 'uqr';
+import type { z } from 'zod';
 import { ApiFailure, call, endSession, startSession } from './api';
 import { resolve } from './actions-list';
 import { COOKIE, pickCountry } from './country';
@@ -100,6 +104,15 @@ export async function signOut() {
   await endSession();
   redirect('/sign-in');
 }
+/** Asked before a page refreshes itself, so that a moment without the API doesn't take away what is on the screen. */
+export async function reachable(): Promise<boolean> {
+  try {
+    return (await fetch(`${env().API_URL}/health`, { cache: 'no-store', signal: AbortSignal.timeout(5_000) }))
+      .ok;
+  } catch {
+    return false;
+  }
+}
 export async function liveTicket() {
   try {
     return await call('POST', '/v1/admin/live-ticket', ticketResponse);
@@ -119,3 +132,15 @@ export async function lookup(kind: string, q: string) {
     throw e;
   }
 }
+/** What the map shows beside a marker. Null when it can't be opened, by this person or at all. */
+async function card<S extends z.ZodType>(path: string, id: string, schema: S) {
+  if (!objectId.safeParse(id).success) return null;
+  try {
+    return await call('GET', `/v1/admin${path.replace(':id', id)}`, schema);
+  } catch (e) {
+    if (e instanceof ApiFailure) return null;
+    throw e;
+  }
+}
+export const riderCard = async (id: string) => card('/riders/:id/now', id, adminRiderNow);
+export const orderCard = async (id: string) => card('/orders/:id', id, adminOrder);

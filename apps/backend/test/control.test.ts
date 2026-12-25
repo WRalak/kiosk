@@ -596,7 +596,13 @@ describe('the rest of the console', () => {
     await Job.create(trip(order.id));
     await Rider.updateOne(
       { id: kevin.id },
-      { $set: { status: 'online', lastLocation: { type: 'Point', coordinates: [39.72, -4.02] } } },
+      {
+        $set: {
+          status: 'online',
+          lastLocation: { type: 'Point', coordinates: [39.72, -4.02] },
+          lastSeenAt: new Date(),
+        },
+      },
     );
     const ops = await staff('operations');
     const { body } = await ops.get('/v1/admin/live').expect(200);
@@ -605,6 +611,11 @@ describe('the rest of the console', () => {
     ]);
     expect(body.free).toEqual([expect.objectContaining({ riderId: kevin.id, lng: 39.72, lat: -4.02 })]);
     expect(await AuditLog.count({ action: 'Looked at where riders are', sensitive: true })).toBe(1);
+    // An old position is where they were, not where they are.
+    await Rider.updateOne({ id: kevin.id }, { $set: { lastSeenAt: new Date(Date.now() - 6 * 60_000) } });
+    expect((await ops.get('/v1/admin/live')).body.free).toEqual([
+      expect.objectContaining({ riderId: kevin.id, lng: null, lat: null, seenAt: expect.any(String) }),
+    ]);
     await (await staff('finance')).get('/v1/admin/live').expect(403);
   });
 

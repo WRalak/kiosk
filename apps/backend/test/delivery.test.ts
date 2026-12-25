@@ -581,6 +581,15 @@ describe('live tracking', () => {
     expect(await ask(yes, 'admin:follow')).toEqual({ ok: true });
     const no = await connect({ kind: 'admin', token: makeTicket(deps, verifier.id) });
     expect(await ask(no, 'admin:follow')).toEqual({ ok: false });
+    // Anyone with the overview hears that something changed, and nothing about what it was.
+    expect(await ask(no, 'admin:news')).toEqual({ ok: true });
+    expect(await ask(await connect({ token: kevin.token }), 'admin:news')).toEqual({ ok: false });
+    const news = next(no, 'admin:changed');
+    await kevin.call('post', '/v1/rider/status', { status: 'online' }).expect(200);
+    expect(await news).toEqual({ what: 'rider' });
+    const placed = next(no, 'admin:changed');
+    await place();
+    expect(await placed).toEqual({ what: 'order' });
     const forged = makeTicket(deps, verifier.id).replace(String(verifier.id), String(user.id));
     await expect(connect({ kind: 'admin', token: forged })).rejects.toThrow('unauthenticated');
   });

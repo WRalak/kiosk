@@ -5,7 +5,7 @@ import { Job } from '../models/delivery';
 import { Rider, Order, Business, Staff, type BusinessDoc, type OrderDoc } from '../models/marketplace';
 import { ridersNear } from './jobs';
 import { notify } from './notify';
-import { broadcastOrder } from './tracking';
+import { broadcastOrder, changed } from './tracking';
 
 /** Marks that the shop has heard about the order, beside the steps the customer has. */
 export const ARRIVED = 'arrived';
@@ -57,6 +57,7 @@ function forCustomer(
 /** Tells everyone who should know that an order has moved. Runs after the response has gone. */
 export function orderChanged(deps: Deps, orderId: string): void {
   const work = async () => {
+    changed(deps, 'order');
     await broadcastOrder(deps, orderId);
     const order = await Order.findById(orderId);
     if (!order) return;
@@ -153,6 +154,7 @@ export function orderArrived(deps: Deps, order: OrderDoc): void {
       },
       { to: 'business', sms: true },
     );
+    changed(deps, 'order');
     await broadcastOrder(deps, order.id);
   };
   deps.background(work(), 'New order notice');

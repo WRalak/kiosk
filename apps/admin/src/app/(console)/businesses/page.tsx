@@ -19,6 +19,7 @@ export default async function Businesses({ searchParams }: PageProps<'/businesse
         query={query}
         views={[
           ['all', 'All'],
+          ['open', 'Open now'],
           ['active', 'Active'],
           ['pending', 'Pending'],
           ['suspended', 'Suspended'],

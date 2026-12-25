@@ -14,14 +14,16 @@ import {
   isoDay,
   ksh,
   listQuery,
+  MENU,
+  menuFor,
   mayOpen,
   recordPath,
   search,
   SECTIONS,
   share,
-  SURFACES,
   whereIs,
 } from '@/lib/format';
+import { fit, freshness, pan, riderState, zoom } from '@/lib/live-map';
 import { clientIp, seal, unseal } from '@/lib/seal';
 
 const SECRET = 's'.repeat(40);
@@ -77,30 +79,73 @@ describe('what the console can ask the API to do', () => {
 });
 
 describe('menu', () => {
-  const tabs = SURFACES.flatMap((s) => s.tabs);
-  it('has fourteen parts and every section once', () => {
-    expect(SURFACES).toHaveLength(14);
-    expect(new Set(SURFACES.map((s) => s.key)).size).toBe(14);
+  const items = MENU.flatMap((g) => g.items);
+  const pages = items.flatMap((i) => [i, ...(i.more ?? [])]);
+  const all = menuFor(ADMIN_SECTIONS);
+  const at = (path: string, query = '') => whereIs(all, path, new URLSearchParams(query));
+  it('has the owner’s nine parts, every address once and every section', () => {
+    expect(MENU.map((g) => g.name)).toEqual([
+      'Overview',
+      'Live operations',
+      'Marketplace',
+      'Orders',
+      'Finance',
+      'Support and safety',
+      'Analytics',
+      'Configuration',
+      'System',
+    ]);
+    expect(new Set(MENU.map((g) => g.key)).size).toBe(MENU.length);
+    expect(new Set(pages.map((t) => t.path)).size).toBe(pages.length);
     for (const section of ADMIN_SECTIONS)
-      expect(tabs.filter((t) => t.path === SECTIONS[section].path).map((t) => t.section)).toEqual([section]);
-    expect(new Set(tabs.map((t) => t.path)).size).toBe(tabs.length);
-    expect(new Set(Object.values(SECTIONS).map((s) => s.path)).size).toBe(ADMIN_SECTIONS.length);
+      expect(pages.filter((t) => t.path === SECTIONS[section].path).map((t) => t.section)).toEqual([section]);
   });
-  it('has a page for every tab', () => {
+  it('has a page for every line', () => {
     const root = new URL('../src/app/(console)', import.meta.url).pathname;
-    for (const { path } of tabs)
-      expect(existsSync(`${root}${path === '/' ? '' : path}/page.tsx`), path).toBe(true);
+    const own = (path: string) => (path === '/' ? '' : path.replace('/prices/delivery', '/prices/[key]'));
+    for (const { path } of pages)
+      expect(existsSync(`${root}${own(path.split('?')[0]!)}/page.tsx`), path).toBe(true);
   });
   it('shows an analyst only totals', () => {
-    const open = tabs.filter((t) => mayOpen(t, ADMIN_ACCESS.analyst)).map((t) => t.path);
-    expect(open.sort()).toEqual(['/', '/growth', '/reports', '/search']);
+    const open = pages.filter((t) => mayOpen(t, ADMIN_ACCESS.analyst)).map((t) => t.path);
+    expect(open.sort()).toEqual([
+      '/',
+      '/alerts',
+      '/analytics/places',
+      '/analytics/sales',
+      '/growth',
+      '/pulse',
+      '/reports',
+      '/search',
+    ]);
   });
-  it('knows which part an address belongs to', () => {
-    expect(whereIs('/finance/ledger')?.tab.label).toBe('Ledger');
-    expect(whereIs('/riders/abc')?.tab.path).toBe('/riders');
-    expect(whereIs('/')?.surface.name).toBe('Pulse');
-    expect(whereIs('/requests')).toBeNull();
+  it('never offers a page the role can’t open, and loses none that it can', () => {
+    for (const role of ADMIN_ROLES) {
+      const shown = menuFor(ADMIN_ACCESS[role])
+        .flatMap((g) => g.items)
+        .flatMap((i) => [i, ...(i.more ?? [])]);
+      expect(shown.map((t) => t.path).sort()).toEqual(
+        pages
+          .filter((t) => mayOpen(t, ADMIN_ACCESS[role]))
+          .map((t) => t.path)
+          .sort(),
+      );
+    }
+  });
+  it('knows which line an address belongs to', () => {
+    expect(at('/finance/ledger')?.tab.label).toBe('Financial ledger');
+    expect(at('/finance/ledger', 'account=commission_revenue&page=2')?.tab.label).toBe('Commissions');
+    expect(at('/orders', 'view=pending')?.tab.label).toBe('Pending');
+    expect(at('/orders', 'view=ready')?.tab.label).toBe('All orders');
+    expect(at('/riders/abc')?.tab.path).toBe('/riders');
+    expect(at('/finance')).toMatchObject({
+      item: { label: 'Financial overview' },
+      tab: { path: '/finance' },
+    });
+    expect(at('/')?.group.name).toBe('Overview');
+    expect(at('/requests')).toBeNull();
     expect(recordPath('order', 'abc')).toBe('/orders/abc');
+    expect(recordPath('payout', 'abc')).toBe('/payouts?q=abc');
   });
   it('gives every role the overview', () => {
     for (const role of ADMIN_ROLES) expect(ADMIN_ACCESS[role]).toContain('overview');
@@ -224,5 +269,38 @@ describe('settings history', () => {
       'Waive the fee for everyone: off → on',
     ]);
     expect(changes(before, before)).toEqual([]);
+  });
+});
+
+describe('live map', () => {
+  const now = Date.parse('2026-12-24T09:00:00Z');
+  const ago = (seconds: number) => new Date(now - seconds * 1000).toISOString();
+  it('never shows an old position as current, and drops it after five minutes', () => {
+    expect(freshness(ago(20), now)).toBe('now');
+    expect(freshness(ago(90), now)).toBe('old');
+    expect(freshness(ago(301), now)).toBe('gone');
+    expect(freshness(null, now)).toBe('gone');
+  });
+  it('tells collecting, delivering and late apart', () => {
+    const d = (stage: string, dueAt: string) =>
+      ({ dueAt, tracking: { stage } }) as Parameters<typeof riderState>[0];
+    expect(riderState(d('to_pickup', ago(-600)), now)).toBe('collecting');
+    expect(riderState(d('on_the_way', ago(-600)), now)).toBe('delivering');
+    expect(riderState(d('on_the_way', ago(60)), now)).toBe('delayed');
+  });
+  it('fits everything, and moves the way it is dragged', () => {
+    const points = [
+      [39.6, -4.1],
+      [39.8, -3.9],
+    ] as const;
+    const v = fit(points, 1000, 500);
+    for (const [lng, lat] of points) {
+      expect(Math.abs(lng - v.lng) * v.scale).toBeLessThan(500);
+      expect(Math.abs(lat - v.lat) * v.scale).toBeLessThan(250);
+    }
+    expect(fit([[39.7, -4]], 1000, 500).scale).toBeLessThan(100_000);
+    expect(pan(v, 100, 0).lng).toBeLessThan(v.lng);
+    expect(pan(v, 0, 100).lat).toBeGreaterThan(v.lat);
+    expect(zoom(zoom(v, 2), 0.5).scale).toBeCloseTo(v.scale);
   });
 });

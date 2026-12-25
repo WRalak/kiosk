@@ -27,26 +27,58 @@ Its structure was checked against “Carma Vehicle Management Design, Admin User
 | System            | Incidents, faults, app versions, scheduled work        | Database size and speed, response times, releases, backup marks, running safe work again |
 | Audit and privacy | Who did what                                           | Before and after, reasons, approvals, viewing of private details, privacy requests       |
 
-## The 14 surfaces and the API behind each
+## The menu and the API behind each part
 
-Every path starts with `/v1/admin`. The full contract is `apps/backend/openapi.json`.
+The first table lists the surfaces as they were planned. The owner then chose this menu, so the same pages now sit under
+nine groups. It is defined once, in `MENU` in `apps/admin/src/lib/format.ts`. Every path below starts with `/v1/admin`.
+The full contract is `apps/backend/openapi.json`.
 
-| Surface           | Pages                                                           | API                                                                                 |
-| ----------------- | --------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| Pulse             | `/`                                                             | `/overview` `/feed` `/me` `/me/pins`                                                |
-| Accounts          | `/customers` `/search`                                          | `/customers` `/customers/{id}` `/search` `/history` `/reveal` `/contacts`           |
-| Businesses        | `/businesses` and verification                                  | `/businesses` `/businesses/{id}/record` `/applications` `/documents`                |
-| Riders            | `/riders`, verification, `/live`, zones                         | `/riders` `/riders/{id}/record` `/live` `/zones`                                    |
-| Marketplace       | Categories, products, promotions                                | `/categories` `/products` `/promotions` `/campaigns`                                |
-| Orders            | `/orders`, each order, `/orders/flow`                           | `/orders` `/orders/{id}` and its photo, unassign and cancel, `/flow`                |
-| Money             | Finance, ledger, payouts, payments, refunds                     | `/finance` `/ledger` `/payouts` `/transactions` `/refunds` `/expenses` `/transfers` |
-| Support           | `/support` `/disputes` `/support/times`                         | `/support` `/support-times`                                                         |
-| Trust and safety  | `/safety`, `/safety/shared` and expiring documents              | `/cases` `/customers/{id}/limits` `/links` `/expiring`                              |
-| Growth            | `/growth` and reports                                           | `/growth` `/reports/{key}`                                                          |
-| Configuration     | `/settings`: rates, commission, countries, staff, permissions   | `/settings` `/drafts` `/commission` `/countries` `/staff` `/permissions`            |
-| Messaging         | `/messages`                                                     | `/messages` `/templates`                                                            |
-| System            | `/health` `/health/system`                                      | `/health` `/system` `/health/run/{id}`                                              |
-| Audit and privacy | `/audit` `/audit/activity` `/privacy-requests`, and `/requests` | `/audit` `/activity` `/privacy` `/disclosures` `/requests`                          |
+| Group              | Pages                                                                                            | API                                                                                        |
+| ------------------ | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| Overview           | `/`, the first screen, and `/pulse` against other days                                           | `/now` `/live` `/overview` `/feed` `/me`                                                   |
+| Live operations    | `/live`, `/live/deliveries`, `/live/riders`, `/live/orders`, `/alerts`                           | `/now` `/live` `/riders/{id}/now` `/orders/{id}` `/live-ticket`                            |
+| Marketplace        | Customers, businesses and verification, riders and applications, categories, products, `/search` | `/customers` `/businesses` `/applications` `/expiring` `/riders` `/categories` `/products` |
+| Orders             | `/orders` and its views, `/orders/flow`, `/disputes`                                             | `/orders` `/flow` `/support`                                                               |
+| Finance            | `/finance/overview`, `/finance`, payments, payouts, refunds, ledger                              | `/boards/finance` `/finance` `/transactions` `/payouts` `/refunds` `/ledger`               |
+| Support and safety | Tickets, complaints, reported products, investigations, messages                                 | `/support` `/support-times` `/cases` `/links` `/products` `/messages`                      |
+| Analytics          | `/analytics/…` sales, customers, businesses, riders, places, then `/growth` and `/reports`       | `/boards/{name}` `/growth` `/reports/{key}`                                                |
+| Configuration      | Countries, zones, delivery pricing, commissions, promotions, settings                            | `/countries` `/zones` `/settings` `/drafts` `/commission` `/promotions`                    |
+| System             | Health, staff, permissions, audit logs, security, privacy requests                               | `/health` `/system` `/staff` `/permissions` `/audit` `/activity` `/security` `/privacy`    |
+
+## Three dashboards, and how they stay current
+
+Executive overview (`/`), Live operations (`/live`) and Financial control (`/finance/overview`) have a switch at the top.
+
+- **Every figure is counted when it is asked for**, and opens a list with the same number of records. The rule for each
+  pair is written once, in `services/now.ts`. A figure someone may not see isn’t counted for them.
+- **Updates** come over a WebSocket. `admin:changed` says only that an order or a rider changed. The page then asks
+  again, through the same permission checks. Riders’ positions (`admin:tracking`, `admin:rider`) go only to staff who
+  may see where riders are.
+- **Without a connection** the page says so and asks every 10 seconds, and it asks every 30 seconds even with one. If
+  KIOSK can’t be reached at all, the last figures stay and the page says that they are out of date.
+- **Positions are never made up.** The map draws what a phone sent, and nothing in between. After a minute a marker is
+  faded and dated. After five the rider leaves the map and is named under it. Phones send a position only while the rider
+  is online, and looking at the map is written to the audit log.
+- **The map is a sketch**: the coast and the names of neighbourhoods, with no streets. Streets need a map provider,
+  which hasn’t been chosen.
+- **Customers online** means customers whose app asked for something in the last half hour. KIOSK doesn’t know who is
+  looking at their phone.
+
+### What counts as a problem
+
+Written in `services/now.ts`. Each one opens its own record, and only staff with that section see it.
+
+| Problem                                                       | From                                                                   |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| A shop hasn’t answered, or a ready order has no rider         | 15 minutes                                                             |
+| A delivery is late                                            | An hour after the order, or after the time the customer chose          |
+| A rider on a delivery sends no position                       | 5 minutes                                                              |
+| A rider on a delivery hasn’t moved                            | 10 minutes within about 170 m, away from the shop and the customer     |
+| A payment failed, or has no answer                            | While the order still waits for its money, or after 5 minutes          |
+| Refund to decide, payout failed or unconfirmed, a rider’s SOS | At once                                                                |
+| A shop turns many orders away, or has an open case            | As under Growth and Investigations. It is a question to ask, not proof |
+
+A shop isn’t blamed for orders the customer cancelled or never paid for.
 
 ## Permissions
 
@@ -57,7 +89,7 @@ new row in `role_access`, so the old lists stay. The API reads the current list 
 Fixed in code, so nobody can switch them off:
 
 - Super Admin always has everything, so that KIOSK can't be locked out. Only a super admin manages staff.
-- Read-only Analyst can only ever have Pulse, Growth and Reports, and can never write.
+- Read-only Analyst can only ever have the overview’s totals, sales analytics, growth and reports, and can never write.
 - Nobody approves their own request, whatever their role.
 - The ledger and the audit log refuse updates and deletions in the database itself.
 - There is no way to sign in as a customer, business or rider.

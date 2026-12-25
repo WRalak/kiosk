@@ -35,12 +35,19 @@ export const period = (label: string) =>
         .map((d) => dayMonth(`${d}T12:00:00Z`))
         .join(' – ')
     : label;
+/** `2026-12-06` → `6 Dec` */
+export const shortDay = (day: string) => dayMonth(fromLocal(day));
 /** yyyy-mm-dd there, for date fields. */
 export const isoDay = (at: Date = new Date()) => localTime(at).toISOString().slice(0, 10);
 export const ago = (at: string, now = Date.now()) => {
   const m = Math.max(0, Math.round((now - Date.parse(at)) / 60_000));
   if (m < 60) return `${m} min`;
   return m < 48 * 60 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} days`;
+};
+/** `ago` for a moment in the past, in a sentence of its own. */
+export const past = (at: string, now = Date.now()) => {
+  const n = ago(at, now);
+  return n === '0 min' ? 'just now' : `${n} ago`;
 };
 
 /**
@@ -142,134 +149,172 @@ export const roleLabel = (role: string | null) =>
   role ? (ADMIN_ROLE_LABELS[role as AdminRole] ?? words(role)) : '—';
 
 export const SECTIONS: Record<AdminSection, { label: string; path: string }> = {
-  overview: { label: 'Pulse', path: '/' },
+  overview: { label: 'Overview', path: '/' },
   customers: { label: 'Customers', path: '/customers' },
-  businesses: { label: 'Directory', path: '/businesses' },
+  businesses: { label: 'Businesses', path: '/businesses' },
   approvals: { label: 'Verification', path: '/approvals' },
   riders: { label: 'Riders', path: '/riders' },
-  zones: { label: 'Zones', path: '/zones' },
+  zones: { label: 'Delivery zones', path: '/zones' },
   categories: { label: 'Categories', path: '/categories' },
   products: { label: 'Products', path: '/products' },
   promotions: { label: 'Promotions', path: '/promotions' },
-  orders: { label: 'Orders', path: '/orders' },
-  finance: { label: 'Finance', path: '/finance' },
-  payouts: { label: 'Settlements and payouts', path: '/payouts' },
-  transactions: { label: 'Payments', path: '/transactions' },
+  orders: { label: 'All orders', path: '/orders' },
+  finance: { label: 'Profit and loss', path: '/finance' },
+  payouts: { label: 'All payouts', path: '/payouts' },
+  transactions: { label: 'Transactions', path: '/transactions' },
   refunds: { label: 'Refunds', path: '/refunds' },
-  support: { label: 'Tickets', path: '/support' },
+  support: { label: 'Support tickets', path: '/support' },
   disputes: { label: 'Disputes', path: '/disputes' },
-  safety: { label: 'Cases', path: '/safety' },
+  safety: { label: 'Investigations', path: '/safety' },
   compliance: { label: 'Expiring documents', path: '/compliance' },
   growth: { label: 'Growth', path: '/growth' },
-  reports: { label: 'Reports', path: '/reports' },
-  settings: { label: 'Rates and rules', path: '/settings' },
+  reports: { label: 'Export reports', path: '/reports' },
+  settings: { label: 'Platform settings', path: '/settings' },
   messaging: { label: 'Messages', path: '/messages' },
-  health: { label: 'Health', path: '/health' },
-  audit: { label: 'Audit log', path: '/audit' },
+  health: { label: 'System health', path: '/health' },
+  audit: { label: 'Audit logs', path: '/audit' },
   privacy: { label: 'Privacy requests', path: '/privacy-requests' },
 };
-/** What a tab opens: a section, or a page inside one. `null` is for everybody. */
+/** A page of the menu. `null` is for everybody. */
 export interface Tab {
   label: string;
   path: string;
   section: AdminSection | null;
 }
+/** One line of the menu, and the pages behind it, which are shown as tabs. */
+export interface Item extends Tab {
+  more?: Tab[];
+}
 const tab = (section: AdminSection): Tab => ({ ...SECTIONS[section], section });
-const page = (label: string, path: string, section: AdminSection | null): Tab => ({ label, path, section });
-/** The fourteen parts of the console, in the order of the menu. `key` follows G on the keyboard. */
-export const SURFACES: { name: string; key: string; group: string; tabs: Tab[] }[] = [
-  { name: 'Pulse', key: 'p', group: 'Now', tabs: [tab('overview')] },
+const page = (label: string, path: string, section: AdminSection | null, more?: Tab[]): Item => ({
+  label,
+  path,
+  section,
+  ...(more && { more }),
+});
+/** The menu, in order. `key` follows G on the keyboard. */
+export const MENU: { name: string; key: string; items: Item[] }[] = [
   {
-    name: 'Accounts',
-    key: 'a',
-    group: 'Now',
-    tabs: [tab('customers'), page('Find anyone', '/search', null)],
+    name: 'Overview',
+    key: 'o',
+    items: [{ ...tab('overview'), more: [page('Against other days', '/pulse', 'overview')] }],
   },
-  { name: 'Businesses', key: 'b', group: 'Run', tabs: [tab('businesses'), tab('approvals')] },
   {
-    name: 'Riders and delivery',
-    key: 'r',
-    group: 'Run',
-    tabs: [
-      tab('riders'),
-      page('Verification', '/riders/applications', 'riders'),
-      page('Live map', '/live', 'riders'),
-      tab('zones'),
+    name: 'Live operations',
+    key: 'l',
+    items: [
+      page('Live command centre', '/live', 'orders'),
+      page('Live deliveries', '/live/deliveries', 'orders'),
+      page('Live riders map', '/live/riders', 'riders'),
+      page('Active orders', '/live/orders', 'orders'),
+      page('Operational alerts', '/alerts', 'overview'),
     ],
   },
   {
     name: 'Marketplace',
-    key: 'k',
-    group: 'Run',
-    tabs: [tab('categories'), tab('products'), tab('promotions')],
+    key: 'm',
+    items: [
+      { ...tab('customers'), more: [page('Find anyone', '/search', null)] },
+      { ...tab('businesses'), more: [tab('approvals'), tab('compliance')] },
+      { ...tab('riders'), more: [page('Applications', '/riders/applications', 'riders')] },
+      tab('categories'),
+      tab('products'),
+    ],
   },
   {
     name: 'Orders',
-    key: 'o',
-    group: 'Run',
-    tabs: [tab('orders'), page('Where orders wait', '/orders/flow', 'orders')],
-  },
-  {
-    name: 'Money',
-    key: 'm',
-    group: 'Run',
-    tabs: [
-      tab('finance'),
-      page('Ledger', '/finance/ledger', 'finance'),
-      tab('transactions'),
-      tab('payouts'),
-      tab('refunds'),
+    key: 'r',
+    items: [
+      { ...tab('orders'), more: [page('Where orders wait', '/orders/flow', 'orders')] },
+      page('Pending', '/orders?view=pending', 'orders'),
+      page('In progress', '/orders?view=progress', 'orders'),
+      page('Completed', '/orders?view=completed', 'orders'),
+      page('Cancelled', '/orders?view=cancelled', 'orders'),
+      tab('disputes'),
     ],
   },
   {
-    name: 'Support',
-    key: 's',
-    group: 'Run',
-    tabs: [tab('support'), tab('disputes'), page('Response times', '/support/times', 'support')],
+    name: 'Finance',
+    key: 'f',
+    items: [
+      page('Financial overview', '/finance/overview', 'finance', [tab('finance')]),
+      tab('transactions'),
+      page('M-Pesa', '/transactions?view=mpesa', 'transactions'),
+      page('Commissions', '/finance/ledger?account=commission_revenue', 'finance'),
+      page('Merchant settlements', '/payouts?view=business', 'payouts', [tab('payouts')]),
+      page('Rider payouts', '/payouts?view=rider', 'payouts'),
+      tab('refunds'),
+      page('Financial ledger', '/finance/ledger', 'finance'),
+    ],
   },
   {
-    name: 'Trust and safety',
-    key: 't',
-    group: 'Run',
-    tabs: [tab('safety'), page('Shared details', '/safety/shared', 'safety'), tab('compliance')],
+    name: 'Support and safety',
+    key: 's',
+    items: [
+      { ...tab('support'), more: [page('Response times', '/support/times', 'support')] },
+      page('Complaints', '/safety?view=complaints', 'safety'),
+      page('Reports', '/products?view=flagged', 'products'),
+      { ...tab('safety'), more: [page('Shared details', '/safety/shared', 'safety')] },
+      tab('messaging'),
+    ],
   },
-  { name: 'Growth', key: 'g', group: 'Steer', tabs: [tab('growth'), tab('reports')] },
+  {
+    name: 'Analytics',
+    key: 'a',
+    items: [
+      page('Sales', '/analytics/sales', 'growth', [tab('growth'), tab('reports')]),
+      page('Customers', '/analytics/customers', 'customers'),
+      page('Businesses', '/analytics/businesses', 'businesses'),
+      page('Riders', '/analytics/riders', 'riders'),
+      page('Geographic performance', '/analytics/places', 'growth'),
+    ],
+  },
   {
     name: 'Configuration',
     key: 'c',
-    group: 'Steer',
-    tabs: [
-      tab('settings'),
-      page('Commission', '/settings/commission', 'settings'),
+    items: [
       page('Countries', '/settings/countries', 'settings'),
-      page('Staff', '/settings/staff', 'settings'),
-      page('Permissions', '/settings/permissions', 'settings'),
+      tab('zones'),
+      page('Delivery pricing', '/settings/prices/delivery', 'settings'),
+      page('Commissions', '/settings/commission', 'settings'),
+      tab('promotions'),
+      tab('settings'),
     ],
   },
-  { name: 'Messaging', key: 'n', group: 'Steer', tabs: [tab('messaging')] },
   {
     name: 'System',
     key: 'y',
-    group: 'Steer',
-    tabs: [tab('health'), page('Database and jobs', '/health/system', 'health')],
-  },
-  {
-    name: 'Audit and privacy',
-    key: 'u',
-    group: 'Steer',
-    tabs: [tab('audit'), page('Staff activity', '/audit/activity', 'audit'), tab('privacy')],
+    items: [
+      { ...tab('health'), more: [page('Database and jobs', '/health/system', 'health')] },
+      page('Admin users', '/settings/staff', 'settings'),
+      page('Roles and permissions', '/settings/permissions', 'settings'),
+      { ...tab('audit'), more: [page('Staff activity', '/audit/activity', 'audit')] },
+      page('Security', '/security', 'audit', [tab('privacy')]),
+    ],
   },
 ];
 export const mayOpen = (t: Tab, sections: readonly AdminSection[]) =>
   !t.section || sections.includes(t.section);
-const holds = (t: Tab, path: string) =>
-  t.path === '/' ? path === '/' : path === t.path || path.startsWith(`${t.path}/`);
-/** The surface and tab an address belongs to. The longest match wins, so /finance/ledger isn't /finance. */
-export function whereIs(path: string) {
-  const all = SURFACES.flatMap((s) => s.tabs.map((t) => ({ surface: s, tab: t })));
-  return (
-    all.filter((x) => holds(x.tab, path)).sort((a, b) => b.tab.path.length - a.tab.path.length)[0] ?? null
+/** The menu for one person. A line whose own page is closed to them opens the first page behind it instead. */
+export const menuFor = (sections: readonly AdminSection[]) =>
+  MENU.flatMap((g) => {
+    const items = g.items.flatMap((item): Item[] => {
+      const [first, ...more] = [item, ...(item.more ?? [])].filter((t) => mayOpen(t, sections));
+      return first ? [{ label: first.label, path: first.path, section: first.section, more }] : [];
+    });
+    return items.length ? [{ ...g, items }] : [];
+  });
+/** The line and page an address belongs to. The closest match wins, so /finance/ledger isn't /finance. */
+export function whereIs(menu: ReturnType<typeof menuFor>, path: string, query = new URLSearchParams()) {
+  const all = menu.flatMap((group) =>
+    group.items.flatMap((item) => [item, ...(item.more ?? [])].map((t) => ({ group, item, tab: t }))),
   );
+  const holds = ({ tab: t }: (typeof all)[number]) => {
+    const [at, asks] = t.path.split('?') as [string, string?];
+    if (asks) return path === at && [...new URLSearchParams(asks)].every(([k, v]) => query.get(k) === v);
+    return at === '/' ? path === '/' : path === at || path.startsWith(`${at}/`);
+  };
+  return all.filter(holds).sort((a, b) => b.tab.path.length - a.tab.path.length)[0] ?? null;
 }
 /** Where a record of each kind is shown, for whoever may open it. */
 export const recordPath = (kind: Subject, id: string): string | null => {
@@ -283,8 +328,8 @@ export const recordPath = (kind: Subject, id: string): string | null => {
     message: `/messages/${id}`,
     config: `/settings/prices/${id}`,
     payment: `/transactions?q=${id}`,
-    refund: '/refunds',
-    payout: '/payouts',
+    refund: `/refunds?q=${id}`,
+    payout: `/payouts?q=${id}`,
     product: `/products?q=${id}`,
     privacy: '/privacy-requests',
     role: '/settings/permissions',

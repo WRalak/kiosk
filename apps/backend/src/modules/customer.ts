@@ -34,7 +34,7 @@ import { photo, toCards } from '../services/catalog';
 import { configAt } from '../services/config';
 import { refundable } from '../services/settle';
 import { orderArrived, orderChanged } from '../services/events';
-import { closeOrder, deliveryPin, isClosed, placeOrder, quote } from '../services/orders';
+import { closeOrder, deliveryPin, isClosed, NOT_THE_SHOP, placeOrder, quote } from '../services/orders';
 import { zoneNamed } from '../services/zones';
 import { toItems, toOrderAddress } from './order-view';
 
@@ -223,7 +223,7 @@ export function customerRoutes(api: Api, deps: Deps): void {
           ['pending'],
           'cancelled',
           customerId,
-          'Cancelled by customer',
+          NOT_THE_SHOP.customer,
           session,
         ),
       );

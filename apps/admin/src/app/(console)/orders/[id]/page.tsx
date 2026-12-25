@@ -3,7 +3,7 @@ import { adminOrder } from '@kiosk/validation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { load, whoAmI } from '@/lib/api';
-import { flagTone, ksh, ORDER, payment, tone, when, words } from '@/lib/format';
+import { flagTone, ksh, minutes, ORDER, payment, tone, when, words } from '@/lib/format';
 import { Act } from '@/ui/act';
 import { Chip, Facts, Head, Section, Table } from '@/ui/parts';
 import { History, OpenCase, Record, TicketLines } from '@/ui/record';
@@ -165,6 +165,15 @@ export default async function Order({ params }: PageProps<'/orders/[id]'>) {
                       o.rider
                     ),
                   ],
+                  ...(o.eta
+                    ? ([
+                        ['Due', `${when(o.eta.dueAt)}${o.eta.late ? ', late now' : ''}`],
+                        [
+                          'Rider arrives in',
+                          o.eta.minutes === null ? '–' : `About ${minutes(o.eta.minutes)}`,
+                        ],
+                      ] as [string, string][])
+                    : []),
                   ['Riders who said no', o.declinedBy],
                   ['Leaves by', o.deliveryMode ? LEAVES[o.deliveryMode] : 'Not decided'],
                   ['Distance', o.distanceKm === null ? '–' : `${o.distanceKm} km`],

@@ -65,13 +65,15 @@ import { MARGIN_FLAGS, marginNow } from '../services/margin';
 import { orderChanged } from '../services/events';
 import { dayStart, REAL, sumOf } from '../services/finance';
 import { decideCampaign, stopCampaign } from '../services/growth';
-import { dropCancelled, takeBackJob } from '../services/jobs';
+import { dropCancelled, dropOf, dueAt, takeBackJob } from '../services/jobs';
 import { balance, lockPayee, post } from '../services/ledger';
 import { notify } from '../services/notify';
 import { closeOrder, isClosed } from '../services/orders';
 import { moveCredit, payReferral } from '../services/rewards';
 import { moveRiderCash } from '../services/settle';
-import { trackingOf } from '../services/tracking';
+import { activeCustomer, openShops, VIEWS } from '../services/now';
+import { TOO_OLD, trackingOf } from '../services/tracking';
+import { centres } from '../services/zones';
 import { countryNow } from '../country';
 import { Case } from '../models/care';
 import { count } from '../services/rate-limit';
@@ -86,7 +88,7 @@ const REAL_ORDER = { review: { $ne: true } };
 const ALCOHOL = /\b(beer|lager|wine|vodka|whisky|whiskey|gin|rum|brandy|tusker|chrome|konyagi|cigarette)\b/i;
 const MEDICINE = /\b(amoxicillin|antibiotic|azithromycin|ciprofloxacin|codeine|tramadol|diazepam|insulin)\b/i;
 
-async function orderRows(orders: OrderDoc[]): Promise<z.input<typeof adminOrderRow>[]> {
+export async function orderRows(orders: OrderDoc[]): Promise<z.input<typeof adminOrderRow>[]> {
   const riders = await Rider.find({ id: { $in: orders.flatMap((o) => o.riderId ?? []) } });
   const [people, shops] = await Promise.all([
     Account.find({ id: { $in: [...orders.map((o) => o.customerId), ...riders.map((r) => r.accountId)] } }),
@@ -158,8 +160,14 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         .limit(60);
       const [riders, free, offered] = await Promise.all([
         Rider.find({ id: { $in: jobs.flatMap((j) => j.riderId ?? []) } }),
-        Rider.find({ status: 'online', suspended: false, lastLocation: { $exists: true } }).limit(200),
+        Rider.find({ status: 'online', suspended: false }).limit(200),
         Job.find({ status: 'offered', review: false }).sort({ createdAt: 1 }).limit(60),
+      ]);
+      const [undelivered, centre] = await Promise.all([
+        Order.find({ ...REAL_ORDER, failReason: { $exists: true }, updatedAt: { $gte: dayStart() } })
+          .sort({ updatedAt: -1 })
+          .limit(40),
+        centres(),
       ]);
       const [people, shops, orders] = await Promise.all([
         Account.find({ id: { $in: [...riders, ...free].map((r) => r.accountId) } }).select('name'),
@@ -168,14 +176,28 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
       ]);
       const nameOf = (r: { accountId: string }) => people.find((p) => p.id === r.accountId)?.name ?? 'Rider';
       return {
-        free: free.map((r) => ({
-          riderId: r.id,
-          rider: nameOf(r),
-          vehicle: r.vehicle,
-          lng: r.lastLocation!.coordinates[0]!,
-          lat: r.lastLocation!.coordinates[1]!,
-          seenAt: (r.lastSeenAt ?? r.updatedAt).toISOString(),
-        })),
+        free: free.map((r) => {
+          const fresh = r.lastSeenAt && Date.now() - r.lastSeenAt.getTime() < TOO_OLD;
+          return {
+            riderId: r.id,
+            rider: nameOf(r),
+            vehicle: r.vehicle,
+            lng: (fresh ? r.lastLocation?.coordinates[0] : null) ?? null,
+            lat: (fresh ? r.lastLocation?.coordinates[1] : null) ?? null,
+            seenAt: r.lastSeenAt?.toISOString() ?? null,
+          };
+        }),
+        failed: undelivered.map((x) => {
+          const [lng, lat] = dropOf(x, centre);
+          return {
+            orderId: x.id,
+            order: x.number,
+            why: x.failReason!.replaceAll('_', ' '),
+            at: x.updatedAt.toISOString(),
+            lng: lng!,
+            lat: lat!,
+          };
+        }),
         waiting: offered.flatMap((j) =>
           j.drops.flatMap((d) => {
             const order = orders.find((o) => o.id === d.orderId);
@@ -208,6 +230,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
                 order: order.number,
                 rider: nameOf(rider),
                 route: `${shops.find((b) => b.id === j.businessId)?.name ?? ''} → ${drop.estate}`,
+                dueAt: dueAt(order).toISOString(),
                 tracking,
               })),
             ];
@@ -229,6 +252,9 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
     handler: async ({ query }) => {
       const views: Record<string, object> = {
         new: { status: 'pending' },
+        today: VIEWS.today(),
+        pending: VIEWS.pending(),
+        progress: { status: { $nin: ['delivered', 'cancelled', 'rejected'] } },
         // In the app but not paid for yet, so the shop hasn't seen it.
         unpaid: {
           status: 'pending',
@@ -353,6 +379,13 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         deliveryMode: o.deliveryMode ?? null,
         closeReason: o.closeReason ?? null,
         failReason: o.failReason ?? null,
+        eta: isClosed(o.status)
+          ? null
+          : {
+              dueAt: dueAt(o).toISOString(),
+              late: new Date() > dueAt(o),
+              minutes: (await trackingOf(o)).etaMinutes,
+            },
         history: o.history.map((h) => ({ status: h.status, at: h.at.toISOString() })),
         payments: payments.map((p) => ({
           id: String(p.id),
@@ -563,6 +596,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
           status: query.view as 'active' | 'pending' | 'suspended',
         }),
         ...((CATEGORY_KEYS as string[]).includes(query.view) && { category: query.view as Category }),
+        ...(query.view === 'open' && { id: { $in: await openShops() } }),
         ...(query.q && { name: like(query.q) }),
       };
       const { skip, limit } = paging(query.page);
@@ -828,6 +862,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
     handler: async ({ query }) => {
       const views: Record<string, object> = {
         online: { status: 'online' },
+        working: { status: { $ne: 'offline' }, suspended: false },
         on_delivery: { status: 'on_delivery' },
         offline: { status: 'offline' },
         suspended: { suspended: true },
@@ -1062,6 +1097,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         only = { id: { $in: many.map((m) => m.id) } };
       }
       if (query.view === 'never') only = NEVER_ORDERED;
+      if (query.view === 'active') only = activeCustomer();
       const match = {
         deletion: { $exists: false },
         ...only,

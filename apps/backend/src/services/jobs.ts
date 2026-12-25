@@ -27,7 +27,10 @@ const OFFER_WITHIN_KM = 8;
 const FRESH = 10 * 60_000;
 /** Further than this from the address when finishing is worth a look. */
 const FAR_KM = 0.5;
-const LATE_AFTER = 60 * 60_000;
+export const LATE_AFTER = 60 * 60_000;
+/** When it should be at the customer's door. Riders' on-time share is counted against the same moment. */
+export const dueAt = (o: Pick<OrderDoc, 'scheduledFor' | 'createdAt'>): Date =>
+  new Date((o.scheduledFor ?? o.createdAt).getTime() + LATE_AFTER);
 
 type RiderDoc = DocOf<typeof Rider>;
 type At = number[];
@@ -342,7 +345,7 @@ export async function finishDrop(
             { failReason: finish.reason },
           )
         : await completeOrder(scope, from, session);
-    const late = now.getTime() - (order.scheduledFor ?? order.createdAt).getTime() > LATE_AFTER;
+    const late = now > dueAt(order);
     await Rider.updateOne({ id: rider.id }, { $inc: { drops: 1, lateDrops: late ? 1 : 0 } }, { session });
     const next = job.drops.find((d) => d.status === 'waiting');
     if (next) await moveOrder(orderScope(job, rider.id, next.orderId), ['picked_up'], 'on_the_way', session);

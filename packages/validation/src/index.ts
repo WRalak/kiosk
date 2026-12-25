@@ -11,3 +11,4 @@ export * from './schemas/money';
 export * from './schemas/console';
 export * from './schemas/control';
 export * from './schemas/market';
+export * from './schemas/dashboards';

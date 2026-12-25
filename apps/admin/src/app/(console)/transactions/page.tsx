@@ -47,9 +47,11 @@ export default async function Transactions({ searchParams }: PageProps<'/transac
         placeholder="Receipt, phone or order"
         views={[
           ['all', 'All'],
+          ['mpesa', 'M-Pesa'],
           ['unmatched', 'Unmatched'],
           ['pending', 'Pending'],
           ['confirmed', 'Confirmed'],
+          ['failed_today', 'Failed today'],
           ['failed', 'Failed'],
         ]}
       />

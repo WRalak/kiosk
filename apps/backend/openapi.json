@@ -25379,6 +25379,10 @@
                           "route": {
                             "type": "string"
                           },
+                          "dueAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
                           "tracking": {
                             "type": "object",
                             "properties": {
@@ -25510,6 +25514,7 @@
                           "order",
                           "rider",
                           "route",
+                          "dueAt",
                           "tracking"
                         ]
                       }
@@ -25530,13 +25535,22 @@
                             "type": "string"
                           },
                           "lng": {
-                            "type": "number"
+                            "type": [
+                              "number",
+                              "null"
+                            ]
                           },
                           "lat": {
-                            "type": "number"
+                            "type": [
+                              "number",
+                              "null"
+                            ]
                           },
                           "seenAt": {
-                            "type": "string",
+                            "type": [
+                              "string",
+                              "null"
+                            ],
                             "format": "date-time"
                           }
                         },
@@ -25595,12 +25609,49 @@
                           "since"
                         ]
                       }
+                    },
+                    "failed": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "orderId": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "order": {
+                            "type": "string"
+                          },
+                          "why": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "lng": {
+                            "type": "number"
+                          },
+                          "lat": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "orderId",
+                          "order",
+                          "why",
+                          "at",
+                          "lng",
+                          "lat"
+                        ]
+                      }
                     }
                   },
                   "required": [
                     "deliveries",
                     "free",
-                    "waiting"
+                    "waiting",
+                    "failed"
                   ]
                 }
               }
@@ -26289,6 +26340,32 @@
                         ]
                       }
                     },
+                    "eta": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "dueAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "late": {
+                          "type": "boolean"
+                        },
+                        "minutes": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "dueAt",
+                        "late",
+                        "minutes"
+                      ]
+                    },
                     "payments": {
                       "type": "array",
                       "items": {
@@ -26374,6 +26451,7 @@
                     "closeReason",
                     "failReason",
                     "history",
+                    "eta",
                     "payments",
                     "proofPhoto",
                     "canCancel",
@@ -52745,6 +52823,2352 @@
         }
       }
     },
+    "/v1/admin/now": {
+      "get": {
+        "summary": "The figures of this moment, what needs a person record by record, and the orders that moved last",
+        "tags": [
+          "Admin: dashboards"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "figures": {
+                      "type": "object",
+                      "properties": {
+                        "ordersToday": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "activeDeliveries": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "pendingOrders": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "ridersOnline": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "ridersAvailable": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "businessesOpen": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "customersActive": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "gmvToday": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "revenueToday": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "failedPayments": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "ordersToday",
+                        "activeDeliveries",
+                        "pendingOrders",
+                        "ridersOnline",
+                        "ridersAvailable",
+                        "businessesOpen",
+                        "customersActive",
+                        "gmvToday",
+                        "revenueToday",
+                        "failedPayments"
+                      ]
+                    },
+                    "problems": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "level": {
+                            "type": "string",
+                            "enum": [
+                              "critical",
+                              "warning"
+                            ]
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "detail": {
+                            "type": "string"
+                          },
+                          "subject": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "customer",
+                                  "business",
+                                  "rider",
+                                  "order",
+                                  "payment",
+                                  "payout",
+                                  "refund",
+                                  "ledger",
+                                  "ticket",
+                                  "case",
+                                  "product",
+                                  "promotion",
+                                  "staff",
+                                  "role",
+                                  "config",
+                                  "message",
+                                  "privacy",
+                                  "country",
+                                  "system"
+                                ]
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "id",
+                              "label"
+                            ]
+                          },
+                          "section": {
+                            "type": "string",
+                            "enum": [
+                              "overview",
+                              "orders",
+                              "zones",
+                              "businesses",
+                              "approvals",
+                              "riders",
+                              "customers",
+                              "categories",
+                              "products",
+                              "promotions",
+                              "finance",
+                              "payouts",
+                              "transactions",
+                              "refunds",
+                              "disputes",
+                              "support",
+                              "safety",
+                              "compliance",
+                              "audit",
+                              "privacy",
+                              "growth",
+                              "reports",
+                              "messaging",
+                              "health",
+                              "settings"
+                            ]
+                          },
+                          "since": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "level",
+                          "title",
+                          "detail",
+                          "subject",
+                          "section",
+                          "since"
+                        ]
+                      }
+                    },
+                    "orders": {
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "number": {
+                            "type": "string"
+                          },
+                          "business": {
+                            "type": "string"
+                          },
+                          "rider": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "pending",
+                              "accepted",
+                              "preparing",
+                              "ready",
+                              "rider_assigned",
+                              "picked_up",
+                              "on_the_way",
+                              "delivered",
+                              "cancelled",
+                              "rejected"
+                            ]
+                          },
+                          "changedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "number",
+                          "business",
+                          "rider",
+                          "status",
+                          "changedAt"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "at",
+                    "figures",
+                    "problems",
+                    "orders"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/riders/{id}/now": {
+      "get": {
+        "summary": "What one rider is doing, did last and has earned. Their phone number is masked.",
+        "tags": [
+          "Admin: dashboards"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{24}$"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "phone": {
+                      "type": "string"
+                    },
+                    "vehicle": {
+                      "type": "string"
+                    },
+                    "plate": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "offline",
+                        "online",
+                        "on_delivery"
+                      ]
+                    },
+                    "suspended": {
+                      "type": "boolean"
+                    },
+                    "seenAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "current": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "orderId": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{24}$"
+                        },
+                        "order": {
+                          "type": "string"
+                        },
+                        "stage": {
+                          "type": "string",
+                          "enum": [
+                            "none",
+                            "to_pickup",
+                            "collecting",
+                            "on_the_way",
+                            "arrived",
+                            "delivered"
+                          ]
+                        },
+                        "pickup": {
+                          "type": "string"
+                        },
+                        "destination": {
+                          "type": "string"
+                        },
+                        "startedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "etaMinutes": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        },
+                        "kmLeft": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "dueAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "late": {
+                          "type": "boolean"
+                        },
+                        "more": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "orderId",
+                        "order",
+                        "stage",
+                        "pickup",
+                        "destination",
+                        "startedAt",
+                        "etaMinutes",
+                        "kmLeft",
+                        "dueAt",
+                        "late",
+                        "more"
+                      ]
+                    },
+                    "previous": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "from": {
+                          "type": "string"
+                        },
+                        "to": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        },
+                        "earnings": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "at",
+                        "from",
+                        "to",
+                        "status",
+                        "earnings"
+                      ]
+                    },
+                    "earnedToday": {
+                      "type": "integer"
+                    },
+                    "earnedWeek": {
+                      "type": "integer"
+                    },
+                    "deliveredToday": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "phone",
+                    "vehicle",
+                    "plate",
+                    "status",
+                    "suspended",
+                    "seenAt",
+                    "current",
+                    "previous",
+                    "earnedToday",
+                    "earnedWeek",
+                    "deliveredToday"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/boards/finance": {
+      "get": {
+        "summary": "KIOSK’s own money, what was collected and sent, and what belongs to others. From the ledger.",
+        "tags": [
+          "Admin: dashboards"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "gmv": {
+                      "type": "object",
+                      "properties": {
+                        "today": {
+                          "type": "integer"
+                        },
+                        "week": {
+                          "type": "integer"
+                        },
+                        "month": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "today",
+                        "week",
+                        "month"
+                      ]
+                    },
+                    "orders": {
+                      "type": "object",
+                      "properties": {
+                        "today": {
+                          "type": "integer"
+                        },
+                        "week": {
+                          "type": "integer"
+                        },
+                        "month": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "today",
+                        "week",
+                        "month"
+                      ]
+                    },
+                    "own": {
+                      "type": "object",
+                      "properties": {
+                        "commission": {
+                          "type": "object",
+                          "properties": {
+                            "today": {
+                              "type": "integer"
+                            },
+                            "week": {
+                              "type": "integer"
+                            },
+                            "month": {
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "today",
+                            "week",
+                            "month"
+                          ]
+                        },
+                        "serviceFees": {
+                          "type": "object",
+                          "properties": {
+                            "today": {
+                              "type": "integer"
+                            },
+                            "week": {
+                              "type": "integer"
+                            },
+                            "month": {
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "today",
+                            "week",
+                            "month"
+                          ]
+                        },
+                        "otherIncome": {
+                          "type": "object",
+                          "properties": {
+                            "today": {
+                              "type": "integer"
+                            },
+                            "week": {
+                              "type": "integer"
+                            },
+                            "month": {
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "today",
+                            "week",
+                            "month"
+                          ]
+                        },
+                        "deliveryFees": {
+                          "type": "object",
+                          "properties": {
+                            "today": {
+                              "type": "integer"
+                            },
+                            "week": {
+                              "type": "integer"
+                            },
+                            "month": {
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "today",
+                            "week",
+                            "month"
+                          ]
+                        },
+                        "riderPay": {
+                          "type": "object",
+                          "properties": {
+                            "today": {
+                              "type": "integer"
+                            },
+                            "week": {
+                              "type": "integer"
+                            },
+                            "month": {
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "today",
+                            "week",
+                            "month"
+                          ]
+                        },
+                        "deliveryMargin": {
+                          "type": "object",
+                          "properties": {
+                            "today": {
+                              "type": "integer"
+                            },
+                            "week": {
+                              "type": "integer"
+                            },
+                            "month": {
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "today",
+                            "week",
+                            "month"
+                          ]
+                        },
+                        "processing": {
+                          "type": "object",
+                          "properties": {
+                            "today": {
+                              "type": "integer"
+                            },
+                            "week": {
+                              "type": "integer"
+                            },
+                            "month": {
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "today",
+                            "week",
+                            "month"
+                          ]
+                        },
+                        "givenAway": {
+                          "type": "object",
+                          "properties": {
+                            "today": {
+                              "type": "integer"
+                            },
+                            "week": {
+                              "type": "integer"
+                            },
+                            "month": {
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "today",
+                            "week",
+                            "month"
+                          ]
+                        },
+                        "netRevenue": {
+                          "type": "object",
+                          "properties": {
+                            "today": {
+                              "type": "integer"
+                            },
+                            "week": {
+                              "type": "integer"
+                            },
+                            "month": {
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "today",
+                            "week",
+                            "month"
+                          ]
+                        },
+                        "expenses": {
+                          "type": "object",
+                          "properties": {
+                            "today": {
+                              "type": "integer"
+                            },
+                            "week": {
+                              "type": "integer"
+                            },
+                            "month": {
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "today",
+                            "week",
+                            "month"
+                          ]
+                        },
+                        "result": {
+                          "type": "object",
+                          "properties": {
+                            "today": {
+                              "type": "integer"
+                            },
+                            "week": {
+                              "type": "integer"
+                            },
+                            "month": {
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "today",
+                            "week",
+                            "month"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "commission",
+                        "serviceFees",
+                        "otherIncome",
+                        "deliveryFees",
+                        "riderPay",
+                        "deliveryMargin",
+                        "processing",
+                        "givenAway",
+                        "netRevenue",
+                        "expenses",
+                        "result"
+                      ]
+                    },
+                    "collected": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "amounts": {
+                            "type": "object",
+                            "properties": {
+                              "today": {
+                                "type": "integer"
+                              },
+                              "week": {
+                                "type": "integer"
+                              },
+                              "month": {
+                                "type": "integer"
+                              }
+                            },
+                            "required": [
+                              "today",
+                              "week",
+                              "month"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "label",
+                          "amounts"
+                        ]
+                      }
+                    },
+                    "sent": {
+                      "type": "object",
+                      "properties": {
+                        "businesses": {
+                          "type": "object",
+                          "properties": {
+                            "today": {
+                              "type": "integer"
+                            },
+                            "week": {
+                              "type": "integer"
+                            },
+                            "month": {
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "today",
+                            "week",
+                            "month"
+                          ]
+                        },
+                        "riders": {
+                          "type": "object",
+                          "properties": {
+                            "today": {
+                              "type": "integer"
+                            },
+                            "week": {
+                              "type": "integer"
+                            },
+                            "month": {
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "today",
+                            "week",
+                            "month"
+                          ]
+                        },
+                        "refunds": {
+                          "type": "object",
+                          "properties": {
+                            "today": {
+                              "type": "integer"
+                            },
+                            "week": {
+                              "type": "integer"
+                            },
+                            "month": {
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "today",
+                            "week",
+                            "month"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "businesses",
+                        "riders",
+                        "refunds"
+                      ]
+                    },
+                    "owed": {
+                      "type": "object",
+                      "properties": {
+                        "businesses": {
+                          "type": "integer"
+                        },
+                        "riders": {
+                          "type": "integer"
+                        },
+                        "onTheWay": {
+                          "type": "integer"
+                        },
+                        "refunds": {
+                          "type": "integer"
+                        },
+                        "credit": {
+                          "type": "integer"
+                        },
+                        "unmatched": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "businesses",
+                        "riders",
+                        "onTheWay",
+                        "refunds",
+                        "credit",
+                        "unmatched"
+                      ]
+                    },
+                    "held": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "amount": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "label",
+                          "amount"
+                        ]
+                      }
+                    },
+                    "checks": {
+                      "type": "object",
+                      "properties": {
+                        "balanced": {
+                          "type": "boolean"
+                        },
+                        "ledgerProblems": {
+                          "type": "integer"
+                        },
+                        "checkedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "paymentsWaiting": {
+                          "type": "integer"
+                        },
+                        "unmatched": {
+                          "type": "integer"
+                        },
+                        "refundsToDecide": {
+                          "type": "integer"
+                        },
+                        "payoutsToApprove": {
+                          "type": "integer"
+                        },
+                        "payoutsFailed": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "balanced",
+                        "ledgerProblems",
+                        "checkedAt",
+                        "paymentsWaiting",
+                        "unmatched",
+                        "refundsToDecide",
+                        "payoutsToApprove",
+                        "payoutsFailed"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "at",
+                    "gmv",
+                    "orders",
+                    "own",
+                    "collected",
+                    "sent",
+                    "owed",
+                    "held",
+                    "checks"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/boards/businesses": {
+      "get": {
+        "summary": "Shops open now, late orders, the best sellers, and who cancels or gets complaints",
+        "tags": [
+          "Admin: dashboards"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "number",
+              "default": 30
+            },
+            "required": false,
+            "name": "days",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "days": {
+                      "type": "integer"
+                    },
+                    "registered": {
+                      "type": "integer"
+                    },
+                    "verified": {
+                      "type": "integer"
+                    },
+                    "open": {
+                      "type": "integer"
+                    },
+                    "closed": {
+                      "type": "integer"
+                    },
+                    "waiting": {
+                      "type": "integer"
+                    },
+                    "suspended": {
+                      "type": "integer"
+                    },
+                    "sellingToday": {
+                      "type": "integer"
+                    },
+                    "late": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "number": {
+                            "type": "string"
+                          },
+                          "business": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "pending",
+                              "accepted",
+                              "preparing",
+                              "ready",
+                              "rider_assigned",
+                              "picked_up",
+                              "on_the_way",
+                              "delivered",
+                              "cancelled",
+                              "rejected"
+                            ]
+                          },
+                          "dueAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "number",
+                          "business",
+                          "status",
+                          "dueAt"
+                        ]
+                      }
+                    },
+                    "best": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "category": {
+                            "type": "string",
+                            "enum": [
+                              "groceries",
+                              "kiosks",
+                              "supermarkets",
+                              "convenience",
+                              "restaurants",
+                              "pharmacy",
+                              "gas",
+                              "bakery",
+                              "butchery",
+                              "mama_mboga",
+                              "fish",
+                              "drinks",
+                              "electronics",
+                              "fashion",
+                              "beauty",
+                              "hardware",
+                              "pets",
+                              "household",
+                              "farm",
+                              "other"
+                            ]
+                          },
+                          "orders": {
+                            "type": "integer"
+                          },
+                          "delivered": {
+                            "type": "integer"
+                          },
+                          "sales": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "category",
+                          "orders",
+                          "delivered",
+                          "sales"
+                        ]
+                      }
+                    },
+                    "cancels": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "orders": {
+                            "type": "integer"
+                          },
+                          "cancelled": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "orders",
+                          "cancelled"
+                        ]
+                      }
+                    },
+                    "least": {
+                      "type": "integer"
+                    },
+                    "complaints": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "complaints": {
+                            "type": "integer"
+                          },
+                          "orders": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "complaints",
+                          "orders"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "days",
+                    "registered",
+                    "verified",
+                    "open",
+                    "closed",
+                    "waiting",
+                    "suspended",
+                    "sellingToday",
+                    "late",
+                    "best",
+                    "cancels",
+                    "least",
+                    "complaints"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/boards/riders": {
+      "get": {
+        "summary": "Riders at work, late and failed deliveries, pay, and how each rider is doing",
+        "tags": [
+          "Admin: dashboards"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "number",
+              "default": 30
+            },
+            "required": false,
+            "name": "days",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "days": {
+                      "type": "integer"
+                    },
+                    "registered": {
+                      "type": "integer"
+                    },
+                    "verified": {
+                      "type": "integer"
+                    },
+                    "online": {
+                      "type": "integer"
+                    },
+                    "available": {
+                      "type": "integer"
+                    },
+                    "delivering": {
+                      "type": "integer"
+                    },
+                    "offline": {
+                      "type": "integer"
+                    },
+                    "deliveredToday": {
+                      "type": "integer"
+                    },
+                    "failedToday": {
+                      "type": "integer"
+                    },
+                    "failed": {
+                      "type": "integer"
+                    },
+                    "earnedToday": {
+                      "type": "integer"
+                    },
+                    "earned": {
+                      "type": "integer"
+                    },
+                    "owed": {
+                      "type": "integer"
+                    },
+                    "payouts": {
+                      "type": "object",
+                      "properties": {
+                        "count": {
+                          "type": "integer"
+                        },
+                        "amount": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "count",
+                        "amount"
+                      ]
+                    },
+                    "late": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "number": {
+                            "type": "string"
+                          },
+                          "business": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "pending",
+                              "accepted",
+                              "preparing",
+                              "ready",
+                              "rider_assigned",
+                              "picked_up",
+                              "on_the_way",
+                              "delivered",
+                              "cancelled",
+                              "rejected"
+                            ]
+                          },
+                          "dueAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "rider": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "number",
+                          "business",
+                          "status",
+                          "dueAt",
+                          "rider"
+                        ]
+                      }
+                    },
+                    "riders": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "offline",
+                              "online",
+                              "on_delivery"
+                            ]
+                          },
+                          "delivered": {
+                            "type": "integer"
+                          },
+                          "failed": {
+                            "type": "integer"
+                          },
+                          "late": {
+                            "type": "integer"
+                          },
+                          "minutes": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "earned": {
+                            "type": "integer"
+                          },
+                          "rating": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "status",
+                          "delivered",
+                          "failed",
+                          "late",
+                          "minutes",
+                          "earned",
+                          "rating"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "days",
+                    "registered",
+                    "verified",
+                    "online",
+                    "available",
+                    "delivering",
+                    "offline",
+                    "deliveredToday",
+                    "failedToday",
+                    "failed",
+                    "earnedToday",
+                    "earned",
+                    "owed",
+                    "payouts",
+                    "late",
+                    "riders"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/boards/customers": {
+      "get": {
+        "summary": "Who joins, orders, comes back, complains and cancels. Totals only.",
+        "tags": [
+          "Admin: dashboards"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "number",
+              "default": 30
+            },
+            "required": false,
+            "name": "days",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "days": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "joinedToday": {
+                      "type": "integer"
+                    },
+                    "joined": {
+                      "type": "integer"
+                    },
+                    "activeNow": {
+                      "type": "integer"
+                    },
+                    "orderingToday": {
+                      "type": "integer"
+                    },
+                    "ordering": {
+                      "type": "integer"
+                    },
+                    "repeat": {
+                      "type": "integer"
+                    },
+                    "orders": {
+                      "type": "integer"
+                    },
+                    "cancelled": {
+                      "type": "integer"
+                    },
+                    "complaints": {
+                      "type": "integer"
+                    },
+                    "refundsWaiting": {
+                      "type": "integer"
+                    },
+                    "before": {
+                      "type": "integer"
+                    },
+                    "kept": {
+                      "type": "integer"
+                    },
+                    "byDay": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "day": {
+                            "type": "string"
+                          },
+                          "joined": {
+                            "type": "integer"
+                          },
+                          "ordering": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "day",
+                          "joined",
+                          "ordering"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "days",
+                    "total",
+                    "joinedToday",
+                    "joined",
+                    "activeNow",
+                    "orderingToday",
+                    "ordering",
+                    "repeat",
+                    "orders",
+                    "cancelled",
+                    "complaints",
+                    "refundsWaiting",
+                    "before",
+                    "kept",
+                    "byDay"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/boards/sales": {
+      "get": {
+        "summary": "Sales by day, category, payment and neighbourhood. Totals only.",
+        "tags": [
+          "Admin: dashboards"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "number",
+              "default": 30
+            },
+            "required": false,
+            "name": "days",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "days": {
+                      "type": "integer"
+                    },
+                    "byDay": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "day": {
+                            "type": "string"
+                          },
+                          "orders": {
+                            "type": "integer"
+                          },
+                          "delivered": {
+                            "type": "integer"
+                          },
+                          "gmv": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "day",
+                          "orders",
+                          "delivered",
+                          "gmv"
+                        ]
+                      }
+                    },
+                    "byCategory": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "category": {
+                            "type": "string",
+                            "enum": [
+                              "groceries",
+                              "kiosks",
+                              "supermarkets",
+                              "convenience",
+                              "restaurants",
+                              "pharmacy",
+                              "gas",
+                              "bakery",
+                              "butchery",
+                              "mama_mboga",
+                              "fish",
+                              "drinks",
+                              "electronics",
+                              "fashion",
+                              "beauty",
+                              "hardware",
+                              "pets",
+                              "household",
+                              "farm",
+                              "other"
+                            ]
+                          },
+                          "orders": {
+                            "type": "integer"
+                          },
+                          "delivered": {
+                            "type": "integer"
+                          },
+                          "gmv": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "category",
+                          "orders",
+                          "delivered",
+                          "gmv"
+                        ]
+                      }
+                    },
+                    "byPayment": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "method": {
+                            "type": "string",
+                            "enum": [
+                              "mpesa",
+                              "cash",
+                              "airtel",
+                              "mtn",
+                              "telecel",
+                              "tigo",
+                              "card",
+                              "bank",
+                              "ussd"
+                            ]
+                          },
+                          "orders": {
+                            "type": "integer"
+                          },
+                          "delivered": {
+                            "type": "integer"
+                          },
+                          "gmv": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "method",
+                          "orders",
+                          "delivered",
+                          "gmv"
+                        ]
+                      }
+                    },
+                    "places": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "estate": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "orders": {
+                            "type": "integer"
+                          },
+                          "delivered": {
+                            "type": "integer"
+                          },
+                          "gmv": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "failed": {
+                            "type": "integer"
+                          },
+                          "minutes": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "customers": {
+                            "type": "integer"
+                          },
+                          "at": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "lng": {
+                                "type": "number"
+                              },
+                              "lat": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "lng",
+                              "lat"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "estate",
+                          "orders",
+                          "delivered",
+                          "gmv",
+                          "failed",
+                          "minutes",
+                          "customers",
+                          "at"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "days",
+                    "byDay",
+                    "byCategory",
+                    "byPayment",
+                    "places"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/security": {
+      "get": {
+        "summary": "Refused sign-ins, staff who are locked or signed in, and what staff tried and weren’t allowed",
+        "tags": [
+          "Admin: dashboards"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "days": {
+                      "type": "integer"
+                    },
+                    "signIns": {
+                      "type": "object",
+                      "properties": {
+                        "sent": {
+                          "type": "integer"
+                        },
+                        "verified": {
+                          "type": "integer"
+                        },
+                        "wrong": {
+                          "type": "integer"
+                        },
+                        "refused": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "sent",
+                        "verified",
+                        "wrong",
+                        "refused"
+                      ]
+                    },
+                    "reasons": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "reason": {
+                            "type": "string"
+                          },
+                          "count": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "reason",
+                          "count"
+                        ]
+                      }
+                    },
+                    "denied": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "actor": {
+                            "type": "string"
+                          },
+                          "action": {
+                            "type": "string"
+                          },
+                          "target": {
+                            "type": "string"
+                          },
+                          "outcome": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "at",
+                          "actor",
+                          "action",
+                          "target",
+                          "outcome"
+                        ]
+                      }
+                    },
+                    "newPlaces": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "actor": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "at",
+                          "actor"
+                        ]
+                      }
+                    },
+                    "staff": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "email": {
+                            "type": "string"
+                          },
+                          "role": {
+                            "type": "string"
+                          },
+                          "active": {
+                            "type": "boolean"
+                          },
+                          "sessions": {
+                            "type": "integer"
+                          },
+                          "lockedUntil": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "wrongTries": {
+                            "type": "integer"
+                          },
+                          "settingUp": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "email",
+                          "role",
+                          "active",
+                          "sessions",
+                          "lockedUntil",
+                          "wrongTries",
+                          "settingUp"
+                        ]
+                      }
+                    },
+                    "code": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "days",
+                    "signIns",
+                    "reasons",
+                    "denied",
+                    "newPlaces",
+                    "staff",
+                    "code"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/admin/health": {
       "get": {
         "summary": "What is broken now, what broke lately, and whether repeating work is running",
@@ -53005,6 +55429,34 @@
                         ]
                       }
                     },
+                    "board": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "ok",
+                              "warning",
+                              "down",
+                              "off"
+                            ]
+                          },
+                          "detail": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "state",
+                          "detail"
+                        ]
+                      }
+                    },
                     "alerts": {
                       "type": "object",
                       "properties": {
@@ -53032,6 +55484,7 @@
                     "faults",
                     "apps",
                     "services",
+                    "board",
                     "alerts"
                   ]
                 }

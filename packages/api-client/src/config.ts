@@ -16,5 +16,6 @@ export const API_URL = reachable(process.env.EXPO_PUBLIC_API_URL || 'http://loca
 export const SUPPORT_PHONE = process.env.EXPO_PUBLIC_SUPPORT_PHONE || PLACEHOLDER_PHONE;
 const SITE_URL = reachable(process.env.EXPO_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '');
 export const PRIVACY_URL = `${SITE_URL}/privacy`;
+export const PHOTO_CREDITS_URL = `${SITE_URL}/photo-credits`;
 /** Test-only controls. Off in store builds; the server refuses them in production either way. */
 export const TEST_BUILD = process.env.EXPO_PUBLIC_KIOSK_ENV !== 'production';

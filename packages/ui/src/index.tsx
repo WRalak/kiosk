@@ -98,8 +98,10 @@ interface Frame {
   footer?: ReactNode;
   top?: number;
   refresh?: { busy: boolean; go: () => void };
+  /** Behind the clock and battery. */
+  sky?: string | undefined;
 }
-function Shell({ title, back, onBack, footer, children }: Frame & { children: ReactNode }) {
+function Shell({ title, back, onBack, footer, sky, children }: Frame & { children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const goBack = onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')));
@@ -109,7 +111,7 @@ function Shell({ title, back, onBack, footer, children }: Frame & { children: Re
       // On Android too: the app draws behind the keyboard, which would otherwise cover the button at the bottom.
       behavior="padding"
     >
-      <View style={{ height: insets.top }} />
+      <View style={{ height: insets.top, backgroundColor: sky }} />
       {title !== undefined && (
         <Row gap={8} style={{ paddingHorizontal: 16, paddingTop: 18, paddingBottom: 10 }}>
           {back !== false && <IconButton icon={ChevronLeft} label={t('common.back')} onPress={goBack} />}
@@ -127,14 +129,24 @@ const puller = (refresh: Frame['refresh']) =>
   refresh && <RefreshControl refreshing={refresh.busy} onRefresh={refresh.go} tintColor={colors.orange} />;
 
 /** A full screen: optional back header, scrolling middle, optional bar at the bottom. */
-export function Screen({ children, top = 16, refresh, ...frame }: Frame & { children: ReactNode }) {
+export function Screen({
+  children,
+  top = 16,
+  refresh,
+  head,
+  ...frame
+}: Frame & {
+  children: ReactNode;
+  /** The top of a home page: the app's colour from edge to edge. It scrolls away with the page. */
+  head?: { color: string; body: ReactNode };
+}) {
   return (
-    <Shell {...frame}>
+    <Shell {...frame} sky={head?.color}>
       <ScrollView
         style={{ flex: 1 }}
         contentContainerStyle={{
           flexGrow: 1,
-          paddingTop: top,
+          paddingTop: head ? 0 : top,
           paddingHorizontal: 16,
           paddingBottom: 20,
           gap: 14,
@@ -142,6 +154,22 @@ export function Screen({ children, top = 16, refresh, ...frame }: Frame & { chil
         keyboardShouldPersistTaps="handled"
         refreshControl={puller(refresh)}
       >
+        {head && (
+          <View
+            style={{
+              marginHorizontal: -16,
+              paddingTop: 14,
+              paddingHorizontal: 16,
+              paddingBottom: 18,
+              gap: 14,
+              borderBottomLeftRadius: 26,
+              borderBottomRightRadius: 26,
+              backgroundColor: head.color,
+            }}
+          >
+            {head.body}
+          </View>
+        )}
         {children}
       </ScrollView>
     </Shell>

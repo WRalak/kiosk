@@ -9,7 +9,7 @@ import { useSignIn } from '@/components/guest';
 import { Bones, NoRows, Notice, rowsOf } from '@kiosk/ui/states';
 import { Badge, colors, ListScreen, Picture, Screen, Segments, Text } from '@kiosk/ui';
 import { countItems, t, type Key } from '@/i18n';
-import { CATEGORY_ART, picture } from '@kiosk/ui/art';
+import { CATEGORY_PHOTO, ownPhoto, picture } from '@kiosk/ui/art';
 import { useOrders } from '@/lib/data';
 import { badge } from '@/lib/order';
 import { daysAgo } from '@kiosk/utilities/time';
@@ -21,7 +21,7 @@ const OrderRow = memo(function OrderRow({ order }: { order: Summary }) {
   const router = useRouter();
   const { label, tone } = badge(order);
   const cover = picture(order.business.cover);
-  const art = cover ?? CATEGORY_ART[order.business.category];
+  const art = ownPhoto([order.business.cover]) ? cover : (CATEGORY_PHOTO[order.business.category] ?? cover);
   const what = order.itemCount === 1 ? order.firstItem : countItems(order.itemCount);
   return (
     <Pressable
@@ -36,7 +36,7 @@ const OrderRow = memo(function OrderRow({ order }: { order: Summary }) {
         backgroundColor: colors.white,
       }}
     >
-      {art && <Picture source={art} size={52} contain={!cover} />}
+      {art && <Picture source={art} size={52} />}
       <View style={{ flex: 1 }}>
         <Text v="strong">{order.business.name}</Text>
         <Text v="tiny" style={{ marginTop: 2 }}>

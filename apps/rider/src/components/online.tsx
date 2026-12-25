@@ -1,7 +1,7 @@
 import { riderResponse } from '@kiosk/validation';
 import * as Location from 'expo-location';
 import { MapPin } from '@kiosk/ui/icons';
-import { useState, type ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { t } from '@/i18n';
 import { api } from '@kiosk/api-client';
@@ -40,9 +40,11 @@ export function OnlineCard({ name, children }: { name?: string; children?: React
   if (!rider) return null;
   const on = rider.status !== 'offline';
   const riding = rider.status === 'on_delivery';
+  // On the home page it stands on green, so all of it goes on a white card.
+  const Box = name ? Card : Fragment;
   if (rider.suspended)
     return (
-      <>
+      <Box>
         {name && (
           <Row gap={12}>
             <Picture source={avatars.rider} size={56} round={28} />
@@ -58,7 +60,7 @@ export function OnlineCard({ name, children }: { name?: string; children?: React
             {t('ride.suspendedBody')}
           </Text>
         </Card>
-      </>
+      </Box>
     );
   const flip = async (next: boolean) => {
     go.reset();
@@ -87,7 +89,7 @@ export function OnlineCard({ name, children }: { name?: string; children?: React
     />
   );
   return (
-    <>
+    <Box>
       {name ? (
         <View style={{ gap: 8 }}>
           <Row gap={12}>
@@ -143,6 +145,6 @@ export function OnlineCard({ name, children }: { name?: string; children?: React
           onPress={() => go.mutate('online')}
         />
       </Sheet>
-    </>
+    </Box>
   );
 }

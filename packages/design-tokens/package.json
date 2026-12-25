@@ -7,7 +7,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./fonts": "./src/fonts.ts",
-    "./logo": "./src/logo.ts"
+    "./logo": "./src/logo.ts",
+    "./photos": "./src/photos.ts"
   },
   "scripts": {
     "typecheck": "tsc -p ."

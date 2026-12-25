@@ -16,12 +16,14 @@ import {
 } from '@kiosk/ui';
 import { Dot } from '@kiosk/ui/category';
 import { Banknote, CircleCheck, Clock, MapPin, Shield, ShoppingBag, Star } from '@kiosk/ui/icons';
+import { Logo } from '@kiosk/ui/logo';
 import { Bones, Loaded, message } from '@kiosk/ui/states';
 import { TrackMap } from '@kiosk/ui/track';
 import { formatMoney } from '@kiosk/utilities';
 import type { RiderJob } from '@kiosk/validation';
 import { useQueryClient } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
+import { useIsFocused, useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 import { EarnedCard } from '@/components/earned';
 import { OnlineCard } from '@/components/online';
@@ -39,9 +41,30 @@ export default function RiderHome() {
   const track = useTracking(drop?.orderId, Boolean(drop));
   const offers = jobs.data?.offers ?? [];
   const accept = useAccept();
+  // The pages behind the other tabs are light, and want the clock dark.
+  const showing = useIsFocused();
   return (
     <Screen
-      top={18}
+      head={{
+        color: colors.greenFill,
+        body: (
+          <>
+            {showing && <StatusBar style="light" />}
+            <View style={{ alignItems: 'center' }}>
+              <Logo size={40} bag={colors.warm} symbol={colors.greenFill} color={colors.white} />
+            </View>
+            <OnlineCard name={me?.name ?? ''}>
+              <IconButton
+                icon={Shield}
+                size={20}
+                label={t('safety.title')}
+                onPress={() => router.push('/safety')}
+              />
+            </OnlineCard>
+            {rider.data && <EarnedCard dark label={t('ride.hiLabel')} amount={rider.data.earnedToday} />}
+          </>
+        ),
+      }}
       refresh={{
         busy: rider.isRefetching && !rider.isPending,
         go: () => void client.invalidateQueries({ queryKey: [] }),
@@ -57,15 +80,6 @@ export default function RiderHome() {
       >
         {(r) => (
           <>
-            <OnlineCard name={me?.name ?? ''}>
-              <IconButton
-                icon={Shield}
-                size={20}
-                label={t('safety.title')}
-                onPress={() => router.push('/safety')}
-              />
-            </OnlineCard>
-            <EarnedCard label={t('ride.hiLabel')} amount={r.earnedToday} />
             <Row gap={8} style={{ alignItems: 'stretch' }}>
               <Tile
                 icon={CircleCheck}

@@ -7,7 +7,7 @@ import { message } from '@kiosk/ui/states';
 import { Button, Card, colors, Confirm, Screen, Text } from '@kiosk/ui';
 import { t } from '@kiosk/ui/i18n';
 import { api } from '@kiosk/api-client';
-import { APP, PRIVACY_URL } from '@kiosk/api-client/config';
+import { APP, PHOTO_CREDITS_URL, PRIVACY_URL } from '@kiosk/api-client/config';
 import { useSession } from '..';
 
 /** Someone who lost a phone, or lent one, can end every other sign-in from here. */
@@ -63,6 +63,11 @@ export default function Privacy() {
       {signedIn && <OtherPhones />}
       <Button kind="outline" label={t('privacy.settings')} onPress={() => void Linking.openSettings()} />
       <Button kind="outline" label={t('privacy.full')} onPress={() => void Linking.openURL(PRIVACY_URL)} />
+      <Button
+        kind="quiet"
+        label={t('privacy.photos')}
+        onPress={() => void Linking.openURL(PHOTO_CREDITS_URL)}
+      />
       {signedIn && <Button kind="quiet" label={t('account.delete')} onPress={() => router.push('/delete')} />}
     </Screen>
   );

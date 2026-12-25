@@ -98,7 +98,7 @@ export default function Basket() {
           <Fragment key={line.key}>
             {i > 0 && <Divider />}
             <Row>
-              <ProductPicture image={line.image} size={56} />
+              <ProductPicture image={line.image} name={line.name} size={56} />
               <View style={{ flex: 1 }}>
                 <Text v="strong" style={{ fontFamily: font.semibold }}>
                   {line.name}

@@ -48,7 +48,7 @@ export default function Inventory() {
           row={(p) => (
             <Card pad={12}>
               <Row>
-                <ProductPicture image={p.images[0] ?? null} size={44} />
+                <ProductPicture image={p.images[0] ?? null} name={p.name} size={44} />
                 <View style={{ flex: 1 }}>
                   <Text v="strong">{p.name}</Text>
                   <Text v="tiny" color={p.stock <= p.lowStockAt ? colors.orangeText : undefined}>

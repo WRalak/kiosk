@@ -62,6 +62,7 @@ export const sharedSw: Partial<Record<keyof typeof shared, string>> = {
   'product.title': 'Weka kwenye kikapu',
   'product.colour': 'Rangi',
   'product.fabric': 'Kitambaa: {fabric}',
+  'product.example': 'Picha ya mfano. Duka hili bado halijaweka yake.',
   'product.photo': 'Picha {n} kati ya {of}',
   'product.makeOne': 'Hutengenezwa kwa ajili yako kwa takriban siku 1',
   'product.makeDays': 'Hutengenezwa kwa ajili yako kwa takriban siku {n}',

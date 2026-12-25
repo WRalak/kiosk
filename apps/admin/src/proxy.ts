@@ -4,7 +4,7 @@ import { env } from './lib/env';
 import { clientIp, openSession, sealSession } from './lib/seal';
 import { sessionCookie } from './lib/session';
 
-const PUBLIC = ['/about', '/privacy', '/terms', '/support-kiosk', '/delete-account'];
+const PUBLIC = ['/about', '/privacy', '/terms', '/support-kiosk', '/delete-account', '/photo-credits'];
 /** The console's own pages for people who aren't signed in yet. */
 const SIGNED_OUT = ['/sign-in', '/join', '/reset', '/forgot'];
 /** The API changes a key at most this often, so there is no use in asking sooner. */

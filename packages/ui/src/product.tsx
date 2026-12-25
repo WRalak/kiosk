@@ -2,10 +2,10 @@ import type { BusinessCard } from '@kiosk/validation';
 import { Image } from 'expo-image';
 import { View } from 'react-native';
 import { colors, Picture } from '.';
-import { CATEGORY_ART, picture } from './art';
+import { CATEGORY_PHOTO, example, ownPhoto, picture } from './art';
 import { Store } from './icons';
 
-/** A shop without a cover photo gets its category's picture, never another shop's sign. */
+/** A shop without a cover photo gets a photo of what its kind of shop sells, never another shop's sign. */
 export function Cover({
   business,
   height,
@@ -16,7 +16,7 @@ export function Cover({
   round?: number;
 }) {
   const cover = picture(business.cover, 'large');
-  const source = cover ?? CATEGORY_ART[business.category];
+  const source = ownPhoto([business.cover]) ? cover : (CATEGORY_PHOTO[business.category] ?? cover);
   return (
     <View
       style={{
@@ -32,8 +32,8 @@ export function Cover({
         <Image
           source={source}
           accessible={false}
-          contentFit={cover ? 'cover' : 'contain'}
-          style={{ width: '100%', height: cover ? '100%' : '75%' }}
+          contentFit="cover"
+          style={{ width: '100%', height: '100%' }}
         />
       ) : (
         <Store size={48} color={colors.muted} />
@@ -44,18 +44,31 @@ export function Cover({
 
 export const ProductPicture = ({
   image,
+  name,
   size,
   plain = false,
+  wide = false,
 }: {
   image: string | null;
+  /** The product's name, to find an example photo by when the shop has added none. */
+  name?: string;
   size: number;
   /** No tinted background. */
   plain?: boolean;
+  /** An example photo fills the width it is given. */
+  wide?: boolean;
 }) => {
   // Two or more pixels to a point on nearly every phone.
-  const source = picture(image, size > 200 ? 'large' : 'small');
+  const taken = picture(image, size > 200 ? 'large' : 'small');
+  const sample = ownPhoto([image]) ? null : example(name);
+  const source = sample ?? taken;
   return source ? (
-    <Picture source={source} size={size} contain style={plain ? { backgroundColor: 'transparent' } : null} />
+    <Picture
+      source={source}
+      size={size}
+      contain={!sample}
+      style={[plain && { backgroundColor: 'transparent' }, wide && sample !== null && { width: '100%' }]}
+    />
   ) : (
     <View
       style={{

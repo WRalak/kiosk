@@ -319,7 +319,7 @@ const ProductTile = memo(function ProductTile({
             alignItems: 'center',
           }}
         >
-          <ProductPicture image={p.images[0] ?? null} size={100} />
+          <ProductPicture image={p.images[0] ?? null} name={p.name} size={100} wide />
         </View>
         <Text color={colors.charcoal} numberOfLines={2} style={{ fontFamily: font.semibold, lineHeight: 20 }}>
           {p.name}

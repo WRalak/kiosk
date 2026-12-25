@@ -360,7 +360,7 @@ const ProductRow = memo(function ProductRow({ product: p }: { product: Found }) 
         backgroundColor: colors.white,
       }}
     >
-      <ProductPicture image={p.images[0] ?? null} size={56} />
+      <ProductPicture image={p.images[0] ?? null} name={p.name} size={56} />
       <View style={{ flex: 1 }}>
         <Text v="strong">{p.name}</Text>
         <Text v="tiny" style={{ marginTop: 2 }}>

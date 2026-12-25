@@ -141,7 +141,7 @@ const ProductRow = memo(function ProductRow({
           onPress={() => router.push(`/product/${p.id}`)}
           style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 }}
         >
-          <ProductPicture image={p.images[0] ?? null} size={52} />
+          <ProductPicture image={p.images[0] ?? null} name={p.name} size={52} />
           <View style={{ flex: 1, gap: 2 }}>
             <Text v="strong">{p.name}</Text>
             <Text v="tiny">

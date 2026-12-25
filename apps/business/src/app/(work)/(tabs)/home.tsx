@@ -13,7 +13,8 @@ import {
   ShoppingCart,
   Truck,
 } from '@kiosk/ui/icons';
-import { categoryColors } from '@kiosk/design-tokens';
+import { adminColors, categoryColors } from '@kiosk/design-tokens';
+import { Logo } from '@kiosk/ui/logo';
 import { Cover } from '@kiosk/ui/product';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -44,7 +45,7 @@ import { useLoad } from '@kiosk/api-client/query';
 import { useAct } from '@kiosk/api-client/query';
 import { useCan, useShop, useShopOrders } from '@/lib/work';
 
-/** On the yellow card, without a box of their own. */
+/** On the dark card, without a box of their own. */
 const plain = { backgroundColor: 'transparent', borderBottomWidth: 0 } as const;
 
 export default function BusinessHome() {
@@ -70,80 +71,97 @@ export default function BusinessHome() {
   const stocks = useCan('products');
   return (
     <Screen
-      top={18}
+      head={{
+        color: colors.yellow,
+        body: (
+          <>
+            <View style={{ alignItems: 'center' }}>
+              <Logo size={40} />
+            </View>
+            <Loaded
+              query={shop}
+              bones={
+                <View style={{ gap: 12 }}>
+                  <Bones of="row" count={4} />
+                </View>
+              }
+            >
+              {(s) => {
+                const on = open.isPending ? open.variables : s.open;
+                const paused = s.status === 'suspended';
+                return (
+                  <>
+                    <Card>
+                      <Row gap={12}>
+                        <View style={{ width: 56 }}>
+                          <Cover business={s} height={56} round={28} />
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text v="h2" numberOfLines={2}>
+                            {s.name}
+                          </Text>
+                          <State
+                            on={on && !paused}
+                            label={t(paused ? 'shop.suspended' : on ? 'shop.open' : 'shop.closed')}
+                          />
+                        </View>
+                        {!paused && (
+                          <Toggle on={on} label={t('shop.open')} onChange={(next) => open.mutate(next)} />
+                        )}
+                      </Row>
+                      <Text v="small">
+                        {paused
+                          ? t('shop.suspendedBody')
+                          : [
+                              on ? t('shop.openUntil', { time: s.closesAt }) : t('shop.closedNote'),
+                              `${t(`staff.${s.staffRole}`)} · ${s.estate}`,
+                            ].join('\n')}
+                      </Text>
+                    </Card>
+                    {home.data?.salesToday !== null && (
+                      <Card tint={adminColors.navy} pad={18}>
+                        <Row gap={6}>
+                          <View style={{ flex: 1, gap: 2 }}>
+                            <Text v="strong" color={colors.white}>
+                              {t('shop.salesToday')}
+                            </Text>
+                            <Text v="display" color={colors.white} numberOfLines={1} adjustsFontSizeToFit>
+                              {hidden ? '••••' : home.data ? formatMoney(home.data.salesToday!) : '–'}
+                            </Text>
+                          </View>
+                          <IconButton
+                            icon={hidden ? EyeOff : Eye}
+                            size={20}
+                            label={t(hidden ? 'shop.show' : 'shop.hide')}
+                            color={colors.yellow}
+                            style={plain}
+                            onPress={() => setHidden(!hidden)}
+                          />
+                          {s.permissions.includes('sales') && (
+                            <IconButton
+                              icon={ChartColumn}
+                              size={34}
+                              label={t('day.title')}
+                              color={colors.yellow}
+                              style={plain}
+                              onPress={() => router.push('/day')}
+                            />
+                          )}
+                        </Row>
+                      </Card>
+                    )}
+                  </>
+                );
+              }}
+            </Loaded>
+          </>
+        ),
+      }}
       refresh={{
         busy: home.isRefetching && !home.isPending,
         go: () => void client.invalidateQueries({ queryKey: [] }),
       }}
     >
-      <Loaded
-        query={shop}
-        bones={
-          <View style={{ gap: 12 }}>
-            <Bones of="row" count={4} />
-          </View>
-        }
-      >
-        {(s) => {
-          const on = open.isPending ? open.variables : s.open;
-          const paused = s.status === 'suspended';
-          return (
-            <>
-              <Row gap={12}>
-                <View style={{ width: 56 }}>
-                  <Cover business={s} height={56} round={28} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text v="h2" numberOfLines={2}>
-                    {s.name}
-                  </Text>
-                  <State
-                    on={on && !paused}
-                    label={t(paused ? 'shop.suspended' : on ? 'shop.open' : 'shop.closed')}
-                  />
-                </View>
-                {!paused && <Toggle on={on} label={t('shop.open')} onChange={(next) => open.mutate(next)} />}
-              </Row>
-              <Text v="small">
-                {paused
-                  ? t('shop.suspendedBody')
-                  : [
-                      on ? t('shop.openUntil', { time: s.closesAt }) : t('shop.closedNote'),
-                      `${t(`staff.${s.staffRole}`)} · ${s.estate}`,
-                    ].join('\n')}
-              </Text>
-              {home.data?.salesToday !== null && (
-                <Card tint={colors.yellow} pad={18}>
-                  <Row gap={6}>
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <Text v="strong">{t('shop.salesToday')}</Text>
-                      <Text v="display" numberOfLines={1} adjustsFontSizeToFit>
-                        {hidden ? '••••' : home.data ? formatMoney(home.data.salesToday!) : '–'}
-                      </Text>
-                    </View>
-                    <IconButton
-                      icon={hidden ? EyeOff : Eye}
-                      size={20}
-                      label={t(hidden ? 'shop.show' : 'shop.hide')}
-                      style={plain}
-                      onPress={() => setHidden(!hidden)}
-                    />
-                    {s.permissions.includes('sales') && (
-                      <IconButton
-                        icon={ChartColumn}
-                        size={34}
-                        label={t('day.title')}
-                        style={plain}
-                        onPress={() => router.push('/day')}
-                      />
-                    )}
-                  </Row>
-                </Card>
-              )}
-            </>
-          );
-        }}
-      </Loaded>
       {open.error && <ErrorText>{message(open.error)}</ErrorText>}
       <Row gap={8} style={{ alignItems: 'stretch' }}>
         <Tile

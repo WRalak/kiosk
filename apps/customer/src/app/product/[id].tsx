@@ -5,6 +5,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Store } from '@kiosk/ui/icons';
 import { Fragment, useState } from 'react';
 import { Pressable } from 'react-native';
+import { example, ownPhoto } from '@kiosk/ui/art';
 import { ProductPicture } from '@kiosk/ui/product';
 import { useAddToBasket } from '@/components/shop';
 import { Bone, Loaded, message, Notice } from '@kiosk/ui/states';
@@ -108,6 +109,7 @@ export default function Product() {
               <Card pad={8} style={{ alignItems: 'center', borderRadius: 22 }}>
                 <ProductPicture
                   image={product.images[photo] ?? null}
+                  name={product.name}
                   size={product.images.length > 1 ? 260 : 160}
                   plain
                 />
@@ -131,6 +133,11 @@ export default function Product() {
                     </Pressable>
                   ))}
                 </Chips>
+              )}
+              {!ownPhoto(product.images) && example(product.name) && (
+                <Text v="tiny" style={{ textAlign: 'center' }}>
+                  {t('product.example')}
+                </Text>
               )}
               <Text v="h1" style={{ fontSize: 24, lineHeight: 28 }}>
                 {product.name}

@@ -4,8 +4,19 @@ import { formatMoney } from '@kiosk/utilities';
 import { View } from 'react-native';
 
 /** What the rider earned today, the largest thing on the page. */
-export const EarnedCard = ({ label, amount, note }: { label: string; amount: number; note?: string }) => (
-  <Card tint={colors.greenFill} pad={18}>
+export const EarnedCard = ({
+  label,
+  amount,
+  note,
+  dark,
+}: {
+  label: string;
+  amount: number;
+  note?: string;
+  /** On the green top of the home page. */
+  dark?: boolean;
+}) => (
+  <Card tint={dark ? colors.greenDark : colors.greenFill} pad={18}>
     <Row>
       <View style={{ flex: 1, gap: 2 }}>
         <Text v="strong" color={colors.white}>

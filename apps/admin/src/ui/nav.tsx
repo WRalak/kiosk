@@ -123,7 +123,7 @@ export function Nav({ me }: { me: AdminUser }) {
                 prefetch={false}
                 onClick={() => setOpen(false)}
                 aria-current={inside ? 'page' : undefined}
-                className={`${LINE} ${inside ? 'bg-navy-mid shadow-[inset_3px_0_0_var(--color-orange)]' : 'hover:bg-white/10'}`}
+                className={`${LINE} ${inside ? 'bg-orange text-navy' : 'hover:bg-white/10'}`}
               >
                 <Icon size={16} aria-hidden />
                 {g.name}
@@ -154,9 +154,7 @@ export function Nav({ me }: { me: AdminUser }) {
                           onClick={() => setOpen(false)}
                           aria-current={on ? 'page' : undefined}
                           className={`flex min-h-8 items-center rounded-lg px-2.5 text-[13px] ${
-                            on
-                              ? 'bg-navy-mid font-semibold text-white shadow-[inset_3px_0_0_var(--color-orange)]'
-                              : 'text-white/85 hover:bg-white/10'
+                            on ? 'bg-orange font-semibold text-navy' : 'text-white/85 hover:bg-white/10'
                           }`}
                         >
                           {item.label}

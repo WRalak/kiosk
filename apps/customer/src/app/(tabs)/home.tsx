@@ -9,7 +9,7 @@ import { SmallShop, Sponsored } from '@/components/shop';
 import { Bones, Loaded, Notice } from '@kiosk/ui/states';
 import { Button, Card, colors, font, Heading, Picture, Row, Screen, styles, Text } from '@kiosk/ui';
 import { t } from '@/i18n';
-import { CATEGORY_ART } from '@kiosk/ui/art';
+import { CATEGORY_PHOTO } from '@kiosk/ui/art';
 import { Logo } from '@kiosk/ui/logo';
 import { useMarket } from '@kiosk/api-client/market';
 import { categoryName, CategoryDot, Dot } from '@kiosk/ui/category';
@@ -105,48 +105,56 @@ export default function Home() {
 
   return (
     <Screen
-      top={18}
+      head={{
+        color: colors.orange,
+        body: (
+          <>
+            <View style={{ alignItems: 'center', gap: 4 }}>
+              <Logo size={46} bag={colors.warm} symbol={colors.orangeDeep} />
+              <Text v="small" center color={colors.charcoal} style={{ fontFamily: font.medium }}>
+                {t('app.tagline').replace('\n', ' ')}
+              </Text>
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push('/addresses')}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}
+            >
+              <MapPin size={22} color={colors.charcoal} />
+              <View style={{ flexShrink: 1 }}>
+                <Text v="tiny" color={colors.charcoal}>
+                  {t('home.deliverTo')}
+                </Text>
+                <Text v="name" numberOfLines={1} style={{ fontFamily: font.heavy }}>
+                  {address ? `${address.label} · ${address.estate}` : estate}
+                </Text>
+              </View>
+              <ChevronDown size={18} color={colors.charcoal} />
+            </Pressable>
+            <Pressable
+              accessibilityRole="search"
+              onPress={() => router.push('/explore')}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 10,
+                minHeight: 52,
+                paddingHorizontal: 16,
+                borderRadius: 16,
+                backgroundColor: colors.white,
+              }}
+            >
+              <Search size={20} color={colors.charcoal} />
+              <Text style={{ fontFamily: font.medium, fontSize: 15 }}>{t('home.search')}</Text>
+            </Pressable>
+          </>
+        ),
+      }}
       refresh={{
         busy: fetching > 0 && near.data !== undefined,
         go: () => void client.invalidateQueries({ queryKey: ['businesses'] }),
       }}
     >
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => router.push('/addresses')}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}
-      >
-        <MapPin size={22} color={colors.charcoal} />
-        <View style={{ flexShrink: 1 }}>
-          <Text v="tiny">{t('home.deliverTo')}</Text>
-          <Text v="name" numberOfLines={1} style={{ fontFamily: font.heavy }}>
-            {address ? `${address.label} · ${address.estate}` : estate}
-          </Text>
-        </View>
-        <ChevronDown size={18} color={colors.charcoal} />
-      </Pressable>
-      <View style={{ alignItems: 'center', gap: 4 }}>
-        <Logo size={46} />
-        <Text v="small" center color={colors.charcoal} style={{ fontFamily: font.medium }}>
-          {t('app.tagline').replace('\n', ' ')}
-        </Text>
-      </View>
-      <Pressable
-        accessibilityRole="search"
-        onPress={() => router.push('/explore')}
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 10,
-          minHeight: 52,
-          paddingHorizontal: 16,
-          borderRadius: 16,
-          backgroundColor: colors.white,
-        }}
-      >
-        <Search size={20} color={colors.charcoal} />
-        <Text style={{ fontFamily: font.medium, fontSize: 15 }}>{t('home.search')}</Text>
-      </Pressable>
       <Pressable
         accessibilityRole="button"
         onPress={() =>
@@ -170,10 +178,9 @@ export default function Home() {
               />
             </View>
             <Picture
-              source={CATEGORY_ART[front?.welcome ? 'restaurants' : 'mama_mboga']!}
+              source={CATEGORY_PHOTO[front?.welcome ? 'restaurants' : 'mama_mboga']!}
               size={104}
-              contain
-              style={{ backgroundColor: 'transparent' }}
+              round={20}
             />
           </Row>
         </Card>

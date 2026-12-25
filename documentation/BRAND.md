@@ -52,6 +52,22 @@ The two darker shades are there because small words in or on the brand's green a
 
 They are in `packages/design-tokens/src/index.ts` for the apps and `apps/admin/src/app/globals.css` for the console.
 
+## The top of each home screen
+
+The customer app opens under orange, the business app under yellow and the rider app under green. Words are charcoal on
+orange and yellow, and white on green. The console's side menu is navy with its chosen page in orange.
+
+## Photos of products
+
+A product shows the shop's own photo. Until there is one, the app shows a real example photo that suits the product's
+name, and the product's page says it is an example. `packages/ui/src/goods.ts` matches the names, and shows nothing where
+no photo is right.
+
+- The files are in `packages/ui/assets/goods/`. All are CC BY 2.0, cropped and made smaller.
+- That licence asks us to name each photographer. They are in `packages/design-tokens/src/photos.ts` and shown on the
+  website at `/photo-credits`, which the apps' privacy page links to. A photo without its line there fails a test.
+- There is none for goat meat, gas cylinders or prescription medicine.
+
 ## Letters
 
 Plus Jakarta Sans for headings, Inter for the rest. Both are under the SIL Open Font License, which is kept beside them in

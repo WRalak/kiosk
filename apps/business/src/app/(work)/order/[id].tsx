@@ -481,6 +481,7 @@ function Details({ order: o }: { order: Order }) {
           <Row key={i}>
             <ProductPicture
               image={products?.find((p) => p.id === item.productId)?.images[0] ?? null}
+              name={item.name}
               size={44}
             />
             <View style={{ flex: 1 }}>

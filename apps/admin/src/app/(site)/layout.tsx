@@ -12,6 +12,7 @@ const LINKS = [
   ['/terms', 'Terms'],
   ['/support', 'Support'],
   ['/delete-account', 'Delete account'],
+  ['/photo-credits', 'Photo credits'],
 ] as const;
 
 export default function Site({ children }: { children: ReactNode }) {

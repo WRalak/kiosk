@@ -33,7 +33,7 @@ export default async function Flow() {
               <td className="num">{s.orders ? minutes(s.middle) : '–'}</td>
               <td className="num">{s.orders ? minutes(s.oldest) : '–'}</td>
               <td className="num text-muted">{minutes(s.limit)}</td>
-              <td className={`num ${s.stuck ? 'font-bold text-red' : ''}`}>{whole(s.stuck)}</td>
+              <td className={`num ${s.stuck ? 'font-bold text-red-dark' : ''}`}>{whole(s.stuck)}</td>
             </tr>
           ))}
         </Table>

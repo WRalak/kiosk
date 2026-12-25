@@ -42,7 +42,8 @@ only from these records, never from the request.
 
 `/v1/admin/*` needs the console's service token **and** a staff session, which the API issues after password and
 authenticator checks. The staff identity is never a header the console asserts, so a leaked service token alone
-gives no access. Sections come from `role_access`, starting from `ADMIN_ACCESS`; refusals are written to `audit_logs`.
+gives no access. What each role may open and change comes from `role_access`; the rules about who may manage whom are in
+`apps/backend/src/modules/console-team.ts`, and explained in [ADMIN_CONSOLE.md](ADMIN_CONSOLE.md#the-team). Refusals are written to `audit_logs`.
 
 The console is a Next.js server. The browser holds only an encrypted, `httpOnly`, `SameSite=strict` cookie; the tokens
 inside it never reach page scripts. Each page and each action asks the API, so the API decides even if a page is wrong,

@@ -81,7 +81,7 @@ export async function FilterForm({ path, chosen }: { path: string; chosen: Chose
         </div>
       </details>
       {chosen.invalid && (
-        <p role="alert" className="mt-3 font-semibold text-red">
+        <p role="alert" className="mt-3 font-semibold text-red-dark">
           Those filters can’t be used together. Check that the dates are in order.
         </p>
       )}

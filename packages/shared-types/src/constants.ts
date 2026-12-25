@@ -99,18 +99,38 @@ export const ADMIN_ROLES = [
   'support',
   'verification',
   'rider_ops',
+  'marketing',
   'analyst',
+  'read_only',
 ] as const;
+/** The roles KIOSK comes with. Super admins add their own in the console, so a role from the server is any `roleKey`. */
 export type AdminRole = (typeof ADMIN_ROLES)[number];
+/** What the key of a role someone made starts with, so it can never be taken for one of KIOSK's own. */
+export const CUSTOM_ROLE = 'custom_';
+export const isBuiltIn = (role: string): role is AdminRole =>
+  (ADMIN_ROLES as readonly string[]).includes(role);
 
 export const ADMIN_ROLE_LABELS: Record<AdminRole, string> = {
   super_admin: 'Super Admin',
-  operations: 'Operations Manager',
-  finance: 'Finance Manager',
-  support: 'Customer Support',
-  verification: 'Business Verification Officer',
-  rider_ops: 'Rider Operations Manager',
-  analyst: 'Read-only Analyst',
+  operations: 'Operations Admin',
+  finance: 'Finance Admin',
+  support: 'Customer Support Admin',
+  verification: 'Business Admin',
+  rider_ops: 'Rider Operations Admin',
+  marketing: 'Marketing Admin',
+  analyst: 'Analytics Admin',
+  read_only: 'Read-Only Admin',
+};
+export const ADMIN_ROLE_NOTES: Record<AdminRole, string> = {
+  super_admin: 'Everything, including the administration team',
+  operations: 'Orders, deliveries, dispatch and riders',
+  finance: 'Transactions, commissions, settlements, refunds and payouts',
+  support: 'Customers, complaints, disputes and tickets',
+  verification: 'Business registration, verification, branches and approvals',
+  rider_ops: 'Riders, their applications, zones and cash',
+  marketing: 'Promotions, campaigns, coupons and announcements',
+  analyst: 'Reports, metrics and business intelligence, in totals only',
+  read_only: 'Looks at the parts it is given and changes nothing',
 };
 
 export const ADMIN_SECTIONS = [
@@ -139,6 +159,8 @@ export const ADMIN_SECTIONS = [
   'messaging',
   'health',
   'settings',
+  'admins',
+  'roles',
 ] as const;
 export type AdminSection = (typeof ADMIN_SECTIONS)[number];
 
@@ -171,8 +193,11 @@ export const ADMIN_ACCESS: Record<AdminRole, readonly AdminSection[]> = {
   support: ['overview', 'orders', 'customers', 'refunds', 'disputes', 'support', 'safety', 'privacy'],
   verification: ['overview', 'businesses', 'approvals', 'compliance'],
   rider_ops: ['overview', 'orders', 'riders', 'zones', 'support', 'compliance', 'reports'],
+  marketing: ['overview', 'promotions', 'messaging', 'growth', 'reports'],
   /** Totals only: nothing that names a customer. */
   analyst: ['overview', 'growth', 'reports'],
+  /** Nothing about money or named customers until a super admin adds it. */
+  read_only: ['overview', 'orders', 'businesses', 'riders', 'categories', 'products', 'zones', 'promotions'],
 };
 
 /** Some actions need more than opening the page. These are the starting permissions; the API checks what is in force. */
@@ -189,7 +214,13 @@ export const ADMIN_POWERS = {
   suspend: ['super_admin', 'operations', 'verification', 'rider_ops'],
   /** Taking a job off a rider who isn't coming, so another can have it. */
   dispatch: ['super_admin', 'operations', 'support', 'rider_ops'],
+  /** Making roles and saying what each may do, where staff work, and the rules about two people. */
   staff: ['super_admin'],
+  /** The four below never reach a super admin, nor anyone who can do more than the person using them. */
+  admins_create: ['super_admin'],
+  admins_update: ['super_admin'],
+  admins_suspend: ['super_admin'],
+  admins_delete: ['super_admin'],
   /** Seeing a phone number, email or address in full. Each time needs a reason and is recorded. */
   reveal: ['super_admin', 'operations', 'support', 'verification', 'rider_ops'],
   /** Seeing where riders are. Recorded. */
@@ -197,7 +228,7 @@ export const ADMIN_POWERS = {
   /** Being the second person for something another person asked for. */
   approve: ['super_admin', 'finance'],
   /** Writing to many people at once. */
-  messages: ['super_admin', 'operations'],
+  messages: ['super_admin', 'operations', 'marketing'],
   /** Limiting what a customer may do, and closing a case with a decision. */
   safety: ['super_admin', 'operations'],
   /** Deleting an account or handing over someone's data, at their request. */
@@ -216,7 +247,11 @@ export const ADMIN_POWER_LABELS: Record<AdminPower, string> = {
   tills: 'Change where a business is paid',
   suspend: 'Suspend and restore businesses and riders',
   dispatch: 'Take a job off a rider',
-  staff: 'Manage staff and permissions',
+  staff: 'Manage roles, permissions and countries',
+  admins_create: 'Invite and create administrators',
+  admins_update: 'Edit administrators, change roles, reset sign-ins',
+  admins_suspend: 'Suspend, restore and sign out administrators',
+  admins_delete: 'Delete administrators',
   reveal: 'See private details in full',
   locate: 'See where riders are',
   approve: 'Be the second person to approve',
@@ -225,12 +260,47 @@ export const ADMIN_POWER_LABELS: Record<AdminPower, string> = {
   privacy: 'Carry out privacy requests',
   jobs: 'Run background work again',
 };
+/** What each is called where permissions are listed. `<part>.view` and `<part>.manage` are the other two kinds. */
+export const ADMIN_POWER_CODES: Record<AdminPower, string> = {
+  prices: 'pricing.manage',
+  payouts: 'settlements.manage',
+  refunds: 'refunds.approve',
+  ledger: 'finance.adjust',
+  cash: 'rider_cash.record',
+  tills: 'business_tills.update',
+  suspend: 'accounts.suspend',
+  dispatch: 'deliveries.manage',
+  staff: 'permissions.manage',
+  admins_create: 'admins.create',
+  admins_update: 'admins.update',
+  admins_suspend: 'admins.suspend',
+  admins_delete: 'admins.delete',
+  reveal: 'private_details.view',
+  locate: 'rider_locations.view',
+  approve: 'approvals.decide',
+  messages: 'messages.send',
+  safety: 'cases.decide',
+  privacy: 'privacy_requests.decide',
+  jobs: 'jobs.run',
+};
 /** Never given to anyone else, whatever the console asks for. */
 export const OWNER_ONLY: readonly AdminPower[] = ['staff'];
-/** The most a role can ever be given. An analyst sees totals and changes nothing. */
+/** Roles that never change anything, and the most each can ever open. An analyst sees totals only. */
 export const ROLE_LIMITS: Partial<Record<AdminRole, readonly AdminSection[]>> = {
   analyst: ['overview', 'growth', 'reports'],
+  read_only: ADMIN_SECTIONS,
 };
+/** Parts with nothing in them to change, or whose every change has its own power. */
+export const VIEW_ONLY_SECTIONS: readonly AdminSection[] = [
+  'overview',
+  'audit',
+  'growth',
+  'reports',
+  'admins',
+  'roles',
+];
+export const ADMIN_STATUSES = ['active', 'suspended', 'deactivated', 'deleted'] as const;
+export type AdminStatus = (typeof ADMIN_STATUSES)[number];
 /** The only tickets a role sees, for roles that work with one kind of person. */
 export const TICKETS_OF: Partial<Record<AdminRole, Role>> = { rider_ops: 'rider' };
 
@@ -323,7 +393,9 @@ export const APPROVALS = {
   payout_answer: { label: 'Answer for an unconfirmed payout', power: 'payouts' },
   config: { label: 'Prices and rates', power: 'prices' },
   commission: { label: 'Commission', power: 'prices' },
-  staff_role: { label: 'Staff role', power: 'staff' },
+  staff_role: { label: 'Administrator role', power: 'staff' },
+  staff_invite: { label: 'New super admin', power: 'staff' },
+  staff_delete: { label: 'Deleting an administrator', power: 'staff' },
   role_access: { label: 'Permissions of a role', power: 'staff' },
   message: { label: 'Message to many people', power: 'messages' },
   deletion: { label: 'Account deletion', power: 'privacy' },

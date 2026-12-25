@@ -3,21 +3,24 @@ import {
   adminCountries,
   adminPromotions,
   adminSettings,
-  adminStaff,
   adminZones,
   approvePayoutsResponse,
   decisionResponse,
   doneResponse,
+  inviteMade,
   jobResponse,
+  linkMade,
   linkResponse,
   madeResponse,
   previewResponse,
   reportFile,
+  roleMade,
   revealResponse,
   newLogin,
   okResponse,
   preparedResponse,
 } from '@kiosk/validation';
+import type { AdminSection } from '@kiosk/shared-types';
 import { z } from 'zod';
 
 /**
@@ -64,8 +67,19 @@ export const ACTIONS = {
   'settings.set': ['PUT', '/settings/:id', adminSettings],
   'commission.add': ['POST', '/commission', adminSettings],
   'staff.add': ['POST', '/staff', newLogin],
-  'staff.set': ['PATCH', '/staff/:id', adminStaff],
-  'staff.reset': ['POST', '/staff/:id/reset', newLogin],
+  'staff.edit': ['PATCH', '/staff/:id', okResponse],
+  'staff.role': ['POST', '/staff/:id/role', doneResponse],
+  'staff.status': ['POST', '/staff/:id/status', doneResponse],
+  'staff.delete': ['POST', '/staff/:id/delete', doneResponse],
+  'staff.reset': ['POST', '/staff/:id/reset', linkMade],
+  'invite.add': ['POST', '/invitations', inviteMade],
+  'invite.resend': ['POST', '/invitations/:id/resend', linkMade],
+  'invite.revoke': ['POST', '/invitations/:id/revoke', okResponse],
+  'session.end': ['POST', '/sessions/:id/end', okResponse],
+  'role.add': ['POST', '/roles', roleMade],
+  'role.rename': ['PATCH', '/roles/:id', okResponse],
+  'role.retire': ['POST', '/roles/:id/retire', okResponse],
+  'me.details': ['PATCH', '/me/details', okResponse],
   'country.check': ['POST', '/countries/check', adminCountries],
   'country.open': ['POST', '/countries/open', adminCountries],
   'staff.countries': ['PUT', '/staff/:id/countries', okResponse],
@@ -101,6 +115,43 @@ export const ACTIONS = {
 } as const satisfies Record<string, readonly [string, string, z.ZodType]>;
 export type ActionName = keyof typeof ACTIONS;
 
+/** The part of the console an address on the API belongs to, where its first word isn't the part's own name. */
+const PART: Record<string, AdminSection[]> = {
+  applications: ['approvals', 'riders'],
+  campaigns: ['promotions'],
+  referrals: ['promotions'],
+  ledger: ['finance'],
+  expenses: ['finance'],
+  transfers: ['finance'],
+  expiring: ['compliance'],
+  commission: ['settings'],
+  countries: ['settings'],
+  drafts: ['settings'],
+  cases: ['safety'],
+  messages: ['messaging'],
+  templates: ['messaging'],
+  disclosures: ['privacy'],
+  contacts: ['businesses', 'riders', 'customers'],
+  // Whoever is signed in may ask for these. The API looks at the rest.
+  me: [],
+  requests: [],
+  reveal: [],
+  // Each has a permission of its own, and the API says who has it.
+  staff: [],
+  invitations: [],
+  sessions: [],
+  roles: [],
+  permissions: [],
+};
+/** Parts of which someone has to be able to change one before a button for this is any use to them. */
+export function partsOf(name: ActionName): AdminSection[] {
+  if (name === 'business.plan') return ['settings'];
+  if (name === 'order.photo' || name === 'settings.preview') return [];
+  const [, first = '', kind] = ACTIONS[name][1].split('/');
+  if (first === 'documents') return [kind === 'business' ? 'approvals' : 'riders'];
+  return PART[first] ?? [first as AdminSection];
+}
+
 /** Null for anything not on the list, or an id that could change the address. */
 export function resolve(
   name: string,
@@ -109,5 +160,5 @@ export function resolve(
   if (!Object.hasOwn(ACTIONS, name)) return null;
   const [method, path, schema] = ACTIONS[name as ActionName];
   if (!path.includes(':id')) return { method, path, schema };
-  return id && /^[\w]{1,40}$/.test(id) ? { method, path: path.replace(':id', id), schema } : null;
+  return id && /^[\w]{1,60}$/.test(id) ? { method, path: path.replace(':id', id), schema } : null;
 }

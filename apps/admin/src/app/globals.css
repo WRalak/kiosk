@@ -12,22 +12,24 @@
   --font-sans: 'Satoshi', system-ui, sans-serif;
   --font-head: 'Satoshi', system-ui, sans-serif;
   --color-navy: #0b1b2b;
-  --color-navy-mid: #1d4ed8;
-  --color-navy-tint: #e6eefc;
-  --color-ink: #14161a;
+  --color-navy-mid: #263b80;
+  --color-navy-tint: #e9ecf7;
+  --color-ink: #202124;
   --color-muted: #4b5563;
-  --color-page: #f4f6fa;
+  --color-page: #f8f8f5;
   --color-surface: #f8f9fb;
   --color-chip: #eef0f3;
   --color-line: #e3e6ec;
   --color-yellow: #ffc928;
-  --color-green: #14853f;
+  --color-green: #168a45;
   --color-green-dark: #11703a;
   --color-green-tint: #ddf3e6;
   --color-orange: #ff8a0c;
   --color-orange-tint: #fff0db;
   --color-orange-text: #b45309;
-  --color-red: #c62828;
+  --color-red: #dc3545;
+  /* Small words in red need more contrast than the brand's red gives on a tint. */
+  --color-red-dark: #b02a37;
   --color-red-tint: #fbe3e5;
 }
 
@@ -68,10 +70,10 @@
     @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-line bg-white px-4 font-semibold whitespace-nowrap disabled:opacity-50;
   }
   .btn-navy {
-    @apply border-navy bg-navy text-white;
+    @apply border-navy-mid bg-navy-mid text-white;
   }
   .btn-green {
-    @apply border-green bg-green text-white;
+    @apply border-green-dark bg-green-dark text-white;
   }
   .btn-red {
     @apply border-red bg-red text-white;

@@ -4,6 +4,7 @@ import { COUNTRIES, HOME_COUNTRY, setHere, type CountryCode } from '@kiosk/share
 import type { AdminUser } from '@kiosk/validation';
 import { createContext, useContext, type ReactNode } from 'react';
 import { chooseCountry } from '@/lib/actions';
+import { partsOf, type ActionName } from '@/lib/actions-list';
 
 let code: CountryCode = HOME_COUNTRY;
 setHere(() => code);
@@ -12,6 +13,14 @@ const work = (country: CountryCode) => void (code = country);
 const Zones = createContext<AdminUser['zones']>([]);
 /** This country's neighbourhoods, for every form and map in the console. */
 export const useZones = () => useContext(Zones);
+
+const Mine = createContext<AdminUser | null>(null);
+/** Whether a button for this is any use to the person signed in. The API decides again when it is pressed. */
+export function useMay(action: ActionName) {
+  const me = useContext(Mine);
+  const parts = partsOf(action);
+  return !parts.length || !me || parts.some((p) => me.manage.includes(p));
+}
 
 const MapsKey = createContext<string | undefined>(undefined);
 /** Empty when the owner hasn't set one, and maps are then a sketch. */
@@ -29,9 +38,11 @@ export function InCountry({
 }) {
   work(me.country);
   return (
-    <Zones value={me.zones}>
-      <MapsKey value={mapsKey}>{children}</MapsKey>
-    </Zones>
+    <Mine value={me}>
+      <Zones value={me.zones}>
+        <MapsKey value={mapsKey}>{children}</MapsKey>
+      </Zones>
+    </Mine>
   );
 }
 

@@ -5,6 +5,7 @@ import { sql } from 'drizzle-orm';
 import { countryNow } from '../country';
 import { addUp } from '../database/model';
 import * as t from '../models';
+import { AdminSignIn, AdminUser } from '../models/admin';
 import { Case } from '../models/care';
 import { Job, LocationPing } from '../models/delivery';
 import { LedgerEntry, Payout } from '../models/finance';
@@ -250,6 +251,12 @@ export async function problemsNow(now = new Date()): Promise<AdminProblem[]> {
     }).select('name'),
     payeeNames(payouts),
   ]);
+  // The team is the same in every country. Only super admins, and whoever they allow, see these.
+  const [locked, odd] = await Promise.all([
+    AdminUser.find({ active: true, lockedUntil: { $gt: now } }),
+    // A new address alone is common on phone networks, and has its own count on the overview.
+    AdminSignIn.find({ odd: /wrong tries/, at: { $gte: new Date(now.getTime() - 24 * HOUR) } }),
+  ]);
   const people = await Account.find({ id: { $in: riders.map((r) => r.accountId) } }).select('name');
   const shop = (id: string) => shops.find((b) => b.id === id)?.name ?? 'A business';
   const order = (id: string | undefined) => linked.find((o) => o.id === id);
@@ -422,6 +429,26 @@ export async function problemsNow(now = new Date()): Promise<AdminProblem[]> {
       subject: null,
       section: i.section,
       since: i.openedAt,
+    });
+  for (const u of locked)
+    out.push({
+      key: `locked:${u.id}`,
+      level: 'warning',
+      title: 'An administrator’s account is locked',
+      detail: `${u.name}: 5 wrong tries in a row. Ask them if it was them before you do anything`,
+      subject: { kind: 'staff', id: u.id, label: 'Open the account' },
+      section: 'admins',
+      since: u.updatedAt,
+    });
+  for (const s of odd)
+    out.push({
+      key: `sign-in:${s.id}`,
+      level: 'warning',
+      title: 'Check a sign-in to the console',
+      detail: `${s.email}: ${s.odd!.toLowerCase()}. It may well be them. Ask, and sign them out if not`,
+      subject: { kind: 'staff', id: s.adminUserId!, label: 'Open the account' },
+      section: 'admins',
+      since: s.at,
     });
   const found = out
     .sort(

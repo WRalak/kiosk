@@ -63,7 +63,7 @@ export default async function Privacy({ searchParams }: PageProps<'/privacy-requ
                 {r.received}
                 {r.note && <div className="text-xs text-muted">{r.note}</div>}
               </td>
-              <td className={`whitespace-nowrap ${late ? 'font-bold text-red' : ''}`}>
+              <td className={`whitespace-nowrap ${late ? 'font-bold text-red-dark' : ''}`}>
                 {date(r.dueAt)}
                 {late && ' (late)'}
               </td>

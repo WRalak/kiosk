@@ -774,6 +774,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
   // ---- Documents: only the people who verify that kind of applicant ----
   const docParams = z.object({ kind: z.enum(['business', 'rider']), id: objectId });
   const docs = { ...common, use: adminSignedIn, params: docParams } as const;
+  // Looking needs the same as changing: a role that only views never gets someone's ID.
   const checkDocs = (req: Request, kind: 'business' | 'rider') =>
     checkSection(req, kind === 'business' ? 'approvals' : 'riders');
   api.route({

@@ -108,12 +108,12 @@ describe('staff sign-in', () => {
     const ways = (to: typeof app) =>
       request(to).get('/v1/admin/auth/ways').set('X-Service-Token', deps.env.ADMIN_SERVICE_TOKEN).expect(200);
     await admin.attempt(app, { code: undefined }).expect(401);
-    expect((await ways(app)).body).toEqual({ code: true });
+    expect((await ways(app)).body).toEqual({ code: true, email: false });
     const easy = createApp({
       ...deps,
       env: { ...deps.env, KIOSK_ENV: 'development', ADMIN_SKIP_CODE: true },
     });
-    expect((await ways(easy)).body).toEqual({ code: false });
+    expect((await ways(easy)).body).toEqual({ code: false, email: false });
     await admin.attempt(easy, { code: undefined, password: 'wrong' }).expect(401);
     await admin.attempt(easy, { code: undefined }).expect(200);
     // Even if the start-up check were passed by, production would still ask.
@@ -147,9 +147,9 @@ describe('staff sign-in', () => {
     await session.get('/v1/admin/me').expect(200);
     const { expiresAt } = (await AdminSession.findOne())!;
     expect(expiresAt.getTime() - Date.now()).toBeLessThanOrEqual(8 * 3_600_000);
-    await AdminUser.updateOne({}, { $set: { active: false } });
+    await AdminUser.updateOne({}, { $set: { active: false, status: 'suspended' } });
     await session.get('/v1/admin/me').expect(401);
-    await AdminUser.updateOne({}, { $set: { active: true } });
+    await AdminUser.updateOne({}, { $set: { active: true, status: 'active' } });
     await session.post('/v1/admin/auth/sign-out').expect(200);
     await session.get('/v1/admin/me').expect(401);
   });
@@ -172,7 +172,7 @@ describe('approvals', () => {
     const { deps, app } = setup();
     const allowed = {
       business: ['super_admin', 'verification'],
-      rider: ['super_admin', 'operations', 'rider_ops'],
+      rider: ['super_admin', 'operations', 'rider_ops', 'read_only'],
     };
     for (const role of ADMIN_ROLES) {
       const session = await (await createAdmin(deps, role)).signIn(app);
@@ -181,7 +181,7 @@ describe('approvals', () => {
         expect(res.status, `${role} ${kind}`).toBe(roles.includes(role) ? 200 : 403);
       }
     }
-    expect(await AuditLog.count({ outcome: 'denied' })).toBe(9);
+    expect(await AuditLog.count({ outcome: 'denied' })).toBe(ADMIN_ROLES.length * 2 - 6);
   });
 
   it('approves a business: the role opens, the owner gets an SMS, and it is audited', async () => {

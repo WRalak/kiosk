@@ -32,7 +32,7 @@ function Against({ m, was }: { m: PulseMetric; was: number | null }) {
     <td className="num">
       {figure(m, was)}
       <span
-        className={`block text-xs font-semibold ${better === null || !c ? 'text-muted' : better ? 'text-green-dark' : 'text-red'}`}
+        className={`block text-xs font-semibold ${better === null || !c ? 'text-muted' : better ? 'text-green-dark' : 'text-red-dark'}`}
       >
         {m.now === was ? 'same' : (c ?? 'from 0')}
       </span>
@@ -111,7 +111,7 @@ export default async function Pulse() {
                   <Icon
                     size={18}
                     aria-hidden
-                    className={`mt-0.5 shrink-0 ${a.level === 'critical' ? 'text-red' : 'text-orange-text'}`}
+                    className={`mt-0.5 shrink-0 ${a.level === 'critical' ? 'text-red-dark' : 'text-orange-text'}`}
                   />
                   <div className="min-w-60 flex-1">
                     <p className="font-semibold">

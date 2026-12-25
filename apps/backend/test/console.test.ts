@@ -652,20 +652,12 @@ describe('settings', () => {
     const joyce = await AdminUser.findOne({ email: 'joyce@kiosk.co.ke' }).orFail();
     const support = await admin('support');
     const { id } = await AdminUser.findOne({ role: 'support' }).orFail();
-    await send(boss, 'patch', `/v1/admin/staff/${id}`, {
-      role: 'finance',
-      active: false,
-      reason: 'Left',
-    }).expect(200);
+    await boss.post(`/v1/admin/staff/${id}/role`, { role: 'finance', reason: 'Moved' }).expect(200);
     await support.get('/v1/admin/me').expect(401);
+    expect(await AdminUser.findById(id)).toMatchObject({ role: 'finance' });
     const me = await AdminUser.findOne({ role: 'super_admin' }).orFail();
-    await send(boss, 'patch', `/v1/admin/staff/${me.id}`, {
-      role: 'support',
-      active: true,
-      reason: 'test',
-    }).expect(409);
-    const reset = await boss.post(`/v1/admin/staff/${joyce.id}/reset`, { reason: 'Lost phone' }).expect(200);
-    expect(reset.body.password).not.toBe(login.body.password);
+    await boss.post(`/v1/admin/staff/${me.id}/role`, { role: 'support', reason: 'test' }).expect(409);
+    expect(joyce).toMatchObject({ madeBy: me.id, invitedBy: me.id, status: 'active' });
   });
 
   it('lets someone change their own password', async () => {

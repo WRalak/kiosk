@@ -68,7 +68,7 @@ export default async function System() {
             <tr key={r.route}>
               <td className="font-mono text-xs">{r.route}</td>
               <td className="num">{whole(r.requests)}</td>
-              <td className={`num ${r.errors ? 'font-bold text-red' : ''}`}>{whole(r.errors)}</td>
+              <td className={`num ${r.errors ? 'font-bold text-red-dark' : ''}`}>{whole(r.errors)}</td>
               <td className="num">{ms(r.p95)}</td>
             </tr>
           ))}

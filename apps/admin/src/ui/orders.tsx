@@ -29,7 +29,7 @@ export function OrdersTable({
               {o.flags.map((f) => (
                 <div
                   key={f}
-                  className={`mt-1 text-xs font-semibold ${flagTone(f) === 'red' ? 'text-red' : 'text-muted'}`}
+                  className={`mt-1 text-xs font-semibold ${flagTone(f) === 'red' ? 'text-red-dark' : 'text-muted'}`}
                 >
                   {words(f)}
                 </div>

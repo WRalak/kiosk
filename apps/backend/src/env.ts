@@ -78,6 +78,14 @@ export const SERVICES = {
     always: false,
     without: 'Files are kept on this computer’s disk',
   },
+  email: {
+    label: 'Email to staff (SMTP)',
+    needs: ['SMTP_URL', 'MAIL_FROM', 'ADMIN_URL'],
+    always: false,
+    /** Production starts without it: links are then shown to whoever made them. */
+    extra: true,
+    without: 'Invitation and password links are shown to the person who makes them, to pass on',
+  },
 } as const;
 
 const schema = z
@@ -161,6 +169,16 @@ const schema = z
     /** This API's own address, used in links to files on disk. Development only. */
     PUBLIC_API_URL: optional.pipe(httpUrl.optional()),
     REVIEW_LOGINS: reviewLogins,
+    /** Any mail service: smtps://name:password@host:465, or smtp:// and port 587. */
+    SMTP_URL: optional.pipe(
+      z
+        .url({ protocol: /^smtps?$/, error: 'must be like smtps://name:password@mail.example.com:465' })
+        .optional(),
+    ),
+    /** Such as KIOSK <staff@kiosk.co.ke>. */
+    MAIL_FROM: optional.pipe(z.string().regex(/@/, 'must have an email address in it').optional()),
+    /** Where the console is, for the links in those emails. */
+    ADMIN_URL: optional.pipe(httpUrl.optional()),
     /** Told when something breaks. A Slack, Google Chat or Mattermost incoming webhook. */
     ALERT_WEBHOOK_URL: optional.pipe(httpUrl.optional()),
     /** Texted about critical problems only, separated by commas. */
@@ -233,8 +251,13 @@ const schema = z
     }
     const fail = (key: string, message: string) =>
       ctx.addIssue({ code: 'custom', path: [key], message: `${message} in production` });
-    for (const { needs, always } of Object.values(SERVICES))
-      if (!always) for (const key of needs) if (!env[key]) fail(key, 'is required');
+    for (const service of serviceStates(env))
+      if (service.extra && service.state === 'part')
+        for (const key of service.missing)
+          fail(key, `goes with ${SERVICES.email.needs.join(', ')} and is required`);
+    if (env.ADMIN_URL && !env.ADMIN_URL.startsWith('https://')) fail('ADMIN_URL', 'must be https');
+    for (const { needs, always, ...rest } of Object.values(SERVICES))
+      if (!always && !('extra' in rest)) for (const key of needs) if (!env[key]) fail(key, 'is required');
     if (env.DARAJA_ENV !== 'production') fail('DARAJA_ENV', 'must be "production"');
     if (env.AT_USERNAME === 'sandbox') fail('AT_USERNAME', 'must not be the sandbox');
     if (env.DARAJA_CALLBACK_BASE_URL && !env.DARAJA_CALLBACK_BASE_URL.startsWith('https://'))
@@ -261,16 +284,24 @@ export interface ServiceState {
   state: 'set' | 'part' | 'off';
   missing: string[];
   without: string;
+  /** Production starts without it. */
+  extra: boolean;
 }
 /** Which services are filled in. Names only, never values. */
 export function serviceStates(source: Partial<Record<string, unknown>>): ServiceState[] {
-  return Object.values(SERVICES).map(({ label, needs, without }) => {
+  return Object.values(SERVICES).map(({ label, needs, without, ...rest }) => {
     const missing = needs.filter((key) => !source[key]);
     // The sandbox shortcode comes filled in, and the callback secret is KIOSK's own: alone they mean nothing.
     const started = needs.some(
       (key) => key !== 'DARAJA_SHORTCODE' && key !== 'MPESA_CALLBACK_SECRET' && source[key],
     );
-    return { label, state: !missing.length ? 'set' : started ? 'part' : 'off', missing, without };
+    return {
+      label,
+      state: !missing.length ? 'set' : started ? 'part' : 'off',
+      missing,
+      without,
+      extra: 'extra' in rest,
+    };
   });
 }
 

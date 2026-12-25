@@ -3,17 +3,17 @@ import { formatMoney } from '@kiosk/utilities';
 import type { Request } from 'express';
 import type { z } from 'zod';
 import type { Deps } from '../app';
+import { like } from '../database/model';
 import { transaction, type Tx } from '../db';
 import { ApiError, forbidden, notFound } from '../http/errors';
-import { adminOf } from '../middleware/auth';
+import { adminOf, whoDid } from '../middleware/auth';
 import { AdminUser, Approval, type ApprovalDoc } from '../models/admin';
 import { audit, type About } from '../services/audit';
 import { configAt } from '../services/config';
 
+export { like };
 export const PAGE = 25;
 export const paging = (page: number) => ({ skip: (page - 1) * PAGE, limit: PAGE });
-/** Text from a search box, safe to use as a pattern. */
-export const like = (q: string) => new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
 /** 0712… as people type it, matched against 254712… as it is stored. A name has no digits, and matches no number. */
 export const phoneLike = (q: string) =>
   like(q.replace(/\D/g, '').replace(/^0/, here().phone.prefix) || 'no number');
@@ -23,13 +23,10 @@ const agreed = new WeakMap<Request, string>();
 /** The request being carried out, when there is one. */
 export const agreedId = (req: Request) => agreed.get(req);
 const entry = (req: Request, action: string, target: string, about: About = {}) => {
-  const { user } = adminOf(req);
   return {
-    actor: user.email,
-    actorRole: user.role,
+    ...whoDid(req),
     action,
     target,
-    ip: req.ip,
     approvalId: agreed.get(req),
     ...about,
   };

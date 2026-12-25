@@ -13,9 +13,9 @@ export default async function Security() {
   return (
     <>
       <Head title="Security" note={`The last ${s.days} days, for customers, shops, riders and staff`}>
-        {me.sections.includes('settings') && (
-          <Link className="btn btn-small" href="/settings/staff">
-            Admin users
+        {me.sections.includes('admins') && (
+          <Link className="btn btn-small" href="/team">
+            Administration
           </Link>
         )}
       </Head>

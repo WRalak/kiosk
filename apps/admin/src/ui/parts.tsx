@@ -1,13 +1,14 @@
 import type { ReactNode } from 'react';
 import { Download, Search } from 'lucide-react';
 import Link from 'next/link';
+import { Busy } from './busy';
 import { initials, search, whole, type Tone } from '@/lib/format';
 
 const TONE: Record<Tone, string> = {
   green: 'bg-green-tint text-green-dark',
   yellow: 'bg-yellow text-ink',
   orange: 'bg-orange-tint text-orange-text',
-  red: 'bg-red-tint text-red',
+  red: 'bg-red-tint text-red-dark',
   navy: 'bg-navy-tint text-navy-mid',
   grey: 'bg-chip text-ink',
 };
@@ -77,14 +78,14 @@ export const Section = ({
   </section>
 );
 
-/** Columns that hold numbers start with `#`, so they line up on the right. */
+/** Columns that hold numbers start with `#`, so they line up on the right. A column can also be its name and what to show. */
 export function Table({
   cols,
   empty,
   count,
   children,
 }: {
-  cols: string[];
+  cols: (string | [string, ReactNode])[];
   empty: string;
   count: number;
   children: ReactNode;
@@ -94,11 +95,14 @@ export function Table({
       <table className="table">
         <thead>
           <tr>
-            {cols.map((c) => (
-              <th key={c} scope="col" className={c.startsWith('#') ? 'num' : undefined}>
-                {c.replace(/^#/, '')}
-              </th>
-            ))}
+            {cols.map((col) => {
+              const [name, shown] = typeof col === 'string' ? [col, col.replace(/^#/, '')] : col;
+              return (
+                <th key={name} scope="col" className={name.startsWith('#') ? 'num' : undefined}>
+                  {shown}
+                </th>
+              );
+            })}
           </tr>
         </thead>
         <tbody>
@@ -178,6 +182,7 @@ export function Filters({
           }`}
         >
           {label}
+          <Busy />
         </Link>
       ))}
     </div>
@@ -208,11 +213,13 @@ export function Pager({
         {query.page > 1 && (
           <Link className="btn btn-small" href={to(query.page - 1)}>
             Previous
+            <Busy />
           </Link>
         )}
         {query.page < last && (
           <Link className="btn btn-small" href={to(query.page + 1)}>
             Next
+            <Busy />
           </Link>
         )}
       </div>

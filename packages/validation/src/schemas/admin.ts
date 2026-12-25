@@ -2,7 +2,6 @@ import { z } from 'zod';
 import {
   COUNTRY_CODES,
   ADMIN_POWER_KEYS,
-  ADMIN_ROLES,
   ADMIN_SECTIONS,
   CATEGORY_KEYS,
   DOCUMENT_TYPES,
@@ -21,14 +20,19 @@ export const adminSignInBody = z.strictObject({
     .optional(),
 });
 export const adminSetUpBody = adminSignInBody.omit({ code: true });
-export const adminWays = z.object({ code: z.boolean() });
+/** `email` is whether a forgotten password can be replaced by email. */
+export const adminWays = z.object({ code: z.boolean(), email: z.boolean() });
 export const adminSetUpResponse = z.object({ key: z.string(), url: z.string() });
 export const adminUser = z.object({
   id: objectId,
   email: z.string(),
   name: z.string(),
-  role: z.enum(ADMIN_ROLES),
+  role: z.string(),
+  roleName: z.string(),
+  phone: z.string().nullable(),
+  /** What they may look at, and which of it they may change. */
   sections: z.array(z.enum(ADMIN_SECTIONS)),
+  manage: z.array(z.enum(ADMIN_SECTIONS)),
   powers: z.array(z.enum(ADMIN_POWER_KEYS)),
   /** The countries this person may work in. */
   countries: z.array(z.enum(COUNTRY_CODES)),

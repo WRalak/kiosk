@@ -13,6 +13,7 @@ import { deviceOf } from './middleware/device';
 import { Api } from './http/route';
 import { adminRoutes } from './modules/admin';
 import { consoleMoneyRoutes } from './modules/console-money';
+import { consoleTeamRoutes } from './modules/console-team';
 import { consoleOpsRoutes } from './modules/console-ops';
 import { consoleCareRoutes } from './modules/console-care';
 import { consoleControlRoutes } from './modules/console-control';
@@ -46,6 +47,7 @@ import { createStorage, type Storage } from './services/storage';
 import { createReport, type Report } from './services/faults';
 import { silent, type Live } from './services/tracking';
 import { answered } from './services/metrics';
+import { createMail, type Mailer } from './services/mail';
 import { createSms, type SmsSender } from './services/sms';
 
 export interface Deps {
@@ -53,6 +55,8 @@ export interface Deps {
   logger: Logger;
   vault: Vault;
   sms: SmsSender;
+  /** Null when no mail service is set up. Links for staff are then shown to whoever made them. */
+  mail: Mailer | null;
   /** Null when Daraja isn't configured; payments are then simulated. Never null in production. */
   mpesa: Mpesa | null;
   /** The other payment providers that have been set up, by country. */
@@ -83,6 +87,7 @@ export function createDeps(env: Env, logger: Logger): Deps {
     push: expoPush(),
     live: silent,
     sms: createSms(env, logger),
+    mail: createMail(env),
     mpesa: createMpesa(env),
     gateways: createGateways(env),
     report,
@@ -119,6 +124,7 @@ export function buildApi(deps: Deps): Api {
   consoleMoneyRoutes(api, deps);
   consoleSettingsRoutes(api, deps);
   consoleControlRoutes(api, deps);
+  consoleTeamRoutes(api, deps);
   consoleCareRoutes(api, deps);
   consoleInsightRoutes(api, deps);
   consoleMessageRoutes(api, deps);

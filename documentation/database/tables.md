@@ -3,7 +3,7 @@
 Written by `npm run docs:db` from [`apps/backend/src/models`](../../apps/backend/src/models). Don’t edit it by hand.
 [DATABASE_DESIGN.md](../DATABASE_DESIGN.md) explains the rules, and [the diagrams](../diagrams/database.md) show the links.
 
-61 tables, 78 foreign keys. A `bigint` holds a whole number of the currency’s smallest unit, or a count.
+65 tables, 89 foreign keys. A `bigint` holds a whole number of the currency’s smallest unit, or a count.
 A `jsonb` column is a list that belongs to its row and is only ever read and written with it.
 
 ## People and access
@@ -158,24 +158,38 @@ Indexes:
 
 KIOSK staff.
 
-| Column            | Type                     |                                                                                     |
-| ----------------- | ------------------------ | ----------------------------------------------------------------------------------- |
-| `id`              | text                     | the key                                                                             |
-| `email`           | text                     | can’t repeat                                                                        |
-| `name`            | text                     |                                                                                     |
-| `role`            | text                     | `super_admin` `operations` `finance` `support` `verification` `rider_ops` `analyst` |
-| `countries`       | text[]                   | `KE` `UG` `TZ` `RW` `GH` `NG`, starts as `'{KE}'::text[]`                           |
-| `password_hash`   | text                     |                                                                                     |
-| `totp_secret`     | text                     |                                                                                     |
-| `last_totp_step`  | integer                  | starts as `0`                                                                       |
-| `set_up_until`    | timestamp with time zone | optional                                                                            |
-| `failed_attempts` | integer                  | starts as `0`                                                                       |
-| `locked_until`    | timestamp with time zone | optional                                                                            |
-| `made_by`         | text                     | optional                                                                            |
-| `active`          | boolean                  | starts as `true`                                                                    |
-| `pins`            | text[]                   | starts as `'{}'::text[]`                                                            |
-| `created_at`      | timestamp with time zone |                                                                                     |
-| `updated_at`      | timestamp with time zone |                                                                                     |
+| Column            | Type                     |                                                                    |
+| ----------------- | ------------------------ | ------------------------------------------------------------------ |
+| `id`              | text                     | the key                                                            |
+| `email`           | text                     | can’t repeat                                                       |
+| `name`            | text                     |                                                                    |
+| `phone`           | text                     | optional                                                           |
+| `role`            | text                     | → `admin_roles`                                                    |
+| `countries`       | text[]                   | `KE` `UG` `TZ` `RW` `GH` `NG`, starts as `'{KE}'::text[]`          |
+| `password_hash`   | text                     |                                                                    |
+| `totp_secret`     | text                     |                                                                    |
+| `last_totp_step`  | integer                  | starts as `0`                                                      |
+| `set_up_until`    | timestamp with time zone | optional                                                           |
+| `failed_attempts` | integer                  | starts as `0`                                                      |
+| `locked_until`    | timestamp with time zone | optional                                                           |
+| `made_by`         | text                     | optional                                                           |
+| `invited_by`      | text                     | optional, → `admin_users`                                          |
+| `active`          | boolean                  | starts as `true`                                                   |
+| `status`          | text                     | `active` `suspended` `deactivated` `deleted`, starts as `"active"` |
+| `status_at`       | timestamp with time zone | optional                                                           |
+| `status_note`     | text                     | optional                                                           |
+| `last_sign_in_at` | timestamp with time zone | optional                                                           |
+| `pins`            | text[]                   | starts as `'{}'::text[]`                                           |
+| `created_at`      | timestamp with time zone |                                                                    |
+| `updated_at`      | timestamp with time zone |                                                                    |
+
+Must be true:
+
+- `active = (status = 'active')`
+
+Indexes:
+
+- `role`
 
 ### admin_sessions
 
@@ -183,19 +197,126 @@ A signed-in member of staff.
 
 Rows are deleted at `expires_at`.
 
-| Column          | Type                     |                 |
-| --------------- | ------------------------ | --------------- |
-| `id`            | text                     | the key         |
-| `token_hash`    | text                     | can’t repeat    |
-| `admin_user_id` | text                     | → `admin_users` |
-| `expires_at`    | timestamp with time zone |                 |
-| `ip`            | text                     | optional        |
-| `created_at`    | timestamp with time zone |                 |
-| `updated_at`    | timestamp with time zone |                 |
+| Column           | Type                     |                 |
+| ---------------- | ------------------------ | --------------- |
+| `id`             | text                     | the key         |
+| `token_hash`     | text                     | can’t repeat    |
+| `admin_user_id`  | text                     | → `admin_users` |
+| `expires_at`     | timestamp with time zone |                 |
+| `ip`             | text                     | optional        |
+| `agent`          | text                     | optional        |
+| `seen_at`        | timestamp with time zone | optional        |
+| `changed_at`     | timestamp with time zone | optional        |
+| `previous_hash`  | text                     | optional        |
+| `previous_until` | timestamp with time zone | optional        |
+| `created_at`     | timestamp with time zone |                 |
+| `updated_at`     | timestamp with time zone |                 |
 
 Indexes:
 
 - `admin_user_id`
+- `previous_hash`
+
+### admin_roles
+
+The staff roles: nine that come with KIOSK, and any the owner makes.
+
+| Column       | Type                     |                   |
+| ------------ | ------------------------ | ----------------- |
+| `id`         | text                     | the key           |
+| `key`        | text                     | can’t repeat      |
+| `name`       | text                     |                   |
+| `note`       | text                     | starts as `""`    |
+| `built_in`   | boolean                  | starts as `false` |
+| `retired_at` | timestamp with time zone | optional          |
+| `by`         | text                     |                   |
+| `created_at` | timestamp with time zone |                   |
+| `updated_at` | timestamp with time zone |                   |
+
+Must be true:
+
+- `key ~ '^[a-z][a-z0-9_]{1,59}$'`
+- `not (built_in and retired_at is not null)`
+
+Indexes:
+
+- `lower(name)` · **can’t repeat** · only where `retired_at is null`
+
+### admin_invitations
+
+Someone asked to join the staff. Only a hash of the link.
+
+| Column          | Type                     |                                                       |
+| --------------- | ------------------------ | ----------------------------------------------------- |
+| `id`            | text                     | the key                                               |
+| `email`         | text                     |                                                       |
+| `name`          | text                     |                                                       |
+| `phone`         | text                     | optional                                              |
+| `role`          | text                     | → `admin_roles`                                       |
+| `countries`     | text[]                   | `KE` `UG` `TZ` `RW` `GH` `NG`                         |
+| `token_hash`    | text                     | can’t repeat                                          |
+| `expires_at`    | timestamp with time zone |                                                       |
+| `status`        | text                     | `pending` `accepted` `revoked`, starts as `"pending"` |
+| `invited_by`    | text                     | → `admin_users`                                       |
+| `shown_to`      | text                     | optional, → `admin_users`                             |
+| `sent`          | integer                  | starts as `1`                                         |
+| `sent_at`       | timestamp with time zone |                                                       |
+| `accepted_at`   | timestamp with time zone | optional                                              |
+| `admin_user_id` | text                     | optional, → `admin_users`                             |
+| `created_at`    | timestamp with time zone |                                                       |
+| `updated_at`    | timestamp with time zone |                                                       |
+
+Indexes:
+
+- `email` · **can’t repeat** · only where `status = 'pending'`
+- `created_at ↓`
+
+### admin_resets
+
+A link to choose a new staff password. Only its hash.
+
+Rows are deleted 30 days after `expires_at`.
+
+| Column          | Type                     |                           |
+| --------------- | ------------------------ | ------------------------- |
+| `id`            | text                     | the key                   |
+| `admin_user_id` | text                     | → `admin_users`           |
+| `token_hash`    | text                     | can’t repeat              |
+| `expires_at`    | timestamp with time zone |                           |
+| `used_at`       | timestamp with time zone | optional                  |
+| `authenticator` | boolean                  | starts as `false`         |
+| `asked_by`      | text                     | optional, → `admin_users` |
+| `shown_to`      | text                     | optional, → `admin_users` |
+| `created_at`    | timestamp with time zone |                           |
+| `updated_at`    | timestamp with time zone |                           |
+
+Indexes:
+
+- `admin_user_id`
+
+### admin_sign_ins
+
+Every staff sign-in and refused try. Never changed.
+
+**The database refuses any change or deletion.**
+
+| Column          | Type                     |                           |
+| --------------- | ------------------------ | ------------------------- |
+| `id`            | text                     | the key                   |
+| `admin_user_id` | text                     | optional, → `admin_users` |
+| `email`         | text                     |                           |
+| `ok`            | boolean                  |                           |
+| `reason`        | text                     | optional                  |
+| `ip`            | text                     | optional                  |
+| `agent`         | text                     | optional                  |
+| `odd`           | text                     | optional                  |
+| `at`            | timestamp with time zone |                           |
+
+Indexes:
+
+- `at ↓`
+- `admin_user_id, at ↓`
+- `email, at ↓`
 
 ### role_access
 
@@ -203,15 +324,16 @@ What each staff role may open and do, by version.
 
 **The database refuses any change or deletion.**
 
-| Column     | Type                     |                                                                                     |
-| ---------- | ------------------------ | ----------------------------------------------------------------------------------- |
-| `id`       | text                     | the key                                                                             |
-| `role`     | text                     | `super_admin` `operations` `finance` `support` `verification` `rider_ops` `analyst` |
-| `sections` | text[]                   | one of 25 values                                                                    |
-| `powers`   | text[]                   | one of 16 values                                                                    |
-| `by`       | text                     |                                                                                     |
-| `reason`   | text                     |                                                                                     |
-| `at`       | timestamp with time zone |                                                                                     |
+| Column     | Type                     |                            |
+| ---------- | ------------------------ | -------------------------- |
+| `id`       | text                     | the key                    |
+| `role`     | text                     | → `admin_roles`            |
+| `sections` | text[]                   | one of 27 values           |
+| `manage`   | text[]                   | optional, one of 27 values |
+| `powers`   | text[]                   | one of 20 values           |
+| `by`       | text                     |                            |
+| `reason`   | text                     |                            |
+| `at`       | timestamp with time zone |                            |
 
 Indexes:
 
@@ -225,7 +347,7 @@ A large change waiting for a second member of staff.
 | -------------- | ------------------------ | ------------------------------------------------------------------------------------ |
 | `id`           | text                     | the key                                                                              |
 | `country`      | text                     | `KE` `UG` `TZ` `RW` `GH` `NG`                                                        |
-| `kind`         | text                     | one of 14 values                                                                     |
+| `kind`         | text                     | one of 16 values                                                                     |
 | `title`        | text                     |                                                                                      |
 | `detail`       | text                     | starts as `""`                                                                       |
 | `amount`       | bigint                   | optional                                                                             |
@@ -265,9 +387,12 @@ Everything staff did, and what was refused.
 | `country`      | text                     | `KE` `UG` `TZ` `RW` `GH` `NG` |
 | `actor`        | text                     |                               |
 | `actor_role`   | text                     | optional                      |
+| `actor_id`     | text                     | optional                      |
+| `session_id`   | text                     | optional                      |
 | `action`       | text                     |                               |
 | `target`       | text                     |                               |
 | `ip`           | text                     | optional                      |
+| `agent`        | text                     | optional                      |
 | `outcome`      | text                     | `ok` `denied` `failed`        |
 | `reason`       | text                     | optional                      |
 | `subject_kind` | text                     | optional, one of 19 values    |
@@ -1504,7 +1629,7 @@ Rows are deleted 90 days after `closed_at`.
 | `level`     | text                     | `critical` `warning` |
 | `title`     | text                     |                      |
 | `detail`    | text                     |                      |
-| `section`   | text                     | one of 25 values     |
+| `section`   | text                     | one of 27 values     |
 | `open`      | boolean                  | starts as `true`     |
 | `opened_at` | timestamp with time zone |                      |
 | `closed_at` | timestamp with time zone | optional             |

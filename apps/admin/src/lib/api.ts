@@ -6,7 +6,8 @@ import { cache } from 'react';
 import type { z } from 'zod';
 import { pickCountry } from './country';
 import { env } from './env';
-import { clientIp, seal, unseal } from './seal';
+import { clientIp, openSession, sealSession } from './seal';
+import { sessionCookie } from './session';
 
 export class ApiFailure extends Error {
   constructor(
@@ -18,20 +19,23 @@ export class ApiFailure extends Error {
   }
 }
 
-const cookieName = () => (env().KIOSK_ENV === 'development' ? 'kiosk_admin' : '__Host-kiosk_admin');
 export async function startSession(token: string, expiresAt: string) {
-  (await cookies()).set(cookieName(), seal(token, env().ADMIN_SESSION_SECRET), {
-    httpOnly: true,
-    secure: env().KIOSK_ENV !== 'development',
-    sameSite: 'strict',
-    path: '/',
+  const { ADMIN_SESSION_SECRET, KIOSK_ENV } = env();
+  const { name, options } = sessionCookie(KIOSK_ENV);
+  (await cookies()).set(name, sealSession(token, ADMIN_SESSION_SECRET), {
+    ...options,
     expires: new Date(expiresAt),
   });
 }
 export async function endSession() {
-  (await cookies()).delete({ name: cookieName(), path: '/', secure: env().KIOSK_ENV !== 'development' });
+  const { name, options } = sessionCookie(env().KIOSK_ENV);
+  (await cookies()).delete({ name, path: options.path, secure: options.secure });
 }
-const token = async () => unseal((await cookies()).get(cookieName())?.value, env().ADMIN_SESSION_SECRET);
+const token = async () => {
+  const { ADMIN_SESSION_SECRET, KIOSK_ENV } = env();
+  const cookie = (await cookies()).get(sessionCookie(KIOSK_ENV).name)?.value;
+  return openSession(cookie, ADMIN_SESSION_SECRET)?.token ?? null;
+};
 
 /** Every call goes from this server to the API. The browser never holds the token or the API's address. */
 export async function call<S extends z.ZodType>(
@@ -41,7 +45,8 @@ export async function call<S extends z.ZodType>(
   body?: unknown,
   bearer?: string | null,
 ): Promise<z.output<S>> {
-  const ip = clientIp((await headers()).get('x-forwarded-for'), env().TRUST_PROXY_HOPS);
+  const from = await headers();
+  const ip = clientIp(from.get('x-forwarded-for'), env().TRUST_PROXY_HOPS);
   const country = await pickCountry();
   const using = bearer === undefined ? await token() : bearer;
   let res: Response;
@@ -53,6 +58,8 @@ export async function call<S extends z.ZodType>(
       headers: {
         'X-Country': country,
         'X-Service-Token': env().ADMIN_SERVICE_TOKEN,
+        // Kept with each sign-in and in the audit log.
+        'User-Agent': (from.get('user-agent') ?? '').slice(0, 300),
         ...(ip && { 'X-Client-Ip': ip }),
         ...(using && { Authorization: `Bearer ${using}` }),
         ...(body !== undefined && { 'Content-Type': 'application/json' }),

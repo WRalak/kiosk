@@ -1,10 +1,10 @@
 import { sql, type SQL } from 'drizzle-orm';
-import { addUp, localDay, rows, type Filter } from '../database/model';
+import { addUp, like, localDay, rows, type Filter } from '../database/model';
 import * as t from '../models';
 import { aheadBy, localTime, maskPhone } from '@kiosk/utilities';
 import { CATEGORIES } from '@kiosk/shared-types';
 import { REPORTS, type Profitability, type ReportFilters, type ReportKey } from '@kiosk/validation';
-import { AuditLog } from '../models/admin';
+import { AdminSignIn, AdminUser, AuditLog } from '../models/admin';
 import { Promotion } from '../models/commerce';
 import { Job } from '../models/delivery';
 import {
@@ -19,6 +19,8 @@ import { Account } from '../models/identity';
 import { Business, Order, Rider } from '../models/marketplace';
 import { Payment, Refund } from '../models/payments';
 import { lastContacts, NEVER_ORDERED } from './contacts';
+import { deviceName } from './device-name';
+import { roleNames } from './permissions';
 import { dayStart, toCsv } from './finance';
 
 const l = t.ledgerEntries;
@@ -702,11 +704,27 @@ const BUILD: Record<ReportKey, (f: ReportFilters, r: Range) => Promise<Table>> =
     const rows = await AuditLog.find({
       at: { $gte: r.from, $lt: r.to },
       ...(f.about && { subjectId: f.about }),
+      ...(f.actor && { actor: f.actor }),
+      ...(f.outcome && { outcome: f.outcome }),
+      ...(f.words && {
+        $or: [{ action: like(f.words) }, { target: like(f.words) }, { reason: like(f.words) }],
+      }),
     })
       .sort({ at: 1 })
       .limit(MAX_ROWS);
     return [
-      ['Time', 'Staff member', 'Role', 'Action', 'Target', 'Reason', 'Result', 'Address'],
+      [
+        'Time',
+        'Staff member',
+        'Role',
+        'Action',
+        'Target',
+        'Reason',
+        'Result',
+        'Address',
+        'Browser',
+        'Approval',
+      ],
       ...rows.map((x): Cell[] => [
         kenyaTime(x.at),
         x.actor,
@@ -716,6 +734,43 @@ const BUILD: Record<ReportKey, (f: ReportFilters, r: Range) => Promise<Table>> =
         x.reason ?? '',
         x.outcome,
         x.ip ?? '',
+        x.agent ? deviceName(x.agent) : '',
+        x.approvalId ?? '',
+      ]),
+    ];
+  },
+  /** Everyone, whatever dates are asked for: it is a list and not a history. */
+  async administrators() {
+    const [people, named] = await Promise.all([AdminUser.find().sort({ name: 1 }), roleNames()]);
+    const name = (id: string | null | undefined) => people.find((p) => p.id === id)?.name ?? '';
+    return [
+      ['Name', 'Email', 'Phone', 'Role', 'Status', 'Last sign-in', 'Created', 'Invited by'],
+      ...people.map((p): Cell[] => [
+        p.name,
+        p.email,
+        p.phone ?? '',
+        named(p.role),
+        p.status,
+        p.lastSignInAt ? kenyaTime(p.lastSignInAt) : 'Never',
+        kenyaTime(p.createdAt),
+        name(p.invitedBy),
+      ]),
+    ];
+  },
+  async admin_sign_ins(_f, r) {
+    const rows = await AdminSignIn.find({ at: { $gte: r.from, $lt: r.to } })
+      .sort({ at: 1 })
+      .limit(MAX_ROWS);
+    return [
+      ['Time', 'Email', 'Result', 'Reason', 'Stands out', 'Address', 'Browser'],
+      ...rows.map((x): Cell[] => [
+        kenyaTime(x.at),
+        x.email,
+        x.ok ? 'Signed in' : 'Refused',
+        x.reason ?? '',
+        x.odd ?? '',
+        x.ip ?? '',
+        x.agent ? deviceName(x.agent) : '',
       ]),
     ];
   },

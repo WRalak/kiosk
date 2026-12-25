@@ -37,7 +37,7 @@ import { LiveChip } from './updates';
 
 /** One marker for each state. They differ in shape as well as colour. */
 const MARK = {
-  available: <circle r="8" fill="#fff" stroke="#14853f" strokeWidth="5" />,
+  available: <circle r="8" fill="#fff" stroke="#168a45" strokeWidth="5" />,
   collecting: (
     <rect
       x="-8"
@@ -53,7 +53,7 @@ const MARK = {
   ),
   delivering: (
     <>
-      <circle r="12" fill="#14853f" stroke="#fff" strokeWidth="2.5" />
+      <circle r="12" fill="#168a45" stroke="#fff" strokeWidth="2.5" />
       <path d="M-4 -5.5 L6 0 L-4 5.5 Z" fill="#fff" />
     </>
   ),
@@ -61,7 +61,7 @@ const MARK = {
     <>
       <path
         d="M0 -14 L14 11 L-14 11 Z"
-        fill="#c62828"
+        fill="#dc3545"
         stroke="#fff"
         strokeWidth="2.5"
         strokeLinejoin="round"
@@ -95,7 +95,7 @@ const MARK = {
   failed: (
     <>
       <path d="M-7 -7 L7 7 M7 -7 L-7 7" stroke="#fff" strokeWidth="8" strokeLinecap="round" />
-      <path d="M-7 -7 L7 7 M7 -7 L-7 7" stroke="#c62828" strokeWidth="4" strokeLinecap="round" />
+      <path d="M-7 -7 L7 7 M7 -7 L-7 7" stroke="#dc3545" strokeWidth="4" strokeLinecap="round" />
     </>
   ),
 } satisfies Record<string, ReactNode>;
@@ -619,7 +619,7 @@ function Map({
                     textAnchor="middle"
                     fontSize="12"
                     fontWeight="700"
-                    fill="#14161a"
+                    fill="#202124"
                     stroke="#fff"
                     strokeWidth="3"
                     paintOrder="stroke"

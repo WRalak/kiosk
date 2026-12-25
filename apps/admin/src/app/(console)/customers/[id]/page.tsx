@@ -120,7 +120,7 @@ export default async function Customer({ params }: PageProps<'/customers/[id]'>)
       )}
       {c.limits.length > 0 && (
         <p role="alert" className="card mb-5 border-red bg-red-tint">
-          <strong className="text-red">
+          <strong className="text-red-dark">
             {`Stopped from: ${c.limits.map((l) => LIMIT_LABELS[l].toLowerCase()).join(', ')}. `}
           </strong>
           {c.limitsUntil ? `Until ${when(c.limitsUntil)}. ` : 'Until staff lift it. '}

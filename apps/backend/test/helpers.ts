@@ -1,4 +1,4 @@
-import { TEST_OTP, type AdminRole, type Role, type StaffRole } from '@kiosk/shared-types';
+import { TEST_OTP, type Role, type StaffRole } from '@kiosk/shared-types';
 import { normalisePhone, type Me } from '@kiosk/validation';
 import type { Express } from 'express';
 import request from 'supertest';
@@ -160,7 +160,7 @@ export const oneIsEnough = async () => {
 };
 
 /** `who` tells two people with the same role apart. */
-export async function createAdmin(deps: Deps, role: AdminRole, who: string = role) {
+export async function createAdmin(deps: Deps, role: string, who: string = role) {
   const secret = newTotpSecret();
   const password = 'correct horse battery';
   const email = `${who}@kiosk.co.ke`;
@@ -190,6 +190,7 @@ export async function createAdmin(deps: Deps, role: AdminRole, who: string = rol
         get: (path: string) => request(app).get(path).set(headers),
         post: (path: string, body: object = {}) => request(app).post(path).set(headers).send(body),
         put: (path: string, body: object = {}) => request(app).put(path).set(headers).send(body),
+        patch: (path: string, body: object = {}) => request(app).patch(path).set(headers).send(body),
       };
     },
   };

@@ -118,7 +118,8 @@ export function countryRoutes(
     },
   });
   api.route({
-    ...settings,
+    ...common,
+    use: requireSection('admins', 'view'),
     method: 'put',
     path: '/v1/admin/staff/:id/countries',
     summary: 'Choose which countries someone works in',
@@ -129,11 +130,19 @@ export function countryRoutes(
       await needPower(req, 'staff');
       const user = await AdminUser.findById(params.id);
       if (!user) throw notFound('Staff member not found.');
+      if (user.id === adminOf(req).user.id)
+        throw new ApiError(409, 'NOT_YOURSELF', 'Someone else has to change your account.');
       const countries = [...new Set(body.countries)];
-      await act(req, `Set countries to ${countries.join(', ')}`, user.email, async (session) => {
-        await AdminUser.updateOne({ id: user.id }, { $set: { countries } }, { session });
-        await AdminSession.deleteMany({ adminUserId: user.id }, { session });
-      });
+      await act(
+        req,
+        `Set countries to ${countries.join(', ')}`,
+        user.email,
+        async (session) => {
+          await AdminUser.updateOne({ id: user.id }, { $set: { countries } }, { session });
+          await AdminSession.deleteMany({ adminUserId: user.id }, { session });
+        },
+        { subject: ['staff', user.id], before: { countries: user.countries }, after: { countries } },
+      );
       return { ok: true as const };
     },
   });

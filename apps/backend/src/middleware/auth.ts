@@ -3,11 +3,12 @@ import { countryOfPhone, HOME_COUNTRY } from '@kiosk/shared-types';
 import type { Request, RequestHandler } from 'express';
 import type { Deps } from '../app';
 import { ApiError, forbidden, unauthenticated } from '../http/errors';
-import { AdminSession, AdminUser, type AdminUserDoc } from '../models/admin';
+import { AdminUser, type AdminUserDoc } from '../models/admin';
 import { Account, Session, type AccountDoc } from '../models/identity';
 import { openRole, stopped, type StaffContext } from '../services/accounts';
 import { acrossCountries, countryNow, enterCountry } from '../country';
 import { notOpen, openCountries } from '../services/countries';
+import { adminSession } from '../services/admin-auth';
 import { audit } from '../services/audit';
 import { accessOf, type Access } from '../services/permissions';
 import { safeEqual } from '../services/crypto';
@@ -25,9 +26,9 @@ export interface AuthContext {
 
 // Kept off the request object, so nothing sent by a client can be mistaken for it.
 const contexts = new WeakMap<Request, AuthContext>();
-const admins = new WeakMap<Request, { user: AdminUserDoc; tokenHash: string; access: Access }>();
+const admins = new WeakMap<Request, { user: AdminUserDoc; sessionId: string; access: Access }>();
 
-function bearer(req: Request): string {
+export function bearer(req: Request): string {
   const match = /^Bearer ([\w-]{20,100})$/.exec(req.headers.authorization ?? '');
   if (!match) throw unauthenticated();
   return match[1]!;
@@ -126,21 +127,21 @@ export function guards({ env, vault }: Deps) {
   const adminSignedIn: RequestHandler[] = [
     service,
     async (req, _res, next) => {
-      const tokenHash = vault.hash('admin-session', bearer(req));
-      const session = await AdminSession.findOne({ tokenHash, expiresAt: { $gt: new Date() } });
+      const session = await adminSession(vault, bearer(req), wherefrom(req));
       const user = session && (await AdminUser.findById(session.adminUserId));
       if (!user?.active) throw unauthenticated();
       if (user.role !== 'super_admin' && !user.countries.includes(countryNow()))
         throw forbidden('You don’t work in that country.');
-      admins.set(req, { user, tokenHash, access: await accessOf(user.role) });
+      admins.set(req, { user, sessionId: session!.id, access: await accessOf(user.role) });
       next();
     },
   ];
 
-  const requireSection = (section: AdminSection): RequestHandler[] => [
+  /** Opening the part for a GET, and being allowed to change it for anything else, unless it says that it only looks. */
+  const requireSection = (section: AdminSection, need?: Need): RequestHandler[] => [
     ...adminSignedIn,
     async (req, _res, next) => {
-      await checkSection(req, section);
+      await checkSection(req, section, need);
       next();
     },
   ];
@@ -148,17 +149,30 @@ export function guards({ env, vault }: Deps) {
   return { signedIn, optionalSession, requireRole, requireStaff, service, adminSignedIn, requireSection };
 }
 
+type Need = 'view' | 'manage';
 /** Throws 403 and writes the refusal to the audit log. */
-export async function checkSection(req: Request, section: AdminSection): Promise<void> {
-  const { user, access } = adminOf(req);
-  if (access.sections.includes(section)) return;
+export async function checkSection(
+  req: Request,
+  section: AdminSection,
+  need: Need = req.method === 'GET' ? 'view' : 'manage',
+): Promise<void> {
+  const { access } = adminOf(req);
+  const opens = access.sections.includes(section);
+  if (opens && (need === 'view' || access.manage.includes(section))) return;
   await audit({
-    actor: user.email,
-    actorRole: user.role,
-    action: `Tried to open ${section}`,
+    ...whoDid(req),
+    action: `Tried to ${opens ? 'change' : 'open'} ${section}`,
     target: section,
-    ip: req.ip,
     outcome: 'denied',
   });
-  throw forbidden('Your role can’t open this.');
+  throw forbidden(opens ? 'Your role can look at this but not change it.' : 'Your role can’t open this.');
 }
+
+/** The address and browser a request came from. */
+export const wherefrom = (req: Request) => ({ ip: req.ip, agent: req.get('user-agent')?.slice(0, 300) });
+export type Wherefrom = ReturnType<typeof wherefrom>;
+/** Who an audit entry is by, and from where. */
+export const whoDid = (req: Request) => {
+  const { user, sessionId } = adminOf(req);
+  return { actor: user.email, actorRole: user.role, actorId: user.id, sessionId, ...wherefrom(req) };
+};

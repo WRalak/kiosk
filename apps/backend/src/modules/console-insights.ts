@@ -194,7 +194,7 @@ export function consoleInsightRoutes(api: Api, deps: Deps): void {
     method: 'put',
     path: '/v1/admin/me/pins',
     summary: 'The figures this person keeps at the top of Pulse',
-    use: requireSection('overview'),
+    use: requireSection('overview', 'view'),
     body: pinsBody,
     response: okResponse,
     handler: async ({ body }, req) => {

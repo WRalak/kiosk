@@ -51,7 +51,7 @@ export default async function Finance({ searchParams }: PageProps<'/finance'>) {
       </Head>
       <FilterForm path="/finance" chosen={chosen} />
       {!d.balanced && (
-        <p role="alert" className="card mb-5 border-red bg-red-tint font-semibold text-red">
+        <p role="alert" className="card mb-5 border-red bg-red-tint font-semibold text-red-dark">
           The ledger doesn’t balance. Stop payouts and ask engineering to look before anything else is sent.
         </p>
       )}

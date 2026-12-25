@@ -22,6 +22,13 @@ export function unseal(sealed: string | undefined, secret: string): string | nul
     return null;
   }
 }
+/** The token, and when it was given out, so the console knows when to ask for a new one. */
+export const sealSession = (token: string, secret: string, now = Date.now()) =>
+  seal(`${token}.${now}`, secret);
+export function openSession(sealed: string | undefined, secret: string) {
+  const [token, since] = (unseal(sealed, secret) ?? '').split('.');
+  return token ? { token, since: Number(since) || 0 } : null;
+}
 /** The browser's address, counted from the right: each trusted proxy adds one entry. */
 export function clientIp(forwarded: string | null, hops: number): string | null {
   const list = (forwarded ?? '').split(',').map((x) => x.trim());

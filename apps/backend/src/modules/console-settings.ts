@@ -1,18 +1,10 @@
 import { sql } from 'drizzle-orm';
 import { type DocOf } from '../database/model';
-import * as t from '../models';
 import type { commissionRule } from '@kiosk/validation';
-import {
-  ADMIN_ROLE_LABELS,
-  COUNTRY_CODES,
-  CATEGORIES,
-  CATEGORY_KEYS,
-  type DocumentType,
-} from '@kiosk/shared-types';
+import { CATEGORIES, CATEGORY_KEYS, type DocumentType } from '@kiosk/shared-types';
 import {
   adminExpiring,
   adminSettings,
-  adminStaff,
   commissionBody,
   CONFIG,
   CONFIG_KEYS,
@@ -22,17 +14,14 @@ import {
   FINANCIAL_KEYS,
   previewBody,
   previewResponse,
-  reasonBody,
   restoreBody,
   type ConfigKey,
-  inviteBody,
-  newLogin,
   objectId,
   okResponse,
+  myDetailsBody,
   passwordBody,
   planForBody,
   reminderBody,
-  staffBody,
   ticketResponse,
 } from '@kiosk/validation';
 import { verify } from '@node-rs/argon2';
@@ -45,11 +34,11 @@ import { ApiError, notFound } from '../http/errors';
 import type { Api } from '../http/route';
 import { adminOf, guards } from '../middleware/auth';
 import { ConfigDraft } from '../models/care';
-import { AdminSession, AdminUser, AuditLog } from '../models/admin';
+import { AdminSession, AdminUser } from '../models/admin';
 import { CommissionRule, ConfigVersion } from '../models/finance';
 import { Account, RoleGrant } from '../models/identity';
 import { Business, Rider } from '../models/marketplace';
-import { freshLogin, hashPassword } from '../services/admin-auth';
+import { hashPassword } from '../services/admin-auth';
 import {
   addCommissionRule,
   checkRule,
@@ -310,7 +299,8 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
     handler: async ({ params, body }, req) => shown(await publish(req, { key: params.key, ...body })),
   });
   api.route({
-    ...settings,
+    ...common,
+    use: requireSection('settings', 'view'),
     method: 'post',
     path: '/v1/admin/settings/:key/preview',
     summary: 'What a change would do, without making it',
@@ -476,192 +466,6 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
   });
 
   // ---- Staff ----
-  const staffList = async (me: string): Promise<z.input<typeof adminStaff>> => {
-    const [users, sessions, seen] = await Promise.all([
-      AdminUser.find().sort({ active: -1, name: 1 }),
-      AdminSession.find({ expiresAt: { $gt: new Date() } }).sort({ createdAt: -1 }),
-      AuditLog.totals<{ id: string; at: Date }>(
-        { id: sql`${t.auditLogs.actor}`, at: sql`max(${t.auditLogs.at})` },
-        { outcome: 'ok' },
-        sql`group by 1`,
-      ),
-    ]);
-    return {
-      staff: users.map((u) => ({
-        id: String(u.id),
-        name: u.name,
-        email: u.email,
-        role: u.role,
-        active: u.active,
-        lastActive: seen.find((s) => s.id === u.email)?.at.toISOString() ?? null,
-        countries: u.role === 'super_admin' ? [...COUNTRY_CODES] : u.countries,
-        you: u.id === me,
-        sessions: sessions
-          .filter((s) => s.adminUserId === u.id)
-          .map((s) => ({
-            since: s.createdAt.toISOString(),
-            until: s.expiresAt.toISOString(),
-            ip: s.ip ?? null,
-          })),
-      })),
-    };
-  };
-  const credentials = async (email: string) => {
-    const { stored, password } = await freshLogin(deps.vault);
-    return { stored, login: { email, password } };
-  };
-  api.route({
-    ...settings,
-    method: 'get',
-    path: '/v1/admin/staff',
-    summary: 'KIOSK staff',
-    response: adminStaff,
-    handler: async (_input, req) => staffList(adminOf(req).user.id),
-  });
-  api.route({
-    ...settings,
-    method: 'post',
-    path: '/v1/admin/staff',
-    summary: 'Add a staff member. Their first password is shown once.',
-    status: 201,
-    body: inviteBody,
-    response: newLogin,
-    handler: async ({ body }, req) => {
-      await needPower(req, 'staff');
-      if (await AdminUser.exists({ email: body.email }))
-        throw new ApiError(409, 'EMAIL_TAKEN', 'Someone already has that email.');
-      if (body.role === 'super_admin' && (await configAt('approvals')).staff)
-        throw new ApiError(
-          409,
-          'TWO_STEPS',
-          'Add them with another role first, then change it. Making a Super Admin needs a second person.',
-        );
-      const { stored, login } = await credentials(body.email);
-      await act(
-        req,
-        `Added a staff member (${body.role})`,
-        body.email,
-        (session) => AdminUser.create({ ...body, ...stored, madeBy: adminOf(req).user.id }, { session }),
-        { subject: ['staff', body.email], after: { role: body.role } },
-      );
-      return login;
-    },
-  });
-  const setRole = twoPeople(
-    deps,
-    'staff_role',
-    z.object({ id: objectId, body: staffBody }),
-    async (req, { id: staffId, body }) => {
-      const user = await AdminUser.findById(staffId);
-      if (!user) throw notFound('Staff member not found.');
-      await act(
-        req,
-        `Set role to ${body.role}, ${body.active ? 'active' : 'deactivated'}`,
-        user.email,
-        async (session) => {
-          await AdminUser.updateOne(
-            { id: user.id },
-            { $set: { role: body.role, active: body.active } },
-            { session },
-          );
-          await AdminSession.deleteMany({ adminUserId: user.id }, { session });
-        },
-        {
-          subject: ['staff', user.id],
-          reason: body.reason,
-          before: { role: user.role, active: user.active },
-          after: { role: body.role, active: body.active },
-        },
-      );
-    },
-  );
-  api.route({
-    ...settings,
-    method: 'patch',
-    path: '/v1/admin/staff/:id',
-    summary:
-      'Stop someone signing in, at once. Changing a role or letting them back in needs a second person.',
-    params: id,
-    body: staffBody,
-    response: adminStaff,
-    handler: async ({ params, body }, req) => {
-      await needPower(req, 'staff');
-      const me = adminOf(req).user.id;
-      // So there is always at least one Super Admin: the one making the change.
-      if (me === params.id)
-        throw new ApiError(409, 'NOT_YOURSELF', 'Another Super Admin has to change your account.');
-      const user = await AdminUser.findById(params.id);
-      if (!user) throw notFound('Staff member not found.');
-      const more = body.role !== user.role || (body.active && !user.active);
-      const { waiting } = await setRole(
-        req,
-        more && (await configAt('approvals')).staff,
-        { id: user.id, body },
-        {
-          title: `${user.name}: ${ADMIN_ROLE_LABELS[user.role]} → ${ADMIN_ROLE_LABELS[body.role]}`,
-          detail: `${user.email}${body.active ? '' : ', and stop them signing in'}`,
-          subject: ['staff', user.id],
-          reason: body.reason,
-        },
-      );
-      return { ...(await staffList(me)), waiting };
-    },
-  });
-  api.route({
-    ...settings,
-    method: 'post',
-    path: '/v1/admin/staff/:id/sign-out',
-    summary: 'Sign someone out of the console everywhere',
-    params: id,
-    body: reasonBody,
-    response: okResponse,
-    handler: async ({ params, body }, req) => {
-      await needPower(req, 'staff');
-      const user = await AdminUser.findById(params.id);
-      if (!user) throw notFound('Staff member not found.');
-      await act(
-        req,
-        'Signed a staff member out',
-        user.email,
-        (session) => AdminSession.deleteMany({ adminUserId: user.id }, { session }),
-        { subject: ['staff', user.id], reason: body.reason },
-      );
-      return { ok: true as const };
-    },
-  });
-  api.route({
-    ...settings,
-    method: 'post',
-    path: '/v1/admin/staff/:id/reset',
-    summary: 'New password for someone who lost theirs. They set up their authenticator again.',
-    params: id,
-    response: newLogin,
-    handler: async ({ params }, req) => {
-      await needPower(req, 'staff');
-      const user = await AdminUser.findById(params.id);
-      if (!user) throw notFound('Staff member not found.');
-      const { stored, login } = await credentials(user.email);
-      await act(
-        req,
-        'Reset a staff sign-in',
-        user.email,
-        async (session) => {
-          await AdminUser.updateOne(
-            { id: user.id },
-            {
-              // Whoever reset it has seen it, so from now on the two of them count as one for approvals.
-              $set: { ...stored, madeBy: adminOf(req).user.id },
-              $unset: { lockedUntil: 1 },
-            },
-            { session },
-          );
-          await AdminSession.deleteMany({ adminUserId: user.id }, { session });
-        },
-        { subject: ['staff', user.id] },
-      );
-      return login;
-    },
-  });
   api.route({
     ...common,
     use: adminSignedIn,
@@ -671,7 +475,7 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
     body: passwordBody,
     response: okResponse,
     handler: async ({ body }, req) => {
-      const { user, tokenHash } = adminOf(req);
+      const { user, sessionId } = adminOf(req);
       await consume(`admin-password:${user.id}`, 5, 900);
       const { passwordHash } = await AdminUser.findById(user.id).select('+passwordHash').orFail();
       if (!(await verify(passwordHash, body.current)))
@@ -679,8 +483,39 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
       const next = await hashPassword(body.next);
       await act(req, 'Changed own password', user.email, async (session) => {
         await AdminUser.updateOne({ id: user.id }, { $set: { passwordHash: next } }, { session });
-        await AdminSession.deleteMany({ adminUserId: user.id, tokenHash: { $ne: tokenHash } }, { session });
+        await AdminSession.deleteMany({ adminUserId: user.id, id: { $ne: sessionId } }, { session });
       });
+      return { ok: true as const };
+    },
+  });
+  api.route({
+    ...common,
+    use: adminSignedIn,
+    method: 'patch',
+    path: '/v1/admin/me/details',
+    summary: 'Your own name and phone. Your email, role and status are for someone else to change.',
+    body: myDetailsBody,
+    response: okResponse,
+    handler: async ({ body }, req) => {
+      const { user } = adminOf(req);
+      await act(
+        req,
+        'Changed own details',
+        user.email,
+        (session) =>
+          AdminUser.updateOne(
+            { id: user.id },
+            body.phone
+              ? { $set: { name: body.name, phone: body.phone } }
+              : { $set: { name: body.name }, $unset: { phone: 1 } },
+            { session },
+          ),
+        {
+          subject: ['staff', user.id],
+          before: { name: user.name, phone: user.phone ?? null },
+          after: body,
+        },
+      );
       return { ok: true as const };
     },
   });

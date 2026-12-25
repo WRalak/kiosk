@@ -71,7 +71,7 @@ const FIGURES: Record<
   },
   activeDeliveries: {
     icon: Truck,
-    color: '#14853f',
+    color: '#168a45',
     label: 'Active deliveries',
     note: 'Trips a rider has taken',
     path: '/live/deliveries',
@@ -111,7 +111,7 @@ const FIGURES: Record<
   },
   customersActive: {
     icon: Users,
-    color: '#14853f',
+    color: '#168a45',
     label: 'Customers online',
     note: 'Used the app in the last 30 min',
     path: '/customers?view=active',
@@ -119,7 +119,7 @@ const FIGURES: Record<
   },
   gmvToday: {
     icon: Layers,
-    color: '#1d4ed8',
+    color: '#263b80',
     label: 'GMV today',
     note: 'Goods ordered, not cancelled',
     path: '/orders?view=today',
@@ -128,7 +128,7 @@ const FIGURES: Record<
   },
   revenueToday: {
     icon: Banknote,
-    color: '#14853f',
+    color: '#168a45',
     label: 'Platform revenue',
     note: 'What KIOSK earned today',
     path: '/finance/overview',
@@ -137,7 +137,7 @@ const FIGURES: Record<
   },
   failedPayments: {
     icon: CreditCard,
-    color: '#c62828',
+    color: '#dc3545',
     label: 'Failed payments',
     note: 'Today',
     path: '/transactions?view=failed_today',
@@ -180,7 +180,7 @@ export function Figures({
             <span className="min-w-0">
               <span className="block text-[13px] font-medium">{label}</span>
               <span
-                className={`mt-0.5 block font-head text-xl font-extrabold tabular-nums ${bad ? 'text-red' : ''}`}
+                className={`mt-0.5 block font-head text-xl font-extrabold tabular-nums ${bad ? 'text-red-dark' : ''}`}
               >
                 {money ? ksh(figures[k]!) : whole(figures[k]!)}
               </span>
@@ -216,11 +216,11 @@ const Problem = ({ p }: { p: AdminProblem }) => {
       <Icon
         size={18}
         aria-hidden
-        className={`mt-0.5 shrink-0 ${critical ? 'text-red' : 'text-orange-text'}`}
+        className={`mt-0.5 shrink-0 ${critical ? 'text-red-dark' : 'text-orange-text'}`}
       />
       <div className="min-w-0 flex-1">
         <p className="font-semibold">
-          {critical && <span className="text-red">Critical: </span>}
+          {critical && <span className="text-red-dark">Critical: </span>}
           {p.title}
         </p>
         <p className="text-[13px] text-muted">{p.detail}</p>
@@ -269,7 +269,7 @@ export function Problems({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2>
           {count(problems.length, 'thing needs', 'things need')} a person
-          {critical > 0 && <span className="text-red">{`, ${whole(critical)} critical`}</span>}
+          {critical > 0 && <span className="text-red-dark">{`, ${whole(critical)} critical`}</span>}
         </h2>
         {most && problems.length > most && (
           <Link className="link text-[13px]" href="/alerts">

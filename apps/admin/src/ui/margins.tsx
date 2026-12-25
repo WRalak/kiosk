@@ -25,7 +25,7 @@ export function Margins({ rows, refused }: { rows: MarginRow[]; refused: string[
           <td className="num">{ksh(r.riderPay)}</td>
           <td className="num">{ksh(r.processing)}</td>
           <td className="num">{ksh(r.operating)}</td>
-          <td className={`num font-bold ${r.margin < 0 ? 'text-red' : ''}`}>{ksh(r.margin)}</td>
+          <td className={`num font-bold ${r.margin < 0 ? 'text-red-dark' : ''}`}>{ksh(r.margin)}</td>
           <td>
             {r.shortfall === 0 ? (
               <Chip tone="green">Pays for itself</Chip>

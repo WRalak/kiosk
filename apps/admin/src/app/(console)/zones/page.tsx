@@ -32,7 +32,7 @@ export default async function Zones() {
         />
       </Head>
       {refused.length > 0 && (
-        <p role="alert" className="card mb-5 border-red bg-red-tint font-semibold text-red">
+        <p role="alert" className="card mb-5 border-red bg-red-tint font-semibold text-red-dark">
           {`KIOSK is refusing these deliveries because they lose money and no subsidy covers them: ${refused.join('; ')}. A Super Admin can change prices or the subsidy in Settings.`}
         </p>
       )}

@@ -121,7 +121,7 @@ describe('checking settings', () => {
 
   it('reports services by name, never by value', () => {
     const states = serviceStates({ ...productionEnv, AT_USERNAME: '' });
-    expect(states.map((s) => s.state)).toEqual(['set', 'set', 'set', 'part', 'set']);
+    expect(states.map((s) => s.state)).toEqual(['set', 'set', 'set', 'part', 'set', 'off']);
     expect(states[3]!.missing).toEqual(['AT_USERNAME']);
     const run = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/check-env.ts'], {
       cwd: join(root, 'apps/backend'),

@@ -79,6 +79,7 @@ describe('the backend’s shape', () => {
   it('keeps history from being edited, and lists it for the database role', async () => {
     const history = MODELS.filter((m) => m.options.appendOnly);
     expect(history.map((m) => m.name).sort()).toEqual([
+      'admin_sign_ins',
       'audit_logs',
       'case_events',
       'commission_rules',

@@ -2,10 +2,11 @@
  *  Safe to run again, and safe in production: it only adds what is missing. */
 import { connectDb, disconnectDb } from '../src/db';
 import { loadEnv } from '../src/env';
-import { setupReviewers, setupZones } from '../src/setup';
+import { setupReviewers, setupRoles, setupZones } from '../src/setup';
 
 const env = loadEnv(process.env);
 await connectDb(env.DATABASE_URL);
+await setupRoles();
 const zones = await setupZones();
 const reviewers = await setupReviewers(env.REVIEW_LOGINS);
 await disconnectDb();

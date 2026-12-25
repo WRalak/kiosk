@@ -1,5 +1,12 @@
-import { ESTATE_CENTRES, MOMBASA_ESTATES } from '@kiosk/shared-types';
+import {
+  ADMIN_ROLE_LABELS,
+  ADMIN_ROLE_NOTES,
+  ADMIN_ROLES,
+  ESTATE_CENTRES,
+  MOMBASA_ESTATES,
+} from '@kiosk/shared-types';
 import type { Env } from './env';
+import { AdminRoleRow } from './models/admin';
 import { Address, Zone } from './models/commerce';
 import { Account, RoleGrant } from './models/identity';
 import { Business, Product, Rider, Staff } from './models/marketplace';
@@ -30,6 +37,20 @@ export async function setupZones(): Promise<number> {
     })),
   );
   return missing.length;
+}
+
+/** KIOSK's own staff roles. Adds any that isn't there yet, as the migration does for a database that has some. */
+export async function setupRoles(): Promise<void> {
+  const known = (await AdminRoleRow.find()).map((r) => r.key);
+  await AdminRoleRow.create(
+    ADMIN_ROLES.filter((key) => !known.includes(key)).map((key) => ({
+      key,
+      name: ADMIN_ROLE_LABELS[key],
+      note: ADMIN_ROLE_NOTES[key],
+      builtIn: true,
+      by: 'KIOSK',
+    })),
+  );
 }
 
 const REVIEW_SHOP = 'KIOSK Review Shop';

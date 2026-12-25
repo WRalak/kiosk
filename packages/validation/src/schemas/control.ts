@@ -1,7 +1,5 @@
 import { z } from 'zod';
 import {
-  ADMIN_POWER_KEYS,
-  ADMIN_ROLES,
   ADMIN_SECTIONS,
   APPROVAL_KINDS,
   AUDIENCES,
@@ -54,28 +52,6 @@ export const adminRequests = paged(
 ).extend({ waiting: int });
 export const decideRequestBody = z.strictObject({ approve: z.boolean(), note: reason });
 
-// ---- Permissions ----
-
-export const adminPermissions = z.object({
-  roles: z.array(
-    z.object({
-      role: z.enum(ADMIN_ROLES),
-      sections: z.array(z.enum(ADMIN_SECTIONS)),
-      powers: z.array(z.enum(ADMIN_POWER_KEYS)),
-      /** The most it can be given. */
-      mostSections: z.array(z.enum(ADMIN_SECTIONS)),
-      mostPowers: z.array(z.enum(ADMIN_POWER_KEYS)),
-      people: int,
-      changed: z.object({ by: z.string(), at: isoDate, reason: z.string() }).nullable(),
-    }),
-  ),
-});
-export const roleAccessBody = z.strictObject({
-  sections: z.array(z.enum(ADMIN_SECTIONS)).max(ADMIN_SECTIONS.length),
-  powers: z.array(z.enum(ADMIN_POWER_KEYS)).max(ADMIN_POWER_KEYS.length),
-  reason,
-});
-
 // ---- Private details ----
 
 export const revealBody = z.strictObject({
@@ -107,6 +83,7 @@ export const adminAudit = paged(
     outcome: z.enum(['ok', 'denied', 'failed']),
     reason: z.string().nullable(),
     ip: z.string().nullable(),
+    device: z.string().nullable(),
     subject: link.nullable(),
     before: z.unknown(),
     after: z.unknown(),

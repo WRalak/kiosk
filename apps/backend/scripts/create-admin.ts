@@ -44,7 +44,7 @@ const renewed =
 if (known && !renewed?.matchedCount) {
   console.error(
     `${input.email} already has an account and has signed in with it. If the password or phone is lost, another
-super admin can help in the console: Configuration, Staff, New password. If there is no other, run this again with
+super admin can help in the console: Administration, Administrators, Require a new password. If there is no other, run this again with
 another email.`,
   );
   await disconnectDb();

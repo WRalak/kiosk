@@ -47,7 +47,7 @@ export default async function FinancialControl() {
         <Switcher me={me} at="/finance/overview" />
       </Head>
       {(!c.balanced || c.ledgerProblems > 0) && (
-        <p role="alert" className="card mb-5 border-red bg-red-tint font-semibold text-red">
+        <p role="alert" className="card mb-5 border-red bg-red-tint font-semibold text-red-dark">
           {c.balanced
             ? `The hourly check found ${whole(c.ledgerProblems)} problem${c.ledgerProblems === 1 ? '' : 's'} in the ledger. Look before sending payouts.`
             : 'The ledger doesn’t balance. Stop payouts and ask engineering to look before anything else is sent.'}

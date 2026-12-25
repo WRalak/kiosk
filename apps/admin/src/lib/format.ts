@@ -1,6 +1,7 @@
 import {
   ADMIN_ROLE_LABELS,
   CATEGORIES,
+  CUSTOM_ROLE,
   here,
   PAYMENT_LABELS,
   type AdminRole,
@@ -140,13 +141,16 @@ const TONES: Record<string, Tone> = {
   failed: 'red',
   expired: 'red',
   suspended: 'red',
+  accepted: 'green',
+  revoked: 'grey',
   denied: 'red',
   spent: 'red',
   refused: 'red',
 };
 export const tone = (status: string): Tone => TONES[status] ?? 'grey';
+/** For old entries, where only the key was kept. A role someone made has its name on Roles and permissions. */
 export const roleLabel = (role: string | null) =>
-  role ? (ADMIN_ROLE_LABELS[role as AdminRole] ?? words(role)) : '—';
+  role ? (ADMIN_ROLE_LABELS[role as AdminRole] ?? words(role.replace(CUSTOM_ROLE, ''))) : '—';
 
 export const SECTIONS: Record<AdminSection, { label: string; path: string }> = {
   overview: { label: 'Overview', path: '/' },
@@ -174,6 +178,8 @@ export const SECTIONS: Record<AdminSection, { label: string; path: string }> = {
   health: { label: 'System health', path: '/health' },
   audit: { label: 'Audit logs', path: '/audit' },
   privacy: { label: 'Privacy requests', path: '/privacy-requests' },
+  admins: { label: 'Administrators', path: '/team/people' },
+  roles: { label: 'Roles and permissions', path: '/team/roles' },
 };
 /** A page of the menu. `null` is for everybody. */
 export interface Tab {
@@ -286,10 +292,21 @@ export const MENU: { name: string; key: string; items: Item[] }[] = [
     key: 'y',
     items: [
       { ...tab('health'), more: [page('Database and jobs', '/health/system', 'health')] },
-      page('Admin users', '/settings/staff', 'settings'),
-      page('Roles and permissions', '/settings/permissions', 'settings'),
-      { ...tab('audit'), more: [page('Staff activity', '/audit/activity', 'audit')] },
       page('Security', '/security', 'audit', [tab('privacy')]),
+    ],
+  },
+  {
+    name: 'Administration',
+    key: 'd',
+    items: [
+      page('Admin overview', '/team', 'admins'),
+      tab('admins'),
+      page('Invitations', '/team/invitations', 'admins'),
+      tab('roles'),
+      page('Active sessions', '/team/sessions', 'admins'),
+      page('Login history', '/team/sign-ins', 'admins'),
+      { ...tab('audit'), more: [page('Staff activity', '/audit/activity', 'audit')] },
+      page('Pending approvals', '/requests', null),
     ],
   },
 ];
@@ -302,7 +319,8 @@ export const menuFor = (sections: readonly AdminSection[]) =>
       const [first, ...more] = [item, ...(item.more ?? [])].filter((t) => mayOpen(t, sections));
       return first ? [{ label: first.label, path: first.path, section: first.section, more }] : [];
     });
-    return items.length ? [{ ...g, items }] : [];
+    // Pending approvals alone are the button at the top of every page, and not a part of the menu.
+    return items.some((i) => i.path !== '/requests') ? [{ ...g, items }] : [];
   });
 /** The line and page an address belongs to. The closest match wins, so /finance/ledger isn't /finance. */
 export function whereIs(menu: ReturnType<typeof menuFor>, path: string, query = new URLSearchParams()) {
@@ -332,8 +350,11 @@ export const recordPath = (kind: Subject, id: string): string | null => {
     payout: `/payouts?q=${id}`,
     product: `/products?q=${id}`,
     privacy: '/privacy-requests',
-    role: '/settings/permissions',
-    staff: '/settings/staff',
+    role: '/team/roles',
+    // An invitation has only an email until it is accepted.
+    staff: id.includes('@')
+      ? `/team/invitations?view=every&q=${encodeURIComponent(id)}`
+      : `/team/people/${id}`,
     ledger: '/finance/ledger',
   };
   return at[kind] ?? null;

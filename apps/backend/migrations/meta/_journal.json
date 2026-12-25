@@ -50,6 +50,13 @@
       "when": 1798138375848,
       "tag": "0006_staff_set_up",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798195304154,
+      "tag": "0007_admin_team",
+      "breakpoints": true
     }
   ]
 }

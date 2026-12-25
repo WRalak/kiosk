@@ -1,6 +1,6 @@
 'use client';
 
-import type { newLogin } from '@kiosk/validation';
+import type { linkMade, newLogin } from '@kiosk/validation';
 import { X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState, useTransition, type FormEvent, type ReactNode } from 'react';
@@ -8,9 +8,9 @@ import type { z } from 'zod';
 import { lookup, run } from '@/lib/actions';
 import type { ActionName } from '@/lib/actions-list';
 import { isShown, toBody, type FieldSpec, type Values } from '@/lib/fields';
-import { inMoney, ksh } from '@/lib/format';
+import { inMoney, ksh, when } from '@/lib/format';
 import { outcome } from '@/lib/outcome';
-import { useZones } from './country';
+import { useMay, useZones } from './country';
 import { toast } from './toast';
 
 type Kind = 'plain' | 'navy' | 'green' | 'red' | 'yellow';
@@ -48,6 +48,7 @@ export function Act(props: Props) {
   const [open, setOpen] = useState(false);
   const [busy, start] = useTransition();
   const router = useRouter();
+  if (!useMay(action)) return null;
   const go = () => {
     // Opened now, while the click still counts, or the browser blocks it as a pop-up.
     const isLink = action.startsWith('document.') || action === 'order.photo';
@@ -136,7 +137,8 @@ function Ask({
         Object.assign(document.createElement('a'), { href: url, download: file.filename }).click();
         setTimeout(() => URL.revokeObjectURL(url), 10_000);
       }
-      if (['staff.add', 'staff.reset', 'payouts.approve', 'reveal'].includes(action)) setResult(answer.data);
+      if (['staff.reset', 'invite.resend', 'payouts.approve', 'reveal'].includes(action))
+        setResult(answer.data);
       else {
         toast(outcome(answer.data, done));
         onClose();
@@ -183,7 +185,7 @@ function Ask({
               />
             ))}
           {error && (
-            <p role="alert" className="font-semibold text-red">
+            <p role="alert" className="font-semibold text-red-dark">
               {error.message}
             </p>
           )}
@@ -233,7 +235,7 @@ export function Input({
       <label className="flex items-start gap-2.5 font-semibold">
         <input
           type="checkbox"
-          className="mt-0.5 size-4.5 accent-navy"
+          className="mt-0.5 size-4.5 accent-navy-mid"
           checked={value === true}
           onChange={(e) => onChange(e.target.checked)}
         />
@@ -254,7 +256,7 @@ export function Input({
             <label key={e} className="flex items-center gap-2">
               <input
                 type="checkbox"
-                className="size-4 accent-navy"
+                className="size-4 accent-navy-mid"
                 checked={on.includes(e)}
                 onChange={(x) => onChange(x.target.checked ? [...on, e] : on.filter((o) => o !== e))}
               />
@@ -297,7 +299,7 @@ export function Input({
         />
       )}
       {(error ?? f.note) && (
-        <p id={about} className={`mt-1 text-xs ${error ? 'font-semibold text-red' : 'text-muted'}`}>
+        <p id={about} className={`mt-1 text-xs ${error ? 'font-semibold text-red-dark' : 'text-muted'}`}>
           {error ?? f.note}
         </p>
       )}
@@ -357,7 +359,7 @@ export function Lookup({
   );
 }
 
-function Result({ data }: { data: unknown }) {
+export function Result({ data }: { data: unknown }) {
   if (data && typeof data === 'object' && 'results' in data) {
     const { results } = data as { results: { id: string; status: string; message: string | null }[] };
     const sent = results.filter((r) => r.status === 'sending' || r.status === 'paid').length;
@@ -393,6 +395,8 @@ function Result({ data }: { data: unknown }) {
       </>
     );
   }
+  if (data && typeof data === 'object' && 'emailed' in data)
+    return <PassOn made={data as z.output<typeof linkMade>} />;
   const login = data as z.output<typeof newLogin>;
   return (
     <div className="space-y-3">
@@ -411,6 +415,47 @@ function Result({ data }: { data: unknown }) {
       <p className="text-muted">
         Within 24 hours they choose “First time here?” on the sign-in page and scan the code with an
         authenticator app. After that they choose their own password.
+      </p>
+    </div>
+  );
+}
+
+/** A link that opens an account. It goes by email when that is set up, and otherwise by hand. */
+function PassOn({ made }: { made: z.output<typeof linkMade> }) {
+  const [copied, setCopied] = useState(false);
+  if (!made.link)
+    return (
+      <p>
+        {made.emailed ? (
+          <>
+            Sent to <strong>{made.email}</strong>. The link works once, until {when(made.expiresAt)}.
+          </>
+        ) : (
+          'No email could be sent. Send the invitation again to see its link.'
+        )}
+      </p>
+    );
+  // After the # nothing reaches a server or its logs.
+  const address = `${window.location.origin}/${made.link.page}#${made.link.token}`;
+  return (
+    <div className="space-y-3">
+      <p className="rounded-lg bg-orange-tint p-3 font-semibold">
+        {made.problem ?? 'KIOSK can’t send email yet, so pass this link on yourself.'}
+      </p>
+      <div>
+        <p className="text-xs text-muted">Link for {made.email}</p>
+        <p className="font-mono text-sm font-semibold break-all select-all">{address}</p>
+      </div>
+      <button
+        type="button"
+        className="btn btn-small"
+        onClick={() => void navigator.clipboard.writeText(address).then(() => setCopied(true))}
+      >
+        {copied ? 'Copied' : 'Copy link'}
+      </button>
+      <p className="text-muted">
+        Shown once. It works once, until {when(made.expiresAt)}. Give it only to them: whoever opens it
+        chooses the password. Because you’ve seen it, KIOSK counts the two of you as one person for approvals.
       </p>
     </div>
   );

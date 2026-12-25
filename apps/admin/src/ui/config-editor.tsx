@@ -17,7 +17,7 @@ import { run } from '@/lib/actions';
 import { BY_ESTATE, changes, DAYS, EMPTY_OK, FIELD, NEW_ROW } from '@/lib/config';
 import { inMoney, words } from '@/lib/format';
 import { outcome } from '@/lib/outcome';
-import { useZones } from './country';
+import { useMay, useZones } from './country';
 import { Margins } from './margins';
 import { toast } from './toast';
 
@@ -78,6 +78,7 @@ export function ConfigEditor({
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, start] = useTransition();
   const router = useRouter();
+  const mayChange = useMay('settings.set');
   const [acceptLoss, setAcceptLoss] = useState(false);
   const margins = preview(name, draft, pricing);
   /** Checks the form here, then hands the values on. */
@@ -142,7 +143,7 @@ export function ConfigEditor({
           <h2>What each delivery makes with these values</h2>
           {margins.losing.length > 0 && (
             <div role="alert" className="rounded-xl border border-red bg-red-tint p-4">
-              <p className="font-semibold text-red">
+              <p className="font-semibold text-red-dark">
                 {`KIOSK loses money on ${margins.losing.length} of these ${margins.rows.length} kinds of delivery.`}
               </p>
               <p className="mt-1 text-[13px]">
@@ -153,7 +154,7 @@ export function ConfigEditor({
               <label className="mt-3 flex min-h-11 items-center gap-2.5 font-semibold">
                 <input
                   type="checkbox"
-                  className="size-4.5 accent-navy"
+                  className="size-4.5 accent-navy-mid"
                   checked={acceptLoss}
                   onChange={(e) => setAcceptLoss(e.target.checked)}
                 />
@@ -201,7 +202,7 @@ export function ConfigEditor({
         </div>
       </div>
       {errors.length > 0 && (
-        <ul role="alert" className="font-semibold text-red">
+        <ul role="alert" className="font-semibold text-red-dark">
           {errors.map((x) => (
             <li key={x}>{x}</li>
           ))}
@@ -220,10 +221,10 @@ export function ConfigEditor({
             <p>Nothing. These are the values in force.</p>
           )}
           {check.losing.length > 0 && !margins?.losing.length && (
-            <label className="mt-3 flex items-center gap-2.5 font-semibold text-red">
+            <label className="mt-3 flex items-center gap-2.5 font-semibold text-red-dark">
               <input
                 type="checkbox"
-                className="size-4.5 accent-navy"
+                className="size-4.5 accent-navy-mid"
                 checked={acceptLoss}
                 onChange={(e) => setAcceptLoss(e.target.checked)}
               />
@@ -238,7 +239,8 @@ export function ConfigEditor({
           </p>
         </section>
       )}
-      <div className="flex flex-wrap gap-2">
+      {!mayChange && <p className="text-muted">You can look at these values. Your role can’t change them.</p>}
+      <div className="flex flex-wrap gap-2" hidden={!mayChange}>
         {check && check.changes.length > 0 ? (
           <button
             type="button"
@@ -303,7 +305,7 @@ function Field({
       <label className="flex min-h-11 items-center gap-2.5 self-end font-semibold">
         <input
           type="checkbox"
-          className="size-4.5 accent-navy"
+          className="size-4.5 accent-navy-mid"
           checked={value}
           onChange={(e) => onChange(e.target.checked)}
         />
@@ -342,7 +344,7 @@ function Field({
             <label key={key} className="flex min-h-11 items-center gap-2">
               <input
                 type="checkbox"
-                className="size-4.5 accent-navy"
+                className="size-4.5 accent-navy-mid"
                 checked={on.includes(key)}
                 onChange={(e) => onChange(e.target.checked ? [...on, key] : on.filter((k) => k !== key))}
               />

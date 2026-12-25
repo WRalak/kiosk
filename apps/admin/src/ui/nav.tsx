@@ -15,6 +15,7 @@ import {
   Search,
   Server,
   Settings,
+  ShieldCheck,
   Store,
   UserCheck,
   X,
@@ -25,6 +26,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { signOut } from '@/lib/actions';
 import { initials, menuFor, whereIs } from '@/lib/format';
+import { Busy } from './busy';
 import { CountrySwitch } from './country';
 import { Logo } from './logo';
 
@@ -38,6 +40,7 @@ const ICONS: Record<string, LucideIcon> = {
   Analytics: ChartColumn,
   Configuration: Settings,
   System: Server,
+  Administration: ShieldCheck,
 };
 const usePlace = (me: AdminUser) => {
   const path = usePathname();
@@ -90,6 +93,7 @@ export function Nav({ me }: { me: AdminUser }) {
               >
                 <Icon size={16} aria-hidden />
                 {g.name}
+                <Busy />
               </Link>
             );
           return (
@@ -120,6 +124,7 @@ export function Nav({ me }: { me: AdminUser }) {
                           }`}
                         >
                           {item.label}
+                          <Busy />
                         </Link>
                       </li>
                     );
@@ -208,7 +213,7 @@ export function TopBar({ me, role }: { me: AdminUser; role: string }) {
         <Link
           href="/alerts"
           prefetch={false}
-          className={`btn btn-small ${me.alerts ? 'border-red bg-red-tint text-red' : ''}`}
+          className={`btn btn-small ${me.alerts ? 'border-red bg-red-tint text-red-dark' : ''}`}
         >
           <BellRing size={16} aria-hidden />
           <span className="hidden sm:inline">Alerts</span>
@@ -280,6 +285,7 @@ export function Tabs({ me }: { me: AdminUser }) {
           className="-mb-px border-b-2 border-transparent px-3 py-2 text-[13px] font-semibold whitespace-nowrap text-muted hover:text-ink aria-[current]:border-orange aria-[current]:text-ink"
         >
           {t.label}
+          <Busy />
         </Link>
       ))}
     </nav>

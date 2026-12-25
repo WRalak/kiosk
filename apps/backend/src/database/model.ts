@@ -609,3 +609,6 @@ export const localDay = (column: AnyPgColumn): SQL =>
 
 /** What reading from this model gives: `DocOf<typeof Order>`. */
 export type DocOf<M> = M extends Model<infer T> ? Doc<T> : never;
+
+/** Text from a search box, safe to use as a pattern. */
+export const like = (q: string) => new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');

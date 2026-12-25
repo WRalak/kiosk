@@ -5,31 +5,55 @@ import {
   ADMIN_SECTIONS,
   OWNER_ONLY,
   ROLE_LIMITS,
+  VIEW_ONLY_SECTIONS,
+  isBuiltIn,
   type AdminPower,
-  type AdminRole,
   type AdminSection,
 } from '@kiosk/shared-types';
 import type { Tx } from '../db';
 import { ApiError } from '../http/errors';
-import { RoleAccess } from '../models/admin';
+import { AdminRoleRow, RoleAccess } from '../models/admin';
 
 export interface Access {
+  /** What may be looked at. */
   sections: readonly AdminSection[];
+  /** What may be changed there. Always some of `sections`. */
+  manage: readonly AdminSection[];
   powers: readonly AdminPower[];
 }
+const NOTHING: Access = { sections: [], manage: [], powers: [] };
 
-/** What a role had before anyone changed it. */
-export const startingAccess = (role: AdminRole): Access => ({
-  sections: ADMIN_ACCESS[role],
-  powers: ADMIN_POWER_KEYS.filter((p) => (ADMIN_POWERS[p] as readonly AdminRole[]).includes(role)),
-});
+/** What a role had before anyone changed it. A role someone made has nothing until it is given something. */
+export const startingAccess = (role: string): Access =>
+  isBuiltIn(role)
+    ? {
+        sections: ADMIN_ACCESS[role],
+        manage: ADMIN_ACCESS[role],
+        powers: ADMIN_POWER_KEYS.filter((p) => (ADMIN_POWERS[p] as readonly string[]).includes(role)),
+      }
+    : NOTHING;
 
-/** Takes out what this role may never have, however it got there. */
-const within = (role: AdminRole, access: Access): Access => {
-  const most = ROLE_LIMITS[role];
+/** The most a role can be given. */
+export const mostOf = (role: string): Access => {
+  if (role === 'super_admin')
+    return { sections: ADMIN_SECTIONS, manage: ADMIN_SECTIONS, powers: ADMIN_POWER_KEYS };
+  const only = isBuiltIn(role) ? ROLE_LIMITS[role] : undefined;
+  return only
+    ? { sections: only, manage: [], powers: [] }
+    : {
+        sections: ADMIN_SECTIONS,
+        manage: ADMIN_SECTIONS.filter((s) => !VIEW_ONLY_SECTIONS.includes(s)),
+        powers: ADMIN_POWER_KEYS.filter((p) => !OWNER_ONLY.includes(p)),
+      };
+};
+/** Takes out what this role may never have, however it got there, and changing what can't be opened. */
+const within = (role: string, access: Access): Access => {
+  const most = mostOf(role);
+  const sections = most.sections.filter((s) => access.sections.includes(s));
   return {
-    sections: ADMIN_SECTIONS.filter((s) => access.sections.includes(s) && (!most || most.includes(s))),
-    powers: most ? [] : ADMIN_POWER_KEYS.filter((p) => access.powers.includes(p) && !OWNER_ONLY.includes(p)),
+    sections,
+    manage: most.manage.filter((s) => access.manage.includes(s) && sections.includes(s)),
+    powers: most.powers.filter((p) => access.powers.includes(p)),
   };
 };
 
@@ -37,27 +61,37 @@ const within = (role: AdminRole, access: Access): Access => {
  * What a role may do now. Read on every request, so a change takes effect at once. A super admin always has
  * everything: otherwise a mistake here could lock everyone out.
  */
-export async function accessOf(role: AdminRole): Promise<Access> {
-  if (role === 'super_admin') return { sections: ADMIN_SECTIONS, powers: ADMIN_POWER_KEYS };
+export async function accessOf(role: string): Promise<Access> {
+  if (role === 'super_admin') return mostOf(role);
   const latest = await RoleAccess.findOne({ role }).sort({ at: -1, id: -1 });
-  return within(role, latest ?? startingAccess(role));
+  return within(
+    role,
+    latest ? { ...latest, manage: latest.manage ?? latest.sections } : startingAccess(role),
+  );
 }
 
+/** Whether one set of permissions has nothing the other lacks. */
+export const isWithin = (less: Access, more: Access) =>
+  less.sections.every((s) => more.sections.includes(s)) &&
+  less.manage.every((s) => more.manage.includes(s)) &&
+  less.powers.every((p) => more.powers.includes(p));
+
 /** The access as asked for, or a refusal when this role may never have part of it. */
-export function checkAccess(role: AdminRole, wanted: Access): Access {
+export function checkAccess(role: string, wanted: Access): Access {
   if (role === 'super_admin')
     throw new ApiError(409, 'ALWAYS_EVERYTHING', 'A super admin always has every permission.');
   const allowed = within(role, wanted);
-  if (
-    allowed.sections.length !== new Set(wanted.sections).size ||
-    allowed.powers.length !== new Set(wanted.powers).size
-  )
-    throw new ApiError(409, 'NOT_FOR_THIS_ROLE', 'This role can’t be given one of those permissions.');
+  if (!isWithin(wanted, allowed))
+    throw new ApiError(
+      409,
+      'NOT_FOR_THIS_ROLE',
+      'This role can’t be given one of those permissions. Nobody can change a part they can’t open.',
+    );
   return allowed;
 }
 
 export async function setAccess(
-  role: AdminRole,
+  role: string,
   wanted: Access,
   by: string,
   reason: string,
@@ -65,8 +99,29 @@ export async function setAccess(
 ): Promise<Access> {
   const allowed = checkAccess(role, wanted);
   await RoleAccess.create(
-    [{ role, sections: [...allowed.sections], powers: [...allowed.powers], by, reason }],
+    [
+      {
+        role,
+        sections: [...allowed.sections],
+        manage: [...allowed.manage],
+        powers: [...allowed.powers],
+        by,
+        reason,
+      },
+    ],
     { session },
   );
   return allowed;
+}
+
+/** The name people know a role by. */
+export async function roleNames(): Promise<(role: string) => string> {
+  const all = await AdminRoleRow.find();
+  return (role) => all.find((r) => r.key === role)?.name ?? role;
+}
+/** A role someone can be given, or a refusal. */
+export async function liveRole(key: string) {
+  const role = await AdminRoleRow.findOne({ key, retiredAt: { $exists: false } });
+  if (!role) throw new ApiError(400, 'NO_SUCH_ROLE', 'Choose one of the roles on the list.');
+  return role;
 }

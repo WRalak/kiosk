@@ -3,7 +3,7 @@ import { parseEnv } from 'node:util';
 import { ADMIN_ACCESS, ADMIN_ROLES, ADMIN_SECTIONS } from '@kiosk/shared-types';
 import { CONFIG } from '@kiosk/validation';
 import { describe, expect, it } from 'vitest';
-import { ACTIONS, resolve } from '@/lib/actions-list';
+import { ACTIONS, partsOf, resolve, type ActionName } from '@/lib/actions-list';
 import { changes } from '@/lib/config';
 import { outcome } from '@/lib/outcome';
 import { envSchema } from '@/lib/settings';
@@ -78,12 +78,23 @@ describe('what the console can ask the API to do', () => {
   });
 });
 
+describe('buttons', () => {
+  it('each belong to a part of the console, or to nobody in particular', () => {
+    for (const name of Object.keys(ACTIONS) as ActionName[])
+      for (const part of partsOf(name)) expect(ADMIN_SECTIONS, name).toContain(part);
+    expect(partsOf('document.rider')).toEqual(['riders']);
+    expect(partsOf('refund.decide')).toEqual(['refunds']);
+    expect(partsOf('business.plan')).toEqual(['settings']);
+    expect(partsOf('me.password')).toEqual([]);
+  });
+});
+
 describe('menu', () => {
   const items = MENU.flatMap((g) => g.items);
   const pages = items.flatMap((i) => [i, ...(i.more ?? [])]);
   const all = menuFor(ADMIN_SECTIONS);
   const at = (path: string, query = '') => whereIs(all, path, new URLSearchParams(query));
-  it('has the owner’s nine parts, every address once and every section', () => {
+  it('has the owner’s ten parts, every address once and every section', () => {
     expect(MENU.map((g) => g.name)).toEqual([
       'Overview',
       'Live operations',
@@ -94,6 +105,7 @@ describe('menu', () => {
       'Analytics',
       'Configuration',
       'System',
+      'Administration',
     ]);
     expect(new Set(MENU.map((g) => g.key)).size).toBe(MENU.length);
     expect(new Set(pages.map((t) => t.path)).size).toBe(pages.length);
@@ -116,6 +128,7 @@ describe('menu', () => {
       '/growth',
       '/pulse',
       '/reports',
+      '/requests',
       '/search',
     ]);
   });
@@ -127,6 +140,8 @@ describe('menu', () => {
       expect(shown.map((t) => t.path).sort()).toEqual(
         pages
           .filter((t) => mayOpen(t, ADMIN_ACCESS[role]))
+          // Without anything else of the team it is only the button at the top of every page.
+          .filter((t) => t.path !== '/requests' || role === 'super_admin')
           .map((t) => t.path)
           .sort(),
       );
@@ -143,7 +158,11 @@ describe('menu', () => {
       tab: { path: '/finance' },
     });
     expect(at('/')?.group.name).toBe('Overview');
-    expect(at('/requests')).toBeNull();
+    expect(at('/requests')?.group.name).toBe('Administration');
+    expect(at('/team/people/abc/edit')?.tab.label).toBe('Administrators');
+    expect(at('/account')).toBeNull();
+    expect(recordPath('staff', 'abc')).toBe('/team/people/abc');
+    expect(recordPath('staff', 'a@b.co')).toBe('/team/invitations?view=every&q=a%40b.co');
     expect(recordPath('order', 'abc')).toBe('/orders/abc');
     expect(recordPath('payout', 'abc')).toBe('/payouts?q=abc');
   });

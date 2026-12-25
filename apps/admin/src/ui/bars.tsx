@@ -64,7 +64,7 @@ export function Bars({
             <ReferenceLine y={0} stroke="#4b5563" />
             <Bar dataKey="value" maxBarSize={24} radius={[4, 4, 0, 0]} isAnimationActive={false}>
               {data.map((d) => (
-                <Cell key={d.label} fill={d.value === top && top > 0 ? '#1d4ed8' : '#93b1f0'} />
+                <Cell key={d.label} fill={d.value === top && top > 0 ? '#263b80' : '#a3add0'} />
               ))}
             </Bar>
           </BarChart>

@@ -92,7 +92,7 @@ export default async function Settings() {
         }
       >
         {s.margins.refused.length > 0 && (
-          <p role="alert" className="card mb-4 border-red bg-red-tint font-semibold text-red">
+          <p role="alert" className="card mb-4 border-red bg-red-tint font-semibold text-red-dark">
             {`KIOSK is refusing these deliveries because they lose money and no subsidy covers them: ${s.margins.refused.join('; ')}.`}
           </p>
         )}

@@ -114,7 +114,7 @@ export function Composer({ languages, templates }: Pick<Data, 'languages' | 'tem
             <label key={z.estate} className="flex items-center gap-2 text-[13px]">
               <input
                 type="checkbox"
-                className="size-4 accent-navy"
+                className="size-4 accent-navy-mid"
                 checked={estates.includes(z.estate)}
                 onChange={() => setEstates(flip(estates, z.estate))}
               />
@@ -131,7 +131,7 @@ export function Composer({ languages, templates }: Pick<Data, 'languages' | 'tem
               <label key={c.key} className="flex items-center gap-2 text-[13px]">
                 <input
                   type="checkbox"
-                  className="size-4 accent-navy"
+                  className="size-4 accent-navy-mid"
                   checked={categories.includes(c.key)}
                   onChange={() => setCategories(flip(categories, c.key))}
                 />
@@ -201,7 +201,7 @@ export function Composer({ languages, templates }: Pick<Data, 'languages' | 'tem
       <label className="flex items-center gap-2.5 font-semibold">
         <input
           type="checkbox"
-          className="size-4.5 accent-navy"
+          className="size-4.5 accent-navy-mid"
           checked={sms}
           onChange={(e) => setSms(e.target.checked)}
         />
@@ -211,7 +211,7 @@ export function Composer({ languages, templates }: Pick<Data, 'languages' | 'tem
         </span>
       </label>
       {errors.length > 0 && (
-        <ul role="alert" className="font-semibold text-red">
+        <ul role="alert" className="font-semibold text-red-dark">
           {errors.map((x) => (
             <li key={x}>{x}</li>
           ))}

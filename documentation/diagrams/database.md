@@ -47,16 +47,57 @@ erDiagram
   admin_users {
     text id PK
     text email UK
+    text role FK
+    text invited_by FK
+    text status
+    timestamp_with_time_zone status_at
+    text status_note
   }
+  admin_roles ||--o{ admin_users : "role"
+  admin_users |o--o{ admin_users : "invited_by"
   admin_sessions {
     text id PK
     text token_hash UK
     text admin_user_id FK
   }
   admin_users ||--o{ admin_sessions : "admin_user_id"
+  admin_roles {
+    text id PK
+    text key UK
+  }
+  admin_invitations {
+    text id PK
+    text role FK
+    text token_hash UK
+    text status
+    text invited_by FK
+    text shown_to FK
+    text admin_user_id FK
+  }
+  admin_roles ||--o{ admin_invitations : "role"
+  admin_users ||--o{ admin_invitations : "invited_by"
+  admin_users |o--o{ admin_invitations : "shown_to"
+  admin_users |o--o{ admin_invitations : "admin_user_id"
+  admin_resets {
+    text id PK
+    text admin_user_id FK
+    text token_hash UK
+    text asked_by FK
+    text shown_to FK
+  }
+  admin_users ||--o{ admin_resets : "admin_user_id"
+  admin_users |o--o{ admin_resets : "asked_by"
+  admin_users |o--o{ admin_resets : "shown_to"
+  admin_sign_ins {
+    text id PK
+    text admin_user_id FK
+  }
+  admin_users |o--o{ admin_sign_ins : "admin_user_id"
   role_access {
     text id PK
+    text role FK
   }
+  admin_roles ||--o{ role_access : "role"
   approvals {
     text id PK
     bigint amount

@@ -523,17 +523,17 @@ Say how it is going.
 
 Run KIOSK without a developer.
 
-|                    |                                                                                                                  |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| Does               | 25 sections and 16 powers for seven roles, large changes by two people. See [ADMIN_CONSOLE.md](ADMIN_CONSOLE.md) |
-| Depends on         | All                                                                                                              |
-| Tables             | `admin_users` `admin_sessions` `role_access` `approvals`                                                         |
-| API                | `/v1/admin/me` `/v1/admin/staff` `/v1/admin/permissions` `/v1/admin/requests`                                    |
-| Who may            | `role_access`, starting from `ADMIN_ACCESS` and `ADMIN_POWERS`, checked by the API                               |
-| Events produced    | –                                                                                                                |
-| Events consumed    | –                                                                                                                |
-| When it goes wrong | A refused page is a real 403 and is audited                                                                      |
-| Tests              | `console.test.ts`, `admin.test.ts`, `roles.test.ts`, `control.test.ts`                                           |
+|                    |                                                                                                                                                                                    |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Does               | The staff, their invitations, roles, sessions and sign-ins. Large changes by two people. See [ADMIN_CONSOLE.md](ADMIN_CONSOLE.md)                                                  |
+| Depends on         | All                                                                                                                                                                                |
+| Tables             | `admin_users` `admin_roles` `admin_invitations` `admin_resets` `admin_sessions` `admin_sign_ins` `role_access` `approvals`                                                         |
+| API                | `/v1/admin/me` `/v1/admin/team` `/v1/admin/staff` `/v1/admin/invitations` `/v1/admin/roles` `/v1/admin/permissions` `/v1/admin/sessions` `/v1/admin/sign-ins` `/v1/admin/requests` |
+| Who may            | `role_access`, starting from `ADMIN_ACCESS` and `ADMIN_POWERS`, checked by the API                                                                                                 |
+| Events produced    | –                                                                                                                                                                                  |
+| Events consumed    | –                                                                                                                                                                                  |
+| When it goes wrong | A refused page is a real 403 and is audited                                                                                                                                        |
+| Tests              | `team.test.ts`, `console.test.ts`, `admin.test.ts`, `roles.test.ts`, `control.test.ts`                                                                                             |
 
 ### Country configuration
 

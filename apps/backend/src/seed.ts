@@ -10,7 +10,7 @@ import { Account, RoleGrant } from './models/identity';
 import { Business, Product, Rider, Staff } from './models/marketplace';
 import { hashPassword } from './services/admin-auth';
 import { newTotpSecret, type Vault } from './services/crypto';
-import { setupZones } from './setup';
+import { setupRoles, setupZones } from './setup';
 
 type Seed = [
   name: string,
@@ -376,4 +376,5 @@ export const isEmpty = async () => !(await Account.exists({})) && !(await AdminU
 export async function clearDatabase(): Promise<void> {
   // Emptying whole tables is the one thing that history allows, and the API's own database user may not do it.
   await run(`truncate ${MODELS.map((m) => m.name).join(', ')}`);
+  await setupRoles();
 }

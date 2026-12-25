@@ -10,27 +10,28 @@ Its structure was checked against “Carma Vehicle Management Design, Admin User
 
 ## What existed before, and what was missing
 
-| Surface           | Existed                                                | Missing                                                                                  |
-| ----------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| Pulse             | Today against last week, a list of problems            | The other comparisons, revenue, failures, sign-ups, links to records, an activity feed   |
-| Accounts          | Customer, business and rider pages, separate searches  | One search, full histories, masking, restrictions                                        |
-| Businesses        | Directory, approvals, suspend, Till, plan              | Staff, branches, stock, sales, payouts, complaints, featured                             |
-| Riders            | Directory, approvals, suspend, cash, live map          | Online history, failed deliveries, logged access to positions                            |
-| Marketplace       | Categories, reported listings, promotions, advertising | Product sections, availability                                                           |
-| Orders            | Four views, one order in full                          | The other views, refunds and cases on the order                                          |
-| Money             | Finance, ledger, payouts, reconciliation, refunds      | Second approval above a limit, ledger by period and order                                |
-| Support           | Take, reply, resolve                                   | Priority, assignment, notes, escalation, reopening, times                                |
-| Trust and safety  | Disputes only                                          | Cases, evidence, decisions, restrictions, signals                                        |
-| Growth            | Nothing                                                | All of it                                                                                |
-| Configuration     | Versioned rates with a start date                      | Drafts, preview, reasons, second approval, going back, switches                          |
-| Messaging         | Nothing                                                | All of it                                                                                |
-| System            | Incidents, faults, app versions, scheduled work        | Database size and speed, response times, releases, backup marks, running safe work again |
-| Audit and privacy | Who did what                                           | Before and after, reasons, approvals, viewing of private details, privacy requests       |
+| Surface           | Existed                                                                                           | Missing                                                                                              |
+| ----------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Pulse             | Today against last week, a list of problems                                                       | The other comparisons, revenue, failures, sign-ups, links to records, an activity feed               |
+| Accounts          | Customer, business and rider pages, separate searches                                             | One search, full histories, masking, restrictions                                                    |
+| Businesses        | Directory, approvals, suspend, Till, plan                                                         | Staff, branches, stock, sales, payouts, complaints, featured                                         |
+| Riders            | Directory, approvals, suspend, cash, live map                                                     | Online history, failed deliveries, logged access to positions                                        |
+| Marketplace       | Categories, reported listings, promotions, advertising                                            | Product sections, availability                                                                       |
+| Orders            | Four views, one order in full                                                                     | The other views, refunds and cases on the order                                                      |
+| Money             | Finance, ledger, payouts, reconciliation, refunds                                                 | Second approval above a limit, ledger by period and order                                            |
+| Support           | Take, reply, resolve                                                                              | Priority, assignment, notes, escalation, reopening, times                                            |
+| Trust and safety  | Disputes only                                                                                     | Cases, evidence, decisions, restrictions, signals                                                    |
+| Growth            | Nothing                                                                                           | All of it                                                                                            |
+| Configuration     | Versioned rates with a start date                                                                 | Drafts, preview, reasons, second approval, going back, switches                                      |
+| Messaging         | Nothing                                                                                           | All of it                                                                                            |
+| System            | Health, security, privacy requests                                                                | `/health` `/system` `/activity` `/security` `/privacy`                                               |
+| Administration    | `/team/…` overview, people, invitations, roles, sessions, sign-ins, then `/audit` and `/requests` | `/team` `/staff` `/invitations` `/permissions` `/roles` `/sessions` `/sign-ins` `/audit` `/requests` |
+| Audit and privacy | Who did what                                                                                      | Before and after, reasons, approvals, viewing of private details, privacy requests                   |
 
 ## The menu and the API behind each part
 
 The first table lists the surfaces as they were planned. The owner then chose this menu, so the same pages now sit under
-nine groups. It is defined once, in `MENU` in `apps/admin/src/lib/format.ts`. Every path below starts with `/v1/admin`.
+ten groups. It is defined once, in `MENU` in `apps/admin/src/lib/format.ts`. Every path below starts with `/v1/admin`.
 The full contract is `apps/backend/openapi.json`.
 
 | Group              | Pages                                                                                            | API                                                                                        |
@@ -83,38 +84,65 @@ A shop isn’t blamed for orders the customer cancelled or never paid for.
 
 ## Permissions
 
-A role is a list of sections it may open and powers it may use. The starting lists are `ADMIN_ACCESS` and
-`ADMIN_POWERS` in `packages/shared-types`. A super admin changes them under Configuration, Permissions. Each change is a
-new row in `role_access`, so the old lists stay. The API reads the current list on every request.
+A role has three lists: sections it may open, sections it may change things in, and actions on top (`refunds.approve`,
+`admins.create` and so on). The nine starting roles are in `ADMIN_ACCESS` and `ADMIN_POWERS` in
+`packages/shared-types`. A super admin changes them, or makes a new role, under Administration, Roles and permissions.
+Each change is a new row in `role_access`, so the old lists stay. The API reads the current list on every request.
+
+Any request that isn’t a GET needs the right to change that section, so a role that may only look can’t write anywhere,
+even on a route somebody adds later without thinking about it.
 
 Fixed in code, so nobody can switch them off:
 
-- Super Admin always has everything, so that KIOSK can't be locked out. Only a super admin manages staff.
-- Read-only Analyst can only ever have the overview’s totals, sales analytics, growth and reports, and can never write.
-- Nobody approves their own request, whatever their role.
-- The ledger and the audit log refuse updates and deletions in the database itself.
+- Super Admin always has everything, so that KIOSK can't be locked out. Only a super admin manages roles.
+- Analytics Admin can only ever have totals and reports, and Read-Only Admin can never change anything.
+- Nobody changes their own role, status or countries, and nobody approves their own request.
+- Nobody gives someone a role that has more than their own, or manages a person who has more.
+- Only a super admin touches a super admin. The last active one can’t be suspended, changed or deleted.
+- The ledger, the audit log and the sign-in history refuse updates and deletions in the database itself.
 - There is no way to sign in as a customer, business or rider.
 
 The console hides what a person can’t use. That is only for convenience: the API answers 403 and records the attempt.
 
+## The team
+
+| Step                   | What happens                                                                                                                     |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Invite                 | A link that works once, for 72 hours. They choose a password, scan their authenticator key and sign in                           |
+| Make the account       | The same, with a first password to pass on, for 24 hours                                                                         |
+| Suspend, deactivate    | At once, by one person, and every browser is signed out. Coming back needs a second person                                       |
+| Delete                 | By two people. The password, key and phone number go; the name stays, because the audit log needs it                             |
+| Require a new password | The old one stops working at once. The link lasts 24 hours and asks for their code, unless a new authenticator was asked for too |
+| Forgot password        | On the sign-in page, once email is set up. The link lasts an hour. The page says the same whether or not the address is known    |
+
+Links are kept only as hashes, and sit after the `#` in the address, so they never reach a server log. KIOSK emails them
+when `SMTP_URL`, `MAIL_FROM` and `ADMIN_URL` are set. Without that, the person who makes a link sees it once and passes
+it on. They could have used it themselves, so from then on the two count as one person for approvals, until the other
+chooses a new password by a link that was emailed.
+
+A session lasts 8 hours. Its key changes every 10 minutes while it is used; if an old key turns up later, someone copied
+it, so the session ends and it is recorded. A sign-in from a new address, or after wrong tries, is marked in the history.
+That is a reason to ask the person, not proof.
+
 ## Two people
 
-| Change                                                           | Second person needed                 | Setting          |
-| ---------------------------------------------------------------- | ------------------------------------ | ---------------- |
-| Refund, returned payment, credit, matching a payment to an order | Over KSh 5,000                       | `refundOver`     |
-| Ledger correction, or answering a payout nobody confirmed        | Always (over 0)                      | `correctionOver` |
-| Prices, commission and other rates that move money               | Yes                                  | `pricing`        |
-| Making a super admin, changing a role or its permissions         | Yes                                  | `staff`          |
-| Message to many people                                           | Over 500 people                      | `messageOver`    |
-| Giving someone’s details to an authority                         | Always                               | None             |
-| Deleting an account, exporting someone’s data                    | Always, and this can’t be turned off | –                |
+| Change                                                                                                              | Second person needed                 | Setting          |
+| ------------------------------------------------------------------------------------------------------------------- | ------------------------------------ | ---------------- |
+| Refund, returned payment, credit, matching a payment to an order                                                    | Over KSh 5,000                       | `refundOver`     |
+| Ledger correction, or answering a payout nobody confirmed                                                           | Always (over 0)                      | `correctionOver` |
+| Prices, commission and other rates that move money                                                                  | Yes                                  | `pricing`        |
+| Inviting a super admin, changing a person’s role, bringing someone back, deleting an administrator, changing a role | Yes                                  | `staff`          |
+| Message to many people                                                                                              | Over 500 people                      | `messageOver`    |
+| Giving someone’s details to an authority                                                                            | Always                               | None             |
+| Deleting an account, exporting someone’s data                                                                       | Always, and this can’t be turned off | –                |
 
 These starting values were chosen while building, not by the owner. Change them under Configuration, Rates and rules,
 Approvals. A request is dropped after 24 hours. When it is approved, the change is checked again as if it were new, so
 a request that no longer makes sense fails instead of being forced through.
 
-**KIOSK needs two super admins before launch.** With one, prices and roles can’t be changed at all. Create the second with
-`admin:create` on the server.
+**KIOSK needs two super admins before launch.** With one, prices and roles can’t be changed at all. The first is made with
+`admin:create` on the server. While there is only one, they can invite the second from the console without anyone else’s
+approval; from then on it takes two.
 
 ## Private details
 
@@ -124,15 +152,15 @@ same way: opening the live map is recorded.
 
 ## Risks looked at
 
-| Risk                                 | What stops it                                                                                          |
-| ------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| Staff move money alone               | Second person above a limit; the ledger only takes new entries                                         |
-| A refund or message goes out twice   | One row for each refund and each person’s copy, claimed in the database                                |
-| A stolen staff session               | Password and authenticator, 8 hours, sign out from the staff page, lock after 5 wrong tries            |
-| A price typed wrongly                | Preview, a stop on loss-making delivery, second person, start time, going back. Old orders keep theirs |
-| A country is seen by the wrong staff | Each member of staff has a list of countries, applied to every query                                   |
-| A signal is taken as guilt           | Signals open a case for a person to read. They never restrict anyone                                   |
-| A message reaches the wrong people   | The count is made by the server, shown before sending, and has to match when it is sent                |
+| Risk                                 | What stops it                                                                                                       |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------- |
+| Staff move money alone               | Second person above a limit; the ledger only takes new entries                                                      |
+| A refund or message goes out twice   | One row for each refund and each person’s copy, claimed in the database                                             |
+| A stolen staff session               | Password and authenticator, 8 hours, a key that changes every 10 minutes, Active sessions, lock after 5 wrong tries |
+| A price typed wrongly                | Preview, a stop on loss-making delivery, second person, start time, going back. Old orders keep theirs              |
+| A country is seen by the wrong staff | Each member of staff has a list of countries, applied to every query                                                |
+| A signal is taken as guilt           | Signals open a case for a person to read. They never restrict anyone                                                |
+| A message reaches the wrong people   | The count is made by the server, shown before sending, and has to match when it is sent                             |
 
 ## Checked against the Carma stories
 
@@ -192,15 +220,15 @@ npm run migrate
 
 Follow [the deployment guide](DEPLOYMENT_GUIDE.md). For this version:
 
-1. Take a backup. Migrations `0002` to `0006` only add tables, columns and rules.
+1. Take a backup. Migrations `0002` to `0007` only add tables, columns and rules.
 2. Deploy the API first, which applies the migrations, and then the console. The new console needs the new API.
-3. Create two super admins with `dist/create-admin.js`, as the deployment guide shows for the first. The console can’t
-   make the second one: that change needs a second person itself. Give each to a different person.
+3. Create the first super admin with `dist/create-admin.js`, as the deployment guide shows. They invite the second, a
+   different person, under Administration.
 4. Read Permissions and Approvals once, and change what doesn’t suit you.
 
 ## What it doesn’t do
 
-- **WhatsApp and email** aren’t connected, and Messaging says so. SMS works once Africa’s Talking keys are set.
+- **WhatsApp and email to customers** aren’t connected, and Messaging says so. SMS works once Africa’s Talking keys are set.
 - **There is no inbox in the apps.** Someone with notifications off gets a message only by SMS. The count says so.
 - **Monitoring covers only what KIOSK measures itself**: the database, response times since the API started, scheduled
   work, payments, payouts and backups. It can’t see the server’s disk, or notice that KIOSK itself is down: use the

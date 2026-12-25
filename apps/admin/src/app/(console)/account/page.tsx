@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { whoAmI } from '@/lib/api';
-import { roleLabel, SECTIONS } from '@/lib/format';
+import { SECTIONS } from '@/lib/format';
 import { Act } from '@/ui/act';
 import { Facts, Head } from '@/ui/parts';
 
@@ -16,11 +16,28 @@ export default async function Account() {
           rows={[
             ['Name', me.name],
             ['Email', me.email],
-            ['Role', roleLabel(me.role)],
+            ['Phone', me.phone ? `+${me.phone}` : '–'],
+            ['Role', me.roleName],
             ['You can open', me.sections.map((s) => SECTIONS[s].label).join(', ')],
           ]}
         />
-        <div className="mt-4">
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Act
+            action="me.details"
+            label="Change name or phone"
+            title="Your details"
+            note="Someone else changes your email or role."
+            fields={[
+              { name: 'name', label: 'Full name', value: me.name, max: 80 },
+              {
+                name: 'phone',
+                label: 'Phone',
+                value: me.phone ? `+${me.phone}` : '',
+                empty: 'null',
+                max: 20,
+              },
+            ]}
+          />
           <Act
             action="me.password"
             label="Change password"

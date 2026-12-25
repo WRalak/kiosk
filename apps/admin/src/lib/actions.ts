@@ -7,10 +7,13 @@ import {
   adminSetUpResponse,
   adminSignInBody,
   adminSignInResponse,
+  joinInfo,
+  keyResponse,
   lookupQuery,
   lookupResponse,
   objectId,
   okResponse,
+  resetInfo,
   ticketResponse,
 } from '@kiosk/validation';
 import { COUNTRY_CODES, type CountryCode } from '@kiosk/shared-types';
@@ -67,18 +70,38 @@ export async function signIn(_before: string | null, form: FormData): Promise<st
   }
   redirect('/');
 }
-export type SetUp = { key: string; code: boolean[][] } | { error: string };
+export type Key = { key: string; code: boolean[][] };
+export type SetUp = Key | { error: string };
+const draw = (key: string, url: string): Key => ({ key, code: encode(url, { border: 2 }).data });
 /** The code to scan is drawn here from KIOSK's own answer, so no other site ever sees the key. */
 export async function setUp(email: string, password: string): Promise<SetUp> {
   const body = adminSetUpBody.safeParse({ email, password });
   if (!body.success) return { error: 'Enter your work email and the password you were given.' };
   try {
     const { key, url } = await call('POST', '/v1/admin/auth/set-up', adminSetUpResponse, body.data, null);
-    return { key, code: encode(url, { border: 2 }).data };
+    return draw(key, url);
   } catch (e) {
     if (e instanceof ApiFailure) return { error: e.message };
     throw e;
   }
+}
+/** Calls made with a link from a message, by someone who isn't signed in. */
+async function byLink<S extends z.ZodType>(path: string, schema: S, body: unknown) {
+  try {
+    return { ok: true as const, data: await call('POST', `/v1/admin/auth/${path}`, schema, body, null) };
+  } catch (e) {
+    if (!(e instanceof ApiFailure)) throw e;
+    return { ok: false as const, message: [e.message, ...Object.values(e.fields).flat()].join(' ') };
+  }
+}
+export const invitationFor = async (token: string) => byLink('invitation', joinInfo, { token });
+export const resetFor = async (token: string) => byLink('reset-link', resetInfo, { token });
+export const forgotten = async (email: string) => byLink('forgot', okResponse, { email });
+export async function openWith(page: 'join' | 'reset', token: string, password: string, code?: string) {
+  const answer = await byLink(page, keyResponse, { token, password, ...(code && { code }) });
+  if (!answer.ok) return answer;
+  const { email, key, url } = answer.data;
+  return { ok: true as const, email, scan: key && url ? draw(key, url) : null };
 }
 /** Staff who don't work in the country chosen last start in one they do. */
 async function keepCountry(allowed: CountryCode[]) {

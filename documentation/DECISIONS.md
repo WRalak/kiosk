@@ -135,3 +135,25 @@ Technical ones are in [ARCHITECTURE_DECISION_RECORDS](ARCHITECTURE_DECISION_RECO
 | A group order has one payer                                              | Splitting a payment needs several confirmations before an order can be accepted                                          |
 | WhatsApp sharing opens WhatsApp with a message written                   | It needs no account with Meta and sends nothing by itself. Shared text never has a PIN, a full address or a phone number |
 | Money rules, the law, privacy and safety stay in English until approved  | Asked for: no unreviewed translation of these                                                                            |
+
+## The administration team
+
+| Decision                                                                | Why                                                                                                              |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| One role for each person, and permissions only through roles            | To know what someone may do, you read one list. A person who needs something of their own gets a role of its own |
+| No `admin_user_roles` and `admin_role_permissions` tables               | `admin_users.role` and `role_access` already did this, and a second copy could disagree with the first           |
+| The codes of permissions are in the program, not in a table             | A permission means something only where the program checks it                                                    |
+| Looking and changing are separate for every section                     | Asked for. It is checked in one place for all routes                                                             |
+| Suspending is immediate, and coming back needs two people               | Stopping a stolen account can’t wait for a colleague                                                             |
+| Whoever sees someone’s link counts as the same person for approvals     | Otherwise one person could make the second account that approves their own requests                              |
+| Email through any SMTP provider, and links shown on screen without one  | No provider has been chosen. The team can still be managed without a developer                                   |
+| Pages have no loading screens, only a ring on the link that was pressed | With one, a refused page would answer 200 before the check was done                                              |
+
+### What changed in the API
+
+For the console only; the three apps are not affected. Deploy the API and the console together.
+
+- `GET /v1/admin/staff` answers with pages (`rows`, `total`, `pageSize`), and takes a search, filters and an order.
+- `PATCH /v1/admin/staff/{id}` changes a name, email or phone. Role and status have their own routes.
+- `POST /v1/admin/staff/{id}/reset` answers with a link instead of a password.
+- `PUT /v1/admin/permissions/{role}` takes `manage` as well.

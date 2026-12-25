@@ -15,9 +15,12 @@ export interface About {
 export interface AuditEntry extends About {
   actor: string;
   actorRole?: string | undefined;
+  actorId?: string | undefined;
+  sessionId?: string | undefined;
   action: string;
   target: string;
   ip?: string | undefined;
+  agent?: string | undefined;
   outcome: 'ok' | 'denied' | 'failed';
 }
 

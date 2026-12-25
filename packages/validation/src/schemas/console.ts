@@ -1,7 +1,5 @@
 import { z } from 'zod';
 import {
-  COUNTRY_CODES,
-  ADMIN_ROLES,
   ADMIN_SECTIONS,
   BUSINESS_STATUSES,
   CATEGORY_KEYS,
@@ -470,8 +468,12 @@ export const reportFilters = z.strictObject({
   /** The audit log about one record only. */
   about: z
     .string()
-    .regex(/^\w{1,60}$/)
+    .regex(/^[\w@.+-]{1,254}$/)
     .optional(),
+  /** The audit log of one member of staff, or with these words in it. */
+  actor: z.string().trim().max(254).optional(),
+  words: z.string().trim().max(80).optional(),
+  outcome: z.enum(['ok', 'denied', 'failed']).optional(),
 });
 export type ReportFilters = z.infer<typeof reportFilters>;
 
@@ -770,6 +772,16 @@ export const REPORTS = {
     section: 'customers',
   },
   audit: { label: 'Audit log', detail: 'Every staff action and refusal.', section: 'audit' },
+  administrators: {
+    label: 'Administrators',
+    detail: 'Everyone on the administration team, with their role, status and last sign-in.',
+    section: 'admins',
+  },
+  admin_sign_ins: {
+    label: 'Administrator sign-ins',
+    detail: 'Every sign-in and refused try, with its address and browser.',
+    section: 'admins',
+  },
 } as const satisfies Record<
   string,
   { label: string; detail: string; section: (typeof ADMIN_SECTIONS)[number] }
@@ -848,29 +860,6 @@ export const commissionBody = z.strictObject({
 });
 export const planForBody = z.strictObject({ plan: z.enum(PLANS), price: money.optional(), reason });
 
-const staffMember = z.object({
-  id: objectId,
-  name: z.string(),
-  email: z.string(),
-  role: z.enum(ADMIN_ROLES),
-  active: z.boolean(),
-  lastActive: isoDate.nullable(),
-  countries: z.array(z.enum(COUNTRY_CODES)),
-  you: z.boolean(),
-  sessions: z.array(z.object({ since: isoDate, until: isoDate, ip: z.string().nullable() })),
-});
-export const adminStaff = z.object({ staff: z.array(staffMember), waiting: objectId.optional() });
-export const inviteBody = z.strictObject({
-  name: z.string().trim().min(2).max(80),
-  email: z.email().max(254).toLowerCase(),
-  role: z.enum(ADMIN_ROLES),
-});
-/** Shown once to the person who made the account. */
-export const newLogin = z.object({
-  email: z.string(),
-  password: z.string(),
-});
-export const staffBody = z.strictObject({ role: z.enum(ADMIN_ROLES), active: z.boolean(), reason });
 export const passwordBody = z.strictObject({
   current: z.string().min(1).max(200),
   next: z.string().min(12, 'Use at least 12 characters').max(200),

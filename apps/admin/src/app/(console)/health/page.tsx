@@ -36,7 +36,7 @@ export default async function Health() {
       <Refresh seconds={30} />
       <Head title="System health" note={h.version ? `Version ${h.version}` : 'Checked every minute'} />
       {told.length === 0 && (
-        <p role="alert" className="card mb-5 border-red bg-red-tint font-semibold text-red">
+        <p role="alert" className="card mb-5 border-red bg-red-tint font-semibold text-red-dark">
           Nobody is told when something breaks. Set ALERT_WEBHOOK_URL or ALERT_PHONES on the API.
         </p>
       )}

@@ -137,7 +137,7 @@ export default async function Message({ params }: PageProps<'/messages/[id]'>) {
                   ]}
                 />
                 {reached === 0 && (
-                  <p className="mt-2 font-semibold text-red">
+                  <p className="mt-2 font-semibold text-red-dark">
                     Nobody here can be reached. Write it again with SMS ticked, or choose other people.
                   </p>
                 )}

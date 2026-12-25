@@ -50,7 +50,7 @@ export function DeleteForm() {
         </div>
       )}
       {now.error && (
-        <p role="alert" className="font-semibold text-red">
+        <p role="alert" className="font-semibold text-red-dark">
           {now.error}
         </p>
       )}

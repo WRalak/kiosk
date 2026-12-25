@@ -144,7 +144,7 @@ describe('two people', () => {
     // Finance may approve, but not prices, because it can't change prices itself.
     await decide(await staff('finance'), id).expect(403);
     await decide(await staff('support'), id).expect(403);
-    await AdminUser.updateOne({ id: boss.user.id }, { $set: { active: false } });
+    await AdminUser.updateOne({ id: boss.user.id }, { $set: { active: false, status: 'suspended' } });
     const res = await decide(await staff('super_admin', 'other'), id).expect(409);
     expect(res.body.error.code).toBe('ASKER_GONE');
   });

@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { whoAmI } from '@/lib/api';
 import { env } from '@/lib/env';
-import { roleLabel } from '@/lib/format';
 import { InCountry } from '@/ui/country';
 import { Nav, Tabs, TopBar } from '@/ui/nav';
 import { Toasts } from '@/ui/toast';
@@ -19,7 +18,7 @@ export default async function Console({ children }: { children: ReactNode }) {
       <div className="min-h-screen lg:flex">
         <Nav me={me} />
         <div className="min-w-0 flex-1">
-          <TopBar me={me} role={roleLabel(me.role)} />
+          <TopBar me={me} role={me.roleName} />
           <main className="px-4 py-5 lg:px-6">
             <div className="mx-auto max-w-[1400px]">
               <Tabs me={me} />

@@ -8,7 +8,7 @@ import {
 } from '@kiosk/validation';
 import { here } from '@kiosk/shared-types';
 import { load, mayLoad, whoAmI } from '@/lib/api';
-import { change, ksh, roleLabel, SECTIONS, shortDay, weekday, whole } from '@/lib/format';
+import { change, ksh, SECTIONS, shortDay, weekday, whole } from '@/lib/format';
 import { TopCategories } from '@/ui/categories';
 import { Live } from '@/ui/live';
 import { Figures, HealthCard, Lines, Problems, Switcher } from '@/ui/now';
@@ -51,7 +51,7 @@ export default async function Executive() {
   return (
     <>
       <Head
-        title={`${roleLabel(me.role)} dashboard`}
+        title={`${me.roleName} dashboard`}
         note={`${here().name} right now · ${weekday(new Date(now.at))}`}
       >
         {!live && <Updates />}

@@ -381,9 +381,9 @@ describe('staff sign-ins', () => {
         .get(path)
         .set({ 'X-Service-Token': deps.env.ADMIN_SERVICE_TOKEN, Authorization: `Bearer ${body.token}` })
         .expect(200);
-    const me = (await get('/v1/admin/staff')).body.staff[0];
-    expect(me.sessions).toHaveLength(await AdminSession.count());
-    expect(me.sessions[0].ip).toBe('102.0.0.7');
+    const sessions = (await get('/v1/admin/sessions')).body;
+    expect(sessions.total).toBe(await AdminSession.count());
+    expect(sessions.rows[0].ip).toBe('102.0.0.7');
     expect((await get('/v1/admin/overview')).body.attention).toContainEqual(
       expect.objectContaining({ title: '1 staff sign-in from a new address' }),
     );

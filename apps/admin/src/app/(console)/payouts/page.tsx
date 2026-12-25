@@ -98,7 +98,7 @@ export default async function Payouts({ searchParams }: PageProps<'/payouts'>) {
                   type="checkbox"
                   data-payout={p.id}
                   aria-label={`Choose the payout to ${p.payee}`}
-                  className="size-4.5 accent-navy"
+                  className="size-4.5 accent-navy-mid"
                 />
               )}
             </td>
@@ -119,7 +119,7 @@ export default async function Payouts({ searchParams }: PageProps<'/payouts'>) {
                   <Chip>Simulated</Chip>
                 </div>
               )}
-              {p.failure && <div className="mt-1 text-xs text-red">{p.failure}</div>}
+              {p.failure && <div className="mt-1 text-xs text-red-dark">{p.failure}</div>}
               {p.reference && (
                 <div className="mt-1 text-xs text-muted">{`${p.reference}${p.paidAt ? ` · ${when(p.paidAt)}` : ''}`}</div>
               )}

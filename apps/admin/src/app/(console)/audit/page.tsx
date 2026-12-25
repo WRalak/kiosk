@@ -1,13 +1,13 @@
 import { SUBJECTS, type Subject } from '@kiosk/shared-types';
 import { adminAudit } from '@kiosk/validation';
 import type { Metadata } from 'next';
-import { load } from '@/lib/api';
+import { load, whoAmI } from '@/lib/api';
 import { changes } from '@/lib/config';
 import { fromDay, listQuery, roleLabel, search, tone, when, words } from '@/lib/format';
 import { Chip, Export, Head, Pager, Table } from '@/ui/parts';
 import { options, Record } from '@/ui/record';
 
-export const metadata: Metadata = { title: 'Audit log' };
+export const metadata: Metadata = { title: 'Audit logs' };
 const VIEWS = [
   ['all', 'Everything'],
   ['ok', 'Done'],
@@ -32,14 +32,32 @@ export default async function Audit({ searchParams }: PageProps<'/audit'>) {
     from: one('from'),
     to: one('to'),
   };
+  const me = await whoAmI();
   const d = await load(
     `/audit${search({ ...shown, from: fromDay(shown.from), to: fromDay(shown.to, 1) })}`,
     adminAudit,
   );
   return (
     <>
-      <Head title="Audit log" note="Every staff action, kept for good. Nobody can change or delete an entry.">
-        <Export report="audit" query={shown.id && /^\w+$/.test(shown.id) ? `about=${shown.id}` : ''} />
+      <Head
+        title="Audit logs"
+        note="Every staff action, kept for good. Nobody can change or delete an entry."
+      >
+        {me.sections.includes('reports') && (
+          <Export
+            report="audit"
+            label="Export these"
+            query={search({
+              // The list has everything unless a day is chosen, so the file does too.
+              from: fromDay(shown.from) || '2020-01-01T00:00:00.000Z',
+              to: fromDay(shown.to, 1),
+              about: /^[\w@.+-]+$/.test(shown.id) ? shown.id : '',
+              actor: shown.actor,
+              words: q,
+              outcome: ['ok', 'denied', 'failed'].includes(view) ? view : '',
+            }).slice(1)}
+          />
+        )}
       </Head>
       <form action="/audit" className="card mb-4 flex flex-wrap items-end gap-3">
         <div className="min-w-48 flex-1">
@@ -118,7 +136,7 @@ export default async function Audit({ searchParams }: PageProps<'/audit'>) {
               <td className="max-w-52 break-words">
                 {r.actor}
                 <div className="text-xs text-muted">
-                  {[r.role && roleLabel(r.role), r.ip].filter(Boolean).join(' · ')}
+                  {[r.role && roleLabel(r.role), r.ip, r.device].filter(Boolean).join(' · ')}
                 </div>
               </td>
               <td>

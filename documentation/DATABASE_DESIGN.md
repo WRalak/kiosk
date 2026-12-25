@@ -36,7 +36,7 @@ ids. The database doesn't do this a second time: row-level security isn't used.
 
 ## History that can't change
 
-`ledger_entries`, `audit_logs`, `config_versions`, `commission_rules`, `stock_moves`, `credit_moves` and `point_moves` only grow. There are three locks:
+`ledger_entries`, `audit_logs`, `admin_sign_ins`, `config_versions`, `commission_rules`, `stock_moves`, `credit_moves` and `point_moves` only grow. There are three locks:
 
 1. The code refuses (`appendOnly` in [`database/model.ts`](../apps/backend/src/database/model.ts)).
 2. A trigger in the database refuses, whoever asks.

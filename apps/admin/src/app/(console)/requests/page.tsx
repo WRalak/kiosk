@@ -7,7 +7,7 @@ import { Act } from '@/ui/act';
 import { Chip, Filters, Head, Pager } from '@/ui/parts';
 import { Record, REASON } from '@/ui/record';
 
-export const metadata: Metadata = { title: 'Approvals' };
+export const metadata: Metadata = { title: 'Pending approvals' };
 
 export default async function Requests({ searchParams }: PageProps<'/requests'>) {
   const query = listQuery(await searchParams, 'waiting');
@@ -15,7 +15,7 @@ export default async function Requests({ searchParams }: PageProps<'/requests'>)
   return (
     <>
       <Head
-        title="Waiting for a second person"
+        title="Pending approvals"
         note="Large or lasting changes need two people. Nobody can approve what they asked for."
       />
       <Filters
@@ -62,7 +62,7 @@ export default async function Requests({ searchParams }: PageProps<'/requests'>)
             </p>
             {r.note && <p className="mt-1 text-[13px]">“{r.note}”</p>}
             {r.cutOff && (
-              <p className="mt-2 font-semibold text-red">
+              <p className="mt-2 font-semibold text-red-dark">
                 Someone agreed, but the work stopped before it finished. Check the record before asking again.
               </p>
             )}

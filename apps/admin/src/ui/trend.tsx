@@ -33,9 +33,9 @@ export const Trend = ({ data, name }: { data: { label: string; value: number }[]
           <Area
             dataKey="value"
             type="linear"
-            stroke="#1d4ed8"
+            stroke="#263b80"
             strokeWidth={2}
-            fill="#1d4ed8"
+            fill="#263b80"
             fillOpacity={0.12}
             isAnimationActive={false}
           />

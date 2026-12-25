@@ -1,20 +1,10 @@
-import {
-  ADMIN_POWER_KEYS,
-  ADMIN_ROLE_LABELS,
-  ADMIN_ROLES,
-  ADMIN_SECTIONS,
-  OWNER_ONLY,
-  ROLE_LIMITS,
-  type AdminSection,
-  type Subject,
-} from '@kiosk/shared-types';
+import { type AdminSection, type Subject } from '@kiosk/shared-types';
 import { formatPhone } from '@kiosk/utilities';
 import {
   adminActivity,
   adminHistory,
   historyQuery,
   adminAudit,
-  adminPermissions,
   adminPrivacy,
   adminRequests,
   auditQuery,
@@ -31,7 +21,6 @@ import {
   reportFile,
   revealBody,
   revealResponse,
-  roleAccessBody,
 } from '@kiosk/validation';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -40,15 +29,14 @@ import { ApiError, forbidden, notFound } from '../http/errors';
 import type { Api } from '../http/route';
 import { adminOf, guards } from '../middleware/auth';
 import * as t from '../models';
-import { AdminUser, Approval, AuditLog, RoleAccess } from '../models/admin';
+import { AdminUser, Approval, AuditLog } from '../models/admin';
 import { Consent, Disclosure, PrivacyRequest, Purge } from '../models/care';
 import { Account } from '../models/identity';
 import { Business, Rider, Staff } from '../models/marketplace';
-import { configAt } from '../services/config';
 import { closeAccount, dataOf, keptFor } from '../services/privacy';
 import { PURGE_EVERY } from '../services/purge';
+import { deviceName } from '../services/device-name';
 import { consume } from '../services/rate-limit';
-import { accessOf, checkAccess, setAccess } from '../services/permissions';
 import {
   act,
   agreedId,
@@ -166,105 +154,6 @@ export function consoleControlRoutes(api: Api, deps: Deps): void {
         if (!done.matchedCount) throw new ApiError(409, 'NOT_WAITING', 'This is no longer waiting.');
       });
       return { ok: true as const };
-    },
-  });
-
-  // ---- Permissions ----
-  const settings = { ...common, use: requireSection('settings') } as const;
-  api.route({
-    ...settings,
-    method: 'get',
-    path: '/v1/admin/permissions',
-    summary: 'What each role may open and do',
-    response: adminPermissions,
-    handler: async () => {
-      const people = await AdminUser.totals<{ role: string; n: number }>(
-        { role: sql`${t.adminUsers.role}`, n: sql`count(*)` },
-        { active: true },
-        sql`group by 1`,
-      );
-      return {
-        roles: await Promise.all(
-          ADMIN_ROLES.map(async (role) => {
-            const [access, last] = await Promise.all([
-              accessOf(role),
-              RoleAccess.findOne({ role }).sort({ at: -1, id: -1 }),
-            ]);
-            const most = ROLE_LIMITS[role];
-            return {
-              role,
-              sections: [...access.sections],
-              powers: [...access.powers],
-              mostSections: [...(most ?? ADMIN_SECTIONS)],
-              mostPowers:
-                role === 'super_admin'
-                  ? [...ADMIN_POWER_KEYS]
-                  : most
-                    ? []
-                    : ADMIN_POWER_KEYS.filter((p) => !OWNER_ONLY.includes(p)),
-              people: people.find((p) => p.role === role)?.n ?? 0,
-              changed:
-                last && role !== 'super_admin'
-                  ? { by: last.by, at: last.at.toISOString(), reason: last.reason }
-                  : null,
-            };
-          }),
-        ),
-      };
-    },
-  });
-  const changeAccess = twoPeople(
-    deps,
-    'role_access',
-    z.object({ role: z.enum(ADMIN_ROLES), body: roleAccessBody }),
-    async (req, { role, body }) => {
-      const before = await accessOf(role);
-      await act(
-        req,
-        `Changed what ${ADMIN_ROLE_LABELS[role]} can do`,
-        role,
-        (session) => setAccess(role, body, adminOf(req).user.email, body.reason, session),
-        {
-          subject: ['role', role],
-          reason: body.reason,
-          before,
-          after: { sections: body.sections, powers: body.powers },
-        },
-      );
-    },
-  );
-  api.route({
-    ...settings,
-    method: 'put',
-    path: '/v1/admin/permissions/:role',
-    summary: 'Change what a role may open and do, for everyone who has it. It needs a second person.',
-    params: z.object({ role: z.enum(ADMIN_ROLES) }),
-    body: roleAccessBody,
-    response: doneResponse,
-    handler: async ({ params: { role }, body }, req) => {
-      await needPower(req, 'staff');
-      checkAccess(role, body);
-      const now = await accessOf(role);
-      const diff = (kind: 'sections' | 'powers') => {
-        const [had, wants]: [readonly string[], readonly string[]] = [now[kind], body[kind]];
-        return [
-          ...wants.filter((x) => !had.includes(x)).map((x) => `+ ${x}`),
-          ...had.filter((x) => !wants.includes(x)).map((x) => `− ${x}`),
-        ];
-      };
-      const changes = [...diff('sections'), ...diff('powers')];
-      if (!changes.length) throw new ApiError(409, 'NO_CHANGE', 'That is what this role can do already.');
-      return changeAccess(
-        req,
-        (await configAt('approvals')).staff,
-        { role, body },
-        {
-          title: `Permissions of ${ADMIN_ROLE_LABELS[role]}`,
-          detail: changes.join('\n'),
-          subject: ['role', role],
-          reason: body.reason,
-        },
-      );
     },
   });
 
@@ -394,6 +283,7 @@ export function consoleControlRoutes(api: Api, deps: Deps): void {
           outcome: r.outcome,
           reason: r.reason ?? null,
           ip: r.ip ?? null,
+          device: r.agent ? deviceName(r.agent) : null,
           subject: r.subjectKind ? { kind: r.subjectKind, id: r.subjectId ?? '' } : null,
           before: r.before ?? null,
           after: r.after ?? null,

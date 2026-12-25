@@ -20,7 +20,7 @@ export default function Site({ children }: { children: ReactNode }) {
       <header className="border-b-4 border-orange bg-white">
         <div className="mx-auto max-w-3xl px-5 py-4">
           <a href="/about">
-            <Logo height={40} />
+            <Logo height={40} brand="kiosk" />
           </a>
         </div>
       </header>

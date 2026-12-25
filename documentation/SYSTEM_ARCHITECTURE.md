@@ -19,7 +19,7 @@ Each can be released without the others. An older app keeps working because the 
 | `shared-types`                       | Roles, states, access tables, countries                                                          | everything     |
 | `validation`                         | What every request and answer looks like                                                         | everything     |
 | `utilities`                          | Money, time, phone numbers. The money functions are run by the backend; screens show its results | everything     |
-| `design-tokens`                      | Colours, sizes, fonts                                                                            | apps, console  |
+| `design-tokens`                      | Colours, sizes, fonts, logos ([BRAND.md](BRAND.md))                                              | apps, console  |
 | `ui`, `api-client`, `authentication` | Components, requests, sign-in                                                                    | the three apps |
 
 ## Requests

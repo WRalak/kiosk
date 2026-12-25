@@ -1,17 +1,21 @@
 import { useSession } from '@kiosk/authentication';
-import { Button, colors, Picture, Screen, Text } from '@kiosk/ui';
-import { CATEGORY_ART } from '@kiosk/ui/art';
+import { useTourSeen } from '@kiosk/authentication/tour';
+import { Button, Screen, Text } from '@kiosk/ui';
 import { Logo } from '@kiosk/ui/logo';
+import { Image } from 'expo-image';
 import { Redirect, useRouter } from 'expo-router';
 import { View } from 'react-native';
 import { t } from '@/i18n';
+import { PICTURES } from '@/pictures';
 import { useGuest } from '@/stores/guest';
 
 export default function Welcome() {
   const router = useRouter();
   const signedIn = useSession((s) => s.signedIn);
   const browsing = useGuest((s) => s.browsing);
+  const seen = useTourSeen((s) => s.seen);
   if (signedIn || browsing) return <Redirect href="/home" />;
+  if (!seen) return <Redirect href="/onboarding" />;
   return (
     <Screen
       top={40}
@@ -40,31 +44,18 @@ export default function Welcome() {
       }
     >
       <View style={{ alignItems: 'center', gap: 14 }}>
-        <Logo size={68} />
+        <Logo size={60} />
         <Text v="h1" center style={{ marginTop: 6 }}>
           {t('app.tagline')}
         </Text>
         <Text center>{t('welcome.intro')}</Text>
-        <View
-          style={{
-            flexDirection: 'row',
-            flexWrap: 'wrap',
-            justifyContent: 'center',
-            gap: 12,
-            paddingTop: 10,
-          }}
-        >
-          {(['restaurants', 'groceries', 'mama_mboga', 'gas'] as const).map((key) => (
-            <Picture
-              key={key}
-              source={CATEGORY_ART[key]!}
-              size={118}
-              round={28}
-              contain
-              style={{ backgroundColor: colors.orangeTint }}
-            />
-          ))}
-        </View>
+        <Image
+          source={PICTURES[5]}
+          contentFit="cover"
+          contentPosition="bottom"
+          accessible={false}
+          style={{ width: '100%', aspectRatio: 1.25, borderRadius: 28, marginTop: 8 }}
+        />
       </View>
     </Screen>
   );

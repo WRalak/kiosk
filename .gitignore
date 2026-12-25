@@ -15,7 +15,7 @@ coverage/
 next-env.d.ts
 *.tsbuildinfo
 infrastructure/*.env
-# Its licence forbids sharing it in a repository. scripts/fonts.mjs downloads it.
+# The font before this one. Computers that had it may still have the files, and they can go.
 Satoshi-*
 google-services.json
 GoogleService-Info.plist

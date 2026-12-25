@@ -7,7 +7,10 @@ import { z } from 'zod';
 import { message } from '@kiosk/ui/states';
 import { Button, ErrorText, Field, Screen, Text } from '@kiosk/ui';
 import { t } from '@kiosk/ui/i18n';
+import { Logo } from '@kiosk/ui/logo';
+import { roleColors } from '@kiosk/design-tokens';
 import { api } from '@kiosk/api-client';
+import { APP } from '@kiosk/api-client/config';
 import { useSession } from '..';
 
 const form = z.object({
@@ -42,12 +45,14 @@ export default function Profile({
       back={Boolean(edit)}
       footer={
         <Button
+          kind={roleColors[APP].button}
           label={t('common.continue')}
           busy={save.isPending}
           onPress={handleSubmit((v) => save.mutate(v))}
         />
       }
     >
+      {!edit && <Logo size={48} />}
       <Text v="h1">{t('profile.title')}</Text>
       <Controller
         control={control}

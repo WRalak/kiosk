@@ -157,8 +157,25 @@ async function main() {
   sh(`pm clear ${APP}`);
   // The first start after installing is always slower, so it is counted on its own.
   results.firstStartMs = launch();
-  check('opens', Boolean(await see(me.welcome, 60)));
+  check('opens on the first pages', Boolean(await see(/Page 1 of 6/, 60)));
+  for (let page = 1; page <= 6; page++) {
+    if (page > 1) await tap(/content-desc="Next"/);
+    // The last one has its button where the count was.
+    const sign =
+      page < 6 ? new RegExp(`Page ${page} of 6`) : /Get Started|Register Your Business|Join as a Rider/;
+    check(`shows page ${page}`, Boolean(await see(sign)));
+    await wait(600);
+    await picture(`onboarding-${page}`);
+  }
+  sh('input keyevent 4');
+  check('goes a page back with the back button', Boolean(await see(/Page 5 of 6/)));
+  await tap(/text="Skip"/);
+  check('skips to the welcome page', Boolean(await see(me.welcome)));
   await picture('welcome');
+  sh(`am force-stop ${APP}`);
+  await wait(1000);
+  launch();
+  check('shows the first pages only once', Boolean(await see(me.welcome, 60)));
 
   await tap(me.signIn ?? me.welcome);
   await see(/Phone number/);

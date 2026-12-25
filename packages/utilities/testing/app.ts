@@ -83,10 +83,14 @@ export function checkApp(
 
     it('has every picture and settings file it needs', () => {
       for (const f of [
-        'assets/icon.png',
-        'assets/splash.png',
-        'assets/adaptive-foreground.png',
-        'assets/notification.png',
+        'assets/icons/icon.png',
+        'assets/icons/adaptive-foreground.png',
+        'assets/icons/adaptive-monochrome.png',
+        'assets/icons/notification.png',
+        'assets/splash/splash.png',
+        'assets/branding/logo-light.svg',
+        'assets/branding/logo-dark.svg',
+        ...[1, 2, 3, 4, 5, 6].map((n) => `assets/onboarding/${n}.webp`),
         '.env.example',
         '.env.staging.example',
         '.env.production.example',

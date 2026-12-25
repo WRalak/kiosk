@@ -8,6 +8,8 @@ import { Platform, Pressable, TextInput, View, type TextInputInstance } from 're
 import { message } from '@kiosk/ui/states';
 import { Button, colors, ErrorText, Row, Screen, Text } from '@kiosk/ui';
 import { t } from '@kiosk/ui/i18n';
+import { Logo } from '@kiosk/ui/logo';
+import { roleColors } from '@kiosk/design-tokens';
 import { api } from '@kiosk/api-client';
 import { APP } from '@kiosk/api-client/config';
 import { queryClient } from '@kiosk/api-client/query';
@@ -78,6 +80,7 @@ export default function Otp({
       title=""
       footer={
         <Button
+          kind={roleColors[APP].button}
           label={t('otp.verify')}
           onPress={() => verify.mutate(code)}
           busy={verify.isPending}
@@ -85,6 +88,7 @@ export default function Otp({
         />
       }
     >
+      <Logo size={48} />
       <Text v="h1">{t('otp.title')}</Text>
       <Row gap={4} style={{ flexWrap: 'wrap' }}>
         <Text>{t('otp.sentTo', { phone: formatPhone(phone) })}</Text>

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { parseEnv } from 'node:util';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import * as db from '../src/db';
@@ -7,6 +9,12 @@ import { baseEnv, productionEnv, testApp } from './helpers';
 
 describe('settings', () => {
   it('starts with development settings', () => expect(loadEnv(baseEnv).KIOSK_ENV).toBe('development'));
+
+  it('starts with the example file as it comes, once its own secrets are made', () => {
+    const example = parseEnv(readFileSync(new URL('../.env.example', import.meta.url), 'utf8'));
+    const { SESSION_PEPPER, ADMIN_SERVICE_TOKEN } = baseEnv;
+    expect(() => loadEnv({ ...example, SESSION_PEPPER, ADMIN_SERVICE_TOKEN })).not.toThrow();
+  });
 
   it('never assumes an environment', () => {
     const { KIOSK_ENV: _, ...rest } = baseEnv;

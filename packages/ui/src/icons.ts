@@ -2,6 +2,7 @@
 export type { LucideIcon } from 'lucide-react-native';
 export { default as Banknote } from 'lucide-react-native/icons/banknote';
 export { default as Bell } from 'lucide-react-native/icons/bell';
+export { default as BookOpen } from 'lucide-react-native/icons/book-open';
 export { default as Boxes } from 'lucide-react-native/icons/boxes';
 export { default as Briefcase } from 'lucide-react-native/icons/briefcase';
 export { default as Camera } from 'lucide-react-native/icons/camera';

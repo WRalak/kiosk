@@ -6,7 +6,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/icons/icon.png",
     "ios": {
       "bundleIdentifier": "ke.kiosk.business",
       "supportsTablet": false,
@@ -127,8 +127,8 @@
         "android.permission.WRITE_EXTERNAL_STORAGE"
       ],
       "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-foreground.png",
-        "monochromeImage": "./assets/adaptive-monochrome.png",
+        "foregroundImage": "./assets/icons/adaptive-foreground.png",
+        "monochromeImage": "./assets/icons/adaptive-monochrome.png",
         "backgroundColor": "#FFC928"
       }
     },
@@ -157,8 +157,8 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/splash.png",
-          "imageWidth": 160,
+          "image": "./assets/splash/splash.png",
+          "imageWidth": 200,
           "backgroundColor": "#FFC928"
         }
       ],
@@ -185,8 +185,8 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/notification.png",
-          "color": "#FF8A0C",
+          "icon": "./assets/icons/notification.png",
+          "color": "#FFC928",
           "defaultChannel": "orders"
         }
       ],

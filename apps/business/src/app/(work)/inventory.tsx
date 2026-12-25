@@ -82,7 +82,7 @@ export default function Inventory() {
                   </Text>
                 </View>
                 <View style={{ alignItems: 'flex-end' }}>
-                  <Text v="strong" color={m.change > 0 ? colors.greenDark : colors.red}>
+                  <Text v="strong" color={m.change > 0 ? colors.greenDark : colors.redDark}>
                     {m.change > 0 ? `+${m.change}` : `−${-m.change}`}
                   </Text>
                   <Text v="tiny">{t('inventory.balance', { n: m.balance })}</Text>

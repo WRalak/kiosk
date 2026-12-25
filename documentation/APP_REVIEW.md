@@ -28,7 +28,7 @@ see no real one, payments are always simulated, no SMS is sent, and nothing coun
 > KIOSK is a local shopping and delivery service for Mombasa, Kenya. There are three apps: KIOSK for customers, KIOSK
 > Business for shops and KIOSK Rider for riders. The same login opens all three.
 >
-> **Sign in:** tap "I already have an account" (or "Register or sign in" in the other two), enter the phone number and code given in the sign-in fields. No SMS is
+> **Sign in:** tap "Skip" on the first pages, tap "I already have an account" (or "Register or sign in" in the other two), enter the phone number and code given in the sign-in fields. No SMS is
 > needed.
 >
 > **KIOSK:** open KIOSK Review Shop, add an item, go to checkout, choose M-Pesa and place the order. This login never

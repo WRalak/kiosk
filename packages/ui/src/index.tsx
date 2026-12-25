@@ -28,15 +28,14 @@ import { t } from './i18n';
 
 export { colors };
 
-const HEAVY = 'Satoshi-Black';
+const HEAVY = 'PlusJakartaSans-ExtraBold';
 export const font = {
   heavy: HEAVY,
-  heading: 'Satoshi-Bold',
-  regular: 'Satoshi-Regular',
-  medium: 'Satoshi-Medium',
-  // Satoshi has no semibold, so this is its bold.
-  semibold: 'Satoshi-Bold',
-  bold: 'Satoshi-Bold',
+  heading: 'PlusJakartaSans-Bold',
+  regular: 'Inter-Regular',
+  medium: 'Inter-Medium',
+  semibold: 'Inter-SemiBold',
+  bold: 'Inter-Bold',
 } as const;
 
 const variants = {
@@ -257,7 +256,7 @@ export function IconButton({
 const kinds = {
   dark: { backgroundColor: colors.charcoal, color: colors.white, borderWidth: 0 },
   orange: { backgroundColor: colors.orange, color: colors.charcoal, borderWidth: 0 },
-  green: { backgroundColor: colors.green, color: colors.white, borderWidth: 0 },
+  green: { backgroundColor: colors.greenFill, color: colors.white, borderWidth: 0 },
   yellow: { backgroundColor: colors.yellow, color: colors.charcoal, borderWidth: 0 },
   red: { backgroundColor: colors.red, color: colors.white, borderWidth: 0 },
   outline: {
@@ -426,7 +425,7 @@ export function Chip({
   onPress: () => void;
   accent?: 'dark' | 'orange' | 'green';
 }) {
-  const fill = { dark: colors.charcoal, orange: colors.orange, green: colors.green }[accent];
+  const fill = { dark: colors.charcoal, orange: colors.orange, green: colors.greenFill }[accent];
   return (
     <Pressable
       accessibilityRole="button"
@@ -456,7 +455,7 @@ const tones = {
   green: [colors.greenTint, colors.greenDark],
   orange: [colors.orangeTint, colors.orangeText],
   yellow: [colors.yellowTint, colors.yellowText],
-  red: [colors.redTint, colors.red],
+  red: [colors.redTint, colors.redDark],
   sand: [colors.sand, colors.charcoal],
   dark: [colors.charcoal, colors.white],
   navy: [colors.navyTint, colors.navy],
@@ -541,7 +540,7 @@ export function Field({
   );
 }
 export const ErrorText = ({ children }: { children: ReactNode }) => (
-  <Text v="small" color={colors.red} accessibilityRole="alert" accessibilityLiveRegion="polite">
+  <Text v="small" color={colors.redDark} accessibilityRole="alert" accessibilityLiveRegion="polite">
     {children}
   </Text>
 );
@@ -626,10 +625,10 @@ export function MenuRow({
       ]}
     >
       <View style={styles.menuIcon}>
-        <Icon size={18} color={danger ? colors.red : colors.charcoal} />
+        <Icon size={18} color={danger ? colors.redDark : colors.charcoal} />
       </View>
       <View style={{ flex: 1 }}>
-        <Text v="strong" color={danger ? colors.red : undefined} style={{ fontFamily: font.semibold }}>
+        <Text v="strong" color={danger ? colors.redDark : undefined} style={{ fontFamily: font.semibold }}>
           {label}
         </Text>
         {note && (

@@ -287,14 +287,13 @@ export interface ServiceState {
   /** Production starts without it. */
   extra: boolean;
 }
+/** The example comes with the sandbox shortcode and the console's address, and makes the callback secret. Alone they mean nothing. */
+const ALONE = new Set(['DARAJA_SHORTCODE', 'MPESA_CALLBACK_SECRET', 'ADMIN_URL']);
 /** Which services are filled in. Names only, never values. */
 export function serviceStates(source: Partial<Record<string, unknown>>): ServiceState[] {
   return Object.values(SERVICES).map(({ label, needs, without, ...rest }) => {
     const missing = needs.filter((key) => !source[key]);
-    // The sandbox shortcode comes filled in, and the callback secret is KIOSK's own: alone they mean nothing.
-    const started = needs.some(
-      (key) => key !== 'DARAJA_SHORTCODE' && key !== 'MPESA_CALLBACK_SECRET' && source[key],
-    );
+    const started = needs.some((key) => !ALONE.has(key) && source[key]);
     return {
       label,
       state: !missing.length ? 'set' : started ? 'part' : 'off',

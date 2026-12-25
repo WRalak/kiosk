@@ -22,8 +22,6 @@ COPY apps/rider/package.json apps/rider/
 
 FROM source AS build
 ENV NEXT_TELEMETRY_DISABLED=1 STANDALONE=1
-# npm ci also downloads the font.
-COPY scripts/fonts.mjs scripts/
 RUN npm ci --no-audit --no-fund -w @kiosk/shared-types -w @kiosk/design-tokens -w @kiosk/validation -w @kiosk/utilities \
   -w @kiosk/backend -w @kiosk/admin --include-workspace-root
 COPY . .
@@ -51,6 +49,7 @@ ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000
 WORKDIR /app
 COPY --from=build --chown=node:node /app/apps/admin/.next/standalone ./
 COPY --from=build --chown=node:node /app/apps/admin/.next/static ./apps/admin/.next/static
+COPY --from=build --chown=node:node /app/apps/admin/public ./apps/admin/public
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=30s --retries=4 \

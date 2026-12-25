@@ -1,39 +1,67 @@
-/** The same drawing as packages/ui/assets/logo.svg. */
-const Mark = ({
-  height,
-  bag = '#ff8a0c',
-  cart = '#fff',
+import {
+  across,
+  BAG,
+  BRANDS,
+  LOGO_BOX,
+  MARKS,
+  WORDS,
+  type Brand,
+  type Shape,
+} from '@kiosk/design-tokens/logo';
+
+const [, TOP, , H] = LOGO_BOX;
+const draw = (shapes: readonly Shape[], color: string) =>
+  shapes.map(({ d, stroke }) => (
+    <path
+      key={d}
+      d={d}
+      {...(stroke
+        ? {
+            stroke: color,
+            strokeWidth: stroke,
+            strokeLinecap: 'round',
+            strokeLinejoin: 'round',
+            fill: 'none',
+          }
+        : { fill: color })}
+    />
+  ));
+
+/**
+ * The console's logo, or KIOSK's own on the public pages: the bag, KIOSK, and the word under it. The words take the text's
+ * colour. On navy the bag is light, because its own navy would vanish.
+ */
+export function Logo({
+  height = 32,
+  brand = 'admin',
+  onDark = false,
 }: {
-  height: number;
-  bag?: string;
-  cart?: string;
-}) => (
-  <svg viewBox="5 18 370 302" height={height} width={height * 1.225} aria-hidden>
-    <g stroke={bag} strokeWidth="23" strokeLinecap="round" fill="none">
-      <path d="M76 139H150M47 195H140M17 249H120" />
-    </g>
-    <path
-      d="M189 100V86a61.5 61.5 0 0 1 123 0V100"
-      transform="translate(0 7)"
-      stroke={bag}
-      strokeWidth="27"
-      fill="none"
-    />
-    <path
-      fill={bag}
-      d="M157 88H352a23 23 0 0 1 23 23V297a23 23 0 0 1-23 23H92A22 22 0 0 1 71 291L134 105A24 24 0 0 1 157 88Z"
-    />
-    <g stroke={cart} strokeWidth="14" strokeLinecap="round" strokeLinejoin="round" fill="none">
-      <path d="M172 163H192L213 240H295L308 187H199" />
-    </g>
-    <circle cx="218" cy="269" r="14.5" fill={cart} />
-    <circle cx="280" cy="269" r="14.5" fill={cart} />
-  </svg>
-);
-/** The bag and the name. Its colour is the text's. */
-export const Logo = ({ height = 32 }: { height?: number }) => (
-  <span className="inline-flex items-center gap-2 font-head font-black" style={{ fontSize: height * 0.75 }}>
-    <Mark height={height} />
-    <span className="leading-none">KIOSK</span>
-  </span>
-);
+  height?: number;
+  brand?: Brand;
+  onDark?: boolean;
+}) {
+  const { name, word } = BRANDS[brand];
+  const [bag, symbol] = onDark ? ['#fffdf7', '#263b80'] : [BRANDS[brand].bag, BRANDS[brand].symbol];
+  const [left, width] = across(brand);
+  const { behind, symbol: on, detail = [] } = MARKS[brand];
+  const { width: words, path } = WORDS.KIOSK;
+  return (
+    <svg
+      role="img"
+      aria-label={name}
+      viewBox={`0 0 ${width + 56 + words} ${H}`}
+      height={height}
+      width={(height * (width + 56 + words)) / H}
+    >
+      <g transform={`translate(${-left} ${-TOP})`}>
+        {draw([...behind, ...BAG], bag)}
+        {draw(on, symbol)}
+        {draw(detail, bag)}
+      </g>
+      <g fill="currentColor" transform={`translate(${width + 56} ${word ? 188 : 225})`}>
+        <path d={path} />
+        {word && <path d={WORDS[word].path} transform="translate(4 86) scale(1.25)" />}
+      </g>
+    </svg>
+  );
+}

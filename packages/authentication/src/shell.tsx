@@ -20,6 +20,7 @@ import { watchHealth } from '@kiosk/api-client/health';
 import { keepSaving, restore } from '@kiosk/api-client/saved';
 import { useSettings } from '@kiosk/api-client/settings';
 import { leave, useSession } from '.';
+import { tourSeen, useTourSeen } from './tour';
 
 void SplashScreen.preventAutoHideAsync();
 watchForCrashes();
@@ -62,6 +63,8 @@ function Keeper() {
   usePushTaps();
   useEffect(() => {
     if (!signedIn) return;
+    // They know the app, even if they came in past the first pages.
+    tourSeen();
     // Offline is fine here: the last known account is shown until the next time.
     const ask = () => api('GET', '/v1/me', meResponse).then(setMe, () => {});
     void ask();
@@ -102,8 +105,11 @@ export function AppShell({ onExpired }: { onExpired?: () => void }) {
   }, [onExpired]);
   const language = useSettings((s) => s.language);
   const settled = useSyncExternalStore(
-    (change) => useSettings.persist.onFinishHydration(change),
-    () => useSettings.persist.hasHydrated(),
+    (change) => {
+      const off = [useSettings, useTourSeen].map((store) => store.persist.onFinishHydration(change));
+      return () => off.forEach((stop) => stop());
+    },
+    () => useSettings.persist.hasHydrated() && useTourSeen.persist.hasHydrated(),
     () => true,
   );
   const go = ready && settled && (fontsReady || fontError !== null);

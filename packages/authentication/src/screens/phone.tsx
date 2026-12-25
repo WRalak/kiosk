@@ -8,7 +8,10 @@ import { TextInput, View } from 'react-native';
 import { message } from '@kiosk/ui/states';
 import { Button, Card, colors, ErrorText, font, Row, Screen, Text } from '@kiosk/ui';
 import { t } from '@kiosk/ui/i18n';
+import { Logo } from '@kiosk/ui/logo';
+import { roleColors } from '@kiosk/design-tokens';
 import { api, ApiError } from '@kiosk/api-client';
+import { APP } from '@kiosk/api-client/config';
 import { useMarket } from '@kiosk/api-client/market';
 import { useSettings } from '@kiosk/api-client/settings';
 import { Pick } from '@kiosk/ui/form';
@@ -40,8 +43,17 @@ export default function Phone() {
   return (
     <Screen
       title=""
-      footer={<Button label={t('phone.send')} onPress={submit} busy={send.isPending} disabled={!input} />}
+      footer={
+        <Button
+          kind={roleColors[APP].button}
+          label={t('phone.send')}
+          onPress={submit}
+          busy={send.isPending}
+          disabled={!input}
+        />
+      }
     >
+      <Logo size={48} />
       <Text v="h1">{t('phone.title')}</Text>
       <Text>{t('phone.intro')}</Text>
       {/* Only once KIOSK has opened somewhere else. */}

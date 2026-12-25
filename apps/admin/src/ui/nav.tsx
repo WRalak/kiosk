@@ -59,8 +59,7 @@ export function Nav({ me }: { me: AdminUser }) {
     <aside className="bg-navy text-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-60 lg:shrink-0 lg:flex-col">
       <div className="flex items-center gap-2.5 px-4 py-3">
         <span className="flex-1">
-          <Logo height={34} />
-          <span className="sr-only"> Admin</span>
+          <Logo height={38} onDark />
         </span>
         <button
           type="button"
@@ -89,7 +88,7 @@ export function Nav({ me }: { me: AdminUser }) {
                 prefetch={false}
                 onClick={() => setOpen(false)}
                 aria-current={inside ? 'page' : undefined}
-                className={`${LINE} ${inside ? 'bg-orange text-ink' : 'hover:bg-white/10'}`}
+                className={`${LINE} ${inside ? 'bg-navy-mid shadow-[inset_3px_0_0_var(--color-orange)]' : 'hover:bg-white/10'}`}
               >
                 <Icon size={16} aria-hidden />
                 {g.name}
@@ -120,7 +119,9 @@ export function Nav({ me }: { me: AdminUser }) {
                           onClick={() => setOpen(false)}
                           aria-current={on ? 'page' : undefined}
                           className={`flex min-h-8 items-center rounded-lg px-2.5 text-[13px] ${
-                            on ? 'bg-orange font-semibold text-ink' : 'text-white/85 hover:bg-white/10'
+                            on
+                              ? 'bg-navy-mid font-semibold text-white shadow-[inset_3px_0_0_var(--color-orange)]'
+                              : 'text-white/85 hover:bg-white/10'
                           }`}
                         >
                           {item.label}

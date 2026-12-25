@@ -18,7 +18,7 @@ export const CodeField = ({ focus = false }: { focus?: boolean }) => (
       maxLength={6}
       title="6 digits"
       autoComplete="one-time-code"
-      className="field tracking-[0.3em]"
+      className="field h-14 text-center text-2xl font-bold tracking-[0.4em]"
     />
   </div>
 );

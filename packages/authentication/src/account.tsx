@@ -4,6 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import {
   Bell,
+  BookOpen,
   FileText,
   Globe,
   LogOut,
@@ -126,6 +127,12 @@ export function AccountRest() {
               onChange={(saver) => settings.set({ saver })}
             />
           }
+        />
+        <MenuRow
+          icon={BookOpen}
+          label={t('tour.again')}
+          note={t('tour.againNote')}
+          onPress={() => router.push('/onboarding?again=1')}
         />
         <MenuRow
           last

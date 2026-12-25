@@ -33,6 +33,16 @@ describe.each(FILES)('Kiswahili for %s', (_name, en, sw) => {
   });
 });
 
+it('leaves the first pages about pay and money in English until a person approves them', () => {
+  const money: [Record<string, string>, string[]][] = [
+    [customerSw, ['tour.4']],
+    [businessSw, ['tour.5', 'tour.6Body']],
+    [riderSw, ['tour.1', 'tour.2', 'tour.5', 'tour.6']],
+  ];
+  for (const [sw, keys] of money)
+    for (const key of keys) expect(Object.keys(sw).filter((k) => k.startsWith(key))).toEqual([]);
+});
+
 it('follows the language chosen, and shows English where a word is missing', () => {
   expect(t('common.close')).toBe('Close');
   useSettings.getState().set({ language: 'sw' });

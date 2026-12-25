@@ -80,7 +80,7 @@ const MARK = {
   ),
   customer: (
     <>
-      <path d="M0 10 C-9 0 -8 -10 0 -10 C8 -10 9 0 0 10 Z" fill="#ff8a0c" stroke="#fff" strokeWidth="2" />
+      <path d="M0 10 C-9 0 -8 -10 0 -10 C8 -10 9 0 0 10 Z" fill="#ff9f1c" stroke="#fff" strokeWidth="2" />
       <circle cy="-3" r="2.5" fill="#fff" />
     </>
   ),

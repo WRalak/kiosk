@@ -173,7 +173,7 @@ function OrderDetail({ order }: { order: CustomerOrder }) {
                 color={colors.white}
                 label={t('track.callRider', { name: order.rider.name })}
                 onPress={() => void Linking.openURL(`tel:+${order.rider!.phone}`)}
-                style={{ backgroundColor: colors.green, borderBottomWidth: 0 }}
+                style={{ backgroundColor: colors.greenFill, borderBottomWidth: 0 }}
               />
             )}
           </Row>

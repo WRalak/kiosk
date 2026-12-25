@@ -20,6 +20,7 @@
     "./art": "./src/art.ts",
     "./brand": "./src/brand.ts",
     "./logo": "./src/logo.tsx",
+    "./tour": "./src/tour.tsx",
     "./files": "./src/files.ts",
     "./i18n": "./src/i18n.ts",
     "./icons": "./src/icons.ts",

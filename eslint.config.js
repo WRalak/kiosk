@@ -36,6 +36,7 @@ export default tseslint.config(
     // Metro finds images and fonts through require().
     files: [
       'packages/ui/src/{art,brand}.ts',
+      'apps/*/src/pictures.ts',
       'packages/design-tokens/src/fonts.ts',
       'packages/utilities/expo/*.cjs',
     ],

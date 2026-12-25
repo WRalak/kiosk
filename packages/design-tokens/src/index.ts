@@ -1,20 +1,24 @@
 /** Design tokens. The base palette is the brief's; tints and shades are the ones used in the designs. */
 export const colors = {
   yellow: '#FFC928',
-  orange: '#FF8A0C',
-  green: '#14853F',
+  orange: '#FF9F1C',
+  green: '#168A45',
+  /** Behind white words, which the brand's green is a shade too light for. */
+  greenFill: '#14853F',
   greenDark: '#11703A',
   charcoal: '#202124',
-  /** The logo's lettering. */
-  ink: '#0B1B2B',
   /** Behind large white words, which plain orange is too light for. */
   orangeDeep: '#E04E00',
   cream: '#F8F8F5',
+  /** The warm white of the logos. */
+  warm: '#FFFDF7',
   white: '#FFFFFF',
   sand: '#F1ECE0',
   line: '#E5E7EB',
   muted: '#4B5563',
-  red: '#C62828',
+  red: '#DC3545',
+  /** Red words on a tint or the page, which the brand's red is a shade too light for. */
+  redDark: '#B02A37',
   navy: '#263B80',
   // Status chips and notices
   greenTint: '#DDF3E6',
@@ -27,7 +31,7 @@ export const colors = {
 } as const;
 
 export const adminColors = {
-  navy: '#0B1B2B',
+  navy: '#131D42',
   text: '#14161A',
   background: '#F4F6FA',
   surface: '#F8F9FB',
@@ -60,11 +64,11 @@ export const categoryColors = {
 } as const;
 
 export const roleColors = {
-  customer: { background: colors.orange, text: colors.charcoal },
-  business: { background: colors.yellow, text: colors.charcoal },
-  rider: { background: colors.green, text: colors.white },
+  customer: { background: colors.orange, text: colors.charcoal, button: 'orange' },
+  business: { background: colors.yellow, text: colors.charcoal, button: 'yellow' },
+  rider: { background: colors.green, text: colors.white, button: 'green' },
 } as const;
 
-export const fonts = { heading: 'Satoshi', body: 'Satoshi' } as const;
+export const fonts = { heading: 'Plus Jakarta Sans', body: 'Inter' } as const;
 export const radius = { card: 20, control: 14, controlLarge: 16, pill: 999 } as const;
 export const sizes = { touch: 44, primaryButton: 52 } as const;

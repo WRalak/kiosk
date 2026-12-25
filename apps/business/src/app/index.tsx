@@ -1,4 +1,5 @@
 import { useSession } from '@kiosk/authentication';
+import { useTourSeen } from '@kiosk/authentication/tour';
 import { workPage } from '@kiosk/authentication/work';
 import { Button, Card, colors, Row, Screen, Text } from '@kiosk/ui';
 import { Logo } from '@kiosk/ui/logo';
@@ -16,7 +17,9 @@ const POINTS = [
 export default function Welcome() {
   const router = useRouter();
   const { signedIn, me } = useSession();
+  const seen = useTourSeen((s) => s.seen);
   if (signedIn) return <Redirect href={workPage(me)} />;
+  if (!seen) return <Redirect href="/onboarding" />;
   return (
     <Screen
       top={48}
@@ -30,9 +33,6 @@ export default function Welcome() {
       }
     >
       <Logo size={52} />
-      <Text v="label" color={colors.muted}>
-        {t('welcome.app')}
-      </Text>
       <Text v="display">{t('welcome.title')}</Text>
       <Text>{t('welcome.intro')}</Text>
       {POINTS.map(({ icon: Icon, title, body }) => (

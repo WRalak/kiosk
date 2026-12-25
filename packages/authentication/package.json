@@ -6,6 +6,7 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./tour": "./src/tour.ts",
     "./account": "./src/account.tsx",
     "./shell": "./src/shell.tsx",
     "./work": "./src/work.ts",

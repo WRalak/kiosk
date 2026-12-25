@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { availability, HOUR_CHANGES, shopHoursResponse } from './hours';
 import {
   ADMIN_SECTIONS,
   BUSINESS_STATUSES,
@@ -294,7 +295,10 @@ const businessRow = z.object({
   commissionPct: z.number(),
   status: z.enum(BUSINESS_STATUSES),
 });
-export const adminBusinesses = paged(businessRow).extend({ active: z.number().int() });
+const businessNow = z.object({ opening: availability });
+export const adminBusinesses = paged(businessRow.extend(businessNow.shape)).extend({
+  active: z.number().int(),
+});
 export const commissionRule = z.object({
   id: objectId,
   who: z.string(),
@@ -312,10 +316,21 @@ const documentRow = z.object({
   expiresAt: isoDate.nullable(),
 });
 export const adminBusiness = businessRow.extend({
+  /** A sign that it is open without anybody there. */
+  missed: z.number().int(),
   /** The main shop, when this one is a branch. */
   branchOf: z.string().nullable(),
   landmark: z.string(),
-  hours: z.string(),
+  hours: shopHoursResponse,
+  hourChanges: z.array(
+    z.object({
+      at: isoDate,
+      kind: z.enum(HOUR_CHANGES),
+      by: z.string(),
+      before: z.string(),
+      after: z.string(),
+    }),
+  ),
   phone: z.string().nullable(),
   ownerPhone: z.string(),
   till: z.string(),
@@ -328,6 +343,21 @@ export const adminBusiness = businessRow.extend({
   plan: z.enum(PLANS),
 });
 export const businessStatusBody = z.strictObject({ status: z.enum(['active', 'suspended']), reason });
+export const timezoneBody = z.strictObject({
+  timezone: z
+    .string()
+    .max(60)
+    .refine((zone) => {
+      try {
+        // Refuses a zone it doesn't know.
+        new Intl.DateTimeFormat('en', { timeZone: zone });
+        return zone.includes('/');
+      } catch {
+        return false;
+      }
+    }, 'Use a time zone such as Africa/Nairobi'),
+  reason,
+});
 export const tillBody = z.strictObject({
   tillKind: z.enum(['till', 'paybill']),
   till: z.string().regex(/^\d{5,7}$/, 'A Till or Paybill has 5 to 7 digits'),

@@ -1,11 +1,4 @@
-import {
-  here,
-  TICKETS_OF,
-  type AdminRole,
-  type CountryCode,
-  COUNTRIES,
-  type Subject,
-} from '@kiosk/shared-types';
+import { here, type CountryCode, COUNTRIES, type Subject } from '@kiosk/shared-types';
 import { maskEmail, maskPhone } from '@kiosk/utilities';
 import {
   adminBusinessRecord,
@@ -51,7 +44,7 @@ import { signalsNow } from '../services/insights';
 import { notify } from '../services/notify';
 import { storyOf } from '../services/story';
 import { pointsOf } from '../services/rewards';
-import { act, can, like, needPower, PAGE, paging, phoneLike, record } from './console';
+import { act, can, like, needPower, PAGE, paging, phoneLike, record, ticketsOf } from './console';
 
 /** Everyone who can be given work that needs this section. */
 const helpers = async () =>
@@ -63,16 +56,11 @@ export function consoleCareRoutes(api: Api, deps: Deps): void {
   const { requireSection } = guards(deps);
   const common = { tag: 'Admin: people', security: 'admin' } as const;
   const id = z.object({ id: objectId });
-  /** Rider operations sees riders' tickets and nobody else's. */
-  const scope = (req: Request) => {
-    const only = TICKETS_OF[adminOf(req).user.role as AdminRole];
-    return only ? { role: only } : {};
-  };
 
   // ---- Support and disputes: the same tickets, split by kind ----
   for (const section of ['support', 'disputes'] as const) {
     const kinds: TicketDoc['kind'][] = section === 'support' ? ['support', 'safety'] : ['dispute'];
-    const mine = (req: Request) => ({ kind: { $in: kinds }, ...scope(req) });
+    const mine = (req: Request) => ({ kind: { $in: kinds }, ...ticketsOf(req) });
     const tickets = { ...common, use: requireSection(section) } as const;
     api.route({
       ...tickets,
@@ -369,11 +357,11 @@ export function consoleCareRoutes(api: Api, deps: Deps): void {
             resolution: minutes(x.resolvedAt),
             reopened: sql`count(*) filter (where ${x.reopened} > 0)`,
           },
-          { ...scope(req), createdAt: { $gte: since } },
+          { ...ticketsOf(req), createdAt: { $gte: since } },
         ),
         Ticket.totals<{ n: number; oldest: Date | null }>(
           { n: sql`count(*)`, oldest: sql`min(${x.createdAt})` },
-          { ...scope(req), status: 'open' },
+          { ...ticketsOf(req), status: 'open' },
         ),
         Ticket.totals<{ name: string; open: number; resolved: number }>(
           {
@@ -381,7 +369,7 @@ export function consoleCareRoutes(api: Api, deps: Deps): void {
             open: sql`count(*) filter (where ${x.status} = 'open')`,
             resolved: sql`count(*) filter (where ${x.resolvedAt} >= ${since})`,
           },
-          { ...scope(req), owner: { $exists: true } },
+          { ...ticketsOf(req), owner: { $exists: true } },
           sql`group by 1 order by 2 desc, 3 desc limit 50`,
         ),
         Ticket.totals<{ topic: string; now: number; before: number }>(
@@ -390,7 +378,7 @@ export function consoleCareRoutes(api: Api, deps: Deps): void {
             now: sql`count(*) filter (where ${x.createdAt} >= ${since})`,
             before: sql`count(*) filter (where ${x.createdAt} < ${since})`,
           },
-          { ...scope(req), createdAt: { $gte: new Date(Date.now() - 60 * 86_400_000) } },
+          { ...ticketsOf(req), createdAt: { $gte: new Date(Date.now() - 60 * 86_400_000) } },
           sql`group by 1 order by 2 desc, 3 desc`,
         ),
       ]);
@@ -911,7 +899,7 @@ export function consoleCareRoutes(api: Api, deps: Deps): void {
       message: x.message,
       status: x.status,
     }));
-  const payoutLines = async (req: Request, payee: object) =>
+  const payoutLines = async (req: Request, payee: { payeeType: 'business' | 'rider'; payeeId: string }) =>
     can(req, 'payouts')
       ? (await Payout.find(payee).sort({ createdAt: -1 }).limit(12)).map((p) => ({
           id: p.id,
@@ -970,7 +958,7 @@ export function consoleCareRoutes(api: Api, deps: Deps): void {
           { ...ofShop, ...month() },
         ),
         Order.find(ofShop).sort({ createdAt: -1 }).limit(15),
-        payoutLines(req, { payeeType: 'business', ...ofShop }),
+        payoutLines(req, { payeeType: 'business', payeeId: shop.id }),
         Case.find({ subjectKind: 'business', subjectId: shop.id }).sort({ createdAt: -1 }).limit(20),
       ]);
       const [people, tickets] = await Promise.all([
@@ -1072,7 +1060,7 @@ export function consoleCareRoutes(api: Api, deps: Deps): void {
         Order.find({ riderId: rider.id, failReason: { $exists: true } })
           .sort({ updatedAt: -1 })
           .limit(15),
-        payoutLines(req, { payeeType: 'rider', riderId: rider.id }),
+        payoutLines(req, { payeeType: 'rider', payeeId: rider.id }),
         can(req, 'finance')
           ? LedgerEntry.find({
               riderId: rider.id,

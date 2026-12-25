@@ -375,7 +375,7 @@ export async function signalsNow(now = new Date()): Promise<Signal[]> {
   const month = { $gte: new Date(now.getTime() - 30 * DAY) };
   const count = sql`count(*)`;
   type Row = { id: string; n: number };
-  const [cash, refunds, held, products, shops, riders, payments, open] = await Promise.all([
+  const [cash, refunds, held, products, shops, riders, payments, together, own, open] = await Promise.all([
     Order.totals<Row>(
       { id: sql`${o.customerId}`, n: count },
       {
@@ -413,6 +413,18 @@ export async function signalsNow(now = new Date()): Promise<Signal[]> {
     rows<Row>(sql`select ${o.customerId} as id, count(*) as n from ${t.payments} join ${o} on ${o.id} = ${t.payments.orderId}
       where ${Payment.where({ simulated: false, status: { $in: ['failed', 'expired'] }, createdAt: { $gte: new Date(now.getTime() - DAY) } })}
       group by 1 having count(*) >= 6 order by 2 desc limit 10`),
+    // One rider carrying nearly everything between one shop and one customer.
+    rows<Row>(sql`select rider as id, max(n) as n from (
+        select ${o.riderId} as rider, count(*) as n, sum(count(*)) over (partition by ${o.businessId}, ${o.customerId}) as of
+        from ${o} where ${Order.where({ ...REAL_ORDER, createdAt: month, status: 'delivered' })} and ${o.riderId} is not null
+        group by ${o.businessId}, ${o.customerId}, ${o.riderId}) pairs
+      where n >= 8 and n >= of * 0.8 group by 1 order by 2 desc limit 10`),
+    // People ordering from a shop they work in, or carrying what they ordered themselves.
+    rows<Row>(sql`select ${o.customerId} as id, count(*) as n from ${o}
+      where ${Order.where({ ...REAL_ORDER, createdAt: month, status: 'delivered' })}
+        and exists (select 1 from ${t.roleGrants} where ${t.roleGrants.accountId} = ${o.customerId}
+          and (${t.roleGrants.businessId} = ${o.businessId} or ${t.roleGrants.riderId} = ${o.riderId}))
+      group by 1 having count(*) >= 5 order by 2 desc limit 10`),
     Case.find({ status: { $ne: 'closed' } }),
   ]);
   const found: Signal[] = [
@@ -463,6 +475,20 @@ export async function signalsNow(now = new Date()): Promise<Signal[]> {
       detail: 'In 30 days',
       kind: 'incident' as const,
       subject: { kind: 'rider' as const, id: r.id },
+      count: r.n,
+    })),
+    ...together.map((r) => ({
+      what: 'Same shop, same customer, same rider',
+      detail: 'Deliveries in 30 days. It can be a regular customer near a rider who waits by the shop',
+      kind: 'fraud' as const,
+      subject: { kind: 'rider' as const, id: r.id },
+      count: r.n,
+    })),
+    ...own.map((r) => ({
+      what: 'Orders from their own shop, or carried by themselves',
+      detail: 'Delivered in 30 days. Staff may buy where they work',
+      kind: 'fraud' as const,
+      subject: { kind: 'customer' as const, id: r.id },
       count: r.n,
     })),
   ];

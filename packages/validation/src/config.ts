@@ -366,6 +366,20 @@ export const recipientsConfig = z
     message: 'The most people can’t be lower than when a code is asked for',
   });
 
+/** How shops open and close, everywhere in this country. Each shop's own hours are its own. */
+export const openingConfig = z.strictObject({
+  /** A shop counts as closing soon this long before it closes. */
+  closingSoonMinutes: z.number().int().min(0).max(240).default(30),
+  /** Whether shops may take orders for later. Each shop still has to switch it on. */
+  scheduledOrders: flag(true),
+  /** The longest a shop can open outside its hours at once. */
+  maxExtraHours: z.number().int().min(1).max(24).default(12),
+  /** Staff see a shop that has been paused or closed by hand for longer than this. */
+  longPauseDays: z.number().int().min(1).max(90).default(3),
+  /** Staff see a shop that is open but left this many orders unanswered in 24 hours. */
+  missedOrders: z.number().int().min(1).max(50).default(3),
+});
+
 export const CONFIG = {
   delivery: deliveryConfig,
   serviceFee: serviceFeeConfig,
@@ -387,6 +401,7 @@ export const CONFIG = {
   features: featureConfig,
   messaging: messagingConfig,
   recipients: recipientsConfig,
+  opening: openingConfig,
 } as const;
 export type ConfigKey = keyof typeof CONFIG;
 export type ConfigOf<K extends ConfigKey> = z.output<(typeof CONFIG)[K]>;
@@ -412,6 +427,7 @@ export const CONFIG_LABELS: Record<ConfigKey, string> = {
   features: 'Switches',
   messaging: 'Message limits',
   recipients: 'Ordering for someone else',
+  opening: 'Opening hours',
 };
 /** These move money, so publishing them needs a second person while `approvals.pricing` is on. */
 export const FINANCIAL_KEYS: readonly ConfigKey[] = [

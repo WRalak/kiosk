@@ -32,12 +32,11 @@ import {
   IconButton,
   Row,
   Screen,
-  State,
   Text,
   Tile,
   Tip,
-  Toggle,
 } from '@kiosk/ui';
+import { OpenBadge, openingText } from '@kiosk/ui/hours';
 import { t } from '@/i18n';
 import { api } from '@kiosk/api-client';
 import { useTracking } from '@kiosk/api-client/live';
@@ -61,8 +60,8 @@ export default function BusinessHome() {
   const orders = useShopOrders();
   const live = home.data?.liveOrder;
   const track = useTracking(live?.id, Boolean(live));
-  const open = useAct(
-    (on: boolean) => api('POST', '/v1/business/open', businessResponse, { open: on }),
+  const reopen = useAct(
+    () => api('POST', '/v1/business/reopen', businessResponse, {}),
     ['shop', 'home'],
     (next) => client.setQueryData(['shop'], next),
   );
@@ -87,8 +86,7 @@ export default function BusinessHome() {
               }
             >
               {(s) => {
-                const on = open.isPending ? open.variables : s.open;
-                const paused = s.status === 'suspended';
+                const suspended = s.hours.status === 'suspended';
                 return (
                   <>
                     <Card>
@@ -100,23 +98,36 @@ export default function BusinessHome() {
                           <Text v="h2" numberOfLines={2}>
                             {s.name}
                           </Text>
-                          <State
-                            on={on && !paused}
-                            label={t(paused ? 'shop.suspended' : on ? 'shop.open' : 'shop.closed')}
-                          />
+                          <Row>
+                            <OpenBadge status={s.hours.status} />
+                          </Row>
                         </View>
-                        {!paused && (
-                          <Toggle on={on} label={t('shop.open')} onChange={(next) => open.mutate(next)} />
-                        )}
                       </Row>
-                      <Text v="small">
-                        {paused
-                          ? t('shop.suspendedBody')
-                          : [
-                              on ? t('shop.openUntil', { time: s.closesAt }) : t('shop.closedNote'),
-                              `${t(`staff.${s.staffRole}`)} · ${s.estate}`,
-                            ].join('\n')}
+                      <Text color={colors.charcoal}>
+                        {suspended ? t('shop.suspendedBody') : openingText(s.hours)}
                       </Text>
+                      <Text v="small">{`${t(`staff.${s.staffRole}`)} · ${s.estate}`}</Text>
+                      {!suspended && s.permissions.includes('profile') && (
+                        <Row style={{ alignItems: 'stretch' }}>
+                          {s.hours.pause && (
+                            <Button
+                              small
+                              kind="green"
+                              style={{ flex: 1 }}
+                              label={t('hoursPage.reopen')}
+                              busy={reopen.isPending}
+                              onPress={() => reopen.mutate()}
+                            />
+                          )}
+                          <Button
+                            small
+                            kind="outline"
+                            style={{ flex: 1 }}
+                            label={t(s.hours.accepting ? 'hoursPage.stop' : 'shop.hours')}
+                            onPress={() => router.push('/hours')}
+                          />
+                        </Row>
+                      )}
                     </Card>
                     {home.data?.salesToday !== null && (
                       <Card tint={adminColors.navy} pad={18}>
@@ -162,7 +173,7 @@ export default function BusinessHome() {
         go: () => void client.invalidateQueries({ queryKey: [] }),
       }}
     >
-      {open.error && <ErrorText>{message(open.error)}</ErrorText>}
+      {reopen.error && <ErrorText>{message(reopen.error)}</ErrorText>}
       <Row gap={8} style={{ alignItems: 'stretch' }}>
         <Tile
           icon={ShoppingCart}

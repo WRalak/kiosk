@@ -2,6 +2,7 @@
 export * from './phone';
 export * from './schemas/common';
 export * from './schemas/auth';
+export * from './schemas/hours';
 export * from './schemas/orders';
 export * from './schemas/workspace';
 export * from './schemas/admin';

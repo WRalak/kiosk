@@ -1,3 +1,4 @@
+import { NO_ANSWER } from './orders';
 import {
   BLOCKS,
   DASHBOARD,
@@ -44,6 +45,16 @@ export const HAS_ISSUE = sql`(
     where ${t.staff.businessId} = ${t.businesses.id} and ${t.tickets.role} = 'business' and ${t.tickets.status} = 'open')
   or exists (select 1 from ${t.cases} where ${t.cases.subjectKind} = 'business'
     and ${t.cases.subjectId} = ${t.businesses.id} and ${t.cases.status} <> 'closed'))`;
+/** Orders of the last day that nobody at the shop answered: closed for it, or still waiting after a quarter of an hour. */
+export const unanswered = (now = new Date()): SQL => sql`(select count(*)::int from ${o}
+  where ${o.businessId} = ${t.businesses.id} and not ${o.review} and ${o.createdAt} >= ${new Date(now.getTime() - 86_400_000)}
+    and (${o.closeReason} = ${NO_ANSWER} or (${o.status} = 'pending' and ${o.scheduledFor} is null
+      and (${o.paymentMethod} = 'cash' or ${o.paymentStatus} = 'paid')
+      and ${o.createdAt} < ${new Date(now.getTime() - 15 * 60_000)})))`;
+/** Closed or paused by hand for longer than this many days, and not by KIOSK. */
+export const longPaused = (days: number, now = new Date()): SQL => sql`(${t.businesses.status} = 'active'
+  and (not ${t.businesses.open} or ${t.businesses['pause.until']} > ${now})
+  and coalesce(${t.businesses['pause.since']}, ${t.businesses.updatedAt}) < ${new Date(now.getTime() - days * 86_400_000)})`;
 export const SOLD_LATELY = (now = new Date()): SQL =>
   sql`exists (select 1 from ${o} where ${o.businessId} = ${t.businesses.id} and not ${o.review}
     and ${o.status} not in ('cancelled', 'rejected') and ${o.createdAt} >= ${dayStart(29, now)})`;

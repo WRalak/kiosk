@@ -1,3 +1,4 @@
+import { HOUR_CHANGES, PAUSE_KINDS, type Period, type SpecialDay } from '@kiosk/validation';
 import {
   BUSINESS_STATUSES,
   CATEGORY_ICONS,
@@ -82,7 +83,23 @@ export const businesses = pgTable(
     location: point(),
     opensAt: text().notNull(),
     closesAt: text().notNull(),
+    /** Off is closed until somebody at the shop opens it again. */
     open: boolean().notNull().default(false),
+    /** Its hours on each day. Empty means `opensAt` to `closesAt` every day, as when it registered. */
+    week: list<{ day: number; periods: Period[] }>(),
+    /** Holidays and other days that aren't like the rest of the week. */
+    specialDays: list<SpecialDay>(),
+    /** Only when it isn't the usual one of its country. */
+    timezone: text(),
+    /** Closed by hand. With an end it is over by itself, so nothing has to run then. */
+    'pause.kind': text({ enum: PAUSE_KINDS }),
+    'pause.since': when(),
+    'pause.until': when(),
+    'pause.note': text(),
+    /** Opened by hand outside its hours, until then. */
+    openUntil: when(),
+    /** Customers may order now for later. Off until the shop switches it on. */
+    takesScheduled: boolean().notNull().default(false),
     minOrder: money().notNull().default(0),
     deliveryModes: text({ enum: DELIVERY_MODES }).array().notNull(),
     till: text().notNull(),
@@ -121,6 +138,7 @@ export const businesses = pgTable(
     ...rules('businesses', t, {
       rating_range: sql`rating between 0 and 5`,
       radius_range: sql`radius_km > 0`,
+      pause: sql`pause_kind is not null or (pause_since is null and pause_until is null and pause_note is null)`,
       delivery_hours: together(t['deliveryHours.from'], t['deliveryHours.to']),
     }),
     index().using('gist', t.location),
@@ -130,6 +148,27 @@ export const businesses = pgTable(
 );
 export const Business = model(businesses);
 export type BusinessDoc = Doc<typeof businesses>;
+
+/** Every change to when a shop is open, by the shop or by KIOSK. Times are in the shop's own zone. */
+export const shopHourChanges = pgTable(
+  'shop_hour_changes',
+  {
+    id: recordId(),
+    country: country(),
+    businessId: ref(() => businesses.id).notNull(),
+    /** An account of the shop's staff, or a member of KIOSK's. */
+    by: text().notNull(),
+    byKind: text({ enum: ['business', 'staff'] }).notNull(),
+    kind: text({ enum: HOUR_CHANGES }).notNull(),
+    before: text().notNull(),
+    after: text().notNull(),
+    at: when()
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => [...rules('shop_hour_changes', t), index().on(t.businessId, t.at.desc())],
+);
+export const ShopHourChange = model(shopHourChanges, { appendOnly: 'The history of a shop’s hours' });
 
 export const staff = pgTable(
   'staff',

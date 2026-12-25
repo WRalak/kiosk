@@ -32,7 +32,7 @@ beforeEach(async () => {
   deps = testDeps({ UPLOAD_DIR: folder });
   app = createApp(deps);
   await seed(deps.vault);
-  await Business.updateMany({}, { $set: { opensAt: '00:00', closesAt: '23:59' } });
+  await Business.updateMany({}, { $set: { opensAt: '00:00', closesAt: '23:59', week: [] } });
   shop = await Business.findOne({ name: /Swahili/ }).orFail();
   addressId = (await Address.findOne().orFail()).id;
   [amina, hassan, kevin] = await Promise.all([

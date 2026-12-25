@@ -3,7 +3,7 @@
 Written by `npm run docs:db` from [`apps/backend/src/models`](../../apps/backend/src/models). Don’t edit it by hand.
 [DATABASE_DESIGN.md](../DATABASE_DESIGN.md) explains the rules, and [the diagrams](../diagrams/database.md) show the links.
 
-72 tables, 105 foreign keys. A `bigint` holds a whole number of the currency’s smallest unit, or a count.
+73 tables, 106 foreign keys. A `bigint` holds a whole number of the currency’s smallest unit, or a count.
 A `jsonb` column is a list that belongs to its row and is only ever read and written with it.
 
 ## People and access
@@ -63,6 +63,8 @@ Which apps a person may use, and who approved it.
 Indexes:
 
 - `role, status, updated_at`
+- `business_id`
+- `rider_id`
 
 ### sessions
 
@@ -565,6 +567,15 @@ A shop: its own stock, staff, hours, Till and approval. A branch is a business w
 | `opens_at`            | text                     |                                                       |
 | `closes_at`           | text                     |                                                       |
 | `open`                | boolean                  | starts as `false`                                     |
+| `week`                | jsonb                    | starts as `'[]'::jsonb`                               |
+| `special_days`        | jsonb                    | starts as `'[]'::jsonb`                               |
+| `timezone`            | text                     | optional                                              |
+| `pause_kind`          | text                     | optional, `paused` `closed` `emergency`               |
+| `pause_since`         | timestamp with time zone | optional                                              |
+| `pause_until`         | timestamp with time zone | optional                                              |
+| `pause_note`          | text                     | optional                                              |
+| `open_until`          | timestamp with time zone | optional                                              |
+| `takes_scheduled`     | boolean                  | starts as `false`                                     |
 | `min_order`           | bigint                   | starts as `0`                                         |
 | `delivery_modes`      | text[]                   | `kiosk_rider` `own_staff` `pickup`                    |
 | `till`                | text                     |                                                       |
@@ -593,6 +604,7 @@ Must be true:
 
 - `rating between 0 and 5`
 - `radius_km > 0`
+- `pause_kind is not null or (pause_since is null and pause_until is null and pause_note is null)`
 - `min_order >= 0`
 
 Indexes:
@@ -600,6 +612,28 @@ Indexes:
 - `location` · gist
 - `country, status, category, estate`
 - `parent_id`
+
+### shop_hour_changes
+
+Every change to when a shop is open, and who made it.
+
+**The database refuses any change or deletion.**
+
+| Column        | Type                     |                                                                   |
+| ------------- | ------------------------ | ----------------------------------------------------------------- |
+| `id`          | text                     | the key                                                           |
+| `country`     | text                     | `KE` `UG` `TZ` `RW` `GH` `NG`                                     |
+| `business_id` | text                     | → `businesses`                                                    |
+| `by`          | text                     |                                                                   |
+| `by_kind`     | text                     | `business` `staff`                                                |
+| `kind`        | text                     | `week` `special_days` `scheduling` `paused` `reopened` `timezone` |
+| `before`      | text                     |                                                                   |
+| `after`       | text                     |                                                                   |
+| `at`          | timestamp with time zone |                                                                   |
+
+Indexes:
+
+- `business_id, at ↓`
 
 ### staff
 
@@ -1299,6 +1333,7 @@ Indexes:
 
 - `order_id` · **can’t repeat** · only where `status = 'pending'`
 - `order_id, created_at ↓`
+- `rider_id, created_at ↓`
 - `status, created_at`
 - `country, created_at ↓`
 
@@ -1632,7 +1667,7 @@ Fees, pay, limits and languages, by version.
 | ---------------- | ------------------------ | ----------------------------- |
 | `id`             | text                     | the key                       |
 | `country`        | text                     | `KE` `UG` `TZ` `RW` `GH` `NG` |
-| `key`            | text                     | one of 20 values              |
+| `key`            | text                     | one of 21 values              |
 | `value`          | jsonb                    |                               |
 | `effective_from` | timestamp with time zone |                               |
 | `note`           | text                     | optional                      |

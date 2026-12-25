@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clock, dayName, slotDays, slots } from '../src/time';
+import { clock, dayName, slotsIn } from '../src/time';
 
 describe('time', () => {
   const now = Date.parse('2026-12-22T21:30:00Z'); // 00:30 on the 23rd in Kenya
@@ -9,13 +9,24 @@ describe('time', () => {
     expect(dayName('2026-12-23T21:00:00Z', now)).toBe('Tomorrow');
     expect(dayName('2026-12-26T09:00:00Z', now)).toBe('Sat 26 Dec');
   });
-  it('offers only times the business is open and that leave time to prepare', () => {
-    expect(slots(0, '07:00', '09:00', now).map(clock)).toEqual(['07:00', '07:30', '08:00', '08:30']);
-    const late = slots(0, '18:00', '02:00', now).map(clock);
-    expect(late[0]).toBe('01:30');
-    expect(late.at(-1)).toBe('23:30');
-    const evening = Date.parse('2026-12-22T18:00:00Z');
-    expect(slotDays('07:00', '21:00', evening)[0]).toBe(1);
+  it('offers only times the shop is open and that leave time to prepare', () => {
+    const at = (time: string, day = '23') => new Date(`2026-12-${day}T${time}:00+03:00`).toISOString();
+    const morning = { from: at('00:30'), to: at('02:00'), offset: 180 };
+    const day = { from: at('07:00'), to: at('09:00'), offset: 180 };
+    expect(slotsIn([morning, day], null, now).map((s) => s.time)).toEqual([
+      '01:30',
+      '07:00',
+      '07:30',
+      '08:00',
+      '08:30',
+    ]);
+    expect(slotsIn([day], { from: '08:00', to: '18:00' }, now).map((s) => s.time)).toEqual([
+      '08:00',
+      '08:30',
+    ]);
+    expect(slotsIn([{ ...day, to: day.from }], null, now)).toEqual([]);
+    // Two hours behind, 07:00 here is 05:00 at the shop.
+    expect(slotsIn([{ ...day, offset: 60 }], null, now)[0]).toMatchObject({ time: '05:00', day: 'Tomorrow' });
   });
 });
 

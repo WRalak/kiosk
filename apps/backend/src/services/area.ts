@@ -1,4 +1,4 @@
-import { deliveryPrice, distanceKm, isWithinHours, type DeliveryPrice } from '@kiosk/utilities';
+import { deliveryPrice, distanceKm, type DeliveryPrice } from '@kiosk/utilities';
 import type { ConfigOf } from '@kiosk/validation';
 import type { BusinessDoc } from '../models/marketplace';
 import type { ZoneDoc } from '../models/commerce';
@@ -50,10 +50,6 @@ export function placeAt(
   return { estate: estate ?? closest?.estate, at };
 }
 
-export const deliversAt = (shop: Pick<BusinessDoc, 'deliveryHours'>, at: Date): boolean =>
-  !shop.deliveryHours?.from ||
-  !shop.deliveryHours.to ||
-  isWithinHours(shop.deliveryHours.from, shop.deliveryHours.to, at);
 /** Whether the shop delivers at all, rather than only being collected from. */
 export const delivers = (shop: Pick<BusinessDoc, 'deliveryModes'>) =>
   shop.deliveryModes.some((m) => m !== 'pickup');

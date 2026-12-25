@@ -1,5 +1,6 @@
+import { isOpenAt } from './hours';
 import { type AdminSection, type OrderStatus } from '@kiosk/shared-types';
-import { distanceKm, formatMoney, isWithinHours } from '@kiosk/utilities';
+import { distanceKm, formatMoney } from '@kiosk/utilities';
 import type { AdminNow, AdminProblem } from '@kiosk/validation';
 import { sql } from 'drizzle-orm';
 import { countryNow } from '../country';
@@ -56,10 +57,8 @@ export const activeCustomer = (now = new Date()) => ({
 });
 /** Approved, taking orders, and inside their opening hours. */
 export async function openShops(now = new Date()): Promise<string[]> {
-  const shops = await Business.find({ review: false, status: 'active', open: true }).select(
-    'opensAt closesAt',
-  );
-  return shops.filter((b) => isWithinHours(b.opensAt, b.closesAt, now)).map((b) => b.id);
+  const shops = await Business.find({ review: false, status: 'active', open: true });
+  return shops.filter((b) => isOpenAt(b, now, now)).map((b) => b.id);
 }
 /** What each figure counts, and what the list it opens shows. */
 export const VIEWS = {

@@ -7,7 +7,7 @@ import { ApiError } from '../http/errors';
 import { Order } from '../models/marketplace';
 import { configAt } from './config';
 import { ARRIVED, orderArrived, orderChanged } from './events';
-import { closeOrder } from './orders';
+import { closeOrder, NO_ANSWER } from './orders';
 
 const MINUTE = 60_000;
 const DAY = 86_400_000;
@@ -61,14 +61,7 @@ export async function closeUnanswered(deps: Deps, now = Date.now()): Promise<num
   for (const order of await Order.find(waiting).limit(100))
     try {
       await transaction((session) =>
-        closeOrder(
-          { id: order.id },
-          ['pending'],
-          'cancelled',
-          order.customerId,
-          'The shop didn’t answer in time',
-          session,
-        ),
+        closeOrder({ id: order.id }, ['pending'], 'cancelled', order.customerId, NO_ANSWER, session),
       );
       closed++;
       orderChanged(deps, order.id);

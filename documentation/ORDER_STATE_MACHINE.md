@@ -80,6 +80,11 @@ at once can't both succeed, because the update itself names the state it starts 
 
 For an order placed for later, the time to answer starts at the time it is wanted.
 
+## A shop that closes
+
+No new order is written and no payment starts for a shop that is shut, paused or suspended: `services/hours.ts`. Orders it already
+has carry on through the same steps.
+
 ## Trace
 
 Every step is kept on the order with its time and who took it. Steps by staff are also in the audit log. Tests: `orders.test.ts`, `delivery.test.ts`,

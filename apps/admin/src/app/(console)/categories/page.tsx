@@ -4,7 +4,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { z } from 'zod';
 import type { FieldSpec } from '@/lib/fields';
-import { load } from '@/lib/api';
+import { load, whoAmI } from '@/lib/api';
 import { count, words } from '@/lib/format';
 import { Act } from '@/ui/act';
 import { CategoryDot } from '@/ui/categories';
@@ -24,7 +24,10 @@ const restrictedField = (value: boolean): FieldSpec => ({
 });
 
 export default async function Categories() {
-  const { categories, mayRestrict } = await load('/categories', adminCategories);
+  const [{ categories, mayRestrict }, { sections }] = await Promise.all([
+    load('/categories', adminCategories),
+    whoAmI(),
+  ]);
   const order = categories.map((c) => c.key);
   const hidden = categories.filter((c) => !c.shown).map((c) => c.key);
   const mains = categories.filter((c) => !c.parent);
@@ -145,9 +148,11 @@ export default async function Categories() {
           yes="Add it"
           done="Category added"
         />
-        <Link className="btn btn-small" href="/settings/commission">
-          Commission by category
-        </Link>
+        {sections.includes('settings') && (
+          <Link className="btn btn-small" href="/settings/commission">
+            Commission by category
+          </Link>
+        )}
       </Head>
       <ol className="space-y-3">
         {mains.map((c, i) => (

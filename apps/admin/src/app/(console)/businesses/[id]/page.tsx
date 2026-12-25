@@ -2,7 +2,19 @@ import { adminBusiness, adminBusinessRecord, PLANS } from '@kiosk/validation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { load, whoAmI } from '@/lib/api';
-import { ago, categoryLabel, date, ksh, ORDER, tone, when, whole, words } from '@/lib/format';
+import {
+  ago,
+  categoryLabel,
+  date,
+  ksh,
+  OPENING,
+  openingNote,
+  ORDER,
+  tone,
+  when,
+  whole,
+  words,
+} from '@/lib/format';
 import { Act } from '@/ui/act';
 import { Documents } from '@/ui/documents';
 import { Rules } from '@/ui/rules';
@@ -18,6 +30,10 @@ import {
   Reveal,
   TicketLines,
 } from '@/ui/record';
+
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const periodsText = (periods: { from: string; to: string }[]) =>
+  periods.map((p) => (p.from === p.to ? 'All day' : `${p.from} to ${p.to}`)).join(', ') || 'Closed';
 
 export const metadata: Metadata = { title: 'Business' };
 
@@ -68,6 +84,11 @@ export default async function Business({ params }: PageProps<'/businesses/[id]'>
       <Stats>
         <Stat label="Status" value={<Chip tone={tone(b.status)}>{words(b.status)}</Chip>} />
         <Stat
+          label="Right now"
+          value={<Chip tone={OPENING[b.hours.status][1]}>{OPENING[b.hours.status][0]}</Chip>}
+          note={openingNote(b.hours)}
+        />
+        <Stat
           label="Sales, 30 days"
           value={ksh(more.month.sales)}
           note={`${whole(more.month.orders)} orders · ${ksh(more.month.commission)} commission`}
@@ -89,7 +110,6 @@ export default async function Business({ params }: PageProps<'/businesses/[id]'>
                 ['Owner’s phone', b.ownerPhone],
                 ['Shop phone', b.phone ?? 'Not given'],
                 ['Landmark', b.landmark],
-                ['Hours', b.hours],
                 ['KRA PIN', b.kraPin],
                 ['Paid to', b.till],
                 ['Plan', words(b.plan)],
@@ -183,6 +203,83 @@ export default async function Business({ params }: PageProps<'/businesses/[id]'>
             list={b.documents}
             editable={me.sections.includes('approvals')}
           />
+        </Section>
+      </div>
+      <div className="grid items-start gap-5 lg:grid-cols-2">
+        <Section
+          title="Opening hours"
+          note="Worked out by the server in the shop’s own time zone. Customers and checkout get this same answer."
+        >
+          <div className="card">
+            <Facts
+              rows={[
+                ...[1, 2, 3, 4, 5, 6, 0].map((day): [string, string] => [
+                  DAY_NAMES[day]!,
+                  periodsText(b.hours.week.find((d) => d.day === day)?.periods ?? []),
+                ]),
+                ...b.hours.specialDays.map((d): [string, string] => [
+                  [d.date, d.name].filter(Boolean).join(' · '),
+                  periodsText(d.periods),
+                ]),
+                ...(b.hours.pause
+                  ? [
+                      [
+                        `Closed by hand (${words(b.hours.pause.kind)})`,
+                        [
+                          b.hours.pause.until
+                            ? `Until ${b.hours.pause.until.date} ${b.hours.pause.until.time}`
+                            : 'Until the shop opens it again',
+                          b.hours.pause.note,
+                        ]
+                          .filter(Boolean)
+                          .join(' · '),
+                      ] as [string, string],
+                    ]
+                  : []),
+                ...(b.hours.extraUntil
+                  ? [
+                      [
+                        'Open outside its hours',
+                        `Until ${b.hours.extraUntil.date} ${b.hours.extraUntil.time}`,
+                      ] as [string, string],
+                    ]
+                  : []),
+                ['Orders for later', b.hours.takesScheduled ? 'Taken' : 'Not taken'],
+                ['Orders not answered, 24 hours', whole(b.missed)],
+                ['Time zone', b.hours.timezone],
+              ]}
+            />
+            {me.powers.includes('suspend') && (
+              <div className="mt-3">
+                <Act
+                  action="business.timezone"
+                  id={b.id}
+                  label="Change time zone"
+                  title={`Time zone of ${b.name}`}
+                  note="Its hours keep the same times on the clock, but in the new zone. This can open or close the shop at once."
+                  fields={[
+                    { name: 'timezone', label: 'Time zone', value: b.hours.timezone, max: 60 },
+                    REASON,
+                  ]}
+                />
+              </div>
+            )}
+          </div>
+        </Section>
+        <Section title="Changes to its hours" note="Kept for good. Nobody can edit or remove a line.">
+          <Table cols={['When', 'What', 'Who']} count={b.hourChanges.length} empty="No changes yet.">
+            {b.hourChanges.map((c, i) => (
+              <tr key={i}>
+                <td className="whitespace-nowrap">{when(c.at)}</td>
+                <td>
+                  <p className="font-semibold">{words(c.kind)}</p>
+                  <p className="text-xs text-muted">Before: {c.before}</p>
+                  <p className="text-xs">After: {c.after}</p>
+                </td>
+                <td>{c.by}</td>
+              </tr>
+            ))}
+          </Table>
         </Section>
       </div>
       <Section

@@ -9,6 +9,7 @@ import {
   RECIPIENT_REPORTS,
   VEHICLES,
 } from '@kiosk/shared-types';
+import { customerHours, moment, OPEN_STATES } from './hours';
 import { categoryKey, isoDate, money, objectId, estate, phoneInput } from './common';
 
 const text = (min: number, max: number) => z.string().trim().min(min).max(max);
@@ -71,6 +72,9 @@ export const businessCard = z.object({
   deliveryFee: money,
   minOrder: money,
   openNow: z.boolean(),
+  status: z.enum(OPEN_STATES),
+  /** When it opens again, if it isn't open and that is known. */
+  opens: moment.nullable(),
   /** Whether its deliveries reach the place asked about. Null when no place was given. */
   delivers: z.boolean().nullable(),
   offer: z.string().nullable(),
@@ -84,6 +88,8 @@ export const businessesResponse = z.object({
 });
 
 export const storefrontResponse = businessCard.extend({
+  hours: customerHours,
+  /** For apps from before `hours`: the earliest and latest of the week. */
   opensAt: z.string(),
   closesAt: z.string(),
   deliveryModes: z.array(z.enum(DELIVERY_MODES)),

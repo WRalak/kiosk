@@ -13,7 +13,7 @@ import { usualFor } from '../src/services/insights';
 import { dataOf } from '../src/services/privacy';
 import { purgeNow } from '../src/services/purge';
 import { orderFlow } from '../src/services/watch';
-import { createAdmin, signIn, testDeps, type Client, type TestDeps } from './helpers';
+import { createAdmin, createOrder, joinStaff, signIn, testDeps, type Client, type TestDeps } from './helpers';
 
 const DAY = 86_400_000;
 const reason = 'Agreed on the phone';
@@ -29,7 +29,7 @@ beforeEach(async () => {
   app = createApp(deps);
   await seed(deps.vault);
   await AdminUser.deleteMany({});
-  await Business.updateMany({}, { $set: { opensAt: '00:00', closesAt: '23:59' } });
+  await Business.updateMany({}, { $set: { opensAt: '00:00', closesAt: '23:59', week: [] } });
   shop = await Business.findOne({ name: /Swahili/ }).orFail();
   amina = await signIn(app, '0712345678');
 });
@@ -419,5 +419,43 @@ describe('the audit log about one record', () => {
     const lines = Buffer.from(body.base64, 'base64').toString().trim().split('\n');
     expect(lines).toHaveLength(2);
     expect(lines[1]).toContain('Lost her phone');
+  });
+});
+
+describe('people who may be working together', () => {
+  let watcher: Awaited<ReturnType<typeof staff>>;
+  beforeEach(async () => void (watcher = await staff('operations')));
+  const signals = async (what: string) =>
+    (await watcher.get('/v1/admin/cases').expect(200)).body.signals.filter(
+      (x: { what: string }) => x.what === what,
+    );
+
+  it('are pointed out when one rider carries nearly everything between one shop and one customer', async () => {
+    const kevin = await Rider.findOne({ plate: 'KMFA 123B' }).orFail();
+    const other = await Rider.findOne({ id: { $ne: kevin.id } }).orFail();
+    const done = { status: 'delivered' as const, deliveryMode: 'kiosk_rider' as const };
+    const what = 'Same shop, same customer, same rider';
+    for (let i = 0; i < 7; i++) await createOrder(shop.id, amina.me.id, { ...done, riderId: kevin.id });
+    expect(await signals(what)).toEqual([]);
+    await createOrder(shop.id, amina.me.id, { ...done, riderId: kevin.id });
+    expect(await signals(what)).toMatchObject([{ subject: { kind: 'rider', id: kevin.id }, count: 8 }]);
+    // A flag is only something to look at: the rider still works.
+    expect((await Rider.findById(kevin.id).orFail()).suspended).toBe(false);
+    // Somebody whose orders go with any rider is an ordinary regular.
+    for (let i = 0; i < 3; i++) await createOrder(shop.id, amina.me.id, { ...done, riderId: other.id });
+    expect(await signals(what)).toEqual([]);
+  });
+
+  it('are pointed out when staff keep ordering from their own shop, and are not stopped', async () => {
+    const worker = await signIn(app, '0799000402', 'Worker One');
+    await joinStaff(worker, shop.id, 'cashier');
+    const what = 'Orders from their own shop, or carried by themselves';
+    for (let i = 0; i < 5; i++) {
+      await createOrder(shop.id, amina.me.id, { status: 'delivered' });
+      await createOrder(shop.id, worker.me.id, { status: 'delivered' });
+    }
+    expect(await signals(what)).toMatchObject([
+      { subject: { kind: 'customer', id: worker.me.id }, count: 5 },
+    ]);
   });
 });

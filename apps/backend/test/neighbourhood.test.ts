@@ -845,6 +845,9 @@ describe('clothes', () => {
     const { id } = await add({ ...suit, measurements: [] });
     vi.setSystemTime(new Date('2026-12-22T20:00:00Z')); // 23:00
     await amina.renew();
+    // A closed shop takes nothing until it says that it takes orders for later.
+    expect(await codeOf(order(shop, [{ productId: id, qty: 1 }]))).toBe('CLOSED');
+    await Business.updateOne({ id: shop.id }, { $set: { takesScheduled: true } });
     const { body } = await order(shop, [{ productId: id, qty: 1 }]).expect(201);
     expect(body.scheduledFor).toBe('2027-01-06T04:00:00.000Z'); // 07:00
   });

@@ -12,6 +12,7 @@ import { Cover } from '@kiosk/ui/product';
 import { needsClearing, type Line, type Shop } from '@/lib/basket';
 import { askFrom, useChosenAddress } from '@/lib/data';
 import { useLoad } from '@kiosk/api-client/query';
+import { momentText, OpenBadge, stateName } from '@kiosk/ui/hours';
 import { useBasket } from '@/stores/basket';
 import { Badge, colors, Confirm, Row, Text } from '@kiosk/ui';
 
@@ -47,7 +48,7 @@ export const ShopCard = memo(function ShopCard({
         sponsored && t('ad.label'),
         business.name,
         place(business),
-        business.openNow ? t('store.open') : t('store.closed'),
+        stateName(business.status),
         business.offer,
       ]
         .filter(Boolean)
@@ -66,7 +67,7 @@ export const ShopCard = memo(function ShopCard({
         <Cover business={business} height={150} />
         <View style={{ position: 'absolute', left: 10, right: 10, top: 10, flexDirection: 'row', gap: 6 }}>
           {sponsored && <Badge tone="sand" label={t('ad.label')} />}
-          {!business.openNow && <Badge tone="sand" label={t('store.closed')} />}
+          {business.status !== 'open' && <OpenBadge status={business.status} />}
           {showOffer && business.offer && <Badge tone="dark" label={business.offer} />}
         </View>
       </View>
@@ -94,6 +95,11 @@ export const ShopCard = memo(function ShopCard({
           <Text v="tiny">{fee(business)}</Text>
         </Row>
       </Row>
+      {!business.openNow && business.opens && (
+        <Text v="small" color={colors.charcoal}>
+          {t('hours.opens', { when: momentText(business.opens) })}
+        </Text>
+      )}
     </Pressable>
   );
 });
@@ -111,7 +117,7 @@ export const SmallShop = memo(function SmallShop({ business }: { business: Busin
       accessibilityLabel={[
         business.name,
         place(business),
-        business.openNow ? t('store.open') : t('store.closed'),
+        stateName(business.status),
         business.offer,
         t('common.minutes', business.minutes),
         fee(business),
@@ -130,8 +136,8 @@ export const SmallShop = memo(function SmallShop({ business }: { business: Busin
     >
       <Cover business={business} height={96} round={0} />
       <View style={{ position: 'absolute', left: 8, top: 8, right: 8, flexDirection: 'row' }}>
-        {!business.openNow ? (
-          <Badge tone="sand" label={t('store.closed')} />
+        {business.status !== 'open' ? (
+          <OpenBadge status={business.status} />
         ) : (
           business.offer && <Badge tone="dark" label={business.offer} />
         )}

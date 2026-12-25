@@ -311,7 +311,7 @@ describe('a payment company that never answers', () => {
   beforeEach(async () => {
     use({ gateways: { 'airtel:KE': airtel } });
     await seed(deps.vault);
-    await Business.updateMany({}, { $set: { opensAt: '00:00', closesAt: '23:59' } });
+    await Business.updateMany({}, { $set: { opensAt: '00:00', closesAt: '23:59', week: [] } });
     await ConfigVersion.create({
       key: 'checkout',
       value: { methods: ['mpesa', 'airtel'] },

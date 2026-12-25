@@ -1,4 +1,4 @@
-import { DASHBOARD, TICKETS_OF, widgetsOf, type AdminRole, type AdminSection } from '@kiosk/shared-types';
+import { DASHBOARD, widgetsOf, type AdminSection } from '@kiosk/shared-types';
 import {
   adminBusinessIssues,
   adminCash,
@@ -15,7 +15,6 @@ import {
   recommendRefundBody,
 } from '@kiosk/validation';
 import { sql } from 'drizzle-orm';
-import type { Request } from 'express';
 import { z } from 'zod';
 import type { Deps } from '../app';
 import { addUp, rows } from '../database/model';
@@ -38,14 +37,9 @@ import { notify } from '../services/notify';
 import { askRefund } from '../services/settle';
 import { dashboardOf } from '../services/permissions';
 import { figuresFor, HAS_ISSUE } from '../services/widgets';
-import { act, can, like, needPower, PAGE, paging, whyNot } from './console';
+import { act, can, like, needPower, PAGE, paging, ticketsOf, whyNot } from './console';
 
 const DAY = 86_400_000;
-/** The tickets a role works with. Rider operations sees riders' and nobody else's. */
-export const ticketsOf = (req: Request) => {
-  const only = TICKETS_OF[adminOf(req).user.role as AdminRole];
-  return only ? { role: only } : {};
-};
 
 /** The dashboard each person opens after signing in, and the pages only some dashboards need. */
 export function consoleDashboardRoutes(api: Api, deps: Deps): void {

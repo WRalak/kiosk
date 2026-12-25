@@ -49,6 +49,8 @@ interface Shop {
   estate: Estate;
   landmark: string;
   hours: [string, string];
+  /** Closes for a break and on Sundays, and only takes orders for now. */
+  breaks?: [string, string];
   minOrder: number;
   rating: [number, number];
   till: string;
@@ -147,6 +149,7 @@ const SHOPS: Shop[] = [
     estate: 'Likoni',
     landmark: 'Near the ferry, Likoni side',
     hours: ['07:00', '20:00'],
+    breaks: ['13:00', '15:00'],
     minOrder: 0,
     rating: [4.6, 77],
     till: '8840117',
@@ -269,6 +272,16 @@ export async function seed(vault: Vault): Promise<AdminLogin[]> {
       opensAt: shop.hours[0],
       closesAt: shop.hours[1],
       open: true,
+      takesScheduled: !shop.breaks,
+      ...(shop.breaks && {
+        week: [1, 2, 3, 4, 5, 6].map((day) => ({
+          day,
+          periods: [
+            { from: shop.hours[0], to: shop.breaks![0] },
+            { from: shop.breaks![1], to: shop.hours[1] },
+          ],
+        })),
+      }),
       minOrder: shop.minOrder,
       deliveryModes: ['kiosk_rider', 'own_staff', 'pickup'],
       phone: shop.owner[0].replace('2547220', '2547110'),

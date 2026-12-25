@@ -1,4 +1,4 @@
-import { isWithinHours, localTime } from './local';
+import { localTime } from './local';
 
 /** Always the shop's own time, whatever the phone's time zone or language data. */
 const DAY = 86_400_000;
@@ -20,12 +20,39 @@ export function dayName(at: Date | string | number, now = Date.now()): string {
   return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}${year}`;
 }
 
-/** Half-hour delivery times on one day (0 is today), while the business is open and at least 45 minutes away. */
-export function slots(day: number, opensAt: string, closesAt: string, now = Date.now()): Date[] {
-  const midnight = (dayNumber(now) + day) * DAY - localTime(0).getTime();
-  return Array.from({ length: 48 }, (_, i) => new Date(midnight + i * 1_800_000)).filter(
-    (d) => d.getTime() >= now + 45 * 60_000 && isWithinHours(opensAt, closesAt, d),
-  );
+interface Stretch {
+  from: string;
+  to: string;
+  /** The shop's minutes ahead of UTC then. */
+  offset: number;
 }
-export const slotDays = (opensAt: string, closesAt: string, now = Date.now()) =>
-  [0, 1, 2, 3, 4, 5].filter((d) => slots(d, opensAt, closesAt, now).length > 0);
+export interface Slot {
+  at: number;
+  /** The day and time as the shop's own clock shows them. */
+  day: string;
+  time: string;
+}
+/**
+ * The half hours that can be chosen while a shop is open, at least 45 minutes away and, for a delivery, while it sends
+ * things out. The server worked out the stretches and checks the choice again.
+ */
+export function slotsIn(
+  stretches: readonly Stretch[],
+  deliveryHours: { from: string; to: string } | null = null,
+  now = Date.now(),
+): Slot[] {
+  const half = 1_800_000;
+  return stretches.flatMap(({ from, to, offset }) => {
+    // The shop's clock and this country's may differ. The words are for the shop's.
+    const shift = offset * 60_000 - localTime(0).getTime();
+    const first = Math.ceil(Math.max(Date.parse(from), now + 45 * 60_000) / half) * half;
+    const count = Math.max(0, Math.ceil((Date.parse(to) - first) / half));
+    return Array.from({ length: count }, (_, i) => first + i * half)
+      .map((at) => ({ at, day: dayName(at + shift, now + shift), time: clock(at + shift) }))
+      .filter(({ time }) => {
+        if (!deliveryHours) return true;
+        const { from: a, to: b } = deliveryHours;
+        return a < b ? time >= a && time < b : time >= a || time < b;
+      });
+  });
+}

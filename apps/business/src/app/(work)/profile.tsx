@@ -48,8 +48,6 @@ function Editor({ shop }: { shop: Shop }) {
   const [start] = useState({
     phone: shop.phone ? formatPhone(shop.phone) : '',
     landmark: shop.landmark,
-    opensAt: shop.opensAt,
-    closesAt: shop.closesAt,
     minOrder: moneyText(shop.minOrder),
     deliveryModes: shop.deliveryModes,
     subcategories: shop.subcategories,
@@ -94,7 +92,7 @@ function Editor({ shop }: { shop: Shop }) {
     onSuccess: (next) => next && client.setQueryData(key, next),
   });
   const field = (
-    name: 'phone' | 'landmark' | 'opensAt' | 'closesAt' | 'minOrder',
+    name: 'phone' | 'landmark' | 'minOrder',
     props: Partial<Parameters<typeof Field>[0]> = {},
   ) => (
     <Field
@@ -138,10 +136,7 @@ function Editor({ shop }: { shop: Shop }) {
       <Text v="h2">{shop.name}</Text>
       {field('phone', { keyboardType: 'phone-pad', maxLength: 17, note: t('apply.phoneNote') })}
       {field('landmark', { maxLength: 160 })}
-      <Row style={{ alignItems: 'flex-start' }}>
-        <View style={{ flex: 1 }}>{field('opensAt', { maxLength: 5 })}</View>
-        <View style={{ flex: 1 }}>{field('closesAt', { maxLength: 5 })}</View>
-      </Row>
+      <Button small kind="outline" label={t('shop.hours')} onPress={() => router.push('/hours')} />
       {field('minOrder', { keyboardType: 'decimal-pad', maxLength: 10 })}
       <Pick
         label={t('apply.modes')}
@@ -203,7 +198,7 @@ function Editor({ shop }: { shop: Shop }) {
                   value={form[k]}
                   onChangeText={(v) => put({ [k]: v })}
                   editable={may}
-                  placeholder={k === 'from' ? form.opensAt : form.closesAt}
+                  placeholder={k === 'from' ? '08:00' : '20:00'}
                   maxLength={5}
                 />
               </View>

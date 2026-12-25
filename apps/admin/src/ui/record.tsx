@@ -10,8 +10,8 @@ import { adminContacts, adminHistory, type adminCases, type AdminUser } from '@k
 import type { z } from 'zod';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { load } from '@/lib/api';
-import { ksh, recordPath, tone, when, words } from '@/lib/format';
+import { load, whoAmI } from '@/lib/api';
+import { ksh, opensFor, recordPath, tone, when, words } from '@/lib/format';
 import { Act } from './act';
 import { Chip, Section, Table } from './parts';
 
@@ -232,9 +232,9 @@ export async function History({ kind, id }: { kind: Subject; id: string }) {
 }
 
 /** A record's name, as a link for whoever may open it. */
-export const Record = ({ kind, id, children }: { kind: Subject; id: string; children: ReactNode }) => {
+export const Record = async ({ kind, id, children }: { kind: Subject; id: string; children: ReactNode }) => {
   const path = recordPath(kind, id);
-  return path ? (
+  return path && opensFor((await whoAmI()).sections, path) ? (
     <Link className="link" href={path}>
       {children}
     </Link>

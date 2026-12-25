@@ -36,7 +36,7 @@ beforeEach(async () => {
   app = createApp(deps);
   await seed(deps.vault);
   await AdminUser.deleteMany({});
-  await Business.updateMany({}, { $set: { opensAt: '00:00', closesAt: '23:59' } });
+  await Business.updateMany({}, { $set: { opensAt: '00:00', closesAt: '23:59', week: [] } });
   shop = await Business.findOne({ name: /Swahili/ }).orFail();
   kevin = await Rider.findOne({ plate: 'KMFA 123B' }).orFail();
   amina = await signIn(app, '0712345678');
@@ -536,6 +536,23 @@ describe('running the marketplace', () => {
     expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
     expect((await Rider.findById(kevin.id).orFail()).cashInHand).toBe(25);
     await ops.post(`/v1/admin/riders/${kevin.id}/cash`, { key: randomUUID(), amount: 26 }).expect(409);
+  });
+
+  it('keeps what a customer wrote from staff who only look after riders', async () => {
+    const order = await place();
+    const { id: accountId } = await Account.findOne({ phone: '254712345678' }).orFail();
+    const about = { accountId, orderId: order.id, kind: 'support' as const };
+    await Ticket.create({ ...about, role: 'customer', message: 'Something private' });
+    await Ticket.create({ ...about, role: 'rider', message: 'The gate was locked' });
+    const [riders, support] = [await admin('rider_ops'), await admin('support')];
+    const read = async (who: Admin, path: string) =>
+      JSON.stringify((await who.get(`/v1/admin/${path}`).expect(200)).body);
+    const page = `orders/${order.id}`;
+    expect(await read(support, page)).toContain('Something private');
+    expect(await read(riders, page)).not.toContain('Something private');
+    expect(await read(riders, page)).toContain('The gate was locked');
+    const tickets = async (who: Admin) => (await read(who, 'feed')).match(/"kind":"ticket"/g)?.length ?? 0;
+    expect([await tickets(support), await tickets(riders)]).toEqual([2, 1]);
   });
 
   it('gives goodwill credit once, as KIOSK’s cost', async () => {

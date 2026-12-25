@@ -42,6 +42,7 @@ const GROUPS: [string, Record<string, string>][] = [
     {
       businesses:
         'A shop: its own stock, staff, hours, Till and approval. A branch is a business with a `parent_id`',
+      shop_hour_changes: 'Every change to when a shop is open, and who made it',
       staff: 'Who works in a business, and as what',
       categories: 'The kinds of shop, and what is under each. Staff change them',
       products: 'Something a business sells, with how many there are',

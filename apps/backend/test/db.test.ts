@@ -108,7 +108,7 @@ describe('the database itself', () => {
     const [history] = await rows<{ n: number }>(
       sql`select count(*) as n from pg_trigger where tgname like '%\\_final'`,
     );
-    expect(history!.n).toBe(15);
+    expect(history!.n).toBe(16);
     expect(await StockMove.count()).toBe(0);
   });
 

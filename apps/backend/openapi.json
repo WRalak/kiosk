@@ -3403,6 +3403,51 @@
                           "openNow": {
                             "type": "boolean"
                           },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "open",
+                              "closing_soon",
+                              "closed",
+                              "paused",
+                              "suspended"
+                            ]
+                          },
+                          "opens": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "inDays": {
+                                "type": "integer"
+                              },
+                              "day": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 6
+                              },
+                              "date": {
+                                "type": "string",
+                                "format": "date"
+                              },
+                              "time": {
+                                "type": "string",
+                                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                              }
+                            },
+                            "required": [
+                              "at",
+                              "inDays",
+                              "day",
+                              "date",
+                              "time"
+                            ]
+                          },
                           "delivers": {
                             "type": [
                               "boolean",
@@ -3436,6 +3481,8 @@
                           "deliveryFee",
                           "minOrder",
                           "openNow",
+                          "status",
+                          "opens",
                           "delivers",
                           "offer",
                           "cover"
@@ -3876,6 +3923,51 @@
                     "openNow": {
                       "type": "boolean"
                     },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "open",
+                        "closing_soon",
+                        "closed",
+                        "paused",
+                        "suspended"
+                      ]
+                    },
+                    "opens": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "inDays": {
+                          "type": "integer"
+                        },
+                        "day": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 6
+                        },
+                        "date": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "time": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                        }
+                      },
+                      "required": [
+                        "at",
+                        "inDays",
+                        "day",
+                        "date",
+                        "time"
+                      ]
+                    },
                     "delivers": {
                       "type": [
                         "boolean",
@@ -3892,6 +3984,232 @@
                       "type": [
                         "string",
                         "null"
+                      ]
+                    },
+                    "hours": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "open",
+                            "closing_soon",
+                            "closed",
+                            "paused",
+                            "suspended"
+                          ]
+                        },
+                        "accepting": {
+                          "type": "boolean"
+                        },
+                        "cause": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "special_day",
+                            "paused",
+                            "closed",
+                            "emergency",
+                            null
+                          ]
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "closes": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "inDays": {
+                              "type": "integer"
+                            },
+                            "day": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 6
+                            },
+                            "date": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "time": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "inDays",
+                            "day",
+                            "date",
+                            "time"
+                          ]
+                        },
+                        "opens": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "inDays": {
+                              "type": "integer"
+                            },
+                            "day": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 6
+                            },
+                            "date": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "time": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "inDays",
+                            "day",
+                            "date",
+                            "time"
+                          ]
+                        },
+                        "changesAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "week": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "day": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 6
+                              },
+                              "periods": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "from": {
+                                      "type": "string"
+                                    },
+                                    "to": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "from",
+                                    "to"
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "day",
+                              "periods"
+                            ]
+                          }
+                        },
+                        "specialDays": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "date": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "periods": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "from": {
+                                      "type": "string"
+                                    },
+                                    "to": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "from",
+                                    "to"
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "date",
+                              "name",
+                              "periods"
+                            ]
+                          }
+                        },
+                        "takesScheduled": {
+                          "type": "boolean"
+                        },
+                        "bookable": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "from": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "to": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "offset": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "from",
+                              "to",
+                              "offset"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "accepting",
+                        "cause",
+                        "note",
+                        "closes",
+                        "opens",
+                        "changesAt",
+                        "week",
+                        "specialDays",
+                        "takesScheduled",
+                        "bookable"
                       ]
                     },
                     "opensAt": {
@@ -3974,9 +4292,12 @@
                     "deliveryFee",
                     "minOrder",
                     "openNow",
+                    "status",
+                    "opens",
                     "delivers",
                     "offer",
                     "cover",
+                    "hours",
                     "opensAt",
                     "closesAt",
                     "deliveryModes",
@@ -4522,6 +4843,51 @@
                               "openNow": {
                                 "type": "boolean"
                               },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "open",
+                                  "closing_soon",
+                                  "closed",
+                                  "paused",
+                                  "suspended"
+                                ]
+                              },
+                              "opens": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "at": {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  },
+                                  "inDays": {
+                                    "type": "integer"
+                                  },
+                                  "day": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 6
+                                  },
+                                  "date": {
+                                    "type": "string",
+                                    "format": "date"
+                                  },
+                                  "time": {
+                                    "type": "string",
+                                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                                  }
+                                },
+                                "required": [
+                                  "at",
+                                  "inDays",
+                                  "day",
+                                  "date",
+                                  "time"
+                                ]
+                              },
                               "delivers": {
                                 "type": [
                                   "boolean",
@@ -4555,6 +4921,8 @@
                               "deliveryFee",
                               "minOrder",
                               "openNow",
+                              "status",
+                              "opens",
                               "delivers",
                               "offer",
                               "cover"
@@ -11411,6 +11779,51 @@
                           "openNow": {
                             "type": "boolean"
                           },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "open",
+                              "closing_soon",
+                              "closed",
+                              "paused",
+                              "suspended"
+                            ]
+                          },
+                          "opens": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "inDays": {
+                                "type": "integer"
+                              },
+                              "day": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 6
+                              },
+                              "date": {
+                                "type": "string",
+                                "format": "date"
+                              },
+                              "time": {
+                                "type": "string",
+                                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                              }
+                            },
+                            "required": [
+                              "at",
+                              "inDays",
+                              "day",
+                              "date",
+                              "time"
+                            ]
+                          },
                           "delivers": {
                             "type": [
                               "boolean",
@@ -11444,6 +11857,8 @@
                           "deliveryFee",
                           "minOrder",
                           "openNow",
+                          "status",
+                          "opens",
                           "delivers",
                           "offer",
                           "cover"
@@ -13641,14 +14056,331 @@
                     "landmark": {
                       "type": "string"
                     },
+                    "open": {
+                      "type": "boolean"
+                    },
+                    "hours": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "open",
+                            "closing_soon",
+                            "closed",
+                            "paused",
+                            "suspended"
+                          ]
+                        },
+                        "accepting": {
+                          "type": "boolean"
+                        },
+                        "cause": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "special_day",
+                            "paused",
+                            "closed",
+                            "emergency",
+                            null
+                          ]
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "closes": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "inDays": {
+                              "type": "integer"
+                            },
+                            "day": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 6
+                            },
+                            "date": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "time": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "inDays",
+                            "day",
+                            "date",
+                            "time"
+                          ]
+                        },
+                        "opens": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "inDays": {
+                              "type": "integer"
+                            },
+                            "day": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 6
+                            },
+                            "date": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "time": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "inDays",
+                            "day",
+                            "date",
+                            "time"
+                          ]
+                        },
+                        "changesAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "week": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "day": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 6
+                              },
+                              "periods": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "from": {
+                                      "type": "string"
+                                    },
+                                    "to": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "from",
+                                    "to"
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "day",
+                              "periods"
+                            ]
+                          }
+                        },
+                        "specialDays": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "date": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "periods": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "from": {
+                                      "type": "string"
+                                    },
+                                    "to": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "from",
+                                    "to"
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "date",
+                              "name",
+                              "periods"
+                            ]
+                          }
+                        },
+                        "takesScheduled": {
+                          "type": "boolean"
+                        },
+                        "schedulingAllowed": {
+                          "type": "boolean"
+                        },
+                        "timezone": {
+                          "type": "string"
+                        },
+                        "today": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "pause": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "paused",
+                                "closed",
+                                "emergency"
+                              ]
+                            },
+                            "until": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "at": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "inDays": {
+                                  "type": "integer"
+                                },
+                                "day": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 6
+                                },
+                                "date": {
+                                  "type": "string",
+                                  "format": "date"
+                                },
+                                "time": {
+                                  "type": "string",
+                                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                                }
+                              },
+                              "required": [
+                                "at",
+                                "inDays",
+                                "day",
+                                "date",
+                                "time"
+                              ]
+                            },
+                            "note": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "until",
+                            "note"
+                          ]
+                        },
+                        "extraUntil": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "inDays": {
+                              "type": "integer"
+                            },
+                            "day": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 6
+                            },
+                            "date": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "time": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "inDays",
+                            "day",
+                            "date",
+                            "time"
+                          ]
+                        },
+                        "maxExtraMinutes": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "accepting",
+                        "cause",
+                        "note",
+                        "closes",
+                        "opens",
+                        "changesAt",
+                        "week",
+                        "specialDays",
+                        "takesScheduled",
+                        "schedulingAllowed",
+                        "timezone",
+                        "today",
+                        "pause",
+                        "extraUntil",
+                        "maxExtraMinutes"
+                      ]
+                    },
                     "opensAt": {
                       "type": "string"
                     },
                     "closesAt": {
                       "type": "string"
-                    },
-                    "open": {
-                      "type": "boolean"
                     },
                     "status": {
                       "type": "string"
@@ -13752,9 +14484,10 @@
                     "subcategories",
                     "estate",
                     "landmark",
+                    "open",
+                    "hours",
                     "opensAt",
                     "closesAt",
-                    "open",
                     "status",
                     "phone",
                     "till",
@@ -13968,14 +14701,331 @@
                     "landmark": {
                       "type": "string"
                     },
+                    "open": {
+                      "type": "boolean"
+                    },
+                    "hours": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "open",
+                            "closing_soon",
+                            "closed",
+                            "paused",
+                            "suspended"
+                          ]
+                        },
+                        "accepting": {
+                          "type": "boolean"
+                        },
+                        "cause": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "special_day",
+                            "paused",
+                            "closed",
+                            "emergency",
+                            null
+                          ]
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "closes": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "inDays": {
+                              "type": "integer"
+                            },
+                            "day": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 6
+                            },
+                            "date": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "time": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "inDays",
+                            "day",
+                            "date",
+                            "time"
+                          ]
+                        },
+                        "opens": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "inDays": {
+                              "type": "integer"
+                            },
+                            "day": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 6
+                            },
+                            "date": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "time": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "inDays",
+                            "day",
+                            "date",
+                            "time"
+                          ]
+                        },
+                        "changesAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "week": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "day": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 6
+                              },
+                              "periods": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "from": {
+                                      "type": "string"
+                                    },
+                                    "to": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "from",
+                                    "to"
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "day",
+                              "periods"
+                            ]
+                          }
+                        },
+                        "specialDays": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "date": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "periods": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "from": {
+                                      "type": "string"
+                                    },
+                                    "to": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "from",
+                                    "to"
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "date",
+                              "name",
+                              "periods"
+                            ]
+                          }
+                        },
+                        "takesScheduled": {
+                          "type": "boolean"
+                        },
+                        "schedulingAllowed": {
+                          "type": "boolean"
+                        },
+                        "timezone": {
+                          "type": "string"
+                        },
+                        "today": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "pause": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "paused",
+                                "closed",
+                                "emergency"
+                              ]
+                            },
+                            "until": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "at": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "inDays": {
+                                  "type": "integer"
+                                },
+                                "day": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 6
+                                },
+                                "date": {
+                                  "type": "string",
+                                  "format": "date"
+                                },
+                                "time": {
+                                  "type": "string",
+                                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                                }
+                              },
+                              "required": [
+                                "at",
+                                "inDays",
+                                "day",
+                                "date",
+                                "time"
+                              ]
+                            },
+                            "note": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "until",
+                            "note"
+                          ]
+                        },
+                        "extraUntil": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "inDays": {
+                              "type": "integer"
+                            },
+                            "day": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 6
+                            },
+                            "date": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "time": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "inDays",
+                            "day",
+                            "date",
+                            "time"
+                          ]
+                        },
+                        "maxExtraMinutes": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "accepting",
+                        "cause",
+                        "note",
+                        "closes",
+                        "opens",
+                        "changesAt",
+                        "week",
+                        "specialDays",
+                        "takesScheduled",
+                        "schedulingAllowed",
+                        "timezone",
+                        "today",
+                        "pause",
+                        "extraUntil",
+                        "maxExtraMinutes"
+                      ]
+                    },
                     "opensAt": {
                       "type": "string"
                     },
                     "closesAt": {
                       "type": "string"
-                    },
-                    "open": {
-                      "type": "boolean"
                     },
                     "status": {
                       "type": "string"
@@ -14079,9 +15129,10 @@
                     "subcategories",
                     "estate",
                     "landmark",
+                    "open",
+                    "hours",
                     "opensAt",
                     "closesAt",
-                    "open",
                     "status",
                     "phone",
                     "till",
@@ -15745,14 +16796,331 @@
                     "landmark": {
                       "type": "string"
                     },
+                    "open": {
+                      "type": "boolean"
+                    },
+                    "hours": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "open",
+                            "closing_soon",
+                            "closed",
+                            "paused",
+                            "suspended"
+                          ]
+                        },
+                        "accepting": {
+                          "type": "boolean"
+                        },
+                        "cause": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "special_day",
+                            "paused",
+                            "closed",
+                            "emergency",
+                            null
+                          ]
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "closes": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "inDays": {
+                              "type": "integer"
+                            },
+                            "day": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 6
+                            },
+                            "date": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "time": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "inDays",
+                            "day",
+                            "date",
+                            "time"
+                          ]
+                        },
+                        "opens": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "inDays": {
+                              "type": "integer"
+                            },
+                            "day": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 6
+                            },
+                            "date": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "time": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "inDays",
+                            "day",
+                            "date",
+                            "time"
+                          ]
+                        },
+                        "changesAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "week": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "day": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 6
+                              },
+                              "periods": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "from": {
+                                      "type": "string"
+                                    },
+                                    "to": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "from",
+                                    "to"
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "day",
+                              "periods"
+                            ]
+                          }
+                        },
+                        "specialDays": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "date": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "periods": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "from": {
+                                      "type": "string"
+                                    },
+                                    "to": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "from",
+                                    "to"
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "date",
+                              "name",
+                              "periods"
+                            ]
+                          }
+                        },
+                        "takesScheduled": {
+                          "type": "boolean"
+                        },
+                        "schedulingAllowed": {
+                          "type": "boolean"
+                        },
+                        "timezone": {
+                          "type": "string"
+                        },
+                        "today": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "pause": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "paused",
+                                "closed",
+                                "emergency"
+                              ]
+                            },
+                            "until": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "at": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "inDays": {
+                                  "type": "integer"
+                                },
+                                "day": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 6
+                                },
+                                "date": {
+                                  "type": "string",
+                                  "format": "date"
+                                },
+                                "time": {
+                                  "type": "string",
+                                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                                }
+                              },
+                              "required": [
+                                "at",
+                                "inDays",
+                                "day",
+                                "date",
+                                "time"
+                              ]
+                            },
+                            "note": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "until",
+                            "note"
+                          ]
+                        },
+                        "extraUntil": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "inDays": {
+                              "type": "integer"
+                            },
+                            "day": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 6
+                            },
+                            "date": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "time": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "inDays",
+                            "day",
+                            "date",
+                            "time"
+                          ]
+                        },
+                        "maxExtraMinutes": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "accepting",
+                        "cause",
+                        "note",
+                        "closes",
+                        "opens",
+                        "changesAt",
+                        "week",
+                        "specialDays",
+                        "takesScheduled",
+                        "schedulingAllowed",
+                        "timezone",
+                        "today",
+                        "pause",
+                        "extraUntil",
+                        "maxExtraMinutes"
+                      ]
+                    },
                     "opensAt": {
                       "type": "string"
                     },
                     "closesAt": {
                       "type": "string"
-                    },
-                    "open": {
-                      "type": "boolean"
                     },
                     "status": {
                       "type": "string"
@@ -15856,9 +17224,1796 @@
                     "subcategories",
                     "estate",
                     "landmark",
+                    "open",
+                    "hours",
                     "opensAt",
                     "closesAt",
+                    "status",
+                    "phone",
+                    "till",
+                    "minOrder",
+                    "deliveryModes",
+                    "cover",
+                    "radiusKm",
+                    "areas",
+                    "deliveryHours",
+                    "returnsPolicy",
+                    "staffRole",
+                    "permissions"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/business/hours": {
+      "put": {
+        "summary": "Set the week, special days, and whether to take orders for later",
+        "tags": [
+          "Business"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "week": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "day": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 6
+                        },
+                        "periods": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "from": {
+                                "type": "string",
+                                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                              },
+                              "to": {
+                                "type": "string",
+                                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                              }
+                            },
+                            "required": [
+                              "from",
+                              "to"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "maxItems": 4
+                        }
+                      },
+                      "required": [
+                        "day",
+                        "periods"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 7
+                  },
+                  "specialDays": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "date": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "name": {
+                          "type": "string",
+                          "maxLength": 60,
+                          "default": ""
+                        },
+                        "periods": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "from": {
+                                "type": "string",
+                                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                              },
+                              "to": {
+                                "type": "string",
+                                "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                              }
+                            },
+                            "required": [
+                              "from",
+                              "to"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "maxItems": 4
+                        }
+                      },
+                      "required": [
+                        "date",
+                        "periods"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 60
+                  },
+                  "takesScheduled": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{24}$"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "category": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{1,39}$"
+                    },
+                    "subcategories": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9_]{1,39}$"
+                      }
+                    },
+                    "estate": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 60
+                    },
+                    "landmark": {
+                      "type": "string"
+                    },
+                    "open": {
+                      "type": "boolean"
+                    },
+                    "hours": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "open",
+                            "closing_soon",
+                            "closed",
+                            "paused",
+                            "suspended"
+                          ]
+                        },
+                        "accepting": {
+                          "type": "boolean"
+                        },
+                        "cause": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "special_day",
+                            "paused",
+                            "closed",
+                            "emergency",
+                            null
+                          ]
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "closes": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "inDays": {
+                              "type": "integer"
+                            },
+                            "day": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 6
+                            },
+                            "date": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "time": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "inDays",
+                            "day",
+                            "date",
+                            "time"
+                          ]
+                        },
+                        "opens": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "inDays": {
+                              "type": "integer"
+                            },
+                            "day": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 6
+                            },
+                            "date": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "time": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "inDays",
+                            "day",
+                            "date",
+                            "time"
+                          ]
+                        },
+                        "changesAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "week": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "day": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 6
+                              },
+                              "periods": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "from": {
+                                      "type": "string"
+                                    },
+                                    "to": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "from",
+                                    "to"
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "day",
+                              "periods"
+                            ]
+                          }
+                        },
+                        "specialDays": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "date": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "periods": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "from": {
+                                      "type": "string"
+                                    },
+                                    "to": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "from",
+                                    "to"
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "date",
+                              "name",
+                              "periods"
+                            ]
+                          }
+                        },
+                        "takesScheduled": {
+                          "type": "boolean"
+                        },
+                        "schedulingAllowed": {
+                          "type": "boolean"
+                        },
+                        "timezone": {
+                          "type": "string"
+                        },
+                        "today": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "pause": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "paused",
+                                "closed",
+                                "emergency"
+                              ]
+                            },
+                            "until": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "at": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "inDays": {
+                                  "type": "integer"
+                                },
+                                "day": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 6
+                                },
+                                "date": {
+                                  "type": "string",
+                                  "format": "date"
+                                },
+                                "time": {
+                                  "type": "string",
+                                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                                }
+                              },
+                              "required": [
+                                "at",
+                                "inDays",
+                                "day",
+                                "date",
+                                "time"
+                              ]
+                            },
+                            "note": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "until",
+                            "note"
+                          ]
+                        },
+                        "extraUntil": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "inDays": {
+                              "type": "integer"
+                            },
+                            "day": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 6
+                            },
+                            "date": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "time": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "inDays",
+                            "day",
+                            "date",
+                            "time"
+                          ]
+                        },
+                        "maxExtraMinutes": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "accepting",
+                        "cause",
+                        "note",
+                        "closes",
+                        "opens",
+                        "changesAt",
+                        "week",
+                        "specialDays",
+                        "takesScheduled",
+                        "schedulingAllowed",
+                        "timezone",
+                        "today",
+                        "pause",
+                        "extraUntil",
+                        "maxExtraMinutes"
+                      ]
+                    },
+                    "opensAt": {
+                      "type": "string"
+                    },
+                    "closesAt": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "phone": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "till": {
+                      "type": "string"
+                    },
+                    "minOrder": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "deliveryModes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "kiosk_rider",
+                          "own_staff",
+                          "pickup"
+                        ]
+                      }
+                    },
+                    "cover": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "radiusKm": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "areas": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "deliveryHours": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "from": {
+                          "type": "string"
+                        },
+                        "to": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "from",
+                        "to"
+                      ]
+                    },
+                    "returnsPolicy": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "staffRole": {
+                      "type": "string",
+                      "enum": [
+                        "owner",
+                        "manager",
+                        "cashier",
+                        "order_manager",
+                        "inventory_manager"
+                      ]
+                    },
+                    "permissions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "orders",
+                          "sales",
+                          "products",
+                          "inventory",
+                          "promotions",
+                          "profile",
+                          "staff"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "category",
+                    "subcategories",
+                    "estate",
+                    "landmark",
                     "open",
+                    "hours",
+                    "opensAt",
+                    "closesAt",
+                    "status",
+                    "phone",
+                    "till",
+                    "minOrder",
+                    "deliveryModes",
+                    "cover",
+                    "radiusKm",
+                    "areas",
+                    "deliveryHours",
+                    "returnsPolicy",
+                    "staffRole",
+                    "permissions"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/business/pause": {
+      "post": {
+        "summary": "Stop new orders for a while. Orders already placed carry on.",
+        "tags": [
+          "Business"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "paused",
+                      "closed",
+                      "emergency"
+                    ]
+                  },
+                  "minutes": {
+                    "type": "integer",
+                    "minimum": 5,
+                    "maximum": 86400
+                  },
+                  "untilNextOpening": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "default": ""
+                  }
+                },
+                "required": [
+                  "kind"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{24}$"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "category": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{1,39}$"
+                    },
+                    "subcategories": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9_]{1,39}$"
+                      }
+                    },
+                    "estate": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 60
+                    },
+                    "landmark": {
+                      "type": "string"
+                    },
+                    "open": {
+                      "type": "boolean"
+                    },
+                    "hours": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "open",
+                            "closing_soon",
+                            "closed",
+                            "paused",
+                            "suspended"
+                          ]
+                        },
+                        "accepting": {
+                          "type": "boolean"
+                        },
+                        "cause": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "special_day",
+                            "paused",
+                            "closed",
+                            "emergency",
+                            null
+                          ]
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "closes": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "inDays": {
+                              "type": "integer"
+                            },
+                            "day": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 6
+                            },
+                            "date": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "time": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "inDays",
+                            "day",
+                            "date",
+                            "time"
+                          ]
+                        },
+                        "opens": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "inDays": {
+                              "type": "integer"
+                            },
+                            "day": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 6
+                            },
+                            "date": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "time": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "inDays",
+                            "day",
+                            "date",
+                            "time"
+                          ]
+                        },
+                        "changesAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "week": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "day": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 6
+                              },
+                              "periods": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "from": {
+                                      "type": "string"
+                                    },
+                                    "to": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "from",
+                                    "to"
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "day",
+                              "periods"
+                            ]
+                          }
+                        },
+                        "specialDays": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "date": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "periods": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "from": {
+                                      "type": "string"
+                                    },
+                                    "to": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "from",
+                                    "to"
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "date",
+                              "name",
+                              "periods"
+                            ]
+                          }
+                        },
+                        "takesScheduled": {
+                          "type": "boolean"
+                        },
+                        "schedulingAllowed": {
+                          "type": "boolean"
+                        },
+                        "timezone": {
+                          "type": "string"
+                        },
+                        "today": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "pause": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "paused",
+                                "closed",
+                                "emergency"
+                              ]
+                            },
+                            "until": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "at": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "inDays": {
+                                  "type": "integer"
+                                },
+                                "day": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 6
+                                },
+                                "date": {
+                                  "type": "string",
+                                  "format": "date"
+                                },
+                                "time": {
+                                  "type": "string",
+                                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                                }
+                              },
+                              "required": [
+                                "at",
+                                "inDays",
+                                "day",
+                                "date",
+                                "time"
+                              ]
+                            },
+                            "note": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "until",
+                            "note"
+                          ]
+                        },
+                        "extraUntil": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "inDays": {
+                              "type": "integer"
+                            },
+                            "day": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 6
+                            },
+                            "date": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "time": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "inDays",
+                            "day",
+                            "date",
+                            "time"
+                          ]
+                        },
+                        "maxExtraMinutes": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "accepting",
+                        "cause",
+                        "note",
+                        "closes",
+                        "opens",
+                        "changesAt",
+                        "week",
+                        "specialDays",
+                        "takesScheduled",
+                        "schedulingAllowed",
+                        "timezone",
+                        "today",
+                        "pause",
+                        "extraUntil",
+                        "maxExtraMinutes"
+                      ]
+                    },
+                    "opensAt": {
+                      "type": "string"
+                    },
+                    "closesAt": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "phone": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "till": {
+                      "type": "string"
+                    },
+                    "minOrder": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "deliveryModes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "kiosk_rider",
+                          "own_staff",
+                          "pickup"
+                        ]
+                      }
+                    },
+                    "cover": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "radiusKm": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "areas": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "deliveryHours": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "from": {
+                          "type": "string"
+                        },
+                        "to": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "from",
+                        "to"
+                      ]
+                    },
+                    "returnsPolicy": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "staffRole": {
+                      "type": "string",
+                      "enum": [
+                        "owner",
+                        "manager",
+                        "cashier",
+                        "order_manager",
+                        "inventory_manager"
+                      ]
+                    },
+                    "permissions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "orders",
+                          "sales",
+                          "products",
+                          "inventory",
+                          "promotions",
+                          "profile",
+                          "staff"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "category",
+                    "subcategories",
+                    "estate",
+                    "landmark",
+                    "open",
+                    "hours",
+                    "opensAt",
+                    "closesAt",
+                    "status",
+                    "phone",
+                    "till",
+                    "minOrder",
+                    "deliveryModes",
+                    "cover",
+                    "radiusKm",
+                    "areas",
+                    "deliveryHours",
+                    "returnsPolicy",
+                    "staffRole",
+                    "permissions"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/business/reopen": {
+      "post": {
+        "summary": "Take orders again, or open outside the usual hours for a while",
+        "tags": [
+          "Business"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "minutes": {
+                    "type": "integer",
+                    "minimum": 15,
+                    "maximum": 1440
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{24}$"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "category": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9_]{1,39}$"
+                    },
+                    "subcategories": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-z][a-z0-9_]{1,39}$"
+                      }
+                    },
+                    "estate": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 60
+                    },
+                    "landmark": {
+                      "type": "string"
+                    },
+                    "open": {
+                      "type": "boolean"
+                    },
+                    "hours": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "open",
+                            "closing_soon",
+                            "closed",
+                            "paused",
+                            "suspended"
+                          ]
+                        },
+                        "accepting": {
+                          "type": "boolean"
+                        },
+                        "cause": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "special_day",
+                            "paused",
+                            "closed",
+                            "emergency",
+                            null
+                          ]
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "closes": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "inDays": {
+                              "type": "integer"
+                            },
+                            "day": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 6
+                            },
+                            "date": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "time": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "inDays",
+                            "day",
+                            "date",
+                            "time"
+                          ]
+                        },
+                        "opens": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "inDays": {
+                              "type": "integer"
+                            },
+                            "day": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 6
+                            },
+                            "date": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "time": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "inDays",
+                            "day",
+                            "date",
+                            "time"
+                          ]
+                        },
+                        "changesAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "week": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "day": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 6
+                              },
+                              "periods": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "from": {
+                                      "type": "string"
+                                    },
+                                    "to": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "from",
+                                    "to"
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "day",
+                              "periods"
+                            ]
+                          }
+                        },
+                        "specialDays": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "date": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "periods": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "from": {
+                                      "type": "string"
+                                    },
+                                    "to": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "from",
+                                    "to"
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "date",
+                              "name",
+                              "periods"
+                            ]
+                          }
+                        },
+                        "takesScheduled": {
+                          "type": "boolean"
+                        },
+                        "schedulingAllowed": {
+                          "type": "boolean"
+                        },
+                        "timezone": {
+                          "type": "string"
+                        },
+                        "today": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "pause": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "paused",
+                                "closed",
+                                "emergency"
+                              ]
+                            },
+                            "until": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "at": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "inDays": {
+                                  "type": "integer"
+                                },
+                                "day": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 6
+                                },
+                                "date": {
+                                  "type": "string",
+                                  "format": "date"
+                                },
+                                "time": {
+                                  "type": "string",
+                                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                                }
+                              },
+                              "required": [
+                                "at",
+                                "inDays",
+                                "day",
+                                "date",
+                                "time"
+                              ]
+                            },
+                            "note": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "until",
+                            "note"
+                          ]
+                        },
+                        "extraUntil": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "inDays": {
+                              "type": "integer"
+                            },
+                            "day": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 6
+                            },
+                            "date": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "time": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "inDays",
+                            "day",
+                            "date",
+                            "time"
+                          ]
+                        },
+                        "maxExtraMinutes": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "accepting",
+                        "cause",
+                        "note",
+                        "closes",
+                        "opens",
+                        "changesAt",
+                        "week",
+                        "specialDays",
+                        "takesScheduled",
+                        "schedulingAllowed",
+                        "timezone",
+                        "today",
+                        "pause",
+                        "extraUntil",
+                        "maxExtraMinutes"
+                      ]
+                    },
+                    "opensAt": {
+                      "type": "string"
+                    },
+                    "closesAt": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "phone": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "till": {
+                      "type": "string"
+                    },
+                    "minOrder": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "deliveryModes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "kiosk_rider",
+                          "own_staff",
+                          "pickup"
+                        ]
+                      }
+                    },
+                    "cover": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "radiusKm": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "areas": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "deliveryHours": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "from": {
+                          "type": "string"
+                        },
+                        "to": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "from",
+                        "to"
+                      ]
+                    },
+                    "returnsPolicy": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "staffRole": {
+                      "type": "string",
+                      "enum": [
+                        "owner",
+                        "manager",
+                        "cashier",
+                        "order_manager",
+                        "inventory_manager"
+                      ]
+                    },
+                    "permissions": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "orders",
+                          "sales",
+                          "products",
+                          "inventory",
+                          "promotions",
+                          "profile",
+                          "staff"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "category",
+                    "subcategories",
+                    "estate",
+                    "landmark",
+                    "open",
+                    "hours",
+                    "opensAt",
+                    "closesAt",
                     "status",
                     "phone",
                     "till",
@@ -33861,6 +37016,129 @@
                               "active",
                               "suspended"
                             ]
+                          },
+                          "opening": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "open",
+                                  "closing_soon",
+                                  "closed",
+                                  "paused",
+                                  "suspended"
+                                ]
+                              },
+                              "accepting": {
+                                "type": "boolean"
+                              },
+                              "cause": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "enum": [
+                                  "special_day",
+                                  "paused",
+                                  "closed",
+                                  "emergency",
+                                  null
+                                ]
+                              },
+                              "note": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "closes": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "at": {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  },
+                                  "inDays": {
+                                    "type": "integer"
+                                  },
+                                  "day": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 6
+                                  },
+                                  "date": {
+                                    "type": "string",
+                                    "format": "date"
+                                  },
+                                  "time": {
+                                    "type": "string",
+                                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                                  }
+                                },
+                                "required": [
+                                  "at",
+                                  "inDays",
+                                  "day",
+                                  "date",
+                                  "time"
+                                ]
+                              },
+                              "opens": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "at": {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  },
+                                  "inDays": {
+                                    "type": "integer"
+                                  },
+                                  "day": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 6
+                                  },
+                                  "date": {
+                                    "type": "string",
+                                    "format": "date"
+                                  },
+                                  "time": {
+                                    "type": "string",
+                                    "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                                  }
+                                },
+                                "required": [
+                                  "at",
+                                  "inDays",
+                                  "day",
+                                  "date",
+                                  "time"
+                                ]
+                              },
+                              "changesAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              }
+                            },
+                            "required": [
+                              "status",
+                              "accepting",
+                              "cause",
+                              "note",
+                              "closes",
+                              "opens",
+                              "changesAt"
+                            ]
                           }
                         },
                         "required": [
@@ -33872,7 +37150,8 @@
                           "rating",
                           "orders30",
                           "commissionPct",
-                          "status"
+                          "status",
+                          "opening"
                         ]
                       }
                     },
@@ -34019,6 +37298,9 @@
                         "suspended"
                       ]
                     },
+                    "missed": {
+                      "type": "integer"
+                    },
                     "branchOf": {
                       "type": [
                         "string",
@@ -34029,7 +37311,360 @@
                       "type": "string"
                     },
                     "hours": {
-                      "type": "string"
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "open",
+                            "closing_soon",
+                            "closed",
+                            "paused",
+                            "suspended"
+                          ]
+                        },
+                        "accepting": {
+                          "type": "boolean"
+                        },
+                        "cause": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "special_day",
+                            "paused",
+                            "closed",
+                            "emergency",
+                            null
+                          ]
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "closes": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "inDays": {
+                              "type": "integer"
+                            },
+                            "day": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 6
+                            },
+                            "date": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "time": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "inDays",
+                            "day",
+                            "date",
+                            "time"
+                          ]
+                        },
+                        "opens": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "inDays": {
+                              "type": "integer"
+                            },
+                            "day": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 6
+                            },
+                            "date": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "time": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "inDays",
+                            "day",
+                            "date",
+                            "time"
+                          ]
+                        },
+                        "changesAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "week": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "day": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 6
+                              },
+                              "periods": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "from": {
+                                      "type": "string"
+                                    },
+                                    "to": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "from",
+                                    "to"
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "day",
+                              "periods"
+                            ]
+                          }
+                        },
+                        "specialDays": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "date": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "periods": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "from": {
+                                      "type": "string"
+                                    },
+                                    "to": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "from",
+                                    "to"
+                                  ]
+                                }
+                              }
+                            },
+                            "required": [
+                              "date",
+                              "name",
+                              "periods"
+                            ]
+                          }
+                        },
+                        "takesScheduled": {
+                          "type": "boolean"
+                        },
+                        "schedulingAllowed": {
+                          "type": "boolean"
+                        },
+                        "timezone": {
+                          "type": "string"
+                        },
+                        "today": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "pause": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "paused",
+                                "closed",
+                                "emergency"
+                              ]
+                            },
+                            "until": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "properties": {
+                                "at": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "inDays": {
+                                  "type": "integer"
+                                },
+                                "day": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 6
+                                },
+                                "date": {
+                                  "type": "string",
+                                  "format": "date"
+                                },
+                                "time": {
+                                  "type": "string",
+                                  "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                                }
+                              },
+                              "required": [
+                                "at",
+                                "inDays",
+                                "day",
+                                "date",
+                                "time"
+                              ]
+                            },
+                            "note": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "until",
+                            "note"
+                          ]
+                        },
+                        "extraUntil": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "at": {
+                              "type": "string",
+                              "format": "date-time"
+                            },
+                            "inDays": {
+                              "type": "integer"
+                            },
+                            "day": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 6
+                            },
+                            "date": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "time": {
+                              "type": "string",
+                              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                            }
+                          },
+                          "required": [
+                            "at",
+                            "inDays",
+                            "day",
+                            "date",
+                            "time"
+                          ]
+                        },
+                        "maxExtraMinutes": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "accepting",
+                        "cause",
+                        "note",
+                        "closes",
+                        "opens",
+                        "changesAt",
+                        "week",
+                        "specialDays",
+                        "takesScheduled",
+                        "schedulingAllowed",
+                        "timezone",
+                        "today",
+                        "pause",
+                        "extraUntil",
+                        "maxExtraMinutes"
+                      ]
+                    },
+                    "hourChanges": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "week",
+                              "special_days",
+                              "scheduling",
+                              "paused",
+                              "reopened",
+                              "timezone"
+                            ]
+                          },
+                          "by": {
+                            "type": "string"
+                          },
+                          "before": {
+                            "type": "string"
+                          },
+                          "after": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "at",
+                          "kind",
+                          "by",
+                          "before",
+                          "after"
+                        ]
+                      }
                     },
                     "phone": {
                       "type": [
@@ -34172,9 +37807,11 @@
                     "orders30",
                     "commissionPct",
                     "status",
+                    "missed",
                     "branchOf",
                     "landmark",
                     "hours",
+                    "hourChanges",
                     "phone",
                     "ownerPhone",
                     "till",
@@ -34409,6 +38046,125 @@
                 "required": [
                   "tillKind",
                   "till",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/businesses/{id}/timezone": {
+      "post": {
+        "summary": "Set the time zone a shop’s hours are in",
+        "tags": [
+          "Admin: operations"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "timezone": {
+                    "type": "string",
+                    "maxLength": 60
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 300
+                  }
+                },
+                "required": [
+                  "timezone",
                   "reason"
                 ],
                 "additionalProperties": false
@@ -43017,7 +46773,8 @@
                               "approvals",
                               "features",
                               "messaging",
-                              "recipients"
+                              "recipients",
+                              "opening"
                             ]
                           },
                           "value": {},
@@ -43076,7 +46833,8 @@
                               "approvals",
                               "features",
                               "messaging",
-                              "recipients"
+                              "recipients",
+                              "opening"
                             ]
                           },
                           "label": {
@@ -43438,7 +47196,8 @@
                 "approvals",
                 "features",
                 "messaging",
-                "recipients"
+                "recipients",
+                "opening"
               ]
             },
             "required": true,
@@ -43521,7 +47280,8 @@
                               "approvals",
                               "features",
                               "messaging",
-                              "recipients"
+                              "recipients",
+                              "opening"
                             ]
                           },
                           "value": {},
@@ -43580,7 +47340,8 @@
                               "approvals",
                               "features",
                               "messaging",
-                              "recipients"
+                              "recipients",
+                              "opening"
                             ]
                           },
                           "label": {
@@ -43942,7 +47703,8 @@
                 "approvals",
                 "features",
                 "messaging",
-                "recipients"
+                "recipients",
+                "opening"
               ]
             },
             "required": true,
@@ -44106,7 +47868,8 @@
                 "approvals",
                 "features",
                 "messaging",
-                "recipients"
+                "recipients",
+                "opening"
               ]
             },
             "required": true,
@@ -44185,7 +47948,8 @@
                               "approvals",
                               "features",
                               "messaging",
-                              "recipients"
+                              "recipients",
+                              "opening"
                             ]
                           },
                           "value": {},
@@ -44244,7 +48008,8 @@
                               "approvals",
                               "features",
                               "messaging",
-                              "recipients"
+                              "recipients",
+                              "opening"
                             ]
                           },
                           "label": {
@@ -44610,7 +48375,8 @@
                       "approvals",
                       "features",
                       "messaging",
-                      "recipients"
+                      "recipients",
+                      "opening"
                     ]
                   },
                   "value": {
@@ -44679,7 +48445,8 @@
                               "approvals",
                               "features",
                               "messaging",
-                              "recipients"
+                              "recipients",
+                              "opening"
                             ]
                           },
                           "value": {},
@@ -44738,7 +48505,8 @@
                               "approvals",
                               "features",
                               "messaging",
-                              "recipients"
+                              "recipients",
+                              "opening"
                             ]
                           },
                           "label": {
@@ -45131,7 +48899,8 @@
                               "approvals",
                               "features",
                               "messaging",
-                              "recipients"
+                              "recipients",
+                              "opening"
                             ]
                           },
                           "value": {},
@@ -45190,7 +48959,8 @@
                               "approvals",
                               "features",
                               "messaging",
-                              "recipients"
+                              "recipients",
+                              "opening"
                             ]
                           },
                           "label": {
@@ -45622,7 +49392,8 @@
                               "approvals",
                               "features",
                               "messaging",
-                              "recipients"
+                              "recipients",
+                              "opening"
                             ]
                           },
                           "value": {},
@@ -45681,7 +49452,8 @@
                               "approvals",
                               "features",
                               "messaging",
-                              "recipients"
+                              "recipients",
+                              "opening"
                             ]
                           },
                           "label": {

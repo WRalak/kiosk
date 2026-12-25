@@ -25,6 +25,7 @@ import { orderArrived, paymentArrived } from './events';
 import { lockPayee, post } from './ledger';
 import { UNMATCHED } from './payouts';
 import { moveRiderCash } from './settle';
+import { checkStillOpen } from './hours';
 import { cashForOthers, checkCashForOthers } from './recipients';
 import { checkCash, closeOrder, isReviewer, NOT_THE_SHOP } from './orders';
 import { beat } from './monitor';
@@ -430,6 +431,8 @@ export async function startPayment(
   const provider = here().payments[method];
   if (!provider) throw new ApiError(409, 'CANT_PAY', 'This order is paid with cash.');
   await checkMethod(deps, method);
+  // Nobody is asked to pay for something the shop can't take any more.
+  if (chosen) await checkStillOpen(chosen);
   await consume(`stk:${account.id}`, 10, 600);
   await consume(`stk-phone:${phone}`, 10, 600);
   await clearPending(deps, orderId, false);
@@ -486,6 +489,7 @@ export async function startPayment(
 export async function payWithCash(deps: Deps, account: AccountDoc, orderId: string): Promise<void> {
   const order = await Order.findOne({ id: orderId, customerId: account.id });
   if (order?.recipient) checkCashForOthers(await configAt('recipients'), order.recipient.gift);
+  if (order) await checkStillOpen(order);
   if (order) await checkCash(await configAt('checkout'), account, order.total);
   await clearPending(deps, orderId, true);
   const changed = await Order.updateOne(

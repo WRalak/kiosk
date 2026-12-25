@@ -1,3 +1,4 @@
+import { availabilityOf, hoursForShop, setTimezone, zoneOf } from '../services/hours';
 import { saveDocuments } from '../services/applications';
 import { sql } from 'drizzle-orm';
 import { addUp, rows, type DocOf } from '../database/model';
@@ -44,6 +45,7 @@ import {
   referralDecisionBody,
   suspendBody,
   tillBody,
+  timezoneBody,
   zoneBody,
 } from '@kiosk/validation';
 import type { Request } from 'express';
@@ -56,7 +58,15 @@ import { Address, Promotion, Zone } from '../models/commerce';
 import { Job } from '../models/delivery';
 import { Campaign, CommissionRule, Referral, Subscription } from '../models/finance';
 import { Account, RoleGrant } from '../models/identity';
-import { Business, Order, Product, ProductReport, Rider, type OrderDoc } from '../models/marketplace';
+import {
+  Business,
+  Order,
+  Product,
+  ProductReport,
+  Rider,
+  ShopHourChange,
+  type OrderDoc,
+} from '../models/marketplace';
 import { Payment, Refund, Ticket } from '../models/payments';
 import { lastContacts, NEVER_ORDERED } from '../services/contacts';
 import { commissionFor, configAt, pickRate } from '../services/config';
@@ -73,7 +83,7 @@ import { closeOrder, isClosed } from '../services/orders';
 import { moveCredit, payReferral } from '../services/rewards';
 import { moveRiderCash } from '../services/settle';
 import { activeCustomer, openShops, VIEWS } from '../services/now';
-import { HAS_ISSUE, SOLD_LATELY } from '../services/widgets';
+import { HAS_ISSUE, longPaused, SOLD_LATELY, unanswered } from '../services/widgets';
 import { TOO_OLD, trackingOf } from '../services/tracking';
 import { centres } from '../services/zones';
 import { countryNow } from '../country';
@@ -82,7 +92,19 @@ import { count } from '../services/rate-limit';
 import { categoryRows } from '../services/categories';
 import { ALCOHOL } from '../services/restricted';
 import { countryRoutes } from './console-countries';
-import { act, can, like, may, needPower, PAGE, paging, phoneLike, record, twoPeople } from './console';
+import {
+  act,
+  can,
+  like,
+  may,
+  needPower,
+  PAGE,
+  paging,
+  phoneLike,
+  record,
+  ticketsOf,
+  twoPeople,
+} from './console';
 import { toRule } from './console-settings';
 
 const DAY = 86_400_000;
@@ -346,7 +368,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
           Payment.find({ orderId: o.id }).sort({ createdAt: 1 }),
           Account.findById(o.customerId),
           Refund.find({ orderId: o.id }).sort({ createdAt: 1 }),
-          Ticket.find({ orderId: o.id }).sort({ createdAt: 1 }),
+          Ticket.find({ orderId: o.id, ...ticketsOf(req) }).sort({ createdAt: 1 }),
           Case.find({ orderId: o.id }).sort({ createdAt: 1 }),
           Job.findOne({ 'drops.orderId': o.id }).sort({ createdAt: -1 }),
           RecipientNotice.find({ orderId: o.id }).sort({ at: 1 }),
@@ -711,6 +733,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
     response: adminBusinesses,
     handler: async ({ query }) => {
       const kinds = (await categoryRows()).map((c) => c.key);
+      const opening = await configAt('opening');
       const match = {
         ...REAL_ORDER,
         ...(['active', 'pending', 'suspended'].includes(query.view) && {
@@ -718,6 +741,13 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         }),
         ...(kinds.includes(query.view) && { category: query.view }),
         ...(query.view === 'open' && { id: { $in: await openShops() } }),
+        ...(query.view === 'closed' && { status: 'active' as const, id: { $nin: await openShops() } }),
+        ...(query.view === 'long_paused' && { $sql: longPaused(opening.longPauseDays) }),
+        // Open for customers with nobody answering: a sign that its hours are wrong, for a person to check.
+        ...(query.view === 'not_answering' && {
+          id: { $in: await openShops() },
+          $sql: sql`${unanswered()} >= ${opening.missedOrders}`,
+        }),
         ...(query.view === 'selling' && { $sql: SOLD_LATELY() }),
         ...(query.view === 'new' && { createdAt: { $gte: dayStart(29) } }),
         ...(query.view === 'branches' && { parentId: { $exists: true } }),
@@ -750,6 +780,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
           orders30: counts.find((c) => c.id === b.id)?.n ?? 0,
           commissionPct: pickRate(rules, b, new Date()).pct,
           status: b.status,
+          opening: availabilityOf(b, opening),
         })),
         total,
         page: query.page,
@@ -776,6 +807,16 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         Subscription.findOne({ businessId: b.id }),
         can(req, 'finance') ? balance('business_payable', { businessId: b.id, ...REAL }) : null,
       ]);
+      const [opening, changes, missed] = await Promise.all([
+        configAt('opening'),
+        ShopHourChange.find({ businessId: b.id }).sort({ at: -1 }).limit(30),
+        rows<{ n: number }>(
+          sql`select ${unanswered()} as n from ${t.businesses} where ${t.businesses.id} = ${b.id}`,
+        ),
+      ]);
+      const people = await Account.find({
+        id: { $in: changes.flatMap((c) => (c.byKind === 'business' ? c.by : [])) },
+      });
       const owner = ownerOf(b.id);
       const checks = can(req, 'approvals') || can(req, 'payouts');
       return {
@@ -791,7 +832,16 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         status: b.status,
         branchOf: b.parentId ? ((await Business.findById(b.parentId))?.name ?? null) : null,
         landmark: b.landmark,
-        hours: `${b.opensAt} to ${b.closesAt}`,
+        hours: hoursForShop(b, opening),
+        missed: missed[0]?.n ?? 0,
+        hourChanges: changes.map((c) => ({
+          at: c.at.toISOString(),
+          kind: c.kind,
+          by:
+            c.byKind === 'staff' ? `KIOSK: ${c.by}` : (people.find((p) => p.id === c.by)?.name ?? 'The shop'),
+          before: c.before,
+          after: c.after,
+        })),
         phone: b.phone ?? null,
         // In full for whoever checks the papers or pays the shop.
         till: `${b.tillKind === 'paybill' ? 'Paybill' : 'Till'} ${checks ? b.till : maskCode(b.till)}`,
@@ -907,6 +957,35 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         business.id,
         'Payout number changed',
         `Payouts for ${business.name} now go to ${body.tillKind} ${body.till}. Not you? Contact KIOSK support now.`,
+      );
+      return { ok: true as const };
+    },
+  });
+
+  api.route({
+    ...businesses,
+    method: 'post',
+    path: '/v1/admin/businesses/:id/timezone',
+    summary: 'Set the time zone a shop’s hours are in',
+    params: id,
+    body: timezoneBody,
+    response: okResponse,
+    handler: async ({ params, body }, req) => {
+      await needPower(req, 'suspend');
+      const business = await Business.findById(params.id);
+      if (!business) throw notFound('Business not found.');
+      await act(
+        req,
+        `Changed a shop’s time zone from ${zoneOf(business)} to ${body.timezone}: ${body.reason}`,
+        business.name,
+        (session) =>
+          setTimezone(business.id, body.timezone, { by: adminOf(req).user.email, byKind: 'staff' }, session),
+        {
+          subject: ['business', business.id],
+          reason: body.reason,
+          before: { timezone: zoneOf(business) },
+          after: { timezone: body.timezone },
+        },
       );
       return { ok: true as const };
     },

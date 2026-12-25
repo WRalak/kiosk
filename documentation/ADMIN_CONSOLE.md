@@ -206,6 +206,14 @@ Phone numbers, emails and addresses are masked in every list, search and record.
 a reason, and leaves a row in the audit log. The log says that someone looked, not what they saw. Rider positions work the
 same way: opening the live map is recorded.
 
+## Opening hours
+
+The businesses list shows what each shop is **right now**, worked out by the same code that customers get, with filters for shops
+that are closed, closed for days, and open but not answering. A business's page has its week, special days, time zone, the
+orders it missed, and every change of its hours with who made it. Only KIOSK sets the time zone. A suspension always wins: a
+shop can't open itself again. How long before closing a shop says “closing soon”, and whether orders for later exist at all, is under
+Settings, Opening hours.
+
 ## Orders for someone else
 
 Orders has the views For someone else, Gifts and Recipient has a problem, and finds an order by who receives it. The order shows both

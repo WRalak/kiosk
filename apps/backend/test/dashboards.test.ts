@@ -43,7 +43,7 @@ beforeEach(async () => {
   app = createApp(deps);
   await seed(deps.vault);
   await AdminUser.deleteMany({});
-  await Business.updateMany({}, { $set: { opensAt: '00:00', closesAt: '23:59' } });
+  await Business.updateMany({}, { $set: { opensAt: '00:00', closesAt: '23:59', week: [] } });
   shop = await Business.findOne({ name: /Swahili/ }).orFail();
   kevin = await Rider.findOne({ plate: 'KMFA 123B' }).orFail();
   amina = await signIn(app, '0712345678');

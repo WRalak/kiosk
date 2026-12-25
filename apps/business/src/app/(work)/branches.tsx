@@ -43,7 +43,9 @@ export default function Branches() {
                 </View>
                 <Badge
                   tone={b.status === 'active' ? (b.open ? 'green' : 'sand') : 'orange'}
-                  label={t(b.status === 'pending' ? 'branch.pending' : b.open ? 'shop.open' : 'shop.closed')}
+                  label={t(
+                    b.status === 'pending' ? 'branch.pending' : b.open ? 'hours.open' : 'hours.closed',
+                  )}
                 />
               </Row>
               {b.current ? (

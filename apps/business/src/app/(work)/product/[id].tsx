@@ -228,7 +228,7 @@ function Editor({ product: p }: { product?: BusinessProduct | undefined }) {
           <Button small kind="quiet" label={t('unsaved.discard')} onPress={() => show(start)} />
         </Card>
       )}
-      <Photos list={photos} onChange={setPhotos} onBusy={setSending} />
+      <Photos name={form.name} list={photos} onChange={setPhotos} onBusy={setSending} />
       {field('name', { maxLength: 80 })}
       <Field
         label={t('products.description')}
@@ -352,10 +352,12 @@ function Editor({ product: p }: { product?: BusinessProduct | undefined }) {
 }
 
 function Photos({
+  name,
   list,
   onChange,
   onBusy,
 }: {
+  name: string;
   list: Photo[];
   onChange: (list: Photo[]) => void;
   onBusy: (busy: boolean) => void;
@@ -389,7 +391,7 @@ function Photos({
               {photo.uri ? (
                 <Image source={{ uri: photo.uri }} style={{ width: 88, height: 88, borderRadius: 14 }} />
               ) : (
-                <ProductPicture image={photo.key} size={88} />
+                <ProductPicture image={photo.key} name={name} size={88} />
               )}
             </Pressable>
             <IconButton

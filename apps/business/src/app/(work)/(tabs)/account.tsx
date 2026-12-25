@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { Building2, Calculator, Clock, IdCard, Megaphone, Store, Users } from '@kiosk/ui/icons';
 import { AccountRest, AccountTop } from '@kiosk/authentication/account';
 import { Menu, MenuRow, Screen } from '@kiosk/ui';
+import { openingText } from '@kiosk/ui/hours';
 import { t } from '@/i18n';
 import { useCan, useShop } from '@/lib/work';
 
@@ -51,8 +52,8 @@ export default function BusinessAccount() {
             last={!staff && !grow}
             icon={Clock}
             label={t('shop.hours')}
-            note={`${shop.opensAt} – ${shop.closesAt}`}
-            onPress={() => router.push('/profile')}
+            note={openingText(shop.hours)}
+            onPress={() => router.push('/hours')}
           />
           {staff && (
             <MenuRow

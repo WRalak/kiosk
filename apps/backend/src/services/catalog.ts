@@ -1,12 +1,13 @@
 import { sql } from 'drizzle-orm';
 import { within, type Filter } from '../database/model';
 import { businesses } from '../models/marketplace';
-import { deliveryPrice, distanceKm, isWithinHours } from '@kiosk/utilities';
+import { deliveryPrice, distanceKm } from '@kiosk/utilities';
 import { delivers, placeAt, reach } from './area';
 import { productsShown, restrictedNow, shopsShown } from './restricted';
 import type { BusinessCard, CatalogQuery } from '@kiosk/validation';
 import { Promotion, Zone } from '../models/commerce';
 import { configAt } from './config';
+import { availabilityOf, hoursForCustomer } from './hours';
 import { Business, Product, type BusinessDoc } from '../models/marketplace';
 
 const PAGE = 20;
@@ -26,8 +27,9 @@ export async function toCards(
   to?: string,
 ): Promise<BusinessCard[]> {
   const now = new Date();
-  const [rules, zones, promos] = await Promise.all([
+  const [rules, opening, zones, promos] = await Promise.all([
     configAt('delivery'),
+    configAt('opening'),
     Zone.find({ active: true }),
     Promotion.find({
       businessId: { $in: businesses.map((b) => b.id) },
@@ -45,6 +47,7 @@ export async function toCards(
     const from = 15 + Math.floor(km ?? 2) * 5;
     const reached = place && delivers(b) ? reach(rules, zones, b, place) : null;
     const offer = promos.find((p) => p.businessId === b.id);
+    const state = availabilityOf(b, opening, now);
     return {
       id: String(b.id),
       name: b.name,
@@ -60,7 +63,9 @@ export async function toCards(
         ? reached.charge.fee
         : (deliveryPrice(rules, { km: km ?? 0, zoneFee: fees.get(b.estate) ?? 0 })?.fee ?? 0),
       minOrder: b.minOrder,
-      openNow: b.open && isWithinHours(b.opensAt, b.closesAt, now),
+      openNow: state.accepting,
+      status: state.status,
+      opens: state.opens,
       delivers: place ? Boolean(reached?.ok) : null,
       offer: offer ? offer.name : null,
       cover: photo(b.cover),
@@ -148,6 +153,7 @@ export async function storefront(business: BusinessDoc, near?: CatalogQuery['nea
   ]);
   return {
     ...card!,
+    hours: hoursForCustomer(business, await configAt('opening'), now),
     opensAt: business.opensAt,
     closesAt: business.closesAt,
     deliveryModes: business.deliveryModes,

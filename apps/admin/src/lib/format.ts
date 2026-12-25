@@ -1,3 +1,4 @@
+import type { Availability, Moment, OpenState } from '@kiosk/validation';
 import type { CategoryInfo } from '@kiosk/validation';
 import {
   ADMIN_ROLE_LABELS,
@@ -157,6 +158,32 @@ const TONES: Record<string, Tone> = {
   refused: 'red',
 };
 export const tone = (status: string): Tone => TONES[status] ?? 'grey';
+/** Whether a shop takes orders at this moment, as its customers are told. */
+export const OPENING: Record<OpenState, [string, Tone]> = {
+  open: ['Open', 'green'],
+  closing_soon: ['Closing soon', 'orange'],
+  closed: ['Closed', 'grey'],
+  paused: ['Temporarily paused', 'orange'],
+  suspended: ['Suspended', 'red'],
+};
+/** "Until 22:00", "Opens 25 Dec, 08:00", in the shop's own time. */
+export function openingNote(a: Availability): string {
+  const show = (m: Moment) =>
+    m.inDays === 0 ? m.time : m.inDays === 1 ? `tomorrow ${m.time}` : `${m.date} ${m.time}`;
+  const by = {
+    special_day: 'special day',
+    paused: 'paused by the shop',
+    closed: 'closed by the shop',
+    emergency: 'emergency',
+  };
+  return [
+    a.cause && by[a.cause],
+    a.closes && `until ${show(a.closes)}`,
+    a.opens ? `opens ${show(a.opens)}` : !a.accepting && a.status !== 'suspended' && 'no opening time given',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
 /** For old entries, where only the key was kept. A role someone made has its name on Roles and permissions. */
 export const roleLabel = (role: string | null) =>
   role ? (ADMIN_ROLE_LABELS[role as AdminRole] ?? words(role.replace(CUSTOM_ROLE, ''))) : '—';
@@ -572,7 +599,14 @@ export function whereIs(menu: ReturnType<typeof menuFor>, path: string, query = 
   };
   return all.filter(holds).sort((a, b) => b.tab.path.length - a.tab.path.length)[0] ?? null;
 }
-/** Where a record of each kind is shown, for whoever may open it. */
+/** Whether a record's page is in a section these sections cover. The server decides again when it is opened. */
+export const opensFor = (sections: readonly AdminSection[], path: string) => {
+  const under = (Object.keys(SECTIONS) as AdminSection[]).filter(
+    (s) => s !== 'overview' && `${path}/`.replace('?', '/').startsWith(`${SECTIONS[s].path}/`),
+  );
+  return !under.length || under.some((s) => sections.includes(s));
+};
+/** Where a record of each kind is shown. */
 export const recordPath = (kind: Subject, id: string): string | null => {
   const at: Partial<Record<Subject, string>> = {
     customer: `/customers/${id}`,

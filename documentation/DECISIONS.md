@@ -208,3 +208,16 @@ measurements, and an old business app can't finish an order that the shop hands 
 | Cash is off at first, and never for a gift                                        | Nobody should be asked for money for something they didn't order        |
 | A buyer can't move an order to another neighbourhood. They cancel and order again | The fee, the time and the rider were worked out for the first one       |
 | Signs of misuse ask for a code or show to staff. They block nobody                | Many honest people send to family and clients                           |
+
+## Opening hours
+
+| Decision                                                                                         | Why                                                                            |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| The status is worked out each time it is asked. No job opens or closes shops                     | A job can be late or stop. This can't be                                       |
+| It is checked at the basket, at the order, inside the order's transaction and before any payment | Each closes a gap that somebody at checkout at closing time could fall through |
+| Ordering stops exactly at closing time                                                           | A shop that wants time to finish sets an earlier time                          |
+| Orders for later are off until a shop switches them on                                           | The brief asks for the shop's own yes                                          |
+| A time zone belongs to a shop, and KIOSK sets it                                                 | A country can have more than one, and changing it moves every hour             |
+| Changes of hours have a table that can't be edited                                               | Complaints about a shut shop need an answer                                    |
+| Staff are shown shops that are open and don't answer. Nothing closes them                        | One slow evening isn't proof of anything                                       |
+| `opens_at` and `closes_at` stay as the earliest and latest of the week                           | Older apps and lists need one pair                                             |

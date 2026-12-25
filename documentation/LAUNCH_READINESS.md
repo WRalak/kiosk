@@ -1,8 +1,9 @@
 # Launch readiness
 
 **KIOSK is not production-ready.** The code is built and passes its automated tests, with payments simulated. 9 of the 15
-launch gates still need real accounts, phones, money or a server. Checked on 24 December 2026,
+launch gates still need real accounts, phones, money or a server. Checked on 25 December 2026,
 for Kenya only: no other country is open or ready ([EXPANSION.md](EXPANSION.md)).
+Every finding is in [KIOSK_FULL_APPLICATION_INSPECTION.md](KIOSK_FULL_APPLICATION_INSPECTION.md).
 The apps have their own reports: [MOBILE_SECURITY.md](MOBILE_SECURITY.md) and [MOBILE_PERFORMANCE.md](MOBILE_PERFORMANCE.md).
 
 - **PASS**: done, and the evidence is in the table.
@@ -24,7 +25,7 @@ Launch only when all 15 say PASS.
 | 6   | Merchant settlement calculations       | PASS        | Tests of commission, discounts, refunds and payouts                                                                                       |
 | 7   | Rider payment calculations             | PASS        | Tests of every band, extra drops and cash held. The distances themselves are straight lines: section 4                                    |
 | 8   | Refunds work                           | **BLOCKED** | Rules and ledger pass in tests. No money has been sent back                                                                               |
-| 9   | Admin permissions secure               | PASS        | All six roles against every section, in tests and in a browser. Refusals are recorded                                                     |
+| 9   | Admin permissions secure               | PASS        | All nine roles against every section, in tests and in a browser. Refusals are recorded                                                    |
 | 10  | Backups and recovery verified          | **BLOCKED** | Backup, upload, restore and ledger check worked on a test server. No production backup exists to restore                                  |
 | 11  | Physical Android testing               | **BLOCKED** | Not done: section 1                                                                                                                       |
 | 12  | Physical iOS testing                   | **BLOCKED** | Not done: section 1                                                                                                                       |
@@ -53,7 +54,7 @@ Launch only when all 15 say PASS.
 | Countries      | Money, records and staff of one country kept from another                   | PASS    | Tests                                                                                                                                       |
 | Payments       | Airtel Money and cards in Kenya                                             | BLOCKED | Built from the providers' documents, tried only against stand-ins. Off until keys exist                                                     |
 | Language       | Kiswahili                                                                   | BLOCKED | Drafted. No native speaker has read it: [LANGUAGES.md](LANGUAGES.md)                                                                        |
-| Pictures       | Photographs of real shops, food and riders                                  | BLOCKED | Drawings are used until they are taken                                                                                                      |
+| Pictures       | Photographs of real shops, food and riders                                  | BLOCKED | Example photos stand in, marked as such, until they are taken                                                                               |
 | App            | Android release build                                                       | PASS    | Compiles on GitHub and runs on an emulator. Signed with a test key, so not for the store                                                    |
 | App            | iOS release build                                                           | PASS    | All three apps compile on GitHub and open on a simulator. Unsigned, so not for the store. **No iPhone was used**                            |
 | App            | Signed builds for the stores                                                | BLOCKED | Expo, Apple and Google accounts                                                                                                             |

@@ -108,7 +108,7 @@ export class Query<R, T extends PgTable> implements PromiseLike<R> {
   private only?: string[];
   private asked: string[] = [];
   private tx?: Tx | null;
-  private lock = false;
+  private lock?: 'no key update' | 'share';
   private missing?: () => Error;
 
   constructor(
@@ -152,7 +152,12 @@ export class Query<R, T extends PgTable> implements PromiseLike<R> {
   }
   /** Nobody else can change these until the transaction ends. */
   forUpdate(): this {
-    this.lock = true;
+    this.lock = 'no key update';
+    return this;
+  }
+  /** Others may read these too, and nobody can change them until the transaction ends. */
+  forShare(): this {
+    this.lock = 'share';
     return this;
   }
   orFail(error: () => Error = () => new Error(`${this.model.name}: not found`)): Query<NonNullable<R>, T> {
@@ -165,7 +170,7 @@ export class Query<R, T extends PgTable> implements PromiseLike<R> {
     const most = this.one ? 1 : this.most;
     if (most !== undefined) parts.push(sql`limit ${most}`);
     if (this.past) parts.push(sql`offset ${this.past}`);
-    if (this.lock) parts.push(sql`for no key update`);
+    if (this.lock) parts.push(sql.raw(`for ${this.lock}`));
     return parts.length ? sql.join([sql``, ...parts], sql` `) : sql``;
   }
   /** Every different value of one field. */

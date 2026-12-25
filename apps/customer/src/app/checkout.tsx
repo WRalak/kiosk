@@ -27,11 +27,15 @@ import {
 import { makeText, t } from '@/i18n';
 import { api, ApiError, OfflineError } from '@kiosk/api-client';
 import { toItems } from '@/lib/basket';
-import { addressLine, useChosenAddress, useRecipients, useStore } from '@/lib/data';
-import { clock, dayName, slotDays, slots } from '@kiosk/utilities/time';
+import { ClosedCard } from '@kiosk/ui/hours';
+import { addressLine, canOrder, useChosenAddress, useRecipients, useStore } from '@/lib/data';
+import { slotsIn } from '@kiosk/utilities/time';
 import { usePlace } from '@/stores/place';
 import { useBasket } from '@/stores/basket';
 import { useSession } from '@kiosk/authentication';
+
+/** What the server says when a shop can't take the order any more. */
+const CLOSED = ['CLOSED', 'PAUSED', 'NO_SCHEDULING', 'NOT_TRADING', 'NO_DELIVERY_NOW', 'NOT_FOUND'];
 
 export default function Checkout() {
   const router = useRouter();
@@ -41,7 +45,8 @@ export default function Checkout() {
   const { address, recipient } = useChosenAddress();
   const { toMe, sendTo } = usePlace();
   const people = useRecipients().data;
-  const store = useStore(basket.shop?.id).data;
+  const shop = useStore(basket.shop?.id, { fresh: true });
+  const store = shop.data;
 
   const modes = store?.deliveryModes ?? [];
   const canDeliver = modes.some((m) => m !== 'pickup');
@@ -61,16 +66,18 @@ export default function Checkout() {
   const quote = useQuote(fulfilment, { addressId: address?.id, recipientId: recipient?.id, gift }, useCredit);
 
   const closed = store?.openNow === false;
-  const [now] = useState(() => Date.now());
-  const later = choices.later ?? false;
-  const scheduled = later || closed;
-  const [day, setDay] = useState<number | null>(null);
-  const slot = choices.slot ?? null;
-  const days = store ? slotDays(store.opensAt, store.closesAt) : [];
-  const kept = slot === null ? undefined : days.find((d) => dayName(now + d * 86_400_000) === dayName(slot));
-  const chosenDay = day ?? kept ?? days[0] ?? 0;
-  const times = store && scheduled ? slots(chosenDay, store.opensAt, store.closesAt) : [];
-  const time = times.find((d) => d.getTime() === slot) ?? times[0];
+  const canLater = store?.hours.takesScheduled ?? false;
+  /** Nothing can be ordered: not now, and not for later. */
+  const shut = !canOrder(store);
+  const later = canLater && (choices.later ?? false);
+  const scheduled = later || (closed && canLater);
+  const [day, setDay] = useState<string | null>(null);
+  const slots = store && scheduled ? slotsIn(store.hours.bookable, pickup ? null : store.deliveryHours) : [];
+  const days = [...new Set(slots.map((s) => s.day))];
+  const kept = slots.find((s) => s.at === choices.slot);
+  const chosenDay = [day, kept?.day].find((d) => d && days.includes(d)) ?? days[0];
+  const times = slots.filter((s) => s.day === chosenDay);
+  const time = times.find((s) => s.at === choices.slot) ?? times[0];
 
   const { paymentMethods } = useMarket();
   const digital = paymentMethods.filter((m) => m !== 'cash');
@@ -109,7 +116,7 @@ export default function Checkout() {
             : address && { addressId: address.id })),
         ...(basket.code && { code: basket.code }),
         ...(basket.instructions.trim() && { instructions: basket.instructions.trim() }),
-        ...(scheduled && !makeDays && time && { scheduledFor: time.toISOString() }),
+        ...(scheduled && !makeDays && time && { scheduledFor: new Date(time.at).toISOString() }),
         useCredit,
         paymentMethod: method,
         confirmAdult: isAdult,
@@ -142,6 +149,8 @@ export default function Checkout() {
       if (error instanceof ApiError && error.code === 'CONFIRM_NEEDED') setAsking(true);
       if (error instanceof ApiError && ['PRICE_CHANGED', 'TERMS_CHANGED'].includes(error.code))
         void quote.refetch();
+      // The shop closed, paused or stopped taking orders for later while this page was open.
+      if (error instanceof ApiError && CLOSED.includes(error.code)) void shop.refetch();
     },
   });
 
@@ -154,6 +163,7 @@ export default function Checkout() {
     !quote.isPlaceholderData &&
     !quote.isError &&
     (pickup || (other ? recipient : address)) &&
+    !shut &&
     (!scheduled || makeDays || time) &&
     (!byPhone || payer) &&
     (!rule || (isAdult && agreed === rule.version));
@@ -187,34 +197,34 @@ export default function Checkout() {
           <Text v="small">{t('checkout.makeBody', { shop: basket.shop?.name ?? '' })}</Text>
         </Card>
       )}
-      {closed && !makeDays && (
-        <Text v="small">{t('checkout.closed', { shop: basket.shop?.name ?? '' })}</Text>
+      {closed && <ClosedCard of={store.hours} more={t(shut ? 'basket.kept' : 'checkout.closed')} />}
+      {!shut && (
+        <Chips>
+          {!closed && !makeDays && (
+            <Chip
+              accent="orange"
+              label={t('checkout.asap')}
+              on={!scheduled}
+              onPress={() => choose({ later: false })}
+            />
+          )}
+          {!makeDays && canLater && (
+            <Chip
+              accent="orange"
+              label={t('checkout.schedule')}
+              on={scheduled}
+              onPress={() => choose({ later: true })}
+            />
+          )}
+        </Chips>
       )}
-      <Chips>
-        {!closed && !makeDays && (
-          <Chip
-            accent="orange"
-            label={t('checkout.asap')}
-            on={!scheduled}
-            onPress={() => choose({ later: false })}
-          />
-        )}
-        {!makeDays && (
-          <Chip
-            accent="orange"
-            label={t('checkout.schedule')}
-            on={scheduled}
-            onPress={() => choose({ later: true })}
-          />
-        )}
-      </Chips>
       {scheduled && !makeDays && (
         <Card>
           <Chips>
             {days.map((d) => (
               <Chip
                 key={d}
-                label={dayName(now + d * 86_400_000)}
+                label={d}
                 on={d === chosenDay}
                 onPress={() => {
                   setDay(d);
@@ -224,16 +234,17 @@ export default function Checkout() {
             ))}
           </Chips>
           <Chips>
-            {times.map((d) => (
+            {times.map((s) => (
               <Chip
-                key={d.getTime()}
+                key={s.at}
                 accent="orange"
-                label={clock(d)}
-                on={d.getTime() === time?.getTime()}
-                onPress={() => choose({ slot: d.getTime() })}
+                label={s.time}
+                on={s.at === time?.at}
+                onPress={() => choose({ slot: s.at })}
               />
             ))}
           </Chips>
+          {!times.length && <Text>{t('checkout.noTimes')}</Text>}
         </Card>
       )}
       {canDeliver && canCollect && (

@@ -1,6 +1,6 @@
 import { formatMoney } from '@kiosk/utilities';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ChevronLeft, Heart, MessageCircle, Plus, Store, Tag, Users } from '@kiosk/ui/icons';
+import { ChevronLeft, Clock, Heart, MessageCircle, Plus, Store, Tag, Users } from '@kiosk/ui/icons';
 import { shareOnWhatsApp } from '@kiosk/ui/share';
 import { api } from '@kiosk/api-client';
 import { groupResponse } from '@kiosk/validation';
@@ -13,7 +13,6 @@ import { Cover, ProductPicture } from '@kiosk/ui/product';
 import { place, useAddToBasket } from '@/components/shop';
 import { Bone, Bones, Loaded, message, NoRows, Notice, rowsOf } from '@kiosk/ui/states';
 import {
-  Badge,
   Button,
   Card,
   Chip,
@@ -25,12 +24,21 @@ import {
   IconButton,
   listPace,
   Row,
+  Sheet,
   styles,
   Text,
 } from '@kiosk/ui';
+import { ClosedCard, HoursCard, OpenBadge, openingText } from '@kiosk/ui/hours';
 import { countItems, t } from '@/i18n';
 import { itemCount, itemsTotal, makeLine, type CatalogProduct } from '@/lib/basket';
-import { useChosenAddress, useFavourites, useProducts, useSaveFavourite, useStore } from '@/lib/data';
+import {
+  canOrder,
+  useChosenAddress,
+  useFavourites,
+  useProducts,
+  useSaveFavourite,
+  useStore,
+} from '@/lib/data';
 import { useBasket } from '@/stores/basket';
 import { useSession } from '@kiosk/authentication';
 
@@ -57,6 +65,8 @@ export default function Storefront() {
   const shown = rowsOf(products, (d) => d.products.filter((p) => !section || p.section === section));
 
   const s = store.data;
+  const open = canOrder(s);
+  const [hours, setHours] = useState(false);
   // The same function until the shop itself changes, so adding one thing draws one thing again.
   const latest = useRef(add);
   useEffect(() => void (latest.current = add));
@@ -85,7 +95,7 @@ export default function Storefront() {
         numColumns={2}
         columnWrapperStyle={{ gap: 10, paddingHorizontal: 16 }}
         contentContainerStyle={{ gap: 10, paddingBottom: 20 }}
-        renderItem={({ item }) => <ProductTile product={item} shop={id} onAdd={choose} />}
+        renderItem={({ item }) => <ProductTile product={item} shop={id} onAdd={choose} open={open} />}
         {...listPace}
         ListEmptyComponent={
           <>
@@ -122,10 +132,7 @@ export default function Storefront() {
                       <Text v="h2">{s.name}</Text>
                       <Text>{`${place(s)} · ${s.landmark}`}</Text>
                     </View>
-                    <Badge
-                      tone={s.openNow ? 'green' : 'red'}
-                      label={t(s.openNow ? 'store.open' : 'store.closed')}
-                    />
+                    <OpenBadge status={s.hours.status} />
                   </Row>
                   <Row gap={8} style={{ alignItems: 'stretch' }}>
                     {[
@@ -158,8 +165,13 @@ export default function Storefront() {
                       </Card>
                     ))}
                   </Row>
-                  {!s.openNow && (
-                    <Text v="small">{t('store.opens', { opens: s.opensAt, closes: s.closesAt })}</Text>
+                  {s.openNow ? (
+                    <Text v="small">{openingText(s.hours)}</Text>
+                  ) : (
+                    <ClosedCard
+                      of={s.hours}
+                      more={t(s.hours.takesScheduled ? 'store.canSchedule' : 'store.canBrowse')}
+                    />
                   )}
                   {s.delivers === false && (
                     <Card tint={colors.orangeTint} pad={12}>
@@ -188,6 +200,13 @@ export default function Storefront() {
                       </Row>
                     </Card>
                   ))}
+                  <Button
+                    small
+                    kind="quiet"
+                    icon={Clock}
+                    label={t('hours.title')}
+                    onPress={() => setHours(true)}
+                  />
                   {s.returnsPolicy && (
                     <Card pad={12} gap={4}>
                       <Text v="label">{t('product.returns')}</Text>
@@ -202,6 +221,7 @@ export default function Storefront() {
                       style={{ flex: 1 }}
                       label={t('group.start')}
                       busy={group.isPending}
+                      disabled={!canOrder(s)}
                       onPress={() => (signedIn ? group.mutate() : signIn())}
                     />
                     <IconButton
@@ -256,6 +276,10 @@ export default function Storefront() {
         />
       </Row>
       <BasketBar shop={id} />
+      <Sheet open={hours} onClose={() => setHours(false)} title={s?.name ?? ''}>
+        {s && <Text>{openingText(s.hours)}</Text>}
+        {s && <HoursCard hours={s.hours} />}
+      </Sheet>
       {dialog}
     </View>
   );
@@ -284,10 +308,13 @@ const ProductTile = memo(function ProductTile({
   product: p,
   shop,
   onAdd,
+  open,
 }: {
   product: CatalogProduct;
   shop: string;
   onAdd: (product: CatalogProduct) => void;
+  /** Off while the shop takes no orders. It can still be looked at. */
+  open: boolean;
 }) {
   const router = useRouter();
   return (
@@ -338,7 +365,7 @@ const ProductTile = memo(function ProductTile({
             </Text>
           )}
         </View>
-        {p.inStock && (
+        {p.inStock && open && (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('store.add', { name: p.name })}

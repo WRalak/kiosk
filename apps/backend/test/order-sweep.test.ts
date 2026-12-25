@@ -18,7 +18,7 @@ beforeEach(async () => {
   deps = { ...testDeps(), push };
   app = createApp(deps);
   await seed(deps.vault);
-  await Business.updateMany({}, { $set: { opensAt: '00:00', closesAt: '23:59' } });
+  await Business.updateMany({}, { $set: { opensAt: '00:00', closesAt: '23:59', week: [] } });
   amina = await signIn(app, '0712345678');
 });
 

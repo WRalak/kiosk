@@ -27,7 +27,8 @@ import {
 import { makeText, t } from '@/i18n';
 import { api } from '@kiosk/api-client';
 import { makeLine, unitPrice, type CatalogProduct } from '@/lib/basket';
-import { useProducts, useStore } from '@/lib/data';
+import { ClosedCard, stateName } from '@kiosk/ui/hours';
+import { canOrder, useProducts, useStore } from '@/lib/data';
 import { useSession } from '@kiosk/authentication';
 
 export default function Product() {
@@ -50,8 +51,10 @@ export default function Product() {
   const variant = chosen ?? (variants.find((v) => v.inStock) ?? variants[0])?.label;
   const picked = variants.find((v) => v.label === variant);
   const inStock = product?.inStock && (picked?.inStock ?? true);
+  const open = canOrder(store.data);
   const ready =
     inStock &&
+    open &&
     store.data &&
     !product.prescription &&
     product.measurements.every((name) => measured[name]?.trim());
@@ -68,7 +71,13 @@ export default function Product() {
               kind="orange"
               style={{ flex: 1 }}
               disabled={!ready}
-              label={inStock ? t('product.add', { price: formatMoney(price) }) : t('store.soldOut')}
+              label={
+                !open
+                  ? stateName(store.data!.hours.status)
+                  : inStock
+                    ? t('product.add', { price: formatMoney(price) })
+                    : t('store.soldOut')
+              }
               onPress={() => {
                 const s = store.data;
                 if (s)
@@ -142,6 +151,9 @@ export default function Product() {
               <Text v="h1" style={{ fontSize: 24, lineHeight: 28 }}>
                 {product.name}
               </Text>
+              {store.data && !store.data.openNow && (
+                <ClosedCard of={store.data.hours} more={t(open ? 'store.canSchedule' : 'store.canBrowse')} />
+              )}
               {product.description !== '' && <Text>{product.description}</Text>}
               {product.fabric && <Text>{t('product.fabric', { fabric: product.fabric })}</Text>}
               {product.makeDays && <Text v="strong">{makeText(product.makeDays)}</Text>}

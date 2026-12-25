@@ -12,6 +12,7 @@ import {
 } from '@kiosk/shared-types';
 import { FAIL_REASON_KEYS, PROMOTION_TYPES, STAFF_PERMISSIONS, STAFF_ROLES } from '@kiosk/shared-types';
 import { categoryKey, isoDate, money, objectId, phoneInput, timeOfDay, estate } from './common';
+import { shopHoursResponse } from './hours';
 import { fileKey } from './money';
 import { coordinates, orderAddress, orderEvent, orderItem } from './orders';
 
@@ -22,9 +23,11 @@ export const businessResponse = z.object({
   subcategories: z.array(categoryKey),
   estate,
   landmark: z.string(),
+  open: z.boolean(),
+  hours: shopHoursResponse,
+  /** For apps from before `hours`: the earliest and latest of the week. */
   opensAt: z.string(),
   closesAt: z.string(),
-  open: z.boolean(),
   status: z.string(),
   phone: z.string().nullable(),
   till: z.string(),
@@ -42,6 +45,7 @@ export const updateBusinessBody = z
   .strictObject({
     phone: phoneInput.optional(),
     landmark: z.string().trim().min(3).max(160).optional(),
+    /** From apps that know one pair of times. New ones send the week to /v1/business/hours. */
     opensAt: timeOfDay.optional(),
     closesAt: timeOfDay.optional(),
     minOrder: money.max(100_000).optional(),
@@ -55,10 +59,6 @@ export const updateBusinessBody = z
     /** When deliveries go out. Null means whenever the shop is open. */
     deliveryHours: z.strictObject({ from: timeOfDay, to: timeOfDay }).nullable().optional(),
     returnsPolicy: z.string().trim().max(500).nullable().optional(),
-  })
-  .refine((b) => !b.opensAt || b.opensAt !== b.closesAt, {
-    path: ['closesAt'],
-    message: 'Choose different times',
   })
   .refine((b) => !b.deliveryHours || b.deliveryHours.from !== b.deliveryHours.to, {
     path: ['deliveryHours'],

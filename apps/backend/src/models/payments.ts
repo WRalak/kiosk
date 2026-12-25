@@ -48,6 +48,7 @@ export const payments = pgTable(
       .on(t.orderId)
       .where(sql`${t.status} = 'pending'`),
     index().on(t.orderId, t.createdAt.desc()),
+    index().on(t.riderId, t.createdAt.desc()),
     index().on(t.status, t.createdAt),
     index().on(t.country, t.createdAt.desc()),
   ],

@@ -43,6 +43,7 @@ import { dayStart } from '../services/finance';
 import { consume } from '../services/rate-limit';
 import { checkCategories } from '../services/categories';
 import { isRestrictedShop, RESTRICTED, restrictedAmong } from '../services/restricted';
+import { setHours } from '../services/hours';
 import { countsEach, openStock, recount, totalOf } from '../services/stock';
 import { zoneNamed } from '../services/zones';
 import { attachFile } from '../services/storage';
@@ -137,8 +138,13 @@ export function shopRoutes(api: Api, deps: Deps): void {
     response: businessResponse,
     handler: async ({ body }, req) => {
       const { businessId, staffRole } = staffOf(req);
-      const { cover, radiusKm, deliveryHours, returnsPolicy, ...rest } = body;
+      const { cover, radiusKm, deliveryHours, returnsPolicy, opensAt, closesAt, ...rest } = body;
       const business = await Business.findById(businessId).orFail();
+      // Older apps send both times with every save, so only a real change may replace the week.
+      const times = { from: opensAt ?? business.opensAt, to: closesAt ?? business.closesAt };
+      const newTimes = times.from !== business.opensAt || times.to !== business.closesAt;
+      if (newTimes && times.from === times.to)
+        throw new ApiError(400, 'BAD_HOURS', 'Choose different times.');
       if (rest.subcategories) {
         const was = business.subcategories;
         const now = await checkCategories(business.category, rest.subcategories, was);
@@ -151,13 +157,19 @@ export function shopRoutes(api: Api, deps: Deps): void {
           );
       }
       for (const name of rest.areas ?? []) await zoneNamed(name);
-      const [opens, closes] = [rest.opensAt ?? business.opensAt, rest.closesAt ?? business.closesAt];
-      if (opens === closes) throw new ApiError(400, 'BAD_HOURS', 'Choose different times.');
       const photo = cover && (await attachFile(deps.storage, cover, 'product', auth(req).account.id));
+      if (newTimes)
+        await setHours(
+          businessId,
+          { week: [0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, periods: [times] })) },
+          { by: auth(req).account.id, byKind: 'business' },
+        );
       const changed = await Business.findOneAndUpdate(
         { id: businessId },
         {
           $set: {
+            // Something to set, also when only the hours changed.
+            updatedAt: new Date(),
             ...rest,
             ...(rest.areas && { areas: [...new Set(rest.areas)] }),
             ...(photo && { cover: photo }),

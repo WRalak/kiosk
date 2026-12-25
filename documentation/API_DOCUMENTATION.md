@@ -83,6 +83,29 @@ a `checkoutUrl` to open. Neither means paid: ask `GET /v1/payments/:orderId/stat
 | `PUT /v1/rider/emergency-contact`, `POST /v1/rider/sos`     | Safety. Opens an urgent ticket and messages the rider's own contact              |
 | `/v1/admin/countries`, `/check`, `/open`, `/v1/admin/zones` | Signing a country's checks, opening it, adding neighbourhoods                    |
 
+## Opening hours
+
+| Path                                      | What it does                                                                              |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `PUT /v1/business/hours`                  | The week, up to four times a day, special days, and `takesScheduled` for orders for later |
+| `POST /v1/business/pause`                 | Stops new orders: for some minutes, until the next opening, or until opened by hand       |
+| `POST /v1/business/reopen`                | Takes orders again, or opens outside the hours for a while                                |
+| `POST /v1/admin/businesses/{id}/timezone` | Staff set a shop's time zone, with a reason                                               |
+
+A shop answers with `status` (`open`, `closing_soon`, `closed`, `paused`, `suspended`), `opens` and `hours`. Show times with the
+offset in the answer, and ask again at `changesAt`. An order or a payment for a shop that is shut answers 409 with `CLOSED`,
+`PAUSED`, `NOT_TRADING` or `NO_SCHEDULING`. Never work the status out on the phone.
+
+For apps from before this:
+
+- `opensAt` and `closesAt` stay in the answers, as the earliest and latest of the week. `PATCH /v1/business/me` still takes them,
+  and sets all seven days when they really changed.
+- `POST /v1/business/open` still opens and closes a shop.
+- **A shop takes orders for later only once it switches that on.** Before, every shop did. An older app that asks for a later time
+  gets `NO_SCHEDULING` with words it can show.
+
+Run `npm run migrate` before the new API starts. It keeps every shop's hours as they are.
+
 ## Orders for someone else
 
 | Path                                    | What it does                                                   |

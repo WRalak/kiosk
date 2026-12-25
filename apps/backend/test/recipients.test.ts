@@ -45,7 +45,7 @@ beforeEach(async () => {
   deps = testDeps({ SITE_URL: 'https://kiosk.example' });
   app = createApp(deps);
   await seed(deps.vault);
-  await Business.updateMany({}, { $set: { opensAt: '00:00', closesAt: '23:59' } });
+  await Business.updateMany({}, { $set: { opensAt: '00:00', closesAt: '23:59', week: [] } });
   shop = await Business.findOne({ name: /Swahili/ }).orFail();
   samosa = { productId: (await Product.findOne({ name: 'Beef Samosa ×3' }).orFail()).id, qty: 4 };
   [amina, hassan, kevin] = await Promise.all([
@@ -374,7 +374,8 @@ describe('a gift', () => {
     const order = await sendPaid({ gift: true, message: 'Happy birthday!', showSender: false });
     const [hello] = textsTo(JUMA_FULL);
     expect(hello).toContain('Someone sent you a gift');
-    expect(hello).not.toMatch(/KSh|Swahili|Samosa|M-Pesa/i);
+    // The key in the link is random, so it can hold any letters.
+    expect(hello!.replace(/#\S+/, '')).not.toMatch(/KSh|Swahili|Samosa|M-Pesa/i);
     const page = (await open(tokenIn(hello!)).expect(200)).body;
     expect(page).toMatchObject({ gift: true, items: null, from: null, message: 'Happy birthday!' });
     const forShop = (await hassan.call('get', `/v1/business/orders/${order.id}`).expect(200)).body;

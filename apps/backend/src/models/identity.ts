@@ -64,6 +64,8 @@ export const roleGrants = pgTable(
     ...rules('role_grants', t),
     unique().on(t.accountId, t.role),
     index().on(t.role, t.status, t.updatedAt),
+    index().on(t.businessId),
+    index().on(t.riderId),
   ],
 );
 export const RoleGrant = model(roleGrants);

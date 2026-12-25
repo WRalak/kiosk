@@ -164,6 +164,11 @@ erDiagram
   }
   categories ||--o{ businesses : "category"
   businesses |o--o{ businesses : "parent_id"
+  shop_hour_changes {
+    text id PK
+    text business_id FK
+  }
+  businesses ||--o{ shop_hour_changes : "business_id"
   staff {
     text id PK
     text business_id FK

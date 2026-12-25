@@ -1,3 +1,5 @@
+import { availabilityOf } from '../services/hours';
+import { configAt } from '../services/config';
 import { fromLocal, localTime } from '@kiosk/utilities';
 import {
   branchBody,
@@ -194,6 +196,7 @@ export function counterRoutes(api: Api, deps: Deps): void {
   // ---- Branches ----
   const branches = async (req: Request): Promise<z.input<typeof branchesResponse>> => {
     const { businessId } = staffOf(req);
+    const opening = await configAt('opening');
     const mine = await Staff.distinct('businessId', { accountId: auth(req).account.id, active: true });
     const shops = await Business.find({ id: { $in: mine } }).sort({ createdAt: 1 });
     return {
@@ -202,7 +205,7 @@ export function counterRoutes(api: Api, deps: Deps): void {
         name: b.name,
         estate: b.estate,
         status: b.status,
-        open: b.open,
+        open: availabilityOf(b, opening).accepting,
         current: b.id === businessId,
         main: !b.parentId,
       })),
@@ -247,6 +250,10 @@ export function counterRoutes(api: Api, deps: Deps): void {
               category: main.category,
               opensAt: main.opensAt,
               closesAt: main.closesAt,
+              week: main.week,
+              specialDays: main.specialDays,
+              timezone: main.timezone,
+              takesScheduled: main.takesScheduled,
               deliveryModes: main.deliveryModes,
               minOrder: main.minOrder,
               till: main.till,

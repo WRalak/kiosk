@@ -7,7 +7,7 @@ import { transaction } from '../src/db';
 import { AdminUser, Approval, AuditLog } from '../src/models/admin';
 import { Broadcast, BroadcastCopy, Consent } from '../src/models/care';
 import { Address } from '../src/models/commerce';
-import { ConfigVersion } from '../src/models/finance';
+import { ConfigVersion, Payout } from '../src/models/finance';
 import { Job } from '../src/models/delivery';
 import { Account, Session } from '../src/models/identity';
 import { Business, Order, Product, Rider } from '../src/models/marketplace';
@@ -35,7 +35,7 @@ beforeEach(async () => {
   app = createApp(deps);
   await seed(deps.vault);
   await AdminUser.deleteMany({});
-  await Business.updateMany({}, { $set: { opensAt: '00:00', closesAt: '23:59' } });
+  await Business.updateMany({}, { $set: { opensAt: '00:00', closesAt: '23:59', week: [] } });
   shop = await Business.findOne({ name: /Swahili/ }).orFail();
   kevin = await Rider.findOne({ plate: 'KMFA 123B' }).orFail();
   amina = await signIn(app, '0712345678');
@@ -589,6 +589,32 @@ describe('the rest of the console', () => {
     const rider = (await ops.get(`/v1/admin/riders/${kevin.id}/record`).expect(200)).body;
     expect(rider.month).toMatchObject({ trips: 1, delivered: 1, failed: 0, hoursOnline: 3 });
     expect(rider.cash).toEqual([]);
+    // Those who see money get the payouts too. This once failed for them, and only for them.
+    const finance = await staff('super_admin');
+    const sent = {
+      gross: 500,
+      net: 500,
+      channel: 'till' as const,
+      destination: '512345',
+      preparedBy: 'system:test',
+      periodTo: new Date(),
+    };
+    await Payout.create({ ...sent, payeeType: 'business', payeeId: shop.id });
+    await Payout.create({
+      ...sent,
+      payeeType: 'rider',
+      payeeId: kevin.id,
+      gross: 200,
+      net: 200,
+      channel: 'b2c',
+    });
+    for (const [path, net] of [
+      [`businesses/${shop.id}`, 500],
+      [`riders/${kevin.id}`, 200],
+    ] as const)
+      expect((await finance.get(`/v1/admin/${path}/record`).expect(200)).body.payouts).toMatchObject([
+        { net },
+      ]);
   });
 
   it('shows free riders and orders without one, to those who may see where people are', async () => {

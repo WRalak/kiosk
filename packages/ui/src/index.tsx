@@ -415,6 +415,8 @@ export function Choice({
         accessibilityState={{ checked: on }}
         accessibilityLabel={[label, detail, note].filter(Boolean).join(', ')}
         onPress={onPress}
+        // The whole card, not only the line of words in it.
+        hitSlop={14}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}
       >
         {many ? (

@@ -8,7 +8,14 @@ import {
   businessResponse,
 } from '@kiosk/validation';
 
-export const useShop = () => useLoad(['shop'], () => api('GET', '/v1/business/me', businessResponse));
+export const useShop = () =>
+  useLoad(['shop'], () => api('GET', '/v1/business/me', businessResponse), {
+    // Asks again when it opens, closes or is about to, so an open page stays right.
+    refetchInterval: ({ state }) => {
+      const next = state.data?.hours.changesAt;
+      return next ? Math.min(Math.max(Date.parse(next) - Date.now() + 1000, 15_000), 300_000) : 300_000;
+    },
+  });
 export function useCan(permission: StaffPermission): boolean {
   return useShop().data?.permissions.includes(permission) ?? false;
 }

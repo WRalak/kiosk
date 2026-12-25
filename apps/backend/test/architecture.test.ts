@@ -92,6 +92,7 @@ describe('the backend’s shape', () => {
       'point_moves',
       'restricted_events',
       'role_access',
+      'shop_hour_changes',
       'stock_moves',
       'ticket_events',
     ]);

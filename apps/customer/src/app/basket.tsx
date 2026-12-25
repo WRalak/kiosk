@@ -5,27 +5,14 @@ import { Fragment, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSignIn } from '@/components/guest';
 import { Totals, useQuote } from '@/components/quote';
-import { ProductPicture } from '@kiosk/ui/product';
+import { Cover, ProductPicture } from '@kiosk/ui/product';
 import { message, Notice } from '@kiosk/ui/states';
-import {
-  Button,
-  Card,
-  colors,
-  Divider,
-  ErrorText,
-  Field,
-  font,
-  Picture,
-  Row,
-  Screen,
-  Stepper,
-  Text,
-} from '@kiosk/ui';
+import { Button, Card, colors, Divider, ErrorText, Field, font, Row, Screen, Stepper, Text } from '@kiosk/ui';
 import { makeText, t } from '@/i18n';
 import { ApiError } from '@kiosk/api-client';
-import { picture } from '@kiosk/ui/art';
 import { choicesOf, itemsTotal } from '@/lib/basket';
-import { useChosenAddress, useStore } from '@/lib/data';
+import { ClosedCard } from '@kiosk/ui/hours';
+import { canOrder, useChosenAddress, useStore } from '@/lib/data';
 import { useBasket } from '@/stores/basket';
 import { useSession } from '@kiosk/authentication';
 
@@ -38,7 +25,7 @@ export default function Basket() {
   const { signedIn } = useSession();
   const signIn = useSignIn('/basket');
   const { address, recipient } = useChosenAddress();
-  const store = useStore(basket.shop?.id);
+  const store = useStore(basket.shop?.id, { fresh: true });
   const quote = useQuote('delivery', { addressId: address?.id, recipientId: recipient?.id });
   const [code, setCode] = useState('');
 
@@ -56,7 +43,6 @@ export default function Basket() {
 
   const minimum = quote.data?.minOrder ?? store.data?.minOrder ?? 0;
   const short = minimum - (quote.data?.subtotal ?? itemsTotal(basket));
-  const cover = picture(basket.shop.cover);
   const codeError =
     quote.error instanceof ApiError && basket.code !== '' && quote.error.status === 400 ? quote.error : null;
   // Delivery is off for this address, but the customer can still choose pickup at checkout.
@@ -64,6 +50,7 @@ export default function Basket() {
     quote.error instanceof ApiError &&
     NO_DELIVERY.includes(quote.error.code) &&
     store.data?.deliveryModes.includes('pickup') === true;
+  const open = canOrder(store.data);
   const applied = basket.code !== '' && quote.data?.code === basket.code && !codeError;
 
   return (
@@ -74,7 +61,9 @@ export default function Basket() {
           <Button
             kind="orange"
             label={t('basket.checkout')}
-            disabled={short > 0 || (!collect && (!quote.data || quote.isPlaceholderData || quote.isError))}
+            disabled={
+              !open || short > 0 || (!collect && (!quote.data || quote.isPlaceholderData || quote.isError))
+            }
             onPress={() => router.push('/checkout')}
           />
         ) : (
@@ -83,7 +72,11 @@ export default function Basket() {
       }
     >
       <Row>
-        {cover && <Picture source={cover} size={44} />}
+        {store.data && (
+          <View style={{ width: 44 }}>
+            <Cover business={store.data} height={44} round={12} />
+          </View>
+        )}
         <View style={{ flex: 1 }}>
           <Text v="name" style={{ fontFamily: font.heavy }}>
             {basket.shop.name}
@@ -93,6 +86,9 @@ export default function Basket() {
           )}
         </View>
       </Row>
+      {store.data && !store.data.openNow && (
+        <ClosedCard of={store.data.hours} more={t(open ? 'store.canSchedule' : 'basket.kept')} />
+      )}
       <Card>
         {basket.lines.map((line, i) => (
           <Fragment key={line.key}>

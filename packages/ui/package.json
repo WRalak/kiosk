@@ -9,6 +9,7 @@
     "./category": "./src/category.tsx",
     "./chart": "./src/chart.tsx",
     "./documents": "./src/documents.tsx",
+    "./hours": "./src/hours.tsx",
     "./form": "./src/form.tsx",
     "./money": "./src/money.tsx",
     "./pin": "./src/pin.tsx",

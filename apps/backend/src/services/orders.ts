@@ -6,14 +6,7 @@ import {
   type PaymentMethod,
   type OrderStatus,
 } from '@kiosk/shared-types';
-import {
-  fromLocal,
-  localTime,
-  serviceFee,
-  isWithinHours,
-  formatMoney,
-  deliveryPrice,
-} from '@kiosk/utilities';
+import { serviceFee, formatMoney, deliveryPrice } from '@kiosk/utilities';
 import type { Basket, ConfigOf, CreateOrder } from '@kiosk/validation';
 import { isDuplicate, newId, transaction, type Tx } from '../db';
 import type { Deps } from '../app';
@@ -28,7 +21,8 @@ import { assessDelivery, closeSubsidy, openBudget, reserveSubsidy } from './marg
 import { stopped } from './accounts';
 import { paymentMethods } from './countries';
 import { commissionFor, configAt } from './config';
-import { delivers, deliversAt, reach } from './area';
+import { delivers, reach } from './area';
+import { checkOpen, deliversAt, firstOpen } from './hours';
 import { checkRestricted, checkRestrictedOrder, noted, restrictedAmong } from './restricted';
 import { priceLines, priceOrder, type Price } from './pricing';
 import { moveCredit } from './rewards';
@@ -258,33 +252,18 @@ export async function checkCash(
 }
 
 const DAY = 86_400_000;
-/** The first moment, once it is made, that the shop is open and sending things out. */
-function readyAt(business: BusinessDoc, days: number, delivery: boolean): Date {
-  const made = new Date(Date.now() + days * DAY);
-  const fits = (at: Date) =>
-    isWithinHours(business.opensAt, business.closesAt, at) && (!delivery || deliversAt(business, at));
-  if (fits(made)) return made;
-  const start = (delivery && business.deliveryHours?.from) || business.opensAt;
-  const that = (n: number) =>
-    fromLocal(
-      localTime(made.getTime() + n * DAY)
-        .toISOString()
-        .slice(0, 10),
-      start,
-    );
-  return that(0) > made ? that(0) : that(1);
-}
-
 /** When it was asked for, or when it can be ready if that is later. */
 function timeFor(business: BusinessDoc, input: CreateOrder, makeDays: number): Date | undefined {
   const asked = input.scheduledFor ? new Date(input.scheduledFor) : undefined;
   if (!makeDays) return asked;
-  const ready = readyAt(business, makeDays, input.fulfilment === 'delivery');
+  const made = new Date(Date.now() + makeDays * DAY);
+  const ready = firstOpen(business, made, input.fulfilment === 'delivery') ?? made;
   return asked && asked > ready ? asked : ready;
 }
 
 function checkTiming(
   business: BusinessDoc,
+  rules: ConfigOf<'opening'>,
   scheduledFor: Date | undefined,
   { delivery, makeDays }: { delivery: boolean; makeDays: number },
 ): void {
@@ -297,12 +276,7 @@ function checkTiming(
     if (wait < 30 * 60_000 || wait > 7 * 86_400_000)
       throw new ApiError(400, 'BAD_TIME', 'Choose a time between 30 minutes and 7 days from now.');
   }
-  if (!business.open || !isWithinHours(business.opensAt, business.closesAt, scheduledFor ?? new Date(now)))
-    throw new ApiError(
-      409,
-      'CLOSED',
-      `${business.name} is closed${scheduledFor ? ' at that time' : ''}. It opens ${business.opensAt} to ${business.closesAt}.`,
-    );
+  checkOpen(business, rules, { scheduledFor, madeToOrder: makeDays > 0 }, new Date(now));
   if (delivery && !deliversAt(business, scheduledFor ?? new Date(now)))
     throw new ApiError(
       409,
@@ -415,7 +389,8 @@ export async function placeOrder(
     await checkCash(checkout, account, price.total);
   }
   const scheduledFor = timeFor(business, input, makeDays);
-  checkTiming(business, scheduledFor, { delivery, makeDays });
+  const opening = await configAt('opening');
+  checkTiming(business, opening, scheduledFor, { delivery, makeDays });
   const minimum = Math.max(business.minOrder, checkout.minimumOrder);
   if (price.subtotal < minimum)
     throw new ApiError(409, 'BELOW_MINIMUM', `The minimum order here is ${formatMoney(minimum)}.`);
@@ -462,6 +437,9 @@ export async function placeOrder(
 
   try {
     return await transaction(async (session) => {
+      // Checkout takes time. The shop may have closed, paused or been suspended since, so this looks again and holds it.
+      const shop = await Business.findOne({ id: business.id }).session(session).forShare().orFail();
+      checkTiming(shop, opening, scheduledFor, { delivery, makeDays });
       const [order] = await Order.create(
         [
           {
@@ -630,6 +608,7 @@ export async function moveOrder(
 
 /** Cancels or rejects: returns stock and offers, and opens a refund if the customer had paid. */
 /** Written when nobody at the shop had anything to do with it. */
+export const NO_ANSWER = 'The shop didn’t answer in time';
 export const NOT_THE_SHOP = { customer: 'Cancelled by customer', unpaid: 'Not paid in time' } as const;
 /** The shop said no, cancelled or never answered. A customer who changed their mind isn't the shop's doing. */
 export const TURNED_AWAY = sql`(${orders.status} in ('rejected', 'cancelled') and ${orders.failReason} is null

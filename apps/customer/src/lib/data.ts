@@ -1,3 +1,4 @@
+import type { z } from 'zod';
 import {
   addressesResponse,
   businessesResponse,
@@ -100,12 +101,25 @@ export function useChosenAddress() {
   };
 }
 
-export function useStore(id: string | undefined) {
+/** Whether something can go in the basket: the shop is open, or takes orders for later. */
+export const canOrder = (store: z.output<typeof storefrontResponse> | undefined): boolean =>
+  !store || store.openNow || store.hours.takesScheduled;
+export function useStore(id: string | undefined, { fresh = false } = {}) {
   const { spot } = useChosenAddress();
   return useLoad(
     ['store', id, spot],
     async () => api('GET', `/v1/catalog/businesses/${id}?${await askFrom()}`, storefrontResponse),
-    { enabled: Boolean(id) },
+    {
+      enabled: Boolean(id),
+      // Asks again when the shop opens or closes, so an open page never goes on offering what can't be ordered.
+      refetchInterval: ({ state }) => {
+        const next = state.data?.hours.changesAt;
+        return next
+          ? Math.min(Math.max(Date.parse(next) - Date.now() + 1000, 15_000), 6 * 3_600_000)
+          : 300_000;
+      },
+      ...(fresh && { staleTime: 0 }),
+    },
   );
 }
 export const useCategories = () =>

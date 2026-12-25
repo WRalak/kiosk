@@ -1,4 +1,12 @@
-import { APPROVALS, here, type AdminPower, type AdminSection, type ApprovalKind } from '@kiosk/shared-types';
+import {
+  APPROVALS,
+  here,
+  TICKETS_OF,
+  type AdminPower,
+  type AdminRole,
+  type AdminSection,
+  type ApprovalKind,
+} from '@kiosk/shared-types';
 import { formatMoney } from '@kiosk/utilities';
 import type { Request } from 'express';
 import type { z } from 'zod';
@@ -34,6 +42,12 @@ const entry = (req: Request, action: string, target: string, about: About = {}) 
 
 export const can = (req: Request, section: AdminSection) => adminOf(req).access.sections.includes(section);
 export const may = (req: Request, power: AdminPower) => adminOf(req).access.powers.includes(power);
+
+/** The tickets a role works with. Rider operations sees riders' and nobody else's. */
+export const ticketsOf = (req: Request) => {
+  const only = TICKETS_OF[adminOf(req).user.role as AdminRole];
+  return only ? { role: only } : {};
+};
 
 /** Some actions need more than being able to open the page. Refusals are recorded. */
 export async function needPower(req: Request, power: AdminPower): Promise<void> {

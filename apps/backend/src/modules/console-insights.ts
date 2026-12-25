@@ -30,7 +30,7 @@ import { REAL } from '../services/finance';
 import { growthOf, ordersByHour, pulseMetrics, recordsBehind } from '../services/insights';
 import { marginNow } from '../services/margin';
 import { UNMATCHED } from '../services/payouts';
-import { act, can, like, phoneLike } from './console';
+import { act, can, like, phoneLike, ticketsOf } from './console';
 
 const DAY = 86_400_000;
 
@@ -244,7 +244,11 @@ export function consoleInsightRoutes(api: Api, deps: Deps): void {
             .sort(recent)
             .limit(10),
         ),
-        see(can(req, 'support'), () => Ticket.find({ createdAt: since }).sort(recent).limit(10)),
+        see(can(req, 'support'), () =>
+          Ticket.find({ createdAt: since, ...ticketsOf(req) })
+            .sort(recent)
+            .limit(10),
+        ),
         see(can(req, 'refunds'), () => Refund.find({ createdAt: since }).sort(recent).limit(10)),
         see(can(req, 'safety'), () => Case.find({ createdAt: since }).sort(recent).limit(10)),
         see(can(req, 'payouts'), () =>

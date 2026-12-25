@@ -76,6 +76,8 @@ export interface Country {
   };
   /** Hours ahead of UTC. None of these countries changes its clocks during the year. */
   utcOffset: number;
+  /** The zone a shop there is in unless staff say otherwise. A shop's hours always follow its zone, clock changes included. */
+  timeZone: string;
   phone: {
     prefix: string;
     /** The number without the country's prefix or a leading 0. */
@@ -101,6 +103,7 @@ export const COUNTRIES: Record<CountryCode, Country> = {
     name: 'Kenya',
     currency: { code: 'KES', label: 'KSh', minor: 1 },
     utcOffset: 3,
+    timeZone: 'Africa/Nairobi',
     phone: {
       prefix: '254',
       mobile: nine('[17]'),
@@ -122,6 +125,7 @@ export const COUNTRIES: Record<CountryCode, Country> = {
     name: 'Uganda',
     currency: { code: 'UGX', label: 'USh', minor: 1 },
     utcOffset: 3,
+    timeZone: 'Africa/Kampala',
     phone: {
       prefix: '256',
       mobile: nine('7'),
@@ -142,6 +146,7 @@ export const COUNTRIES: Record<CountryCode, Country> = {
     name: 'Tanzania',
     currency: { code: 'TZS', label: 'TSh', minor: 1 },
     utcOffset: 3,
+    timeZone: 'Africa/Dar_es_Salaam',
     phone: {
       prefix: '255',
       mobile: nine('[67]'),
@@ -162,6 +167,7 @@ export const COUNTRIES: Record<CountryCode, Country> = {
     name: 'Rwanda',
     currency: { code: 'RWF', label: 'FRw', minor: 1 },
     utcOffset: 2,
+    timeZone: 'Africa/Kigali',
     phone: {
       prefix: '250',
       mobile: nine('7'),
@@ -182,6 +188,7 @@ export const COUNTRIES: Record<CountryCode, Country> = {
     name: 'Ghana',
     currency: { code: 'GHS', label: 'GH₵', minor: 100 },
     utcOffset: 0,
+    timeZone: 'Africa/Accra',
     phone: {
       prefix: '233',
       mobile: nine('[25]'),
@@ -202,6 +209,7 @@ export const COUNTRIES: Record<CountryCode, Country> = {
     name: 'Nigeria',
     currency: { code: 'NGN', label: '₦', minor: 1 },
     utcOffset: 1,
+    timeZone: 'Africa/Lagos',
     phone: {
       prefix: '234',
       mobile: /^[789]\d{9}$/,

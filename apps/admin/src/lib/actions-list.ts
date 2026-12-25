@@ -40,6 +40,7 @@ export const ACTIONS = {
   'order.cancel': ['POST', '/orders/:id/cancel', okResponse],
   'zone.set': ['POST', '/zones/:id', adminZones],
   'business.status': ['POST', '/businesses/:id/status', okResponse],
+  'business.timezone': ['POST', '/businesses/:id/timezone', okResponse],
   'business.till': ['POST', '/businesses/:id/till', okResponse],
   'business.plan': ['POST', '/businesses/:id/plan', okResponse],
   'document.business': ['POST', '/documents/business/:id/link', linkResponse],

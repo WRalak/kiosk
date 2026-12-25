@@ -9,9 +9,13 @@ import {
   carriersResponse,
   objectId,
   openBody,
+  pauseBody,
+  reopenBody,
+  setHoursBody,
   stockHistoryResponse,
   type businessOrderSummary,
 } from '@kiosk/validation';
+import type { Request } from 'express';
 import { z } from 'zod';
 import { transaction } from '../db';
 import type { Deps } from '../app';
@@ -30,6 +34,8 @@ import {
   type OrderDoc,
 } from '../models/marketplace';
 import { photo, serviceOf } from '../services/catalog';
+import { configAt } from '../services/config';
+import { hoursForShop, pauseShop, reopenShop, setHours } from '../services/hours';
 import { orderChanged } from '../services/events';
 import { dispatch } from '../services/jobs';
 import { checkProof } from '../services/proof';
@@ -139,16 +145,20 @@ export const VISIBLE = {
   ],
 };
 
-export const toBusiness = (b: BusinessDoc, staffRole: StaffRole): z.input<typeof businessResponse> => ({
+export const toBusiness = async (
+  b: BusinessDoc,
+  staffRole: StaffRole,
+): Promise<z.input<typeof businessResponse>> => ({
   id: String(b.id),
   name: b.name,
   category: b.category,
   subcategories: b.subcategories,
   estate: b.estate,
   landmark: b.landmark,
+  open: b.open,
+  hours: hoursForShop(b, await configAt('opening')),
   opensAt: b.opensAt,
   closesAt: b.closesAt,
-  open: b.open,
   status: b.status,
   phone: b.phone ?? null,
   till: `${b.tillKind === 'paybill' ? 'Paybill' : 'Till'} ${b.till}`,
@@ -350,15 +360,47 @@ export function businessRoutes(api: Api, deps: Deps): void {
     use: requireStaff('profile'),
     body: openBody,
     response: businessResponse,
-    handler: async ({ body }, req) => {
-      const b = await Business.findOneAndUpdate(
-        { id: staffOf(req).businessId, status: 'active' },
-        { $set: { open: body.open } },
-        {},
-      );
-      if (!b) throw new ApiError(409, 'NOT_ACTIVE', 'This business can’t take orders at the moment.');
-      return toBusiness(b, staffOf(req).staffRole);
-    },
+    handler: async ({ body }, req) =>
+      answer(
+        req,
+        body.open
+          ? reopenShop(staffOf(req).businessId, {}, me(req))
+          : pauseShop(staffOf(req).businessId, { kind: 'closed', note: '' }, me(req)),
+      ),
+  });
+
+  const me = (req: Request) => ({ by: auth(req).account.id, byKind: 'business' as const });
+  const answer = async (req: Request, changed: Promise<BusinessDoc>) =>
+    toBusiness(await changed, staffOf(req).staffRole);
+  api.route({
+    ...common,
+    method: 'put',
+    path: '/v1/business/hours',
+    summary: 'Set the week, special days, and whether to take orders for later',
+    use: requireStaff('profile'),
+    body: setHoursBody,
+    response: businessResponse,
+    handler: async ({ body }, req) => answer(req, setHours(staffOf(req).businessId, body, me(req))),
+  });
+  api.route({
+    ...common,
+    method: 'post',
+    path: '/v1/business/pause',
+    summary: 'Stop new orders for a while. Orders already placed carry on.',
+    use: requireStaff('profile'),
+    body: pauseBody,
+    response: businessResponse,
+    handler: async ({ body }, req) => answer(req, pauseShop(staffOf(req).businessId, body, me(req))),
+  });
+  api.route({
+    ...common,
+    method: 'post',
+    path: '/v1/business/reopen',
+    summary: 'Take orders again, or open outside the usual hours for a while',
+    use: requireStaff('profile'),
+    body: reopenBody,
+    response: businessResponse,
+    handler: async ({ body }, req) => answer(req, reopenShop(staffOf(req).businessId, body, me(req))),
   });
 
   api.route({

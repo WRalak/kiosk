@@ -26,6 +26,11 @@ export function OrdersTable({
               <Link className="font-bold hover:underline" href={`/orders/${o.id}`}>
                 #{o.number}
               </Link>
+              {o.forOther && (
+                <div className="mt-1 text-xs font-semibold text-navy">
+                  {o.gift ? 'Gift for someone else' : 'For someone else'}
+                </div>
+              )}
               {o.flags.map((f) => (
                 <div
                   key={f}

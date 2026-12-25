@@ -31,6 +31,8 @@ Who someone is and what they may do: [AUTHENTICATION_DESIGN.md](AUTHENTICATION_D
 | Forged requests to the console                 | `SameSite=strict`, and Next.js checks the origin                                                                                                                                | `apps/admin/test`                     |
 | Harmful files                                  | Type and size fixed in the signed link and checked again. Photos are made anew, which removes hidden data. Documents are private, open for 5 minutes, and each view is recorded | `delivery.test.ts`, `console.test.ts` |
 | Taking over a SIM                              | An alert to the phone already in use. Payouts go only to an approved number. **Can't be prevented**                                                                             | `sessions.test.ts`                    |
+| Someone else reading a recipient's details     | A 128-bit key kept as a hash, sent in the body and never in an address, limited tries, dead after a change or 7 days                                                            | `recipients.test.ts`                  |
+| A stolen phone sending goods elsewhere         | A code to the buyer's number for unusual orders and late changes, small moves only, every change kept                                                                           | `recipients.test.ts`                  |
 | Flooding                                       | Limits, and a proxy in front. **No protection against a large attack**: use a service such as Cloudflare if one comes                                                           | –                                     |
 
 ## Personal data

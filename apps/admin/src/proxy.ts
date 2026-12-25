@@ -4,7 +4,7 @@ import { env } from './lib/env';
 import { clientIp, openSession, sealSession } from './lib/seal';
 import { sessionCookie } from './lib/session';
 
-const PUBLIC = ['/about', '/privacy', '/terms', '/support-kiosk', '/delete-account', '/photo-credits'];
+const PUBLIC = ['/about', '/privacy', '/terms', '/support-kiosk', '/delete-account', '/photo-credits', '/r'];
 /** The console's own pages for people who aren't signed in yet. */
 const SIGNED_OUT = ['/sign-in', '/join', '/reset', '/forgot'];
 /** The API changes a key at most this often, so there is no use in asking sooner. */
@@ -103,7 +103,8 @@ export async function proxy(request: NextRequest) {
   response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   if (KIOSK_ENV !== 'development')
     response.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
-  if (!open) {
+  // The page behind a recipient's private link is public, and still nobody else's to find or keep.
+  if (!open || pathname === '/r') {
     response.headers.set('Cache-Control', 'no-store');
     response.headers.set('X-Robots-Tag', 'noindex, nofollow');
   }

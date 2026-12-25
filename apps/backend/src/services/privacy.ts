@@ -6,6 +6,7 @@ import { CreditMove, PointMove, Referral } from '../models/finance';
 import { Account, RoleGrant, Session } from '../models/identity';
 import { Business, Order, Rider } from '../models/marketplace';
 import { Payment, Refund, Ticket } from '../models/payments';
+import { Recipient } from '../models/recipients';
 import { deleteAccount } from './accounts';
 import { accountRoom } from './rooms';
 import { forget } from './sign-in-guard';
@@ -40,6 +41,7 @@ export async function dataOf(accountId: string) {
     consents,
     phones,
     contacts,
+    people,
   ] = await Promise.all([
     Account.findById(accountId).orFail(),
     RoleGrant.find({ accountId }),
@@ -53,6 +55,7 @@ export async function dataOf(accountId: string) {
     Consent.find({ accountId }).sort({ at: -1 }),
     Session.find({ accountId }),
     Contact.find({ accountId }).sort({ at: -1 }),
+    Recipient.find({ accountId }),
   ]);
   const [payments, refunds, rider, shops] = await Promise.all([
     Payment.find({ orderId: { $in: orders.map((o) => o.id) } }),
@@ -74,6 +77,7 @@ export async function dataOf(accountId: string) {
     },
     roles: roles.map((r) => ({ role: r.role, status: r.status, since: r.createdAt })),
     addresses: addresses.map(({ id: _id, accountId: _account, ...a }) => a),
+    peopleTheyOrderFor: people.map(({ id: _id, accountId: _account, ...p }) => p),
     orders: orders.map((o) => ({
       number: o.number,
       at: o.createdAt,
@@ -90,6 +94,15 @@ export async function dataOf(accountId: string) {
       discount: o.discount,
       total: o.total,
       address: o.address,
+      // What they typed themselves. Nothing the recipient did or said is in here.
+      ...(o.recipient && {
+        sentTo: {
+          name: o.recipient.name,
+          phone: o.recipient.phone,
+          gift: o.recipient.gift,
+          message: o.recipient.message,
+        },
+      }),
       instructions: o.instructions,
       rating: o.rating,
       payment: o.paymentMethod,

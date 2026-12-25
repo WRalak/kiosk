@@ -32,7 +32,7 @@ import * as t from '../models';
 import { AdminUser, Approval, AuditLog } from '../models/admin';
 import { Consent, Disclosure, PrivacyRequest, Purge } from '../models/care';
 import { Account } from '../models/identity';
-import { Business, Rider, Staff } from '../models/marketplace';
+import { Business, Order, Rider, Staff } from '../models/marketplace';
 import { closeAccount, dataOf, keptFor } from '../services/privacy';
 import { PURGE_EVERY } from '../services/purge';
 import { deviceName } from '../services/device-name';
@@ -173,6 +173,7 @@ export function consoleControlRoutes(api: Api, deps: Deps): void {
         customer: ['customers', 'orders'],
         business: ['businesses'],
         rider: ['riders', 'orders'],
+        recipient: ['orders'],
       } as const;
       if (!allowed[body.kind].some((s) => open.includes(s)))
         throw forbidden('Your role can’t see this kind of record.');
@@ -185,7 +186,7 @@ export function consoleControlRoutes(api: Api, deps: Deps): void {
       const fields = await detailsOf(body.kind, body.id);
       // Written before anything is shown, so there is no way to look without leaving a trace.
       await record(req, 'Saw private details', `${body.kind} ${body.id}`, undefined, {
-        subject: [body.kind, body.id],
+        subject: [body.kind === 'recipient' ? 'order' : body.kind, body.id],
         reason: body.reason,
         after: { shown: fields.map((f) => f.label) },
         sensitive: true,
@@ -647,6 +648,24 @@ async function detailsOf(kind: z.infer<typeof revealBody>['kind'], recordId: str
       { label: 'Owner’s email', value: person?.email ?? 'Not given' },
       { label: business.tillKind === 'paybill' ? 'Paybill' : 'Till', value: business.till },
       { label: 'KRA PIN', value: business.kraPin },
+    ];
+  }
+  if (kind === 'recipient') {
+    const { recipient, address } = await Order.findById(recordId).orFail(missing);
+    if (!recipient?.name) throw missing();
+    return [
+      { label: 'Name', value: recipient.name },
+      { label: 'Phone', value: phone(recipient.phone) },
+      { label: 'Other phone', value: phone(recipient.altPhone) },
+      {
+        label: 'Address',
+        value:
+          [address?.house, address?.building, address?.street, address?.landmark, address?.estate]
+            .filter(Boolean)
+            .join(', ') || 'Not given',
+      },
+      { label: 'Directions', value: address?.directions || 'Not given' },
+      { label: 'Message from the buyer', value: recipient.message || 'None' },
     ];
   }
   const rider = kind === 'rider' ? await Rider.findById(recordId).orFail(missing) : null;

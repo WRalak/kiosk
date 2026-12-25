@@ -12,6 +12,8 @@ import {
   MESSAGE_KINDS,
   ORDER_STATUSES,
   PRIORITIES,
+  RISK_KIND_KEYS,
+  RISK_OUTCOME_KEYS,
   SUBJECTS,
   TICKET_TOPICS,
 } from '@kiosk/shared-types';
@@ -54,7 +56,8 @@ export const decideRequestBody = z.strictObject({ approve: z.boolean(), note: re
 // ---- Private details ----
 
 export const revealBody = z.strictObject({
-  kind: z.enum(['customer', 'business', 'rider']),
+  /** `recipient` takes the order's id. */
+  kind: z.enum(['customer', 'business', 'rider', 'recipient']),
   id: objectId,
   reason,
 });
@@ -772,4 +775,51 @@ export const adminLinks = z.object({
       records: z.array(link.extend({ name: z.string(), detail: z.string() })),
     }),
   ),
+});
+
+// ---- Orders for other people ----
+
+export const adminRisks = z.object({
+  days: z.number().int(),
+  counts: z.object({
+    orders: z.number().int(),
+    gifts: z.number().int(),
+    delivered: z.number().int(),
+    failed: z.number().int(),
+    changed: z.number().int(),
+    waiting: z.number().int(),
+  }),
+  events: z.array(
+    z.object({
+      id: objectId,
+      kind: z.enum(RISK_KIND_KEYS),
+      at: isoDate,
+      detail: z.string(),
+      customer: z.object({ id: objectId, name: z.string() }),
+      order: z.object({ id: objectId, number: z.string() }).nullable(),
+      outcome: z.enum(RISK_OUTCOME_KEYS).nullable(),
+      note: z.string().nullable(),
+      reviewedBy: z.string().nullable(),
+    }),
+  ),
+  /** Buyers and numbers far from what is usual. */
+  patterns: z.array(
+    z.object({
+      what: z.string(),
+      detail: z.string(),
+      innocent: z.string(),
+      customers: z.array(z.object({ id: objectId, name: z.string() })),
+    }),
+  ),
+});
+export const risksQuery = z.strictObject({ view: z.enum(['open', 'all']).default('open') });
+export const reviewRiskBody = z.strictObject({ outcome: z.enum(RISK_OUTCOME_KEYS), reason });
+/** The way to the door, never the person or their number: those only the buyer can change, with a code. */
+export const correctAddressBody = z.strictObject({
+  landmark: z.string().trim().min(3).max(160),
+  street: z.string().trim().max(120).default(''),
+  building: z.string().trim().max(120).default(''),
+  house: z.string().trim().max(60).default(''),
+  directions: z.string().trim().max(300).default(''),
+  reason,
 });

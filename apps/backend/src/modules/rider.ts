@@ -85,6 +85,8 @@ async function toJobs(jobs: JobDoc[]): Promise<RiderJob[]> {
         const order = orders.find((o) => o.id === d.orderId)!;
         const customer = customers.find((c) => c.id === order.customerId);
         const theirs = live && d.status === 'waiting';
+        // For somebody else's order the rider deals with the recipient, and hears nothing about the buyer.
+        const other = order.recipient;
         return {
           orderId: String(d.orderId),
           number: order.number,
@@ -95,9 +97,18 @@ async function toJobs(jobs: JobDoc[]): Promise<RiderJob[]> {
           house: theirs ? (order.address?.house ?? '') : '',
           directions: theirs ? (order.address?.directions ?? '') : '',
           instructions: theirs ? (order.instructions ?? null) : null,
-          customer: live ? customer?.name || 'Customer' : 'Customer',
+          customer: live ? (other ? other.name : customer?.name) || 'Customer' : 'Customer',
           // Whoever is at the door, or else the person who ordered.
-          phone: theirs && customer && !customer.deletion ? order.address?.phone || customer.phone : null,
+          phone: !theirs
+            ? null
+            : other
+              ? (other.phone ?? null)
+              : customer && !customer.deletion
+                ? order.address?.phone || customer.phone
+                : null,
+          altPhone: theirs ? (other?.altPhone ?? null) : null,
+          forOther: Boolean(other),
+          gift: other?.gift ?? false,
           items: order.items.reduce((n, i) => n + i.qty, 0),
           collectCash: d.collectCash,
           idAge: order.idAge ?? null,

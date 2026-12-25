@@ -30,7 +30,7 @@ import { t } from '@/i18n';
 import { api } from '@kiosk/api-client';
 import { avatars } from '@kiosk/ui/brand';
 import { reorder } from '@/lib/basket';
-import { useOrder, useProducts, useStore } from '@/lib/data';
+import { addressLine, useOrder, useProducts, useStore } from '@/lib/data';
 import { badge, isClosed, progress, timeline } from '@/lib/order';
 import { useTracking } from '@kiosk/api-client/live';
 import { clock, dayName } from '@kiosk/utilities/time';
@@ -125,12 +125,15 @@ function OrderDetail({ order }: { order: CustomerOrder }) {
           {order.reason && <Text v="small">{order.reason}</Text>}
         </Card>
       )}
+      {order.recipient && <Receiver order={order} closed={closed} unpaid={unpaid} />}
       {order.deliveryPin && !unpaid && (
         <Card tint={colors.yellow}>
           <Row>
             <View style={{ flex: 1 }}>
               <Text v="small" color={colors.charcoal}>
-                {t(order.address ? 'track.pin' : 'track.pinPickup')}
+                {order.recipient
+                  ? t('people.pin', { name: order.recipient.name })
+                  : t(order.address ? 'track.pin' : 'track.pinPickup')}
               </Text>
               <Text
                 accessibilityLabel={order.deliveryPin.split('').join(' ')}
@@ -278,6 +281,70 @@ function OrderDetail({ order }: { order: CustomerOrder }) {
         onClose={() => setAsking(false)}
       />
     </>
+  );
+}
+
+/** Who gets it, what they have been told, and what they said back. */
+function Receiver({ order, closed, unpaid }: { order: CustomerOrder; closed: boolean; unpaid: boolean }) {
+  const router = useRouter();
+  const r = order.recipient!;
+  const told = r.notices.at(-1);
+  return (
+    <Card>
+      <Row>
+        <View style={{ flex: 1 }}>
+          <Text v="strong">{t('people.for', { name: r.name })}</Text>
+          <Text v="small">{order.address && `${order.address.estate} · ${addressLine(order.address)}`}</Text>
+        </View>
+        {r.gift && <Badge label={t('gift.badge')} tone="orange" />}
+        {!closed && (
+          <IconButton
+            icon={Phone}
+            size={18}
+            color={colors.white}
+            label={t('track.callRider', { name: r.name })}
+            onPress={() => void Linking.openURL(`tel:+${r.phone}`)}
+            style={{ backgroundColor: colors.greenFill, borderBottomWidth: 0 }}
+          />
+        )}
+      </Row>
+      {!closed &&
+        r.said.map((what) => (
+          <Card key={what} tint={colors.orangeTint} pad={12}>
+            <Text v="small" color={colors.charcoal}>
+              {t(`people.said.${what}`, { name: r.name })}
+            </Text>
+          </Card>
+        ))}
+      {r.message && <Text v="small">“{r.message}”</Text>}
+      <Text v="small">
+        {unpaid
+          ? t('people.toldLater', { name: r.name })
+          : told
+            ? t(told.sent ? 'people.smsSent' : 'people.smsFailed', { name: r.name, time: clock(told.at) })
+            : t('people.smsSoon', { name: r.name })}
+      </Text>
+      {r.link && !unpaid && (
+        <>
+          <Button
+            small
+            kind="outline"
+            icon={MessageCircle}
+            label={t('people.share')}
+            onPress={() => void shareOnWhatsApp(t('people.shareText', { link: r.link! }))}
+          />
+          <Text v="tiny">{t('people.shareNote', { name: r.name })}</Text>
+        </>
+      )}
+      {r.canChange && (
+        <Button
+          small
+          kind="quiet"
+          label={t('change.title')}
+          onPress={() => router.push({ pathname: '/change/[id]', params: { id: order.id } })}
+        />
+      )}
+    </Card>
   );
 }
 

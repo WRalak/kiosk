@@ -32,7 +32,7 @@ export const Reveal = ({
   name,
 }: {
   me: AdminUser;
-  kind: 'customer' | 'business' | 'rider';
+  kind: 'customer' | 'business' | 'rider' | 'recipient';
   id: string;
   name: string;
 }) =>

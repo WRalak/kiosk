@@ -19,7 +19,7 @@ export default async function Orders({ searchParams }: PageProps<'/orders'>) {
       <Filters
         path="/orders"
         query={query}
-        placeholder="Number, customer or business"
+        placeholder="Number, customer, recipient or business"
         views={[
           ['all', 'All'],
           ['today', 'Today'],
@@ -41,6 +41,9 @@ export default async function Orders({ searchParams }: PageProps<'/orders'>) {
           ['failed', 'Failed'],
           ['disputed', 'Disputed'],
           ['problem', 'Problem'],
+          ['for_others', 'For someone else'],
+          ['gifts', 'Gifts'],
+          ['recipient_problem', 'Recipient has a problem'],
           ['below_cost', 'Rider pay over fee'],
         ]}
       />

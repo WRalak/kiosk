@@ -59,6 +59,33 @@ Only someone who hasn't collected can be replaced. After that they hold the good
 Goods with a minimum age need one more thing: whoever hands them over says that they looked at ID. Without it the order
 can't be finished. "No ID, or too young" and "too late" are reasons to take it back.
 
+## Orders for someone else
+
+It is an ordinary order with a recipient on it: the same states, payment and ledger. The buyer owns and pays for it.
+The recipient has no account.
+
+| Who       | Sees                                                                                                                                                                                  |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Buyer     | Everything about the order, the recipient's link and the PIN                                                                                                                          |
+| Recipient | Progress, the rider once it is on the way, the PIN, the message, and the sender's name if the buyer allows it. Never prices or items of a gift, the buyer's number or how it was paid |
+| Shop      | That it is for someone else, their name, and the message for the card. Their number and door only if its own staff deliver                                                            |
+| Rider     | The recipient's name, numbers, place and directions. Nothing about the buyer                                                                                                          |
+
+- Shops, the delivery area, fee, time and rider all come from the recipient's place. An address outside the area is refused before payment.
+- Once the order is payable, the recipient gets an SMS with the PIN and a private link: `SITE_URL/r#key`. The key comes after `#`, so it isn't in
+  server logs. The database keeps its hash. It stops working 7 days after the order ends.
+- The buyer can change the details until the rider has collected: same neighbourhood, within 500 m, three times at most. A code to the buyer's own phone is
+  needed once the shop has accepted, or to change the number on a paid order. The recipient then gets a new link and a new PIN, and the old ones stop working.
+  Later corrections are made by staff, with a reason. `order_changes` keeps each one and can't be edited.
+- The buyer has to enter a code when the pattern is unusual: many new people in a day, a large order to someone new, or earlier failed deliveries. Staff see the signs under
+  Safety → Orders for others, and nobody is blocked by them. The limits are in Settings.
+- Cash at the door is off for these orders until staff allow it, and never possible for a gift, also when switching after ordering.
+- **Not done**: a recipient's number isn't checked with a code before ordering. A wrong one shows as an SMS that failed, a report from the link, or a failed delivery.
+
+Code: [`recipients.ts`](../apps/backend/src/services/recipients.ts),
+[`recipient-orders.ts`](../apps/backend/src/services/recipient-orders.ts),
+[`recipient-watch.ts`](../apps/backend/src/services/recipient-watch.ts).
+
 ## Pay and cash
 
 Pay is worked out when the trip is made, and again when it ends, from what happened. It doesn't depend on what the customer paid.

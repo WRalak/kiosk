@@ -3,6 +3,7 @@ import { sweepExpired } from '../database/model';
 import type { Deps } from '../app';
 import { acrossCountries } from '../country';
 import { Contact, Purge } from '../models/care';
+import { RiskEvent } from '../models/recipients';
 import { Upload } from '../models/delivery';
 import { Account } from '../models/identity';
 import { Business, Order, Rider, Staff } from '../models/marketplace';
@@ -40,6 +41,13 @@ export async function purgeDeletedAccounts(
           'address.phone': 1,
           'address.location': 1,
           instructions: 1,
+          // The people they ordered for, and the links those people had.
+          'recipient.name': 1,
+          'recipient.phone': 1,
+          'recipient.altPhone': 1,
+          'recipient.message': 1,
+          'recipient.phoneHash': 1,
+          recipientLinkHash: 1,
         },
         // Their measurements, on anything that was made for them.
         $set: {
@@ -47,6 +55,7 @@ export async function purgeDeletedAccounts(
         },
       },
     );
+    await RiskEvent.updateMany({ accountId }, { $unset: { phoneHash: 1, note: 1 } });
     await Contact.deleteMany({ accountId });
     const owned = await Staff.distinct('businessId', { accountId, staffRole: 'owner' });
     await Business.updateMany(

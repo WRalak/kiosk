@@ -6315,6 +6315,14 @@
                     "type": "string",
                     "pattern": "^[0-9a-f]{24}$"
                   },
+                  "recipientId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{24}$"
+                  },
+                  "gift": {
+                    "type": "boolean",
+                    "default": false
+                  },
                   "code": {
                     "type": "string",
                     "maxLength": 20
@@ -6605,6 +6613,14 @@
                     "type": "string",
                     "pattern": "^[0-9a-f]{24}$"
                   },
+                  "recipientId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{24}$"
+                  },
+                  "gift": {
+                    "type": "boolean",
+                    "default": false
+                  },
                   "code": {
                     "type": "string",
                     "maxLength": 20
@@ -6638,6 +6654,18 @@
                       "bank",
                       "ussd"
                     ]
+                  },
+                  "message": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "showSender": {
+                    "type": "boolean",
+                    "default": true
+                  },
+                  "confirmCode": {
+                    "type": "string",
+                    "pattern": "^\\d{6}$"
                   },
                   "confirmAdult": {
                     "type": "boolean",
@@ -6766,6 +6794,13 @@
                         "phone",
                         "returnsPolicy"
                       ]
+                    },
+                    "recipientName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "default": null
                     },
                     "subtotal": {
                       "type": "integer",
@@ -7078,6 +7113,105 @@
                     },
                     "canCancel": {
                       "type": "boolean"
+                    },
+                    "recipient": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "phone": {
+                          "type": "string"
+                        },
+                        "altPhone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "gift": {
+                          "type": "boolean"
+                        },
+                        "message": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "showSender": {
+                          "type": "boolean"
+                        },
+                        "link": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "notices": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "sent_to_you",
+                                  "on_the_way",
+                                  "delivered",
+                                  "cancelled",
+                                  "withdrawn"
+                                ]
+                              },
+                              "sent": {
+                                "type": "boolean"
+                              },
+                              "at": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "sent",
+                              "at"
+                            ]
+                          }
+                        },
+                        "said": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "not_expected",
+                              "wrong_address",
+                              "cant_receive"
+                            ]
+                          }
+                        },
+                        "canChange": {
+                          "type": "boolean"
+                        },
+                        "changeNeedsCode": {
+                          "type": "boolean"
+                        }
+                      },
+                      "default": null,
+                      "required": [
+                        "name",
+                        "phone",
+                        "altPhone",
+                        "gift",
+                        "message",
+                        "showSender",
+                        "link",
+                        "notices",
+                        "said",
+                        "canChange",
+                        "changeNeedsCode"
+                      ]
                     }
                   },
                   "required": [
@@ -7273,6 +7407,13 @@
                               "category",
                               "cover"
                             ]
+                          },
+                          "recipientName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "default": null
                           }
                         },
                         "required": [
@@ -7471,6 +7612,13 @@
                         "returnsPolicy"
                       ]
                     },
+                    "recipientName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "default": null
+                    },
                     "subtotal": {
                       "type": "integer",
                       "minimum": 0
@@ -7782,6 +7930,105 @@
                     },
                     "canCancel": {
                       "type": "boolean"
+                    },
+                    "recipient": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "phone": {
+                          "type": "string"
+                        },
+                        "altPhone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "gift": {
+                          "type": "boolean"
+                        },
+                        "message": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "showSender": {
+                          "type": "boolean"
+                        },
+                        "link": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "notices": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "sent_to_you",
+                                  "on_the_way",
+                                  "delivered",
+                                  "cancelled",
+                                  "withdrawn"
+                                ]
+                              },
+                              "sent": {
+                                "type": "boolean"
+                              },
+                              "at": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "sent",
+                              "at"
+                            ]
+                          }
+                        },
+                        "said": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "not_expected",
+                              "wrong_address",
+                              "cant_receive"
+                            ]
+                          }
+                        },
+                        "canChange": {
+                          "type": "boolean"
+                        },
+                        "changeNeedsCode": {
+                          "type": "boolean"
+                        }
+                      },
+                      "default": null,
+                      "required": [
+                        "name",
+                        "phone",
+                        "altPhone",
+                        "gift",
+                        "message",
+                        "showSender",
+                        "link",
+                        "notices",
+                        "said",
+                        "canChange",
+                        "changeNeedsCode"
+                      ]
                     }
                   },
                   "required": [
@@ -7993,6 +8240,13 @@
                         "returnsPolicy"
                       ]
                     },
+                    "recipientName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "default": null
+                    },
                     "subtotal": {
                       "type": "integer",
                       "minimum": 0
@@ -8304,6 +8558,105 @@
                     },
                     "canCancel": {
                       "type": "boolean"
+                    },
+                    "recipient": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "phone": {
+                          "type": "string"
+                        },
+                        "altPhone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "gift": {
+                          "type": "boolean"
+                        },
+                        "message": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "showSender": {
+                          "type": "boolean"
+                        },
+                        "link": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "notices": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "sent_to_you",
+                                  "on_the_way",
+                                  "delivered",
+                                  "cancelled",
+                                  "withdrawn"
+                                ]
+                              },
+                              "sent": {
+                                "type": "boolean"
+                              },
+                              "at": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "sent",
+                              "at"
+                            ]
+                          }
+                        },
+                        "said": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "not_expected",
+                              "wrong_address",
+                              "cant_receive"
+                            ]
+                          }
+                        },
+                        "canChange": {
+                          "type": "boolean"
+                        },
+                        "changeNeedsCode": {
+                          "type": "boolean"
+                        }
+                      },
+                      "default": null,
+                      "required": [
+                        "name",
+                        "phone",
+                        "altPhone",
+                        "gift",
+                        "message",
+                        "showSender",
+                        "link",
+                        "notices",
+                        "said",
+                        "canChange",
+                        "changeNeedsCode"
+                      ]
                     }
                   },
                   "required": [
@@ -9291,6 +9644,1661 @@
         }
       }
     },
+    "/v1/customer/recipients": {
+      "get": {
+        "summary": "People this customer orders for",
+        "tags": [
+          "Customer"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "on": {
+                      "type": "boolean"
+                    },
+                    "cash": {
+                      "type": "boolean"
+                    },
+                    "recipients": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "phone": {
+                            "type": "string"
+                          },
+                          "altPhone": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "estate": {
+                            "type": "string",
+                            "minLength": 2,
+                            "maxLength": 60
+                          },
+                          "city": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "region": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "landmark": {
+                            "type": "string"
+                          },
+                          "street": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "building": {
+                            "type": "string"
+                          },
+                          "house": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "directions": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "location": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "lng": {
+                                "type": "number",
+                                "minimum": -26,
+                                "maximum": 58
+                              },
+                              "lat": {
+                                "type": "number",
+                                "minimum": -35,
+                                "maximum": 38
+                              }
+                            },
+                            "required": [
+                              "lng",
+                              "lat"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "keep": {
+                            "type": "boolean"
+                          },
+                          "lastUsedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "phone",
+                          "altPhone",
+                          "estate",
+                          "city",
+                          "region",
+                          "landmark",
+                          "street",
+                          "building",
+                          "house",
+                          "directions",
+                          "location",
+                          "keep",
+                          "lastUsedAt"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "on",
+                    "cash",
+                    "recipients"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Add someone to order for",
+        "tags": [
+          "Customer"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 60
+                  },
+                  "phone": {
+                    "type": "string",
+                    "maxLength": 20
+                  },
+                  "altPhone": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          ""
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 20
+                      }
+                    ]
+                  },
+                  "estate": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 60
+                  },
+                  "landmark": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 160
+                  },
+                  "street": {
+                    "type": "string",
+                    "minLength": 0,
+                    "maxLength": 120
+                  },
+                  "building": {
+                    "type": "string",
+                    "minLength": 0,
+                    "maxLength": 120,
+                    "default": ""
+                  },
+                  "house": {
+                    "type": "string",
+                    "minLength": 0,
+                    "maxLength": 60
+                  },
+                  "directions": {
+                    "type": "string",
+                    "minLength": 0,
+                    "maxLength": 300
+                  },
+                  "location": {
+                    "type": "object",
+                    "properties": {
+                      "lng": {
+                        "type": "number",
+                        "minimum": -26,
+                        "maximum": 58
+                      },
+                      "lat": {
+                        "type": "number",
+                        "minimum": -35,
+                        "maximum": 38
+                      }
+                    },
+                    "required": [
+                      "lng",
+                      "lat"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "keep": {
+                    "type": "boolean",
+                    "default": true
+                  }
+                },
+                "required": [
+                  "name",
+                  "phone",
+                  "estate",
+                  "landmark"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{24}$"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "phone": {
+                      "type": "string"
+                    },
+                    "altPhone": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "estate": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 60
+                    },
+                    "city": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "region": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "landmark": {
+                      "type": "string"
+                    },
+                    "street": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "building": {
+                      "type": "string"
+                    },
+                    "house": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "directions": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "location": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "lng": {
+                          "type": "number",
+                          "minimum": -26,
+                          "maximum": 58
+                        },
+                        "lat": {
+                          "type": "number",
+                          "minimum": -35,
+                          "maximum": 38
+                        }
+                      },
+                      "required": [
+                        "lng",
+                        "lat"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "keep": {
+                      "type": "boolean"
+                    },
+                    "lastUsedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "phone",
+                    "altPhone",
+                    "estate",
+                    "city",
+                    "region",
+                    "landmark",
+                    "street",
+                    "building",
+                    "house",
+                    "directions",
+                    "location",
+                    "keep",
+                    "lastUsedAt"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/customer/recipients/{id}": {
+      "put": {
+        "summary": "Change a saved person. Orders already placed keep what they had.",
+        "tags": [
+          "Customer"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 60
+                  },
+                  "phone": {
+                    "type": "string",
+                    "maxLength": 20
+                  },
+                  "altPhone": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          ""
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 20
+                      }
+                    ]
+                  },
+                  "estate": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 60
+                  },
+                  "landmark": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 160
+                  },
+                  "street": {
+                    "type": "string",
+                    "minLength": 0,
+                    "maxLength": 120
+                  },
+                  "building": {
+                    "type": "string",
+                    "minLength": 0,
+                    "maxLength": 120,
+                    "default": ""
+                  },
+                  "house": {
+                    "type": "string",
+                    "minLength": 0,
+                    "maxLength": 60
+                  },
+                  "directions": {
+                    "type": "string",
+                    "minLength": 0,
+                    "maxLength": 300
+                  },
+                  "location": {
+                    "type": "object",
+                    "properties": {
+                      "lng": {
+                        "type": "number",
+                        "minimum": -26,
+                        "maximum": 58
+                      },
+                      "lat": {
+                        "type": "number",
+                        "minimum": -35,
+                        "maximum": 38
+                      }
+                    },
+                    "required": [
+                      "lng",
+                      "lat"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "keep": {
+                    "type": "boolean",
+                    "default": true
+                  }
+                },
+                "required": [
+                  "name",
+                  "phone",
+                  "estate",
+                  "landmark"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{24}$"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "phone": {
+                      "type": "string"
+                    },
+                    "altPhone": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "estate": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 60
+                    },
+                    "city": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "region": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "landmark": {
+                      "type": "string"
+                    },
+                    "street": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "building": {
+                      "type": "string"
+                    },
+                    "house": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "directions": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "location": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "lng": {
+                          "type": "number",
+                          "minimum": -26,
+                          "maximum": 58
+                        },
+                        "lat": {
+                          "type": "number",
+                          "minimum": -35,
+                          "maximum": 38
+                        }
+                      },
+                      "required": [
+                        "lng",
+                        "lat"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "keep": {
+                      "type": "boolean"
+                    },
+                    "lastUsedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "phone",
+                    "altPhone",
+                    "estate",
+                    "city",
+                    "region",
+                    "landmark",
+                    "street",
+                    "building",
+                    "house",
+                    "directions",
+                    "location",
+                    "keep",
+                    "lastUsedAt"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Remove a saved person",
+        "tags": [
+          "Customer"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/customer/confirm-code": {
+      "post": {
+        "summary": "Text a code to the customer’s own phone, to confirm something unusual",
+        "tags": [
+          "Customer"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "phone": {
+                      "type": "string"
+                    },
+                    "resendAfter": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "phone",
+                    "resendAfter"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/customer/orders/{id}/recipient": {
+      "put": {
+        "summary": "Correct who receives an order or how to find them, until it is packed",
+        "tags": [
+          "Customer"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 60
+                  },
+                  "phone": {
+                    "type": "string",
+                    "maxLength": 20
+                  },
+                  "altPhone": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          ""
+                        ]
+                      },
+                      {
+                        "type": "string",
+                        "maxLength": 20
+                      }
+                    ]
+                  },
+                  "estate": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 60
+                  },
+                  "landmark": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 160
+                  },
+                  "street": {
+                    "type": "string",
+                    "minLength": 0,
+                    "maxLength": 120
+                  },
+                  "building": {
+                    "type": "string",
+                    "minLength": 0,
+                    "maxLength": 120,
+                    "default": ""
+                  },
+                  "house": {
+                    "type": "string",
+                    "minLength": 0,
+                    "maxLength": 60
+                  },
+                  "directions": {
+                    "type": "string",
+                    "minLength": 0,
+                    "maxLength": 300
+                  },
+                  "location": {
+                    "type": "object",
+                    "properties": {
+                      "lng": {
+                        "type": "number",
+                        "minimum": -26,
+                        "maximum": 58
+                      },
+                      "lat": {
+                        "type": "number",
+                        "minimum": -35,
+                        "maximum": 38
+                      }
+                    },
+                    "required": [
+                      "lng",
+                      "lat"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "code": {
+                    "type": "string",
+                    "pattern": "^\\d{6}$"
+                  }
+                },
+                "required": [
+                  "name",
+                  "phone",
+                  "estate",
+                  "landmark"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{24}$"
+                    },
+                    "number": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "accepted",
+                        "preparing",
+                        "ready",
+                        "rider_assigned",
+                        "picked_up",
+                        "on_the_way",
+                        "delivered",
+                        "cancelled",
+                        "rejected"
+                      ]
+                    },
+                    "paymentStatus": {
+                      "type": "string",
+                      "enum": [
+                        "unpaid",
+                        "processing",
+                        "paid",
+                        "failed",
+                        "refunded"
+                      ]
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "itemCount": {
+                      "type": "integer"
+                    },
+                    "firstItem": {
+                      "type": "string"
+                    },
+                    "placedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "business": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{24}$"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "category": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9_]{1,39}$"
+                        },
+                        "cover": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "estate": {
+                          "type": "string"
+                        },
+                        "landmark": {
+                          "type": "string"
+                        },
+                        "phone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "returnsPolicy": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "category",
+                        "cover",
+                        "estate",
+                        "landmark",
+                        "phone",
+                        "returnsPolicy"
+                      ]
+                    },
+                    "recipientName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "default": null
+                    },
+                    "subtotal": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "deliveryFee": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "serviceFee": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "discount": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "credit": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "productId": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "variant": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "addons": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "label": {
+                                  "type": "string"
+                                },
+                                "price": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                }
+                              },
+                              "required": [
+                                "label",
+                                "price"
+                              ]
+                            }
+                          },
+                          "note": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "measurements": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "label": {
+                                  "type": "string"
+                                },
+                                "value": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "label",
+                                "value"
+                              ]
+                            }
+                          },
+                          "madeToOrder": {
+                            "type": "boolean"
+                          },
+                          "qty": {
+                            "type": "integer"
+                          },
+                          "unitPrice": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "productId",
+                          "name",
+                          "variant",
+                          "addons",
+                          "note",
+                          "measurements",
+                          "madeToOrder",
+                          "qty",
+                          "unitPrice"
+                        ]
+                      }
+                    },
+                    "address": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "label": {
+                          "type": "string"
+                        },
+                        "estate": {
+                          "type": "string"
+                        },
+                        "landmark": {
+                          "type": "string"
+                        },
+                        "building": {
+                          "type": "string"
+                        },
+                        "city": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "street": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "house": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "directions": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "phone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "label",
+                        "estate",
+                        "landmark",
+                        "building",
+                        "city",
+                        "street",
+                        "house",
+                        "directions",
+                        "phone"
+                      ]
+                    },
+                    "instructions": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "scheduledFor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "paymentMethod": {
+                      "type": "string",
+                      "enum": [
+                        "mpesa",
+                        "cash",
+                        "airtel",
+                        "mtn",
+                        "telecel",
+                        "tigo",
+                        "card",
+                        "bank",
+                        "ussd"
+                      ]
+                    },
+                    "deliveryMode": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "kiosk_rider",
+                        "own_staff",
+                        "pickup",
+                        null
+                      ]
+                    },
+                    "deliveryPin": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "rider": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "phone": {
+                          "type": "string"
+                        },
+                        "vehicle": {
+                          "type": "string",
+                          "enum": [
+                            "motorbike",
+                            "bicycle",
+                            "tuktuk",
+                            "car",
+                            "van"
+                          ]
+                        },
+                        "plate": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "rating": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "phone",
+                        "vehicle",
+                        "plate",
+                        "rating"
+                      ]
+                    },
+                    "carrier": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "idAge": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "history": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "pending",
+                              "accepted",
+                              "preparing",
+                              "ready",
+                              "rider_assigned",
+                              "picked_up",
+                              "on_the_way",
+                              "delivered",
+                              "cancelled",
+                              "rejected"
+                            ]
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "status",
+                          "at"
+                        ]
+                      }
+                    },
+                    "reason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "rating": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "canCancel": {
+                      "type": "boolean"
+                    },
+                    "recipient": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "phone": {
+                          "type": "string"
+                        },
+                        "altPhone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "gift": {
+                          "type": "boolean"
+                        },
+                        "message": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "showSender": {
+                          "type": "boolean"
+                        },
+                        "link": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "notices": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "sent_to_you",
+                                  "on_the_way",
+                                  "delivered",
+                                  "cancelled",
+                                  "withdrawn"
+                                ]
+                              },
+                              "sent": {
+                                "type": "boolean"
+                              },
+                              "at": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "sent",
+                              "at"
+                            ]
+                          }
+                        },
+                        "said": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "not_expected",
+                              "wrong_address",
+                              "cant_receive"
+                            ]
+                          }
+                        },
+                        "canChange": {
+                          "type": "boolean"
+                        },
+                        "changeNeedsCode": {
+                          "type": "boolean"
+                        }
+                      },
+                      "default": null,
+                      "required": [
+                        "name",
+                        "phone",
+                        "altPhone",
+                        "gift",
+                        "message",
+                        "showSender",
+                        "link",
+                        "notices",
+                        "said",
+                        "canChange",
+                        "changeNeedsCode"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "number",
+                    "status",
+                    "paymentStatus",
+                    "total",
+                    "itemCount",
+                    "firstItem",
+                    "placedAt",
+                    "business",
+                    "subtotal",
+                    "deliveryFee",
+                    "serviceFee",
+                    "discount",
+                    "credit",
+                    "items",
+                    "address",
+                    "instructions",
+                    "scheduledFor",
+                    "paymentMethod",
+                    "deliveryMode",
+                    "deliveryPin",
+                    "rider",
+                    "carrier",
+                    "idAge",
+                    "history",
+                    "reason",
+                    "rating",
+                    "canCancel"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/customer/favourites": {
       "get": {
         "summary": "Saved businesses",
@@ -9919,6 +11927,575 @@
         }
       }
     },
+    "/v1/recipient/order": {
+      "post": {
+        "summary": "The order behind a recipient’s private link",
+        "tags": [
+          "Recipient"
+        ],
+        "security": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "pattern": "^[\\w-]{24}$"
+                  }
+                },
+                "required": [
+                  "token"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "number": {
+                      "type": "string"
+                    },
+                    "recipient": {
+                      "type": "string"
+                    },
+                    "from": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "gift": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "shop": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "items": {
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "qty": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "qty"
+                        ]
+                      }
+                    },
+                    "estate": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "accepted",
+                        "preparing",
+                        "ready",
+                        "rider_assigned",
+                        "picked_up",
+                        "on_the_way",
+                        "delivered",
+                        "cancelled",
+                        "rejected"
+                      ]
+                    },
+                    "history": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "pending",
+                              "accepted",
+                              "preparing",
+                              "ready",
+                              "rider_assigned",
+                              "picked_up",
+                              "on_the_way",
+                              "delivered",
+                              "cancelled",
+                              "rejected"
+                            ]
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "status",
+                          "at"
+                        ]
+                      }
+                    },
+                    "scheduledFor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "etaMinutes": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "progress": {
+                      "type": "number"
+                    },
+                    "live": {
+                      "type": "boolean"
+                    },
+                    "rider": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "phone": {
+                          "type": "string"
+                        },
+                        "plate": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "phone",
+                        "plate"
+                      ]
+                    },
+                    "pin": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "cashToPay": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0
+                    },
+                    "idAge": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "said": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "not_expected",
+                          "wrong_address",
+                          "cant_receive"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "number",
+                    "recipient",
+                    "from",
+                    "gift",
+                    "message",
+                    "shop",
+                    "items",
+                    "estate",
+                    "status",
+                    "history",
+                    "scheduledFor",
+                    "etaMinutes",
+                    "progress",
+                    "live",
+                    "rider",
+                    "pin",
+                    "cashToPay",
+                    "idAge",
+                    "said"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/recipient/report": {
+      "post": {
+        "summary": "The recipient says it isn’t for them, the address is wrong, or they can’t be there",
+        "tags": [
+          "Recipient"
+        ],
+        "security": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "token": {
+                    "type": "string",
+                    "pattern": "^[\\w-]{24}$"
+                  },
+                  "what": {
+                    "type": "string",
+                    "enum": [
+                      "not_expected",
+                      "wrong_address",
+                      "cant_receive"
+                    ]
+                  }
+                },
+                "required": [
+                  "token",
+                  "what"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "number": {
+                      "type": "string"
+                    },
+                    "recipient": {
+                      "type": "string"
+                    },
+                    "from": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "gift": {
+                      "type": "boolean"
+                    },
+                    "message": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "shop": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "items": {
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "qty": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "qty"
+                        ]
+                      }
+                    },
+                    "estate": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "accepted",
+                        "preparing",
+                        "ready",
+                        "rider_assigned",
+                        "picked_up",
+                        "on_the_way",
+                        "delivered",
+                        "cancelled",
+                        "rejected"
+                      ]
+                    },
+                    "history": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "pending",
+                              "accepted",
+                              "preparing",
+                              "ready",
+                              "rider_assigned",
+                              "picked_up",
+                              "on_the_way",
+                              "delivered",
+                              "cancelled",
+                              "rejected"
+                            ]
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "status",
+                          "at"
+                        ]
+                      }
+                    },
+                    "scheduledFor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "etaMinutes": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "progress": {
+                      "type": "number"
+                    },
+                    "live": {
+                      "type": "boolean"
+                    },
+                    "rider": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "phone": {
+                          "type": "string"
+                        },
+                        "plate": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "phone",
+                        "plate"
+                      ]
+                    },
+                    "pin": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "cashToPay": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0
+                    },
+                    "idAge": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "said": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "not_expected",
+                          "wrong_address",
+                          "cant_receive"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "number",
+                    "recipient",
+                    "from",
+                    "gift",
+                    "message",
+                    "shop",
+                    "items",
+                    "estate",
+                    "status",
+                    "history",
+                    "scheduledFor",
+                    "etaMinutes",
+                    "progress",
+                    "live",
+                    "rider",
+                    "pin",
+                    "cashToPay",
+                    "idAge",
+                    "said"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/payments/start": {
       "post": {
         "summary": "Ask for an order’s money: a prompt on a phone, or a payment page. The amount comes from the order.",
@@ -10034,6 +12611,9 @@
                     },
                     "simulated": {
                       "type": "boolean"
+                    },
+                    "cashAllowed": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -10045,7 +12625,8 @@
                     "message",
                     "waitUntil",
                     "checkoutUrl",
-                    "simulated"
+                    "simulated",
+                    "cashAllowed"
                   ]
                 }
               }
@@ -10189,6 +12770,9 @@
                     },
                     "simulated": {
                       "type": "boolean"
+                    },
+                    "cashAllowed": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -10200,7 +12784,8 @@
                     "message",
                     "waitUntil",
                     "checkoutUrl",
-                    "simulated"
+                    "simulated",
+                    "cashAllowed"
                   ]
                 }
               }
@@ -10344,6 +12929,9 @@
                     },
                     "simulated": {
                       "type": "boolean"
+                    },
+                    "cashAllowed": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -10355,7 +12943,8 @@
                     "message",
                     "waitUntil",
                     "checkoutUrl",
-                    "simulated"
+                    "simulated",
+                    "cashAllowed"
                   ]
                 }
               }
@@ -10521,6 +13110,9 @@
                     },
                     "simulated": {
                       "type": "boolean"
+                    },
+                    "cashAllowed": {
+                      "type": "boolean"
                     }
                   },
                   "required": [
@@ -10532,7 +13124,8 @@
                     "message",
                     "waitUntil",
                     "checkoutUrl",
-                    "simulated"
+                    "simulated",
+                    "cashAllowed"
                   ]
                 }
               }
@@ -11742,6 +14335,25 @@
                                 "unitPrice"
                               ]
                             }
+                          },
+                          "forOther": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "gift": {
+                                "type": "boolean"
+                              }
+                            },
+                            "default": null,
+                            "required": [
+                              "name",
+                              "gift"
+                            ]
                           }
                         },
                         "required": [
@@ -12016,6 +14628,25 @@
                         ]
                       }
                     },
+                    "forOther": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "gift": {
+                          "type": "boolean"
+                        }
+                      },
+                      "default": null,
+                      "required": [
+                        "name",
+                        "gift"
+                      ]
+                    },
                     "address": {
                       "type": [
                         "object",
@@ -12173,6 +14804,46 @@
                       "type": [
                         "string",
                         "null"
+                      ]
+                    },
+                    "recipient": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "phone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "altPhone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "gift": {
+                          "type": "boolean"
+                        },
+                        "message": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "default": null,
+                      "required": [
+                        "name",
+                        "phone",
+                        "altPhone",
+                        "gift",
+                        "message"
                       ]
                     },
                     "idAge": {
@@ -12611,6 +15282,25 @@
                         ]
                       }
                     },
+                    "forOther": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "gift": {
+                          "type": "boolean"
+                        }
+                      },
+                      "default": null,
+                      "required": [
+                        "name",
+                        "gift"
+                      ]
+                    },
                     "address": {
                       "type": [
                         "object",
@@ -12768,6 +15458,46 @@
                       "type": [
                         "string",
                         "null"
+                      ]
+                    },
+                    "recipient": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "phone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "altPhone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "gift": {
+                          "type": "boolean"
+                        },
+                        "message": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "default": null,
+                      "required": [
+                        "name",
+                        "phone",
+                        "altPhone",
+                        "gift",
+                        "message"
                       ]
                     },
                     "idAge": {
@@ -21072,6 +23802,21 @@
                                   "null"
                                 ]
                               },
+                              "altPhone": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "default": null
+                              },
+                              "forOther": {
+                                "type": "boolean",
+                                "default": false
+                              },
+                              "gift": {
+                                "type": "boolean",
+                                "default": false
+                              },
                               "items": {
                                 "type": "integer"
                               },
@@ -21304,6 +24049,21 @@
                                     "string",
                                     "null"
                                   ]
+                                },
+                                "altPhone": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "default": null
+                                },
+                                "forOther": {
+                                  "type": "boolean",
+                                  "default": false
+                                },
+                                "gift": {
+                                  "type": "boolean",
+                                  "default": false
                                 },
                                 "items": {
                                   "type": "integer"
@@ -21622,6 +24382,21 @@
                               "null"
                             ]
                           },
+                          "altPhone": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "default": null
+                          },
+                          "forOther": {
+                            "type": "boolean",
+                            "default": false
+                          },
+                          "gift": {
+                            "type": "boolean",
+                            "default": false
+                          },
                           "items": {
                             "type": "integer"
                           },
@@ -21931,6 +24706,21 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "altPhone": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "default": null
+                          },
+                          "forOther": {
+                            "type": "boolean",
+                            "default": false
+                          },
+                          "gift": {
+                            "type": "boolean",
+                            "default": false
                           },
                           "items": {
                             "type": "integer"
@@ -22428,6 +25218,21 @@
                               "null"
                             ]
                           },
+                          "altPhone": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "default": null
+                          },
+                          "forOther": {
+                            "type": "boolean",
+                            "default": false
+                          },
+                          "gift": {
+                            "type": "boolean",
+                            "default": false
+                          },
                           "items": {
                             "type": "integer"
                           },
@@ -22761,6 +25566,21 @@
                               "null"
                             ]
                           },
+                          "altPhone": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "default": null
+                          },
+                          "forOther": {
+                            "type": "boolean",
+                            "default": false
+                          },
+                          "gift": {
+                            "type": "boolean",
+                            "default": false
+                          },
                           "items": {
                             "type": "integer"
                           },
@@ -23093,6 +25913,21 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "altPhone": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "default": null
+                          },
+                          "forOther": {
+                            "type": "boolean",
+                            "default": false
+                          },
+                          "gift": {
+                            "type": "boolean",
+                            "default": false
                           },
                           "items": {
                             "type": "integer"
@@ -23435,6 +26270,21 @@
                               "null"
                             ]
                           },
+                          "altPhone": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "default": null
+                          },
+                          "forOther": {
+                            "type": "boolean",
+                            "default": false
+                          },
+                          "gift": {
+                            "type": "boolean",
+                            "default": false
+                          },
                           "items": {
                             "type": "integer"
                           },
@@ -23738,6 +26588,21 @@
                                     "string",
                                     "null"
                                   ]
+                                },
+                                "altPhone": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "default": null
+                                },
+                                "forOther": {
+                                  "type": "boolean",
+                                  "default": false
+                                },
+                                "gift": {
+                                  "type": "boolean",
+                                  "default": false
                                 },
                                 "items": {
                                   "type": "integer"
@@ -28275,6 +31140,12 @@
                             "items": {
                               "type": "string"
                             }
+                          },
+                          "forOther": {
+                            "type": "boolean"
+                          },
+                          "gift": {
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -28289,7 +31160,9 @@
                           "paymentMethod",
                           "paymentStatus",
                           "status",
-                          "flags"
+                          "flags",
+                          "forOther",
+                          "gift"
                         ]
                       }
                     },
@@ -28464,6 +31337,12 @@
                       "items": {
                         "type": "string"
                       }
+                    },
+                    "forOther": {
+                      "type": "boolean"
+                    },
+                    "gift": {
+                      "type": "boolean"
                     },
                     "customerPhone": {
                       "type": [
@@ -28860,6 +31739,156 @@
                     },
                     "canUnassign": {
                       "type": "boolean"
+                    },
+                    "provedBy": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "pin",
+                        "photo",
+                        null
+                      ]
+                    },
+                    "recipient": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "phone": {
+                          "type": "string"
+                        },
+                        "gift": {
+                          "type": "boolean"
+                        },
+                        "showSender": {
+                          "type": "boolean"
+                        },
+                        "hasMessage": {
+                          "type": "boolean"
+                        },
+                        "canCorrect": {
+                          "type": "boolean"
+                        },
+                        "notices": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "sent_to_you",
+                                  "on_the_way",
+                                  "delivered",
+                                  "cancelled",
+                                  "withdrawn"
+                                ]
+                              },
+                              "sent": {
+                                "type": "boolean"
+                              },
+                              "at": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "sent",
+                              "at"
+                            ]
+                          }
+                        },
+                        "changes": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "by": {
+                                "type": "string"
+                              },
+                              "verified": {
+                                "type": "string",
+                                "enum": [
+                                  "session",
+                                  "code",
+                                  "staff"
+                                ]
+                              },
+                              "changed": {
+                                "type": "string"
+                              },
+                              "reason": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "at",
+                              "by",
+                              "verified",
+                              "changed",
+                              "reason"
+                            ]
+                          }
+                        },
+                        "risks": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "many_people",
+                                  "too_many",
+                                  "large_first",
+                                  "failed_before",
+                                  "not_expected",
+                                  "wrong_address",
+                                  "cant_receive",
+                                  "late_change"
+                                ]
+                              },
+                              "at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "reviewed": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "at",
+                              "reviewed"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "phone",
+                        "gift",
+                        "showSender",
+                        "hasMessage",
+                        "canCorrect",
+                        "notices",
+                        "changes",
+                        "risks"
+                      ]
                     }
                   },
                   "required": [
@@ -28875,6 +31904,8 @@
                     "paymentStatus",
                     "status",
                     "flags",
+                    "forOther",
+                    "gift",
                     "customerPhone",
                     "customerId",
                     "businessId",
@@ -28906,7 +31937,9 @@
                     "payments",
                     "proofPhoto",
                     "canCancel",
-                    "canUnassign"
+                    "canUnassign",
+                    "provedBy",
+                    "recipient"
                   ]
                 }
               }
@@ -28998,6 +32031,146 @@
                   },
                   "required": [
                     "url"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/orders/{id}/address": {
+      "post": {
+        "summary": "Correct how to find the recipient’s door, at any time before it is delivered",
+        "tags": [
+          "Admin: operations"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "landmark": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 160
+                  },
+                  "street": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "default": ""
+                  },
+                  "building": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "default": ""
+                  },
+                  "house": {
+                    "type": "string",
+                    "maxLength": 60,
+                    "default": ""
+                  },
+                  "directions": {
+                    "type": "string",
+                    "maxLength": 300,
+                    "default": ""
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 300
+                  }
+                },
+                "required": [
+                  "landmark",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
                   ]
                 }
               }
@@ -39843,7 +43016,8 @@
                               "languages",
                               "approvals",
                               "features",
-                              "messaging"
+                              "messaging",
+                              "recipients"
                             ]
                           },
                           "value": {},
@@ -39901,7 +43075,8 @@
                               "languages",
                               "approvals",
                               "features",
-                              "messaging"
+                              "messaging",
+                              "recipients"
                             ]
                           },
                           "label": {
@@ -40262,7 +43437,8 @@
                 "languages",
                 "approvals",
                 "features",
-                "messaging"
+                "messaging",
+                "recipients"
               ]
             },
             "required": true,
@@ -40344,7 +43520,8 @@
                               "languages",
                               "approvals",
                               "features",
-                              "messaging"
+                              "messaging",
+                              "recipients"
                             ]
                           },
                           "value": {},
@@ -40402,7 +43579,8 @@
                               "languages",
                               "approvals",
                               "features",
-                              "messaging"
+                              "messaging",
+                              "recipients"
                             ]
                           },
                           "label": {
@@ -40763,7 +43941,8 @@
                 "languages",
                 "approvals",
                 "features",
-                "messaging"
+                "messaging",
+                "recipients"
               ]
             },
             "required": true,
@@ -40926,7 +44105,8 @@
                 "languages",
                 "approvals",
                 "features",
-                "messaging"
+                "messaging",
+                "recipients"
               ]
             },
             "required": true,
@@ -41004,7 +44184,8 @@
                               "languages",
                               "approvals",
                               "features",
-                              "messaging"
+                              "messaging",
+                              "recipients"
                             ]
                           },
                           "value": {},
@@ -41062,7 +44243,8 @@
                               "languages",
                               "approvals",
                               "features",
-                              "messaging"
+                              "messaging",
+                              "recipients"
                             ]
                           },
                           "label": {
@@ -41427,7 +44609,8 @@
                       "languages",
                       "approvals",
                       "features",
-                      "messaging"
+                      "messaging",
+                      "recipients"
                     ]
                   },
                   "value": {
@@ -41495,7 +44678,8 @@
                               "languages",
                               "approvals",
                               "features",
-                              "messaging"
+                              "messaging",
+                              "recipients"
                             ]
                           },
                           "value": {},
@@ -41553,7 +44737,8 @@
                               "languages",
                               "approvals",
                               "features",
-                              "messaging"
+                              "messaging",
+                              "recipients"
                             ]
                           },
                           "label": {
@@ -41945,7 +45130,8 @@
                               "languages",
                               "approvals",
                               "features",
-                              "messaging"
+                              "messaging",
+                              "recipients"
                             ]
                           },
                           "value": {},
@@ -42003,7 +45189,8 @@
                               "languages",
                               "approvals",
                               "features",
-                              "messaging"
+                              "messaging",
+                              "recipients"
                             ]
                           },
                           "label": {
@@ -42434,7 +45621,8 @@
                               "languages",
                               "approvals",
                               "features",
-                              "messaging"
+                              "messaging",
+                              "recipients"
                             ]
                           },
                           "value": {},
@@ -42492,7 +45680,8 @@
                               "languages",
                               "approvals",
                               "features",
-                              "messaging"
+                              "messaging",
+                              "recipients"
                             ]
                           },
                           "label": {
@@ -43772,7 +46961,8 @@
                     "enum": [
                       "customer",
                       "business",
-                      "rider"
+                      "rider",
+                      "recipient"
                     ]
                   },
                   "id": {
@@ -59460,6 +62650,402 @@
                   },
                   "required": [
                     "links"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/risks": {
+      "get": {
+        "summary": "Orders for other people that may need a look, and unusual patterns. A question, not proof.",
+        "tags": [
+          "Admin: insight"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open",
+                "all"
+              ],
+              "default": "open"
+            },
+            "required": false,
+            "name": "view",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "days": {
+                      "type": "integer"
+                    },
+                    "counts": {
+                      "type": "object",
+                      "properties": {
+                        "orders": {
+                          "type": "integer"
+                        },
+                        "gifts": {
+                          "type": "integer"
+                        },
+                        "delivered": {
+                          "type": "integer"
+                        },
+                        "failed": {
+                          "type": "integer"
+                        },
+                        "changed": {
+                          "type": "integer"
+                        },
+                        "waiting": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "orders",
+                        "gifts",
+                        "delivered",
+                        "failed",
+                        "changed",
+                        "waiting"
+                      ]
+                    },
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "many_people",
+                              "too_many",
+                              "large_first",
+                              "failed_before",
+                              "not_expected",
+                              "wrong_address",
+                              "cant_receive",
+                              "late_change"
+                            ]
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "detail": {
+                            "type": "string"
+                          },
+                          "customer": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "pattern": "^[0-9a-f]{24}$"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name"
+                            ]
+                          },
+                          "order": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "pattern": "^[0-9a-f]{24}$"
+                              },
+                              "number": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "number"
+                            ]
+                          },
+                          "outcome": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "innocent",
+                              "watching",
+                              "case_opened",
+                              null
+                            ]
+                          },
+                          "note": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "reviewedBy": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "kind",
+                          "at",
+                          "detail",
+                          "customer",
+                          "order",
+                          "outcome",
+                          "note",
+                          "reviewedBy"
+                        ]
+                      }
+                    },
+                    "patterns": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "what": {
+                            "type": "string"
+                          },
+                          "detail": {
+                            "type": "string"
+                          },
+                          "innocent": {
+                            "type": "string"
+                          },
+                          "customers": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^[0-9a-f]{24}$"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "what",
+                          "detail",
+                          "innocent",
+                          "customers"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "days",
+                    "counts",
+                    "events",
+                    "patterns"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/risks/{id}": {
+      "post": {
+        "summary": "Write down what you found. It changes nothing for the customer.",
+        "tags": [
+          "Admin: insight"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "outcome": {
+                    "type": "string",
+                    "enum": [
+                      "innocent",
+                      "watching",
+                      "case_opened"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 300
+                  }
+                },
+                "required": [
+                  "outcome",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
                   ]
                 }
               }

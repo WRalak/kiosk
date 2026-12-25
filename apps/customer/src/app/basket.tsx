@@ -37,9 +37,9 @@ export default function Basket() {
   const basket = useBasket();
   const { signedIn } = useSession();
   const signIn = useSignIn('/basket');
-  const { address } = useChosenAddress();
+  const { address, recipient } = useChosenAddress();
   const store = useStore(basket.shop?.id);
-  const quote = useQuote('delivery', address?.id);
+  const quote = useQuote('delivery', { addressId: address?.id, recipientId: recipient?.id });
   const [code, setCode] = useState('');
 
   if (!basket.shop)

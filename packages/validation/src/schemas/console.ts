@@ -17,6 +17,8 @@ import {
   VEHICLES,
   CATEGORY_ICONS,
   RESTRICTED_EVENTS,
+  RECIPIENT_NOTICES,
+  RISK_KIND_KEYS,
 } from '@kiosk/shared-types';
 import { AD_PLACEMENTS, CONFIG_KEYS, PLANS, percent } from '../config';
 import { categoryInfo } from './orders';
@@ -109,6 +111,9 @@ export const adminOrderRow = z.object({
   paymentStatus: z.enum(PAYMENT_STATUSES),
   status: z.enum(ORDER_STATUSES),
   flags: z.array(z.string()),
+  /** Placed for somebody else, and whether as a gift. */
+  forOther: z.boolean(),
+  gift: z.boolean(),
 });
 export const adminOrders = paged(adminOrderRow);
 const economics = z.object({
@@ -180,6 +185,30 @@ export const adminOrder = adminOrderRow.extend({
   canCancel: z.boolean(),
   /** A rider has accepted it and not collected it yet. */
   canUnassign: z.boolean(),
+  /** How the server knows it arrived. */
+  provedBy: z.enum(['pin', 'photo']).nullable(),
+  /** Partly hidden. The rest is behind `/v1/admin/reveal`. */
+  recipient: z
+    .object({
+      name: z.string(),
+      phone: z.string(),
+      gift: z.boolean(),
+      showSender: z.boolean(),
+      hasMessage: z.boolean(),
+      canCorrect: z.boolean(),
+      notices: z.array(z.object({ kind: z.enum(RECIPIENT_NOTICES), sent: z.boolean(), at: isoDate })),
+      changes: z.array(
+        z.object({
+          at: isoDate,
+          by: z.string(),
+          verified: z.enum(['session', 'code', 'staff']),
+          changed: z.string(),
+          reason: z.string().nullable(),
+        }),
+      ),
+      risks: z.array(z.object({ kind: z.enum(RISK_KIND_KEYS), at: isoDate, reviewed: z.boolean() })),
+    })
+    .nullable(),
 });
 export const adminLiveDelivery = z.object({
   jobId: objectId,

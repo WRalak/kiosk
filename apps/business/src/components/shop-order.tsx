@@ -69,11 +69,14 @@ export function ShopOrderCard({ order }: { order: ShopOrder }) {
       accessibilityLabel={[
         order.customer.name,
         about,
+        order.forOther && t(order.forOther.gift ? 'other.gift' : 'other.badge'),
         items,
         formatMoney(order.total),
         t(state.label),
         t(paid.label),
-      ].join(', ')}
+      ]
+        .filter(Boolean)
+        .join(', ')}
       onPress={() => router.push(`/order/${order.id}`)}
     >
       <Card border={isNew ? colors.yellow : 'transparent'}>
@@ -85,6 +88,11 @@ export function ShopOrderCard({ order }: { order: ShopOrder }) {
           </View>
           <Badge label={t(state.label)} tone={state.tone} />
         </Row>
+        {order.forOther && (
+          <Text v="small" bold color={colors.charcoal}>
+            {`${t(order.forOther.gift ? 'other.gift' : 'other.badge')} · ${order.forOther.name}`}
+          </Text>
+        )}
         <Text v="small" numberOfLines={2}>
           {items}
         </Text>

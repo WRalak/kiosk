@@ -198,3 +198,13 @@ measurements, and an old business app can't finish an order that the shop hands 
   a `deliveryPin` until they have the order.
 - An address answers with `location`, to its owner only.
 - New: `/v1/business/licences`, `/v1/business/carriers`, `/v1/admin/licences`, `/v1/admin/restricted`.
+
+## Orders for someone else
+
+| Decision                                                                          | Why                                                                     |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| The recipient is part of the order, not a second order or an account              | One payment, one ledger, one set of states                              |
+| The PIN also goes to the recipient, by SMS and on their link                      | They are the one at the door. The shop and the rider still never get it |
+| Cash is off at first, and never for a gift                                        | Nobody should be asked for money for something they didn't order        |
+| A buyer can't move an order to another neighbourhood. They cancel and order again | The fee, the time and the rider were worked out for the first one       |
+| Signs of misuse ask for a code or show to staff. They block nobody                | Many honest people send to family and clients                           |

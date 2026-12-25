@@ -327,6 +327,22 @@ export const orders = pgTable(
     'address.directions': text().$type<string | undefined>(),
     'address.phone': text().$type<string | undefined>(),
     'address.location': point().$type<ReturnType<typeof point>['_']['data'] | undefined>(),
+    /**
+     * Who receives it, when that isn't the customer, who still places it, pays for it and gets any refund. Their address
+     * is `address`, like any other order's.
+     */
+    'recipient.name': text().$type<string | undefined>(),
+    'recipient.phone': text().$type<string | undefined>(),
+    'recipient.altPhone': text().$type<string | undefined>(),
+    'recipient.gift': boolean(),
+    'recipient.message': text().$type<string | undefined>(),
+    'recipient.showSender': boolean(),
+    /** A keyed hash, to see how many different people somebody orders for without reading their numbers. */
+    'recipient.phoneHash': text().$type<string | undefined>(),
+    /** Goes up when the person or their number changes, which ends the old link and the old PIN. */
+    'recipient.version': integer(),
+    /** Hidden. The link itself is never stored. */
+    recipientLinkHash: text().unique(),
     instructions: text(),
     paymentMethod: text({ enum: PAYMENT_METHODS }).notNull(),
     paymentStatus: text({ enum: PAYMENT_STATUSES }).notNull().default('unpaid'),
@@ -371,7 +387,11 @@ export const orders = pgTable(
         t['economics.minimumMargin'],
       ),
       subsidy: together(t['subsidy.reserved'], t['subsidy.budget']),
+      recipient: together(t['recipient.gift'], t['recipient.showSender'], t['recipient.version']),
     }),
+    index()
+      .on(t['recipient.phoneHash'], t.createdAt.desc())
+      .where(sql`${t['recipient.phoneHash']} is not null`),
     unique().on(t.customerId, t.clientKey),
     index().on(t.businessId, t.createdAt.desc()),
     index().on(t.customerId, t.createdAt.desc()),
@@ -384,7 +404,7 @@ export const orders = pgTable(
       .where(sql`${t.deliveredAt} is not null`),
   ],
 );
-export const Order = model(orders, { hidden: ['deliveryPinHash'] });
+export const Order = model(orders, { hidden: ['deliveryPinHash', 'recipientLinkHash'] });
 export type OrderDoc = Doc<typeof orders>;
 
 /** A sale made at the counter, outside KIOSK. The shop's own record: none of this money is KIOSK's. */

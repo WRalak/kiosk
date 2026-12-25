@@ -206,6 +206,13 @@ Phone numbers, emails and addresses are masked in every list, search and record.
 a reason, and leaves a row in the audit log. The log says that someone looked, not what they saw. Rider positions work the
 same way: opening the live map is recorded.
 
+## Orders for someone else
+
+Orders has the views For someone else, Gifts and Recipient has a problem, and finds an order by who receives it. The order shows both
+people, each SMS and each change of address. Safety → Orders for others shows unusual patterns: one buyer with many new people, one
+recipient with many buyers, repeated failed deliveries. Marking one as looked at, seeing a number and correcting an address each
+need a reason and are written to the audit log.
+
 ## Risks looked at
 
 | Risk                                 | What stops it                                                                                                       |

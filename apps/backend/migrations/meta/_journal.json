@@ -71,6 +71,13 @@
       "when": 1798207151115,
       "tag": "0009_new_businesses",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798220916353,
+      "tag": "0010_order_for_others",
+      "breakpoints": true
     }
   ]
 }

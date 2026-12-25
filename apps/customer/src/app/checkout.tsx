@@ -7,6 +7,7 @@ import { here, PROMPT_METHODS } from '@kiosk/shared-types';
 import { useMarket } from '@kiosk/api-client/market';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
+import { CodeSheet } from '@/components/code';
 import { Totals, useQuote } from '@/components/quote';
 import { message } from '@kiosk/ui/states';
 import {
@@ -26,8 +27,9 @@ import {
 import { makeText, t } from '@/i18n';
 import { api, ApiError, OfflineError } from '@kiosk/api-client';
 import { toItems } from '@/lib/basket';
-import { addressLine, useChosenAddress, useStore } from '@/lib/data';
+import { addressLine, useChosenAddress, useRecipients, useStore } from '@/lib/data';
 import { clock, dayName, slotDays, slots } from '@kiosk/utilities/time';
+import { usePlace } from '@/stores/place';
 import { useBasket } from '@/stores/basket';
 import { useSession } from '@kiosk/authentication';
 
@@ -36,7 +38,9 @@ export default function Checkout() {
   const client = useQueryClient();
   const basket = useBasket();
   const { me, signedIn } = useSession();
-  const { address } = useChosenAddress();
+  const { address, recipient } = useChosenAddress();
+  const { toMe, sendTo } = usePlace();
+  const people = useRecipients().data;
   const store = useStore(basket.shop?.id).data;
 
   const modes = store?.deliveryModes ?? [];
@@ -46,7 +50,15 @@ export default function Checkout() {
   const picked = choices.fulfilment ?? 'delivery';
   const fulfilment = store && !canDeliver ? 'pickup' : picked;
   const [useCredit, setUseCredit] = useState(true);
-  const quote = useQuote(fulfilment, address?.id, useCredit);
+  const pickup = fulfilment === 'pickup';
+  /** Chosen, but not who yet. */
+  const [choosing, setChoosing] = useState(false);
+  const other = !pickup && (choosing || Boolean(recipient));
+  const [gift, setGift] = useState(false);
+  const [note, setNote] = useState('');
+  const [showSender, setShowSender] = useState(true);
+  const [asking, setAsking] = useState(false);
+  const quote = useQuote(fulfilment, { addressId: address?.id, recipientId: recipient?.id, gift }, useCredit);
 
   const closed = store?.openNow === false;
   const [now] = useState(() => Date.now());
@@ -79,13 +91,22 @@ export default function Checkout() {
   const makeDays = quote.data?.makeDays;
 
   const place = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (confirmCode?: string) => {
       const order = await api('POST', '/v1/customer/orders', customerOrder, {
         clientKey: basket.checkoutKey(),
         businessId: basket.shop!.id,
         items: toItems(basket),
         fulfilment,
-        ...(fulfilment === 'delivery' && address && { addressId: address.id }),
+        ...(!pickup &&
+          (recipient
+            ? {
+                recipientId: recipient.id,
+                gift,
+                showSender,
+                ...(note.trim() && { message: note.trim() }),
+                ...(confirmCode && { confirmCode }),
+              }
+            : address && { addressId: address.id })),
         ...(basket.code && { code: basket.code }),
         ...(basket.instructions.trim() && { instructions: basket.instructions.trim() }),
         ...(scheduled && !makeDays && time && { scheduledFor: time.toISOString() }),
@@ -106,6 +127,11 @@ export default function Checkout() {
     },
     onSuccess: (order) => {
       void client.invalidateQueries({ queryKey: ['orders'] });
+      if (recipient) {
+        // The next order is for the customer again, unless they say otherwise.
+        toMe();
+        void client.invalidateQueries({ queryKey: ['recipients'] });
+      }
       router.dismissTo('/home');
       if (order.paymentMethod !== 'cash')
         router.push({ pathname: '/pay/[id]', params: { id: order.id, phone: payer ?? '', method } });
@@ -113,6 +139,7 @@ export default function Checkout() {
       basket.clear();
     },
     onError: (error) => {
+      if (error instanceof ApiError && error.code === 'CONFIRM_NEEDED') setAsking(true);
       if (error instanceof ApiError && ['PRICE_CHANGED', 'TERMS_CHANGED'].includes(error.code))
         void quote.refetch();
     },
@@ -121,13 +148,12 @@ export default function Checkout() {
   if (!signedIn || (!basket.shop && !place.isPending && !place.isSuccess)) return <Redirect href="/basket" />;
 
   const total = quote.data ? formatMoney(quote.data.total) : '…';
-  const pickup = fulfilment === 'pickup';
   const ready =
     quote.data &&
     !quote.isFetching &&
     !quote.isPlaceholderData &&
     !quote.isError &&
-    (pickup || address) &&
+    (pickup || (other ? recipient : address)) &&
     (!scheduled || makeDays || time) &&
     (!byPhone || payer) &&
     (!rule || (isAdult && agreed === rule.version));
@@ -137,7 +163,7 @@ export default function Checkout() {
       title={t('checkout.title')}
       footer={
         <>
-          {place.error && !place.isPending && (
+          {place.error && !place.isPending && !asking && (
             <ErrorText>
               {place.error instanceof OfflineError && onlineManager.isOnline()
                 ? t('checkout.unsure')
@@ -147,9 +173,9 @@ export default function Checkout() {
           <Button
             kind="orange"
             label={t('checkout.place', { total })}
-            busy={place.isPending}
+            busy={place.isPending && !asking}
             disabled={!ready}
-            onPress={() => place.mutate()}
+            onPress={() => place.mutate(undefined)}
           />
         </>
       }
@@ -221,6 +247,20 @@ export default function Checkout() {
         />
       )}
       <Text v="h3">{t(pickup ? 'checkout.collectFrom' : 'checkout.deliverTo')}</Text>
+      {!pickup && (people?.on || recipient) && (
+        <Segments
+          value={other ? 'other' : 'me'}
+          onChange={(who) => {
+            setChoosing(who === 'other');
+            if (who === 'me') toMe();
+            else if (!people?.recipients.length) router.push('/people/new');
+          }}
+          options={[
+            { key: 'me', label: t('people.toMe') },
+            { key: 'other', label: t('people.toOther') },
+          ]}
+        />
+      )}
       {pickup ? (
         <Card>
           <Row>
@@ -231,6 +271,63 @@ export default function Checkout() {
             </View>
           </Row>
         </Card>
+      ) : other ? (
+        <>
+          {(people?.recipients ?? [])
+            .filter((r, i) => i < 3 || r.id === recipient?.id)
+            .map((r) => (
+              <Choice
+                key={r.id}
+                label={`${r.name} · ${r.estate}`}
+                note={addressLine(r)}
+                on={r.id === recipient?.id}
+                onPress={() => sendTo(r)}
+              />
+            ))}
+          <Row style={{ alignItems: 'stretch' }}>
+            <Button
+              kind="outline"
+              style={{ flex: 1 }}
+              label={t('people.add')}
+              onPress={() => router.push('/people/new')}
+            />
+            {(people?.recipients.length ?? 0) > 0 && (
+              <Button
+                kind="outline"
+                style={{ flex: 1 }}
+                label={t('people.all')}
+                onPress={() => router.push('/people')}
+              />
+            )}
+          </Row>
+          {recipient && (
+            <Card>
+              <Text v="small">{t('people.told', { name: recipient.name })}</Text>
+              <Choice
+                many
+                label={t('gift.send')}
+                note={t('gift.sendNote')}
+                on={gift}
+                onPress={() => setGift(!gift)}
+              />
+              <Field
+                label={t(gift ? 'gift.message' : 'people.message')}
+                value={note}
+                onChangeText={setNote}
+                maxLength={300}
+                multiline
+              />
+              <Choice
+                many
+                label={t('gift.name', { name: me?.name ?? '' })}
+                note={t(method === 'cash' ? 'gift.nameCash' : 'gift.nameNote')}
+                on={showSender || method === 'cash'}
+                onPress={() => setShowSender(!showSender)}
+              />
+              {rule && <Text v="small">{t('people.adult', { age: rule.minimumAge })}</Text>}
+            </Card>
+          )}
+        </>
       ) : address ? (
         <Card>
           <Row>
@@ -301,12 +398,16 @@ export default function Checkout() {
         <Choice
           tint={colors.green}
           label={t(pickup ? 'checkout.cashPickup' : 'checkout.cash')}
-          note={t(pickup ? 'checkout.cashPickupNote' : 'checkout.cashNote', { total })}
+          note={
+            other
+              ? t('people.cashNote', { name: recipient?.name ?? '', total })
+              : t(pickup ? 'checkout.cashPickupNote' : 'checkout.cashNote', { total })
+          }
           on={method === 'cash'}
           onPress={() => choose({ method: 'cash' })}
         />
       ) : (
-        <Text v="small">{t('checkout.noCash')}</Text>
+        <Text v="small">{t(other ? 'people.noCash' : 'checkout.noCash')}</Text>
       )}
       {(quote.data?.creditAvailable ?? 0) > 0 && (
         <Choice
@@ -342,6 +443,19 @@ export default function Checkout() {
       )}
       {quote.error && <ErrorText>{message(quote.error)}</ErrorText>}
       {quote.data && <Totals quote={quote.data} />}
+      {asking && (
+        <CodeSheet
+          busy={place.isPending}
+          error={
+            place.error instanceof ApiError && place.error.code === 'CONFIRM_NEEDED' ? null : place.error
+          }
+          onCode={(code) => place.mutate(code)}
+          onClose={() => {
+            setAsking(false);
+            place.reset();
+          }}
+        />
+      )}
     </Screen>
   );
 }

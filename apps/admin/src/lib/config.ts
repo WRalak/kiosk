@@ -93,6 +93,11 @@ export const FIELD: Record<string, string> = {
   staff: 'Changing roles needs a second person',
   messageOver: 'Messages to more people than this need a second person',
   expireHours: 'A request runs out after (hours)',
+  cash: 'The recipient may pay cash at the door (never for a gift)',
+  codeAfterPeople: 'Ask the buyer for a code after this many different people in 24 hours',
+  codeOver: 'Ask for a code over this total to someone new (KSh)',
+  codeAfterFails: 'Ask for a code after this many failed deliveries in 30 days',
+  maxPeople: 'Most different people one buyer can order for in 24 hours',
   ordering: 'People can place orders',
   orderingNote: 'What customers read while ordering is off',
   businessApplications: 'Businesses can apply',
@@ -133,6 +138,8 @@ export const ABOUT: Partial<Record<ConfigKey, string>> = {
   approvals: 'What one person can’t do alone. Deleting an account and handing over data always need two.',
   features: 'Turn ordering or applications off in an emergency. Orders already placed carry on.',
   messaging: 'How often and when people can be written to. Outage notices ignore both.',
+  recipients:
+    'Orders that one person pays for and another receives. Unusual ones need a code from the buyer’s own phone.',
   restricted:
     'Off until somebody qualified has checked the law here. Then only licensed shops can sell, in these places and hours, to people who show ID.',
   subscriptions: 'Keep this off until the benefits listed in each plan are ready.',

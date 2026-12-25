@@ -36,6 +36,7 @@ import { catalogRoutes } from './modules/catalog';
 import { customerRoutes } from './modules/customer';
 import { healthRoutes } from './modules/health';
 import { meRoutes } from './modules/me';
+import { recipientRoutes } from './modules/recipient';
 import { paymentRoutes } from './modules/payments';
 import { riderRoutes } from './modules/rider';
 import { Vault } from './services/crypto';
@@ -113,6 +114,7 @@ export function buildApi(deps: Deps): Api {
   catalogRoutes(api, deps);
   marketRoutes(api, deps);
   customerRoutes(api, deps);
+  recipientRoutes(api, deps);
   paymentRoutes(api, deps);
   businessRoutes(api, deps);
   shopRoutes(api, deps);

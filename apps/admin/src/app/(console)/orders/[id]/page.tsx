@@ -1,4 +1,4 @@
-import { FAIL_REASONS } from '@kiosk/shared-types';
+import { FAIL_REASONS, RISK_KINDS } from '@kiosk/shared-types';
 import { adminOrder } from '@kiosk/validation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -7,9 +7,17 @@ import { flagTone, ksh, minutes, ORDER, payment, tone, when, words } from '@/lib
 import { Act } from '@/ui/act';
 import { Chip, Facts, Head, Section, Table } from '@/ui/parts';
 import { RecommendRefund } from '@/ui/tickets';
-import { History, OpenCase, Record, TicketLines } from '@/ui/record';
+import { History, OpenCase, REASON, Record, Reveal, TicketLines } from '@/ui/record';
 
 export const metadata: Metadata = { title: 'Order' };
+const NOTICE = {
+  sent_to_you: 'Someone sent you an order',
+  on_the_way: 'On the way, with the PIN',
+  delivered: 'Handed over',
+  cancelled: 'Not coming',
+  withdrawn: 'No longer theirs',
+};
+const PROVED = { session: 'Signed in', code: 'Code to their own phone', staff: 'Signed-in staff' };
 const LEAVES = { kiosk_rider: 'KIOSK rider', own_staff: 'Business’s own staff', pickup: 'Customer collects' };
 
 export default async function Order({ params }: PageProps<'/orders/[id]'>) {
@@ -60,6 +68,7 @@ export default async function Order({ params }: PageProps<'/orders/[id]'>) {
       <div className="mb-5 flex flex-wrap gap-2">
         <Chip tone={statusTone}>{status}</Chip>
         <Chip tone={paidTone}>{paid}</Chip>
+        {o.forOther && <Chip tone="navy">{o.gift ? 'Gift for someone else' : 'For someone else'}</Chip>}
         {o.idAge && <Chip tone="navy">{`ID check, ${o.idAge} or older`}</Chip>}
         {o.flags.map((f) => (
           <Chip key={f} tone={flagTone(f)}>
@@ -140,7 +149,7 @@ export default async function Order({ params }: PageProps<'/orders/[id]'>) {
               <Facts
                 rows={[
                   [
-                    'Customer',
+                    o.forOther ? 'Buyer, who pays' : 'Customer',
                     may('customers') ? (
                       <Link key="c" className="link" href={`/customers/${o.customerId}`}>
                         {o.customer}
@@ -187,6 +196,103 @@ export default async function Order({ params }: PageProps<'/orders/[id]'>) {
               />
             </div>
           </Section>
+          {o.recipient && (
+            <Section title="Who receives it">
+              <div className="card">
+                <Facts
+                  rows={[
+                    ['Recipient', o.recipient.name],
+                    ['Phone', o.recipient.phone],
+                    ['Gift', o.recipient.gift ? 'Yes, prices and contents are hidden from them' : 'No'],
+                    ['Buyer’s name', o.recipient.showSender ? 'Shown to them' : 'Hidden from them'],
+                    ['Message', o.recipient.hasMessage ? 'Yes, private' : 'None'],
+                    [
+                      'Told by SMS',
+                      o.recipient.notices.length ? (
+                        <ul key="n">
+                          {o.recipient.notices.map((n, i) => (
+                            <li key={i}>
+                              {`${NOTICE[n.kind]}, ${when(n.at)}${n.sent ? '' : ' (not sent)'}`}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        'Not yet'
+                      ),
+                    ],
+                    ...(o.provedBy
+                      ? [
+                          [
+                            'Proof of delivery',
+                            o.provedBy === 'pin' ? 'The recipient’s PIN' : 'A photo at the door',
+                          ] as [string, string],
+                        ]
+                      : []),
+                  ]}
+                />
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Reveal me={me} kind="recipient" id={o.id} name={o.recipient.name} />
+                  {o.recipient.canCorrect && (
+                    <Act
+                      action="order.address"
+                      id={o.id}
+                      label="Correct the address"
+                      title="Correct how to find the door"
+                      note="Only within the same neighbourhood, and only after talking to the buyer or the recipient. The buyer and the rider are told. To send it to another person or place, cancel the order."
+                      fields={[
+                        { name: 'landmark', label: 'Nearby landmark', max: 120 },
+                        { name: 'street', label: 'Street or area', max: 120, empty: 'omit' },
+                        { name: 'building', label: 'Building', max: 120, empty: 'omit' },
+                        { name: 'house', label: 'House or apartment', max: 40, empty: 'omit' },
+                        {
+                          name: 'directions',
+                          label: 'Directions',
+                          type: 'textarea',
+                          max: 300,
+                          empty: 'omit',
+                        },
+                        REASON,
+                      ]}
+                      done="Address corrected"
+                    />
+                  )}
+                </div>
+                {o.recipient.risks.length > 0 && (
+                  <>
+                    <h3 className="mt-4 mb-1 font-bold">What stood out</h3>
+                    <ul className="space-y-1 text-[13px]">
+                      {o.recipient.risks.map((r, i) => (
+                        <li key={i}>
+                          {`${RISK_KINDS[r.kind].label}, ${when(r.at)}${r.reviewed ? ' (looked at)' : ''}`}
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </div>
+              {o.recipient.changes.length > 0 && (
+                <div className="mt-3">
+                  <Table
+                    cols={['Changed', 'What', 'By', 'How they proved it']}
+                    count={o.recipient.changes.length}
+                    empty=""
+                  >
+                    {o.recipient.changes.map((c, i) => (
+                      <tr key={i}>
+                        <td className="whitespace-nowrap">{when(c.at)}</td>
+                        <td>
+                          {words(c.changed)}
+                          {c.reason && <div className="text-xs text-muted">{c.reason}</div>}
+                        </td>
+                        <td>{c.by}</td>
+                        <td>{PROVED[c.verified]}</td>
+                      </tr>
+                    ))}
+                  </Table>
+                </div>
+              )}
+            </Section>
+          )}
           <Section title="Payments">
             <Table
               cols={['Receipt', 'When', '#Amount', 'Status']}

@@ -18,7 +18,13 @@ export async function checkProof(
   if (proof.how === 'photo') return void (await attachFile(deps.storage, proof.key, 'proof', accountId));
   // Five tries, then only a photo will do.
   await consume(`pin:${orderId}`, 5, 86_400, 'Too many wrong PINs. Use photo proof instead.');
-  const { deliveryPinHash } = await Order.findById(orderId).select('+deliveryPinHash').orFail();
+  const { deliveryPinHash, recipient } = await Order.findById(orderId).select('+deliveryPinHash').orFail();
   if (!safeEqual(deps.vault.hash('delivery-pin', `${orderId}:${proof.pin}`), deliveryPinHash ?? ''))
-    throw new ApiError(400, 'WRONG_PIN', 'That PIN isn’t right. Ask the customer to check their app.');
+    throw new ApiError(
+      400,
+      'WRONG_PIN',
+      recipient
+        ? 'That PIN isn’t right. Ask them to check the SMS from KIOSK, or the link in it.'
+        : 'That PIN isn’t right. Ask the customer to check their app.',
+    );
 }

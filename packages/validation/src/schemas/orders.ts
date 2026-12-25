@@ -5,6 +5,8 @@ import {
   ORDER_STATUSES,
   PAYMENT_METHODS,
   PAYMENT_STATUSES,
+  RECIPIENT_NOTICES,
+  RECIPIENT_REPORTS,
   VEHICLES,
 } from '@kiosk/shared-types';
 import { categoryKey, isoDate, money, objectId, estate, phoneInput } from './common';
@@ -161,6 +163,128 @@ export const address = z.object({
 });
 export const addressesResponse = z.object({ addresses: z.array(address) });
 
+export const orderEvent = z.object({ status: z.enum(ORDER_STATUSES), at: isoDate });
+
+// ---- Other people ----
+
+/** A number nobody has: 0700 000 000, 0711 111 111 or 0712 345 678 typed to get past the form. */
+const madeUp = (phone: string) => {
+  const end = phone.slice(-7);
+  return /^(\d)\1+$/.test(end) || ['1234567', '7654321', '0123456'].includes(end);
+};
+export const recipientPhone = phoneInput.refine((p) => !madeUp(p), 'Enter the number they really use');
+/** Words for a person. A link or a phone number in one is how people are tricked into sending money. */
+const personal = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .refine(
+      (v) => !/https?:|www\.|\b[a-z0-9-]+\.(com|co|ke|net|org|me|ly|io|link|xyz)\b/i.test(v),
+      'Take out the web address',
+    )
+    .refine((v) => !/(\d[\s.-]?){7,}/.test(v), 'Take out the phone number');
+const who = {
+  name: personal(60).pipe(z.string().min(2, 'Enter their name')),
+  phone: recipientPhone,
+  altPhone: z.union([z.literal(''), recipientPhone]).optional(),
+};
+const where = {
+  estate,
+  landmark: text(3, 160),
+  street: text(0, 120).optional(),
+  building: text(0, 120).default(''),
+  house: text(0, 60).optional(),
+  directions: text(0, 300).optional(),
+  location: coordinates.optional(),
+};
+export const recipientBody = z.strictObject({
+  ...who,
+  ...where,
+  /** Whether to keep them for next time. Otherwise they go once an order is placed. */
+  keep: z.boolean().default(true),
+});
+export type RecipientBody = z.infer<typeof recipientBody>;
+export const recipient = z.object({
+  id: objectId,
+  name: z.string(),
+  phone: z.string(),
+  altPhone: z.string().nullable(),
+  estate,
+  city: z.string().nullable(),
+  region: z.string().nullable(),
+  landmark: z.string(),
+  street: z.string().nullable(),
+  building: z.string(),
+  house: z.string().nullable(),
+  directions: z.string().nullable(),
+  location: coordinates.nullable(),
+  keep: z.boolean(),
+  lastUsedAt: isoDate.nullable(),
+});
+export type Recipient = z.infer<typeof recipient>;
+export const recipientsResponse = z.object({
+  /** Whether KIOSK offers this now, and whether the recipient may be asked for cash. */
+  on: z.boolean(),
+  cash: z.boolean(),
+  recipients: z.array(recipient),
+});
+const code = z.string().regex(/^\d{6}$/, 'Enter the 6-digit code');
+export const changeRecipientBody = z.strictObject({ ...who, ...where, code: code.optional() });
+export type ChangeRecipient = z.infer<typeof changeRecipientBody>;
+export const confirmCodeResponse = z.object({ phone: z.string(), resendAfter: z.number().int() });
+
+/** What a customer sees of the person they ordered for. */
+export const orderRecipient = z.object({
+  name: z.string(),
+  phone: z.string(),
+  altPhone: z.string().nullable(),
+  gift: z.boolean(),
+  message: z.string().nullable(),
+  showSender: z.boolean(),
+  /** Their private page. The buyer can pass it on if our SMS didn't arrive. */
+  link: z.string().nullable(),
+  notices: z.array(z.object({ kind: z.enum(RECIPIENT_NOTICES), sent: z.boolean(), at: isoDate })),
+  /** What they told us from their page. */
+  said: z.array(z.enum(RECIPIENT_REPORTS)),
+  canChange: z.boolean(),
+  /** Whether changing it needs a code from the buyer's own phone. */
+  changeNeedsCode: z.boolean(),
+});
+
+const linkToken = z.string().regex(/^[\w-]{24}$/, 'This link isn’t right');
+export const recipientLinkBody = z.strictObject({ token: linkToken });
+export const recipientReportBody = z.strictObject({ token: linkToken, what: z.enum(RECIPIENT_REPORTS) });
+/** All that somebody with the link can see: no prices, no payment, and nothing about the buyer but a name they agreed to show. */
+export const recipientView = z.object({
+  number: z.string(),
+  recipient: z.string(),
+  /** Null when the buyer asked not to be named. */
+  from: z.string().nullable(),
+  gift: z.boolean(),
+  message: z.string().nullable(),
+  /** Null for a chemist, whose name says too much. */
+  shop: z.string().nullable(),
+  /** Null for a gift, which is a surprise, and for a chemist. */
+  items: z.array(z.object({ name: z.string(), qty: z.number().int() })).nullable(),
+  estate: z.string(),
+  status: z.enum(ORDER_STATUSES),
+  history: z.array(orderEvent),
+  scheduledFor: isoDate.nullable(),
+  etaMinutes: z.number().int().nullable(),
+  progress: z.number(),
+  /** The rider's position is recent. */
+  live: z.boolean(),
+  rider: z.object({ name: z.string(), phone: z.string(), plate: z.string().nullable() }).nullable(),
+  /** Until it is handed over. */
+  pin: z.string().nullable(),
+  /** Only when the buyer chose cash on delivery. */
+  cashToPay: money.nullable(),
+  idAge: z.number().int().nullable(),
+  said: z.array(z.enum(RECIPIENT_REPORTS)),
+});
+export type RecipientView = z.infer<typeof recipientView>;
+
 // ---- Orders ----
 
 /**
@@ -185,6 +309,9 @@ const basket = z.object({
     .max(50),
   fulfilment: z.enum(['delivery', 'pickup']),
   addressId: objectId.optional(),
+  /** Somebody else it goes to, from the people this customer saved. Used in place of `addressId`. */
+  recipientId: objectId.optional(),
+  gift: z.boolean().default(false),
   code: z.string().trim().toUpperCase().max(20).optional(),
   /** Spend KIOSK credit from invitations and points on this order. */
   useCredit: z.boolean().default(false),
@@ -198,6 +325,12 @@ export const createOrderBody = basket.extend({
   scheduledFor: isoDate.optional(),
   instructions: z.string().trim().max(300).optional(),
   paymentMethod: z.enum(PAYMENT_METHODS),
+  /** A few words for the recipient. */
+  message: personal(200).optional(),
+  /** Whether the recipient is told who sent it. */
+  showSender: z.boolean().default(true),
+  /** Sent to the buyer's own phone, when the server asked for one with CONFIRM_NEEDED. */
+  confirmCode: code.optional(),
   /** For goods with a minimum age: the person says they are old enough, and agrees to these terms. ID is checked too. */
   confirmAdult: z.boolean().default(false),
   acceptTerms: z.string().max(40).optional(),
@@ -217,7 +350,6 @@ export const orderItem = z.object({
   qty: z.number().int(),
   unitPrice: money,
 });
-export const orderEvent = z.object({ status: z.enum(ORDER_STATUSES), at: isoDate });
 export const orderAddress = z.object({
   label: z.string(),
   estate: z.string(),
@@ -271,6 +403,8 @@ export const customerOrderSummary = z.object({
     category: categoryKey,
     cover: z.string().nullable(),
   }),
+  /** Who it goes to, when that isn't the customer. */
+  recipientName: z.string().nullable().default(null),
 });
 export const customerOrder = customerOrderSummary.extend({
   ...totals,
@@ -309,6 +443,7 @@ export const customerOrder = customerOrderSummary.extend({
   reason: z.string().nullable(),
   rating: z.number().int().nullable(),
   canCancel: z.boolean(),
+  recipient: orderRecipient.nullable().default(null),
 });
 export type CustomerOrder = z.infer<typeof customerOrder>;
 export const customerOrdersQuery = z.strictObject({ view: z.enum(['active', 'past']).default('active') });
@@ -336,6 +471,8 @@ export const paymentStatusResponse = z.object({
   /** The provider's page to finish on, for cards, bank transfers and USSD. */
   checkoutUrl: z.string().nullable(),
   simulated: z.boolean(),
+  /** False for a gift, and for someone else’s order unless staff allow it: nobody else is asked for money. */
+  cashAllowed: z.boolean(),
 });
 export type PaymentStatusResponse = z.infer<typeof paymentStatusResponse>;
 export const simulateBody = z.strictObject({ outcome: z.enum(['paid', 'wrong_pin']) });

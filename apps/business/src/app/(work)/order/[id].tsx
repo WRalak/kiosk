@@ -6,6 +6,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   Camera,
   Check,
+  Gift,
   MapPin,
   MessageCircle,
   MessageSquare,
@@ -274,7 +275,9 @@ function HandOver({
       ) : (
         <>
           <Text v="h3">{t('hand.pin')}</Text>
-          <Text v="small">{t('hand.pinNote')}</Text>
+          <Text v="small">
+            {o.recipient ? t('hand.pinOther', { name: o.recipient.name }) : t('hand.pinNote')}
+          </Text>
           <PinBoxes
             value={pin}
             wrong={Boolean(finish.error)}
@@ -367,6 +370,41 @@ function LeaveSheet({
   );
 }
 
+/** The buyer pays, somebody else receives. The shop needs their name for the bag, and for a gift, what goes on the card. */
+function ForOther({ to }: { to: NonNullable<Order['recipient']> }) {
+  const phones = [to.phone, to.altPhone].filter((p) => p !== null);
+  return (
+    <Card tint={colors.yellowTint}>
+      <Row>
+        <Gift size={22} color={colors.charcoal} />
+        <View style={{ flex: 1 }}>
+          <Text v="strong">{t(to.gift ? 'other.gift' : 'other.badge')}</Text>
+          <Text color={colors.charcoal}>{t('shopOrder.receives', { name: to.name })}</Text>
+        </View>
+      </Row>
+      <Text v="small" color={colors.charcoal}>
+        {t(to.gift ? 'shopOrder.giftNote' : 'shopOrder.otherNote')}
+      </Text>
+      {to.message && (
+        <>
+          <Text v="label">{t('shopOrder.card')}</Text>
+          <Text color={colors.charcoal}>“{to.message}”</Text>
+        </>
+      )}
+      {phones.map((phone) => (
+        <Button
+          key={phone}
+          small
+          kind="quiet"
+          icon={Phone}
+          label={t('shopOrder.callReceiver', { phone: formatPhone(phone) })}
+          onPress={() => void Linking.openURL(`tel:+${phone}`)}
+        />
+      ))}
+    </Card>
+  );
+}
+
 function Details({ order: o }: { order: Order }) {
   const products = useShopProducts().data?.products;
   const router = useRouter();
@@ -400,6 +438,7 @@ function Details({ order: o }: { order: Order }) {
         <Row>
           <Picture source={avatars.customer} size={40} round={20} />
           <View style={{ flex: 1 }}>
+            {o.recipient && <Text v="tiny">{t('shopOrder.buyer')}</Text>}
             <Text v="strong">{o.customer.name}</Text>
             {o.customer.phone && <Text v="small">{formatPhone(o.customer.phone)}</Text>}
           </View>
@@ -439,6 +478,7 @@ function Details({ order: o }: { order: Order }) {
           </Row>
         )}
       </Card>
+      {o.recipient && <ForOther to={o.recipient} />}
       {o.idAge && (
         <Card tint={colors.orangeTint}>
           <Text v="strong">{t('hand.age', { age: o.idAge })}</Text>

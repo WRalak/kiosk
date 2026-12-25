@@ -346,6 +346,26 @@ export const messagingConfig = z.strictObject({
   quietTo: timeOfDay.default('08:00'),
 });
 
+/** Orders that go to somebody other than the buyer. */
+export const recipientsConfig = z
+  .strictObject({
+    on: flag(true),
+    /** Whether whoever receives it may be asked to pay in cash. Never for a gift. */
+    cash: flag(false),
+    /** Different people one buyer can order for in 24 hours before we text the buyer a code. 0 asks every time. */
+    codeAfterPeople: z.number().int().min(0).max(100).default(3),
+    /** A first order for someone new above this needs a code. */
+    codeOver: amount(5000),
+    /** The same after this many failed deliveries to other people in 30 days. */
+    codeAfterFails: z.number().int().min(1).max(50).default(2),
+    /** The most different people in 24 hours. */
+    maxPeople: z.number().int().min(1).max(500).default(15),
+  })
+  .refine((c) => c.maxPeople >= c.codeAfterPeople, {
+    path: ['maxPeople'],
+    message: 'The most people can’t be lower than when a code is asked for',
+  });
+
 export const CONFIG = {
   delivery: deliveryConfig,
   serviceFee: serviceFeeConfig,
@@ -366,6 +386,7 @@ export const CONFIG = {
   approvals: approvalConfig,
   features: featureConfig,
   messaging: messagingConfig,
+  recipients: recipientsConfig,
 } as const;
 export type ConfigKey = keyof typeof CONFIG;
 export type ConfigOf<K extends ConfigKey> = z.output<(typeof CONFIG)[K]>;
@@ -390,6 +411,7 @@ export const CONFIG_LABELS: Record<ConfigKey, string> = {
   approvals: 'Second approvals',
   features: 'Switches',
   messaging: 'Message limits',
+  recipients: 'Ordering for someone else',
 };
 /** These move money, so publishing them needs a second person while `approvals.pricing` is on. */
 export const FINANCIAL_KEYS: readonly ConfigKey[] = [

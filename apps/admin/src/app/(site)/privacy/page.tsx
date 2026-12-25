@@ -8,7 +8,7 @@ export default function Privacy() {
   return (
     <>
       <h1 className="mb-1 text-3xl">Privacy policy</h1>
-      <p className="text-muted">Last updated 23 December 2026</p>
+      <p className="text-muted">Last updated 25 December 2026</p>
       <p>
         This explains what KIOSK collects, why, and what you can do about it. KIOSK follows Kenya’s Data
         Protection Act, 2019. We don’t sell your data, and the app has no third-party advertising or tracking.
@@ -20,6 +20,10 @@ export default function Privacy() {
         </li>
         <li>
           <strong>Delivery addresses.</strong> The estate, building, landmark and map point you choose.
+        </li>
+        <li>
+          <strong>If someone sends you an order:</strong> your name, phone number and address, which they give
+          us. We use them only to bring that order, to text you about it and to prevent fraud.
         </li>
         <li>
           <strong>Orders, messages, ratings and support requests.</strong>
@@ -63,6 +67,12 @@ export default function Privacy() {
         <li>
           Riders offered your delivery see only the estate and roughly where. The one who takes it sees your
           name, phone number and address until it’s delivered.
+        </li>
+        <li>
+          When you order for someone else, the rider sees that person’s details and not yours. The shop sees
+          your name and theirs. The person who receives it sees your name only if you choose that or it is
+          paid in cash, and never your number or how you paid. Whoever has the private link in their SMS can
+          follow the delivery and see its PIN. The link stops working a week after the order ends.
         </li>
         <li>
           While you have an order, you see the rider’s name, photo, phone number and position, and the shop’s

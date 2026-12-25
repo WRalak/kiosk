@@ -5,11 +5,25 @@ import { Job } from '../models/delivery';
 import { Rider, Order, Business, Staff, type BusinessDoc, type OrderDoc } from '../models/marketplace';
 import { ridersNear } from './jobs';
 import { notify } from './notify';
+import { tellRecipient } from './recipient-orders';
 import { broadcastOrder, changed } from './tracking';
 
 /** Marks that the shop has heard about the order, beside the steps the customer has. */
 export const ARRIVED = 'arrived';
 const ORDER_STAFF = STAFF_ROLES.filter((r) => STAFF_ACCESS[r].includes('orders'));
+
+/** Why it didn't reach the recipient, for the buyer, who wasn't there. */
+const NOT_HANDED: Record<string, string> = {
+  no_answer: 'Nobody answered.',
+  bad_address: 'The rider couldn’t find the address.',
+  refused: 'They didn’t take it.',
+};
+const FOR_RECIPIENT: Partial<Record<OrderStatus, 'on_the_way' | 'delivered' | 'cancelled'>> = {
+  on_the_way: 'on_the_way',
+  delivered: 'delivered',
+  cancelled: 'cancelled',
+  rejected: 'cancelled',
+};
 
 function forCustomer(
   o: OrderDoc,
@@ -17,6 +31,8 @@ function forCustomer(
 ): { title: string; body: string; sms: boolean } | null {
   // This shows on a locked phone, where what someone buys from a pharmacy is nobody else's business.
   const shop = category === 'pharmacy' ? 'the shop' : name;
+  /** The buyer's own word for the person, to tell this order from one that comes to them. */
+  const other = o.recipient?.name?.split(/\s+/)[0];
   const start = shop[0]!.toUpperCase() + shop.slice(1);
   const texts: Partial<Record<OrderStatus, [string, string, boolean]>> = {
     accepted: ['Order accepted', `${start} accepted order ${o.number}.`, false],
@@ -37,13 +53,24 @@ function forCustomer(
     ],
     on_the_way: [
       'On the way',
-      o.deliveryMode === 'kiosk_rider'
-        ? `Order ${o.number} from ${shop} is on the way. Your delivery PIN is in the app.`
-        : `Order ${o.number} from ${shop} is on the way.`,
+      other
+        ? `Order ${o.number} from ${shop} is on the way to ${other}.`
+        : o.deliveryMode === 'kiosk_rider'
+          ? `Order ${o.number} from ${shop} is on the way. Your delivery PIN is in the app.`
+          : `Order ${o.number} from ${shop} is on the way.`,
       true,
     ],
-    delivered: ['Delivered', `Order ${o.number} from ${shop} has been delivered. Enjoy!`, false],
-    cancelled: ['Order cancelled', `Order ${o.number} was cancelled. ${o.closeReason ?? ''}`.trim(), true],
+    delivered: other
+      ? ['Delivered', `${other} has order ${o.number} from ${shop}.`, true]
+      : ['Delivered', `Order ${o.number} from ${shop} has been delivered. Enjoy!`, false],
+    cancelled:
+      other && o.failReason
+        ? [
+            'Not delivered',
+            `We couldn’t hand order ${o.number} to ${other}. ${NOT_HANDED[o.failReason] ?? ''}`.trim(),
+            true,
+          ]
+        : ['Order cancelled', `Order ${o.number} was cancelled. ${o.closeReason ?? ''}`.trim(), true],
     rejected: [
       'Order not accepted',
       `${start} couldn’t take order ${o.number}. ${o.closeReason ?? ''}`.trim(),
@@ -75,6 +102,8 @@ export function orderChanged(deps: Deps, orderId: string): void {
         { title: text.title, body: text.body, path: `/customer/track/${orderId}` },
         { to: 'customer', sms: text.sms },
       );
+    const news = FOR_RECIPIENT[order.status];
+    if (fresh && news) await tellRecipient(deps, order, news);
     if (fresh && order.status === 'cancelled' && order.riderId) {
       const rider = await Rider.findById(order.riderId);
       if (rider && !order.failReason)
@@ -129,6 +158,13 @@ export function orderArrived(deps: Deps, order: OrderDoc): void {
       { $addToSet: { told: ARRIVED } },
     );
     if (!matchedCount) return;
+    // Only now: an order nobody has paid for may never come.
+    await tellRecipient(deps, order, 'sent_to_you');
+    const kind = order.recipient
+      ? order.recipient.gift
+        ? ', a gift for someone else'
+        : ', for someone else'
+      : '';
     const staff = await Staff.find({
       businessId: order.businessId,
       active: true,
@@ -139,7 +175,7 @@ export function orderArrived(deps: Deps, order: OrderDoc): void {
       staff.filter((s) => s.staffRole !== 'owner').map((s) => s.accountId),
       {
         title: 'New order',
-        body: `Order ${order.number}, ${formatMoney(order.total)}.`,
+        body: `Order ${order.number}, ${formatMoney(order.total)}${kind}.`,
         path: `/business/order/${order.id}`,
       },
       { to: 'business', sms: false },
@@ -149,7 +185,7 @@ export function orderArrived(deps: Deps, order: OrderDoc): void {
       staff.filter((s) => s.staffRole === 'owner').map((s) => s.accountId),
       {
         title: 'New order',
-        body: `New order ${order.number}, ${formatMoney(order.total)}. Open the app to accept it.`,
+        body: `New order ${order.number}, ${formatMoney(order.total)}${kind}. Open the app to accept it.`,
         path: `/business/order/${order.id}`,
       },
       { to: 'business', sms: true },

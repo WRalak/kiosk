@@ -43,6 +43,24 @@ describe('what a page may load', () => {
   });
 });
 
+describe('the page behind a recipient’s link', () => {
+  it('opens without signing in, and is never kept or listed', async () => {
+    const { proxy } = await import('@/proxy');
+    const { status, headers } = await proxy(new NextRequest('http://localhost:3000/r'));
+    expect(status).toBe(200);
+    expect(headers.get('cache-control')).toBe('no-store');
+    expect(headers.get('x-robots-tag')).toBe('noindex, nofollow');
+    expect(headers.get('location')).toBeNull();
+  });
+  it('opens nothing below or beside it', async () => {
+    const { proxy } = await import('@/proxy');
+    for (const path of ['/riders', '/reports', '/refunds'])
+      expect(
+        (await proxy(new NextRequest(`http://localhost:3000${path}`))).headers.get('location'),
+      ).toContain('/sign-in');
+  });
+});
+
 describe('the key of a sign-in', () => {
   const ago = (minutes: number) => Date.now() - minutes * 60_000;
   const visit = async (since: number, answer: Response | Error, path = '/orders', method = 'GET') => {

@@ -4,7 +4,12 @@ import { addUp, rows, type DocOf } from '../database/model';
 import * as t from '../models';
 import type { adminOrderRow } from '@kiosk/validation';
 import { isDuplicate } from '../db';
-import { REQUIRED_DOCUMENTS, type DocumentType } from '@kiosk/shared-types';
+import {
+  CLOSED_ORDER_STATUSES,
+  RECIPIENT_REPORTS,
+  REQUIRED_DOCUMENTS,
+  type DocumentType,
+} from '@kiosk/shared-types';
 import { formatMoney, maskCode, maskPhone } from '@kiosk/utilities';
 import {
   adminBusiness,
@@ -12,6 +17,7 @@ import {
   adminCustomers,
   adminLive,
   adminOrder,
+  correctAddressBody,
   adminOrders,
   adminProducts,
   adminPromotions,
@@ -54,6 +60,8 @@ import { Business, Order, Product, ProductReport, Rider, type OrderDoc } from '.
 import { Payment, Refund, Ticket } from '../models/payments';
 import { lastContacts, NEVER_ORDERED } from '../services/contacts';
 import { commissionFor, configAt, pickRate } from '../services/config';
+import { OrderChange, RecipientNotice, RiskEvent } from '../models/recipients';
+import { flagOf } from '../services/recipients';
 import { MARGIN_FLAGS, marginNow } from '../services/margin';
 import { orderChanged } from '../services/events';
 import { dayStart, REAL, sumOf } from '../services/finance';
@@ -113,6 +121,8 @@ export async function orderRows(orders: OrderDoc[]): Promise<z.input<typeof admi
       paymentStatus: o.paymentStatus,
       status: o.status,
       flags: o.flags,
+      forOther: Boolean(o.recipient),
+      gift: o.recipient?.gift ?? false,
     };
   });
 }
@@ -284,6 +294,9 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
             { failReason: { $exists: true } },
           ],
         },
+        for_others: { 'recipient.version': { $exists: true } },
+        gifts: { 'recipient.gift': true },
+        recipient_problem: { flags: { $in: RECIPIENT_REPORTS.map(flagOf) } },
         below_cost: { flags: 'rider_pay_over_fee' },
       };
       let search: object = {};
@@ -299,6 +312,8 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
             {
               $or: [
                 { number: like(query.q) },
+                { 'recipient.name': like(query.q) },
+                { 'recipient.phone': phoneLike(query.q) },
                 { customerId: { $in: people } },
                 { businessId: { $in: shops } },
               ],
@@ -325,15 +340,20 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
     handler: async ({ params }, req) => {
       const o = await Order.findById(params.id);
       if (!o) throw notFound('Order not found.');
-      const [[row], payments, customer, refunds, tickets, cases, job] = await Promise.all([
-        orderRows([o]),
-        Payment.find({ orderId: o.id }).sort({ createdAt: 1 }),
-        Account.findById(o.customerId),
-        Refund.find({ orderId: o.id }).sort({ createdAt: 1 }),
-        Ticket.find({ orderId: o.id }).sort({ createdAt: 1 }),
-        Case.find({ orderId: o.id }).sort({ createdAt: 1 }),
-        Job.findOne({ 'drops.orderId': o.id }).sort({ createdAt: -1 }),
-      ]);
+      const [[row], payments, customer, refunds, tickets, cases, job, notices, changes, risks] =
+        await Promise.all([
+          orderRows([o]),
+          Payment.find({ orderId: o.id }).sort({ createdAt: 1 }),
+          Account.findById(o.customerId),
+          Refund.find({ orderId: o.id }).sort({ createdAt: 1 }),
+          Ticket.find({ orderId: o.id }).sort({ createdAt: 1 }),
+          Case.find({ orderId: o.id }).sort({ createdAt: 1 }),
+          Job.findOne({ 'drops.orderId': o.id }).sort({ createdAt: -1 }),
+          RecipientNotice.find({ orderId: o.id }).sort({ at: 1 }),
+          OrderChange.find({ orderId: o.id }).sort({ at: 1 }),
+          RiskEvent.find({ orderId: o.id }).sort({ at: 1 }),
+        ]);
+      const to = o.recipient;
       return {
         ...row!,
         customerPhone: customer && !customer.deletion ? maskPhone(customer.phone) : null,
@@ -395,6 +415,31 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         })),
         idAge: o.idAge ?? null,
         proofPhoto: Boolean(o.proofPhotoKey),
+        // The server refuses to finish an order with neither, whoever delivers it.
+        provedBy: o.status !== 'delivered' ? null : o.proofPhotoKey ? ('photo' as const) : ('pin' as const),
+        recipient: to
+          ? {
+              name: to.name ?? 'Removed',
+              phone: to.phone ? maskPhone(to.phone) : 'Removed',
+              gift: to.gift ?? false,
+              showSender: to.showSender ?? true,
+              hasMessage: Boolean(to.message),
+              canCorrect: Boolean(to.name) && !isClosed(o.status) && may(req, 'dispatch'),
+              notices: notices.map((n) => ({ kind: n.kind, sent: n.sent, at: n.at.toISOString() })),
+              changes: changes.map((c) => ({
+                at: c.at.toISOString(),
+                by: c.byKind === 'staff' ? c.by : 'The buyer',
+                verified: c.verified,
+                changed: c.changed,
+                reason: c.reason ?? null,
+              })),
+              risks: risks.map((r) => ({
+                kind: r.kind,
+                at: r.at.toISOString(),
+                reviewed: Boolean(r.outcome),
+              })),
+            }
+          : null,
         canCancel: !isClosed(o.status),
         canUnassign: o.status === 'rider_assigned' && may(req, 'dispatch'),
       };
@@ -416,6 +461,80 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         sensitive: true,
       });
       return { url: await deps.storage.getUrl(order.proofPhotoKey) };
+    },
+  });
+  api.route({
+    ...orders,
+    method: 'post',
+    path: '/v1/admin/orders/:id/address',
+    summary: 'Correct how to find the recipient’s door, at any time before it is delivered',
+    params: id,
+    body: correctAddressBody,
+    response: okResponse,
+    handler: async ({ params, body: { reason, ...lines } }, req) => {
+      await needPower(req, 'dispatch');
+      const order = await Order.findById(params.id);
+      if (!order?.recipient?.name || !order.address) throw notFound('Order not found.');
+      const changed = Object.entries(lines)
+        .filter(([k, v]) => v !== (order.address![k as keyof typeof lines] ?? ''))
+        .map(([k]) => k);
+      if (!changed.length) return { ok: true as const };
+      const what = changed.join(', ');
+      await act(
+        req,
+        'Corrected a recipient’s address',
+        `${order.number}: ${what}`,
+        async (session) => {
+          const { matchedCount } = await Order.updateOne(
+            { id: order.id, status: { $nin: CLOSED_ORDER_STATUSES } },
+            { $set: Object.fromEntries(Object.entries(lines).map(([k, v]) => [`address.${k}`, v])) },
+            { session },
+          );
+          if (!matchedCount) throw new ApiError(409, 'ORDER_OVER', 'This order is over.');
+          await OrderChange.create(
+            {
+              orderId: order.id,
+              by: adminOf(req).user.name,
+              byKind: 'staff',
+              verified: 'staff',
+              changed: what,
+              before: { address: what },
+              after: { address: what },
+              reason,
+            },
+            { session },
+          );
+        },
+        { subject: ['order', order.id], reason, after: { changed } },
+      );
+      const rider = order.riderId ? await Rider.findById(order.riderId) : null;
+      deps.background(
+        (async () => {
+          await notify(
+            deps,
+            [order.customerId],
+            {
+              title: 'Delivery details changed',
+              body: `KIOSK corrected how to find the address on order ${order.number}. If you didn’t ask for this, call support.`,
+              path: `/customer/track/${order.id}`,
+            },
+            { to: 'customer', sms: true },
+          );
+          if (rider)
+            await notify(
+              deps,
+              [rider.accountId],
+              {
+                title: 'Address corrected',
+                body: `KIOSK corrected how to find order ${order.number}. Look at the job again.`,
+                path: '/rider/jobs',
+              },
+              { to: 'rider', sms: false },
+            );
+        })(),
+        'Corrected address',
+      );
+      return { ok: true as const };
     },
   });
   api.route({

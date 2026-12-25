@@ -3,6 +3,8 @@ import type { Env } from '../env';
 
 export interface SmsSender {
   send(phone: string, message: string): Promise<void>;
+  /** Nothing is really sent, because no provider is set up. */
+  off?: boolean;
 }
 
 export class AfricasTalkingSms implements SmsSender {
@@ -36,5 +38,5 @@ export function createSms(env: Env, logger: Logger): SmsSender {
       senderId: env.AT_SENDER_ID,
     });
   // Unreachable in production, where the settings are required. The text is not logged: it may hold a code.
-  return { send: async () => logger.info('SMS not sent: no provider configured') };
+  return { off: true, send: async () => logger.info('SMS not sent: no provider configured') };
 }

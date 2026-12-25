@@ -11,14 +11,20 @@ import { useSession } from '@kiosk/authentication';
 import { Card, Divider, Line, Text } from '@kiosk/ui';
 
 /** The server's price for the basket. Nothing the app adds up is ever charged. */
-export function useQuote(fulfilment: 'delivery' | 'pickup', addressId?: string, useCredit = false) {
+export function useQuote(
+  fulfilment: 'delivery' | 'pickup',
+  { addressId, recipientId, gift }: { addressId?: string; recipientId?: string; gift?: boolean },
+  useCredit = false,
+) {
   const basket = useBasket();
   const signedIn = useSession((s) => s.signedIn);
   const body = {
     businessId: basket.shop?.id ?? '',
     items: toItems(basket),
     fulfilment,
-    ...(fulfilment === 'delivery' && addressId && { addressId }),
+    // Priced to wherever it is going, which for someone else is their door and not the buyer's.
+    ...(fulfilment === 'delivery' &&
+      (recipientId ? { recipientId, gift: gift ?? false } : addressId && { addressId })),
     ...(basket.code && { code: basket.code }),
     useCredit,
   };

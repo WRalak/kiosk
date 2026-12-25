@@ -10,7 +10,7 @@ describe('what is kept for opening without a connection', () => {
   it('is what anyone can see, never an order, address or payment', () => {
     expect(worthSaving({ queryKey: ['store', 's1'], state: state({}) })).toBe(true);
     expect(worthSaving({ queryKey: ['businesses', 'search', 'milk'], state: state({}) })).toBe(false);
-    for (const what of ['orders', 'addresses', 'payment', 'tracking', 'rewards', 'jobs'])
+    for (const what of ['orders', 'addresses', 'recipients', 'payment', 'tracking', 'rewards', 'jobs'])
       expect(worthSaving({ queryKey: [what], state: state({}) })).toBe(false);
   });
   it('is never saved under where the customer lives', () => {

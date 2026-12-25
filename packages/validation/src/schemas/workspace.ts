@@ -90,6 +90,8 @@ export const businessOrderSummary = z.object({
   scheduledFor: isoDate.nullable(),
   customer: z.object({ name: z.string(), estate: z.string().nullable() }),
   items: z.array(orderItem),
+  /** The buyer ordered this for another person. */
+  forOther: z.object({ name: z.string(), gift: z.boolean() }).nullable().default(null),
 });
 
 export const businessOrder = businessOrderSummary.extend({
@@ -105,6 +107,18 @@ export const businessOrder = businessOrderSummary.extend({
   rider: z.object({ name: z.string(), phone: z.string(), plate: z.string().nullable() }).nullable(),
   /** The member of the shop's staff who is bringing it. */
   carrier: z.string().nullable(),
+  /** Numbers and the address only when the shop's own staff deliver. */
+  recipient: z
+    .object({
+      name: z.string(),
+      phone: z.string().nullable(),
+      altPhone: z.string().nullable(),
+      gift: z.boolean(),
+      /** What the buyer wrote, for the card that goes with it. */
+      message: z.string().nullable(),
+    })
+    .nullable()
+    .default(null),
   /** The youngest age it may be handed to. Whoever hands it over checks ID. */
   idAge: z.number().int().nullable(),
 });
@@ -414,6 +428,10 @@ export const riderJob = z.object({
       instructions: z.string().nullable(),
       customer: z.string(),
       phone: z.string().nullable(),
+      altPhone: z.string().nullable().default(null),
+      /** `customer` is the recipient then, and nothing here is about the buyer. */
+      forOther: z.boolean().default(false),
+      gift: z.boolean().default(false),
       items: z.number().int(),
       collectCash: money,
       /** The youngest age it may be handed to. */

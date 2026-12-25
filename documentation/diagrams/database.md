@@ -37,6 +37,15 @@ erDiagram
     text id PK
     text phone UK
   }
+  risk_events {
+    text id PK
+    text account_id FK
+    text order_id FK
+    text reviewed_by FK
+  }
+  accounts ||--o{ risk_events : "account_id"
+  orders |o--o{ risk_events : "order_id"
+  admin_users |o--o{ risk_events : "reviewed_by"
   sign_in_events {
     text id PK
   }
@@ -237,6 +246,7 @@ erDiagram
     bigint credit
     text commission_rule_id FK
     bigint total
+    text recipient_link_hash UK
     text payment_status
     text status
     text rider_id FK
@@ -252,6 +262,21 @@ erDiagram
     text account_id FK
   }
   accounts ||--o{ addresses : "account_id"
+  recipients {
+    text id PK
+    text account_id FK
+  }
+  accounts ||--o{ recipients : "account_id"
+  order_changes {
+    text id PK
+    text order_id FK
+  }
+  orders ||--o{ order_changes : "order_id"
+  recipient_notices {
+    text id PK
+    text order_id FK
+  }
+  orders ||--o{ recipient_notices : "order_id"
   group_baskets {
     text id PK
     text code UK

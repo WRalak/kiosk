@@ -453,4 +453,11 @@ export const words = {
   'shop.outNow': 'Out for delivery',
   'shop.recent': 'Recent orders',
   'shop.manage': 'Manage products',
+  'shopOrder.buyer': 'Ordered by',
+  'shopOrder.receives': '{name} receives it',
+  'shopOrder.otherNote': 'Write this name on the bag. The buyer isn’t there.',
+  'shopOrder.giftNote':
+    'Write this name on the bag. Leave out prices and the receipt, and don’t tell them what’s inside.',
+  'shopOrder.card': 'Message for the card',
+  'shopOrder.callReceiver': 'Call {phone}',
 } as const;

@@ -39,6 +39,11 @@ const OrderRow = memo(function OrderRow({ order }: { order: Summary }) {
       {art && <Picture source={art} size={52} />}
       <View style={{ flex: 1 }}>
         <Text v="strong">{order.business.name}</Text>
+        {order.recipientName && (
+          <Text v="tiny" bold color={colors.charcoal}>
+            {t('people.for', { name: order.recipientName })}
+          </Text>
+        )}
         <Text v="tiny" style={{ marginTop: 2 }}>
           {`#${order.number} · ${what} · ${formatMoney(order.total)}`}
         </Text>

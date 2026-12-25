@@ -16,7 +16,8 @@ function reviewLogin({ env }: Deps, phone: string) {
   return login && login.expiresAt > new Date() ? login : undefined;
 }
 
-export async function requestOtp(deps: Deps, who: Caller): Promise<void> {
+/** `why` is added to the message, so nobody is tricked into reading out a code for something else. */
+export async function requestOtp(deps: Deps, who: Caller, why = ''): Promise<void> {
   const { phone } = who;
   const now = new Date();
   const existing = await OtpCode.findOne({ phone });
@@ -48,7 +49,10 @@ export async function requestOtp(deps: Deps, who: Caller): Promise<void> {
   if (review) return;
 
   try {
-    await deps.sms.send(phone, `${code} is your KIOSK code. It expires in 5 minutes. Never share it.`);
+    await deps.sms.send(
+      phone,
+      `${code} is your KIOSK code${why && ` ${why}`}. It expires in 5 minutes. Never share it.`,
+    );
   } catch (err) {
     await deps.report('sms', err, { message: 'Sign-in SMS failed' });
     await OtpCode.deleteOne({ phone, codeHash: fresh.codeHash });

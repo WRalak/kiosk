@@ -25,6 +25,7 @@ import { orderArrived, paymentArrived } from './events';
 import { lockPayee, post } from './ledger';
 import { UNMATCHED } from './payouts';
 import { moveRiderCash } from './settle';
+import { cashForOthers, checkCashForOthers } from './recipients';
 import { checkCash, closeOrder, isReviewer, NOT_THE_SHOP } from './orders';
 import { beat } from './monitor';
 import { closeUnanswered, tellMissed } from './order-sweep';
@@ -484,6 +485,7 @@ export async function startPayment(
 
 export async function payWithCash(deps: Deps, account: AccountDoc, orderId: string): Promise<void> {
   const order = await Order.findOne({ id: orderId, customerId: account.id });
+  if (order?.recipient) checkCashForOthers(await configAt('recipients'), order.recipient.gift);
   if (order) await checkCash(await configAt('checkout'), account, order.total);
   await clearPending(deps, orderId, true);
   const changed = await Order.updateOne(
@@ -493,7 +495,14 @@ export async function payWithCash(deps: Deps, account: AccountDoc, orderId: stri
       status: { $nin: CLOSED_ORDER_STATUSES },
       paymentStatus: { $in: ['unpaid', 'failed'] },
     },
-    { $set: { paymentMethod: 'cash', paymentStatus: 'unpaid' } },
+    {
+      $set: {
+        paymentMethod: 'cash',
+        paymentStatus: 'unpaid',
+        // Whoever is asked for money is told who sent the order.
+        ...(order?.recipient && { 'recipient.showSender': true }),
+      },
+    },
   );
   if (!changed.matchedCount)
     throw new ApiError(409, 'CANT_SWITCH', 'This order can’t be changed to cash right now.');
@@ -535,6 +544,7 @@ export async function paymentStatus(deps: Deps, order: OrderDoc) {
         : null,
     checkoutUrl: payment?.status === 'pending' ? (payment.checkoutUrl ?? null) : null,
     simulated: payment?.simulated ?? false,
+    cashAllowed: !fresh.recipient || cashForOthers(await configAt('recipients'), fresh.recipient.gift),
   };
 }
 

@@ -1,22 +1,30 @@
-import type { AdminSection } from '@kiosk/shared-types';
+import { RISK_KINDS, RISK_OUTCOMES, type AdminSection } from '@kiosk/shared-types';
 import {
   adminContacts,
   adminFlow,
   adminLinks,
+  adminRisks,
+  objectId,
+  reviewRiskBody,
+  risksQuery,
   contactBody,
   contactsQuery,
   okResponse,
 } from '@kiosk/validation';
+import { z } from 'zod';
 import type { Deps } from '../app';
-import { notFound } from '../http/errors';
+import { ApiError, notFound } from '../http/errors';
 import type { Api } from '../http/route';
 import { adminOf, checkSection, guards } from '../middleware/auth';
+import { AdminUser } from '../models/admin';
+import { RiskEvent } from '../models/recipients';
 import { Contact } from '../models/care';
 import { Account } from '../models/identity';
 import { Rider, Staff } from '../models/marketplace';
 import { CONTACTED } from '../services/story';
 import { orderFlow, sharedDetails } from '../services/watch';
-import { act } from './console';
+import { recipientWatch } from '../services/recipient-watch';
+import { act, needPower } from './console';
 
 const SECTION = { customer: 'customers', business: 'businesses', rider: 'riders' } as const satisfies Record<
   string,
@@ -47,6 +55,69 @@ export function consoleWatchRoutes(api: Api, deps: Deps): void {
     use: requireSection('safety'),
     response: adminLinks,
     handler: async () => ({ links: await sharedDetails(deps) }),
+  });
+
+  // ---- Orders for other people ----
+  api.route({
+    ...common,
+    method: 'get',
+    path: '/v1/admin/risks',
+    summary: 'Orders for other people that may need a look, and unusual patterns. A question, not proof.',
+    use: requireSection('safety'),
+    query: risksQuery,
+    response: adminRisks,
+    handler: async ({ query }) => {
+      const found = await recipientWatch(query.view);
+      const staff = await AdminUser.find({ id: { $in: found.events.flatMap((e) => e.reviewedBy ?? []) } });
+      return {
+        ...found,
+        events: found.events.map((e) => ({
+          ...e,
+          reviewedBy: staff.find((s) => s.id === e.reviewedBy)?.name ?? null,
+        })),
+      };
+    },
+  });
+  api.route({
+    ...common,
+    method: 'post',
+    path: '/v1/admin/risks/:id',
+    summary: 'Write down what you found. It changes nothing for the customer.',
+    use: requireSection('safety'),
+    params: z.object({ id: objectId }),
+    body: reviewRiskBody,
+    response: okResponse,
+    handler: async ({ params, body }, req) => {
+      await needPower(req, 'safety');
+      const event = await RiskEvent.findById(params.id);
+      if (!event) throw notFound('Not found.');
+      await act(
+        req,
+        `Looked at a warning: ${RISK_KINDS[event.kind].label}`,
+        RISK_OUTCOMES[body.outcome],
+        async (session) => {
+          const { matchedCount } = await RiskEvent.updateOne(
+            { id: event.id, outcome: { $exists: false } },
+            {
+              $set: {
+                outcome: body.outcome,
+                note: body.reason,
+                reviewedBy: adminOf(req).user.id,
+                reviewedAt: new Date(),
+              },
+            },
+            { session },
+          );
+          if (!matchedCount) throw new ApiError(409, 'ALREADY_DONE', 'Someone has already looked at this.');
+        },
+        {
+          subject: event.orderId ? ['order', event.orderId] : ['customer', event.accountId],
+          reason: body.reason,
+          after: { outcome: body.outcome },
+        },
+      );
+      return { ok: true as const };
+    },
   });
 
   // ---- Contact with one person ----

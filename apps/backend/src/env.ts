@@ -179,6 +179,8 @@ const schema = z
     MAIL_FROM: optional.pipe(z.string().regex(/@/, 'must have an email address in it').optional()),
     /** Where the console is, for the links in those emails. */
     ADMIN_URL: optional.pipe(httpUrl.optional()),
+    /** KIOSK's website, for the private link a recipient gets. Without it their SMS has no link. */
+    SITE_URL: optional.pipe(httpUrl.optional()),
     /** Told when something breaks. A Slack, Google Chat or Mattermost incoming webhook. */
     ALERT_WEBHOOK_URL: optional.pipe(httpUrl.optional()),
     /** Texted about critical problems only, separated by commas. */
@@ -255,6 +257,7 @@ const schema = z
       if (service.extra && service.state === 'part')
         for (const key of service.missing)
           fail(key, `goes with ${SERVICES.email.needs.join(', ')} and is required`);
+    if (env.SITE_URL && !env.SITE_URL.startsWith('https://')) fail('SITE_URL', 'must be https');
     if (env.ADMIN_URL && !env.ADMIN_URL.startsWith('https://')) fail('ADMIN_URL', 'must be https');
     for (const { needs, always, ...rest } of Object.values(SERVICES))
       if (!always && !('extra' in rest)) for (const key of needs) if (!env[key]) fail(key, 'is required');

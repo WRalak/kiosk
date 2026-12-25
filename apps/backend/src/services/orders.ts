@@ -18,6 +18,7 @@ import type { Basket, ConfigOf, CreateOrder } from '@kiosk/validation';
 import { isDuplicate, newId, transaction, type Tx } from '../db';
 import type { Deps } from '../app';
 import { ApiError, notFound } from '../http/errors';
+import { Recipient } from '../models/recipients';
 import { Address, Counter, Promotion, PromotionUse, Zone } from '../models/commerce';
 import type { AccountDoc } from '../models/identity';
 import { Business, Order, Product, type BusinessDoc, type OrderDoc } from '../models/marketplace';
@@ -31,6 +32,17 @@ import { delivers, deliversAt, reach } from './area';
 import { checkRestricted, checkRestrictedOrder, noted, restrictedAmong } from './restricted';
 import { priceLines, priceOrder, type Price } from './pricing';
 import { moveCredit } from './rewards';
+import {
+  cashForOthers,
+  checkCashForOthers,
+  checkRecipientRisk,
+  checkRecipientRules,
+  linkHashOf,
+  linkTokenOf,
+  markOfRecipient,
+  noteRisk,
+} from './recipients';
+import type { Caller } from './sign-in-guard';
 import { settleOrder } from './settle';
 import { centreOf } from './zones';
 import { moveStock } from './stock';
@@ -49,8 +61,9 @@ async function gather(
   basket: Basket & Partial<Pick<CreateOrder, 'paymentMethod' | 'scheduledFor'>>,
 ) {
   const delivery = basket.fulfilment === 'delivery';
-  const addressId = delivery ? basket.addressId : undefined;
-  const [business, products, offers, code, address, firstOrder] = await Promise.all([
+  const recipientId = delivery ? basket.recipientId : undefined;
+  const addressId = delivery && !recipientId ? basket.addressId : undefined;
+  const [business, products, offers, code, saved, recipient, firstOrder] = await Promise.all([
     Business.findOne({
       id: basket.businessId,
       status: 'active',
@@ -62,10 +75,16 @@ async function gather(
       ? Promotion.findOne({ code: basket.code, active: true })
       : null,
     addressId ? Address.findOne({ id: addressId, accountId: account.id }) : null,
+    recipientId ? Recipient.findOne({ id: recipientId, accountId: account.id }) : null,
     Order.exists({ customerId: account.id, status: { $nin: NOT_COUNTED } }).then((o) => !o),
   ]);
   if (!business) throw notFound('This business isn’t taking orders on KIOSK.');
-  if (addressId && !address) throw notFound('Choose a delivery address.');
+  if (addressId && !saved) throw notFound('Choose a delivery address.');
+  if (recipientId && !recipient) throw notFound('Choose who it’s for.');
+  const others = await configAt('recipients');
+  if (recipient) checkRecipientRules(others, account, recipient);
+  // From here the fee, the time, the zone and the rider's trip all follow the recipient's place, not the buyer's.
+  const address = recipient ? { ...recipient, label: 'Someone else', phone: undefined } : saved;
 
   const isFirstOrder =
     firstOrder &&
@@ -172,7 +191,20 @@ async function gather(
           review: business.review,
         })
       : undefined;
-  return { business, address, price, surge, km, checkout, rate, delivered, restricted, makeDays };
+  return {
+    business,
+    address,
+    price,
+    surge,
+    km,
+    checkout,
+    rate,
+    delivered,
+    restricted,
+    makeDays,
+    recipient,
+    others,
+  };
 }
 
 export async function quote(deps: Deps, account: AccountDoc, basket: Basket) {
@@ -180,9 +212,13 @@ export async function quote(deps: Deps, account: AccountDoc, basket: Basket) {
     address: _address,
     rate: _rate,
     delivered: _delivered,
+    recipient,
+    others,
     ...priced
   } = await gather(deps, account, basket);
-  return { ...priced, credit: account.credit };
+  /** Whether cash is a choice at all, before the order's size. */
+  const cashOffered = !recipient || cashForOthers(others, basket.gift);
+  return { ...priced, cashOffered, credit: account.credit };
 }
 
 /** The app only offers ways to pay that work here. This is for one that has just been switched off. */
@@ -318,11 +354,22 @@ function stockOf(
 }
 
 /** Per-order PIN, derived from a secret so it can be shown to the customer while only its hash is stored. */
-export function deliveryPin(deps: Deps, orderId: string): string {
-  return String(deps.vault.number('delivery-pin', String(orderId)) % 10_000).padStart(4, '0');
+export function deliveryPin(
+  deps: Deps,
+  { id, recipient }: { id: string; recipient?: { version?: number | undefined } | undefined },
+): string {
+  // Someone who was the recipient until the buyer changed it no longer knows the PIN.
+  const version = recipient?.version ?? 1;
+  const from = version > 1 ? `${id}:${version}` : id;
+  return String(deps.vault.number('delivery-pin', from) % 10_000).padStart(4, '0');
 }
 
-export async function placeOrder(deps: Deps, account: AccountDoc, input: CreateOrder): Promise<OrderDoc> {
+export async function placeOrder(
+  deps: Deps,
+  account: AccountDoc,
+  input: CreateOrder,
+  who: Omit<Caller, 'phone'> = { ip: 'unknown' },
+): Promise<OrderDoc> {
   const already = () => Order.findOne({ customerId: account.id, clientKey: input.clientKey });
   const existing = await already();
   if (existing) return existing;
@@ -336,7 +383,7 @@ export async function placeOrder(deps: Deps, account: AccountDoc, input: CreateO
       'You can’t order at the moment. Call support to sort this out.',
     );
   if (!account.name) throw new ApiError(409, 'NAME_REQUIRED', 'Add your name before you order.');
-  if (input.fulfilment === 'delivery' && !input.addressId)
+  if (input.fulfilment === 'delivery' && !input.addressId && !input.recipientId)
     throw new ApiError(400, 'ADDRESS_REQUIRED', 'Choose a delivery address.');
   /** Someone tried to buy something with a minimum age and couldn't. Kept without saying who it was for. */
   const refused = async (err: unknown): Promise<never> => {
@@ -347,11 +394,26 @@ export async function placeOrder(deps: Deps, account: AccountDoc, input: CreateO
     }
     throw err;
   };
-  const { business, address, price, surge, km, checkout, rate, delivered, restricted, makeDays } =
-    await gather(deps, account, input).catch(refused);
+  const {
+    business,
+    address,
+    recipient,
+    others,
+    price,
+    surge,
+    km,
+    checkout,
+    rate,
+    delivered,
+    restricted,
+    makeDays,
+  } = await gather(deps, account, input).catch(refused);
   const delivery = input.fulfilment === 'delivery';
   await checkMethod(deps, input.paymentMethod);
-  if (input.paymentMethod === 'cash') await checkCash(checkout, account, price.total);
+  if (input.paymentMethod === 'cash') {
+    if (recipient) checkCashForOthers(others, input.gift);
+    await checkCash(checkout, account, price.total);
+  }
   const scheduledFor = timeFor(business, input, makeDays);
   checkTiming(business, scheduledFor, { delivery, makeDays });
   const minimum = Math.max(business.minOrder, checkout.minimumOrder);
@@ -370,6 +432,16 @@ export async function placeOrder(deps: Deps, account: AccountDoc, input: CreateO
     }
   if (input.expectedTotal !== undefined && input.expectedTotal !== price.total)
     throw new ApiError(409, 'PRICE_CHANGED', 'The price has changed. Check the new total before you order.');
+  // Last, because a code works once.
+  const signs = recipient
+    ? await checkRecipientRisk(
+        deps,
+        account,
+        recipient,
+        { confirmCode: input.confirmCode, value: price.total + price.credit, config: others },
+        who,
+      )
+    : [];
 
   const counter = await Counter.findOneAndUpdate(
     { id: 'order' },
@@ -446,13 +518,30 @@ export async function placeOrder(deps: Deps, account: AccountDoc, input: CreateO
               phone: address.phone,
               location: address.location,
             },
+            ...(recipient && {
+              recipient: {
+                name: recipient.name,
+                phone: recipient.phone,
+                altPhone: recipient.altPhone || undefined,
+                gift: input.gift,
+                message: input.message || undefined,
+                // Whoever is asked for cash is told who sent it.
+                showSender: input.showSender || input.paymentMethod === 'cash',
+                phoneHash: markOfRecipient(deps, recipient.phone),
+                version: 1,
+              },
+              recipientLinkHash: linkHashOf(deps, linkTokenOf(deps, orderId, 1)),
+            }),
             instructions: input.instructions || undefined,
             paymentMethod: input.paymentMethod,
             paymentStatus: price.total === 0 ? 'paid' : 'unpaid',
             status: 'pending',
             history: [{ status: 'pending', at: now }],
             deliveryMode: input.fulfilment === 'pickup' ? 'pickup' : undefined,
-            deliveryPinHash: deps.vault.hash('delivery-pin', `${orderId}:${deliveryPin(deps, orderId)}`),
+            deliveryPinHash: deps.vault.hash(
+              'delivery-pin',
+              `${orderId}:${deliveryPin(deps, { id: orderId })}`,
+            ),
           },
         ],
         { session },
@@ -479,6 +568,15 @@ export async function placeOrder(deps: Deps, account: AccountDoc, input: CreateO
           },
           session,
         );
+      for (const [kind, detail] of signs)
+        await noteRisk(
+          kind,
+          { accountId: account.id, orderId, phoneHash: markOfRecipient(deps, recipient!.phone), detail },
+          session,
+        );
+      if (recipient?.keep)
+        await Recipient.updateOne({ id: recipient.id }, { $set: { lastUsedAt: now } }, { session });
+      else if (recipient) await Recipient.deleteOne({ id: recipient.id }, { session });
       if (budget) await reserveSubsidy(budget, delivered!.subsidy, session);
       await reservePromotions(deps, price, orderId, account.phone, session);
       await moveCredit(account.id, -price.credit, 'order', `order:${orderId}`, session, orderId);

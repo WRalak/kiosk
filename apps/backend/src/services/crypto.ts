@@ -20,7 +20,10 @@ type HashPurpose =
   | 'live-ticket'
   | 'file-link'
   | 'referral-phone'
-  | 'ad-viewer';
+  | 'ad-viewer'
+  | 'recipient-phone'
+  | 'recipient-token'
+  | 'recipient-link';
 
 /** Every keyed operation in the API, each with its own key derived from SESSION_PEPPER. */
 export class Vault {

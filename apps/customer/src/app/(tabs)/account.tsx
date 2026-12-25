@@ -33,6 +33,12 @@ export default function Account() {
               onPress={() => router.push('/addresses')}
             />
             <MenuRow
+              icon={Gift}
+              label={t('people.title')}
+              note={t('people.accountNote')}
+              onPress={() => router.push('/people')}
+            />
+            <MenuRow
               icon={ReceiptText}
               label={t('account.orders')}
               note={orders.data && t('account.activeOrders', { n: orders.data.orders.length })}

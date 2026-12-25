@@ -106,12 +106,14 @@ export default function Pay() {
                 onPress={() => send.mutate()}
               />
             )}
-            <Button
-              kind="outline"
-              label={t('pay.cash')}
-              busy={cash.isPending}
-              onPress={() => cash.mutate()}
-            />
+            {data.cashAllowed && (
+              <Button
+                kind="outline"
+                label={t('pay.cash')}
+                busy={cash.isPending}
+                onPress={() => cash.mutate()}
+              />
+            )}
           </>
         )
       }

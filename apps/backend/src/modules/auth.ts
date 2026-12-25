@@ -9,7 +9,6 @@ import {
   verifyOtpBody,
   verifyOtpResponse,
 } from '@kiosk/validation';
-import type { Request } from 'express';
 import type { Deps } from '../app';
 import type { Api } from '../http/route';
 import { auth, guards } from '../middleware/auth';
@@ -23,13 +22,7 @@ import {
 import { notify } from '../services/notify';
 import { knows } from '../services/sign-in-guard';
 import { checkOtp, requestOtp } from '../services/otp';
-import { deviceOf } from '../middleware/device';
-
-const callerOf = (req: Request, phone: string) => ({
-  phone,
-  ip: req.ip ?? 'unknown',
-  device: deviceOf(req),
-});
+import { callerOf } from '../middleware/device';
 
 const newSignIn = (app?: Role) => ({
   title: 'New sign-in to KIOSK',

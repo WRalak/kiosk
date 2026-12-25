@@ -315,4 +315,10 @@ export const wordsSw: Partial<Record<keyof typeof words, string>> = {
   'shop.outNow': 'Njiani',
   'shop.recent': 'Oda za karibuni',
   'shop.manage': 'Simamia bidhaa',
+  'shopOrder.buyer': 'Ameagiza',
+  'shopOrder.receives': '{name} ndiye anapokea',
+  'shopOrder.otherNote': 'Andika jina hili kwenye mfuko. Mnunuzi hayuko huko.',
+  'shopOrder.giftNote': 'Andika jina hili kwenye mfuko. Usiweke bei wala risiti, na usimwambie kilichomo.',
+  'shopOrder.card': 'Ujumbe wa kadi',
+  'shopOrder.callReceiver': 'Piga {phone}',
 };

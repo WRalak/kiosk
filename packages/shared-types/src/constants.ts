@@ -607,6 +607,67 @@ export const FAIL_REASONS = [
 ] as const;
 export const FAIL_REASON_KEYS = FAIL_REASONS.map((r) => r.key) as unknown as [string, ...string[]];
 
+/**
+ * Things worth a look about orders for other people. A sign, never proof: each has an ordinary explanation, and only a
+ * person decides what it means.
+ */
+export const RISK_KINDS = {
+  many_people: {
+    label: 'Orders for many different people in a day',
+    innocent: 'Someone sending food at a funeral or a wedding, or an office that orders for its staff.',
+  },
+  too_many: {
+    label: 'Reached the daily limit of people',
+    innocent: 'A church, a company or a big family that gives out many gifts at once.',
+  },
+  large_first: {
+    label: 'A large first order for someone new',
+    innocent: 'A generous gift, or shopping for a parent.',
+  },
+  failed_before: {
+    label: 'Several failed deliveries to other people',
+    innocent: 'Relatives with one phone between them, or homes that are hard to find.',
+  },
+  not_expected: {
+    label: 'The recipient said it isn’t for them',
+    innocent: 'A surprise, a hidden sender, or one wrong digit in the number.',
+  },
+  wrong_address: {
+    label: 'The recipient said the address is wrong',
+    innocent: 'They moved, or the buyer didn’t know the estate well.',
+  },
+  cant_receive: {
+    label: 'The recipient can’t be there',
+    innocent: 'They are at work or out of town.',
+  },
+  late_change: {
+    label: 'Delivery details changed after the shop accepted',
+    innocent: 'A mistake that somebody noticed late.',
+  },
+} as const;
+export type RiskKind = keyof typeof RISK_KINDS;
+export const RISK_KIND_KEYS = Object.keys(RISK_KINDS) as [RiskKind, ...RiskKind[]];
+/** What a recipient can tell KIOSK from their link. */
+export const RECIPIENT_REPORTS = ['not_expected', 'wrong_address', 'cant_receive'] as const;
+export type RecipientReport = (typeof RECIPIENT_REPORTS)[number];
+export const RISK_OUTCOMES = {
+  innocent: 'Nothing wrong',
+  watching: 'Keep an eye on it',
+  case_opened: 'A case was opened',
+} as const;
+export const RISK_OUTCOME_KEYS = Object.keys(RISK_OUTCOMES) as [
+  keyof typeof RISK_OUTCOMES,
+  ...(keyof typeof RISK_OUTCOMES)[],
+];
+export const RECIPIENT_NOTICES = [
+  'sent_to_you',
+  'on_the_way',
+  'delivered',
+  'cancelled',
+  'withdrawn',
+] as const;
+export type RecipientNoticeKind = (typeof RECIPIENT_NOTICES)[number];
+
 export const DOCUMENT_TYPES = [
   'national_id',
   'business_permit',

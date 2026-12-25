@@ -6,6 +6,7 @@ import {
   customerOrdersResponse,
   okResponse,
   productsResponse,
+  recipientsResponse,
   storefrontResponse,
   type BusinessCard,
 } from '@kiosk/validation';
@@ -44,33 +45,59 @@ export function useAddresses() {
   const signedIn = useSession((s) => s.signedIn);
   return useLoad(addresses.queryKey, addresses.queryFn, { enabled: signedIn });
 }
+const recipients = {
+  queryKey: ['recipients'],
+  queryFn: () => api('GET', '/v1/customer/recipients', recipientsResponse),
+};
+/** People this customer orders for, and whether KIOSK offers that now. */
+export function useRecipients() {
+  const signedIn = useSession((s) => s.signedIn);
+  return useLoad(recipients.queryKey, recipients.queryFn, { enabled: signedIn });
+}
 const inUse = <T extends { id: string }>(list: readonly T[], id: string | null): T | null =>
   list.find((a) => a.id === id) ?? list[0] ?? null;
 
 /** Where to ask the server from, with the saved pin if there is one. Waits for the addresses if they aren't here yet. */
 export async function askFrom(): Promise<string> {
-  const { addressId, estate } = usePlace.getState();
-  const list = useSession.getState().signedIn
-    ? (await queryClient.fetchQuery({ ...addresses, staleTime: 30_000 })).addresses
-    : [];
+  const { addressId, estate, recipientId } = usePlace.getState();
+  const { signedIn } = useSession.getState();
+  if (signedIn && recipientId) {
+    const people = await queryClient.fetchQuery({ ...recipients, staleTime: 30_000 });
+    const to = people.recipients.find((r) => r.id === recipientId);
+    if (to) return nearParam(to.estate, to.location);
+  }
+  const list = signedIn ? (await queryClient.fetchQuery({ ...addresses, staleTime: 30_000 })).addresses : [];
   const address = inUse(list, addressId);
   return nearParam(address?.estate ?? estate, address?.location);
 }
 
-/** The saved address in use. If the chosen one has gone, the first saved one takes over. */
+/**
+ * Where an order would go: to someone else if they were chosen, or to the saved address in use. If the chosen address
+ * has gone, the first saved one takes over.
+ */
 export function useChosenAddress() {
   const { data } = useAddresses();
-  const { addressId, seenId, estate } = usePlace();
+  const people = useRecipients().data;
+  const { addressId, seenId, estate, recipientId } = usePlace();
+  const recipient = people?.recipients.find((r) => r.id === recipientId) ?? null;
+  /** Not known yet whether the person chosen before is still there. */
+  const waiting = Boolean(recipientId) && !people;
   const address = inUse(data?.addresses ?? [], addressId);
-  const at = address?.estate ?? estate;
+  const at = recipient?.estate ?? (waiting ? estate : (address?.estate ?? estate));
   const id = data ? (address?.id ?? null) : (addressId ?? seenId);
+  const gone = Boolean(recipientId) && Boolean(people) && !recipient;
   // Only the estate and an id are remembered, so the right shops show before the address has loaded, or without a
   // connection.
   useEffect(() => {
-    usePlace.setState({ estate: at, seenId: id });
-  }, [at, id]);
+    usePlace.setState({ estate: at, seenId: id, ...(gone && { recipientId: null }) });
+  }, [at, id, gone]);
   // What shops are saved under on the phone. Never the pin, which would then be in plain storage.
-  return { address, estate: at, spot: `${at}/${id ?? ''}` };
+  return {
+    address,
+    recipient,
+    estate: at,
+    spot: `${at}/${(waiting ? recipientId : recipient?.id) ?? id ?? ''}`,
+  };
 }
 
 export function useStore(id: string | undefined) {

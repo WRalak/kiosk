@@ -79,7 +79,7 @@ export default function Home() {
   const router = useRouter();
   const signedIn = useSession((s) => s.signedIn);
   const signIn = useSignIn();
-  const { address, estate, spot } = useChosenAddress();
+  const { address, recipient, estate, spot } = useChosenAddress();
   const shops = (key: string, query: string) =>
     [
       ['businesses', key, spot],
@@ -123,10 +123,14 @@ export default function Home() {
               <MapPin size={22} color={colors.charcoal} />
               <View style={{ flexShrink: 1 }}>
                 <Text v="tiny" color={colors.charcoal}>
-                  {t('home.deliverTo')}
+                  {t(recipient ? 'people.sendingTo' : 'home.deliverTo')}
                 </Text>
                 <Text v="name" numberOfLines={1} style={{ fontFamily: font.heavy }}>
-                  {address ? `${address.label} · ${address.estate}` : estate}
+                  {recipient
+                    ? `${recipient.name} · ${recipient.estate}`
+                    : address
+                      ? `${address.label} · ${address.estate}`
+                      : estate}
                 </Text>
               </View>
               <ChevronDown size={18} color={colors.charcoal} />

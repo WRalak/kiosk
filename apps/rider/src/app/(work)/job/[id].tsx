@@ -1,14 +1,15 @@
-import { formatMoney } from '@kiosk/utilities';
+import { formatMoney, formatPhone } from '@kiosk/utilities';
 import { okResponse, riderJob, type RiderJob } from '@kiosk/validation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Check, MapPin, Navigation, Phone, Shield, Store } from '@kiosk/ui/icons';
+import { Check, Gift, MapPin, Navigation, Phone, Shield, Store } from '@kiosk/ui/icons';
 import { useState } from 'react';
 import { Linking, Platform, View } from 'react-native';
 import { Bone, Loaded, message } from '@kiosk/ui/states';
 import { PinBoxes } from '@kiosk/ui/pin';
 import { TrackMap } from '@kiosk/ui/track';
 import {
+  Badge,
   Button,
   Card,
   Choice,
@@ -170,6 +171,11 @@ function Job({ job }: { job: RiderJob }) {
         <Row gap={12}>
           <Picture source={avatars.customer} size={44} round={22} />
           <View style={{ flex: 1 }}>
+            {drop.forOther && (
+              <Row>
+                <Badge label={t(drop.gift ? 'other.gift' : 'other.badge')} tone="orange" />
+              </Row>
+            )}
             <Text v="name">{drop.customer}</Text>
             <Text v="small">{`${drop.estate} · #${drop.number}`}</Text>
           </View>
@@ -184,7 +190,21 @@ function Job({ job }: { job: RiderJob }) {
         {drop.directions && <Text color={colors.charcoal}>{drop.directions}</Text>}
         {drop.instructions && <Text v="small">“{drop.instructions}”</Text>}
         <Links at={drop.at} label={drop.customer} phone={drop.phone} call={t('common.call')} />
+        {drop.altPhone && (
+          <Button
+            small
+            kind="quiet"
+            icon={Phone}
+            label={t('job.callOther', { phone: formatPhone(drop.altPhone) })}
+            onPress={() => void Linking.openURL(`tel:+${drop.altPhone}`)}
+          />
+        )}
       </Card>
+      {drop.forOther && (
+        <Tip icon={Gift} tint={colors.orangeTint}>
+          {t(drop.gift ? 'job.giftNote' : 'job.otherNote', { name: drop.customer })}
+        </Tip>
+      )}
       {drop.idAge && (
         <Card tint={colors.orangeTint}>
           <Text v="strong">{t('hand.age', { age: drop.idAge })}</Text>
@@ -252,7 +272,7 @@ function Pin({ drop, jobId }: { drop: Drop; jobId: string }) {
   return (
     <Card>
       <Text v="h3">{t('hand.pin')}</Text>
-      <Text v="small">{t('hand.pinNote')}</Text>
+      <Text v="small">{drop.forOther ? t('hand.pinOther', { name: drop.customer }) : t('hand.pinNote')}</Text>
       <PinBoxes
         value={pin}
         wrong={Boolean(confirm.error)}

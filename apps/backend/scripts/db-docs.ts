@@ -18,6 +18,7 @@ const GROUPS: [string, Record<string, string>][] = [
       role_grants: 'Which apps a person may use, and who approved it',
       sessions: 'One signed-in app on one phone. Only hashes of its keys',
       otp_codes: 'The sign-in code waiting for a number',
+      risk_events: 'Something unusual about orders for other people. A sign to look at, never proof',
       sign_in_events: 'What happened when people signed in, as keyed hashes, to spot abuse',
       rate_limits: 'How often something was tried in a period',
       admin_users: 'KIOSK staff',
@@ -57,6 +58,9 @@ const GROUPS: [string, Record<string, string>][] = [
     {
       orders: 'An order. Amounts and rates are fixed when it is placed',
       addresses: 'Where someone wants things brought',
+      recipients: 'Someone a buyer sends orders to, and where they are',
+      order_changes: 'Each change to who an order goes to or where, and who made it. Never changed',
+      recipient_notices: 'Each SMS KIOSK owed somebody who receives an order, and whether it went',
       group_baskets: 'A basket several people fill',
       promotions: 'An offer, with or without a code. Without a business it is KIOSK’s',
       promotion_uses: 'Who used a code, as a keyed hash that outlives the account',

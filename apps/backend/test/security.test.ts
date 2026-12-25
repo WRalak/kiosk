@@ -55,6 +55,8 @@ describe('every route', () => {
         "post /v1/payments/mpesa/callback/{secret}",
         "post /v1/payments/mpesa/result/{secret}",
         "post /v1/payments/mpesa/timeout/{secret}",
+        "post /v1/recipient/order",
+        "post /v1/recipient/report",
       ]
     `);
   });

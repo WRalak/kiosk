@@ -212,4 +212,9 @@ export const words = {
   'ride.available': 'Available deliveries',
   'ride.acceptOne': 'Accept',
   'ride.cashShort': 'Cash held',
+  'job.callOther': 'Call the other number, {phone}',
+  'job.otherNote':
+    'Someone else ordered this for {name}. Everything you need is on this page. If you can’t reach them, call KIOSK support.',
+  'job.giftNote':
+    'This is a gift for {name}. Don’t say what’s inside or what it cost. If you can’t reach them, call KIOSK support.',
 } as const;

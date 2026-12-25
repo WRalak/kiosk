@@ -3,7 +3,7 @@
 Written by `npm run docs:db` from [`apps/backend/src/models`](../../apps/backend/src/models). Don’t edit it by hand.
 [DATABASE_DESIGN.md](../DATABASE_DESIGN.md) explains the rules, and [the diagrams](../diagrams/database.md) show the links.
 
-68 tables, 99 foreign keys. A `bigint` holds a whole number of the currency’s smallest unit, or a count.
+72 tables, 105 foreign keys. A `bigint` holds a whole number of the currency’s smallest unit, or a count.
 A `jsonb` column is a list that belongs to its row and is only ever read and written with it.
 
 ## People and access
@@ -111,6 +111,31 @@ Rows are deleted at `expires_at`.
 | `last_sent_at` | timestamp with time zone |               |
 | `created_at`   | timestamp with time zone |               |
 | `updated_at`   | timestamp with time zone |               |
+
+### risk_events
+
+Something unusual about orders for other people. A sign to look at, never proof.
+
+| Column        | Type                     |                                                                                                                    |
+| ------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `id`          | text                     | the key                                                                                                            |
+| `country`     | text                     | `KE` `UG` `TZ` `RW` `GH` `NG`                                                                                      |
+| `kind`        | text                     | `many_people` `too_many` `large_first` `failed_before` `not_expected` `wrong_address` `cant_receive` `late_change` |
+| `account_id`  | text                     | → `accounts`                                                                                                       |
+| `order_id`    | text                     | optional, → `orders`                                                                                               |
+| `phone_hash`  | text                     | optional                                                                                                           |
+| `detail`      | text                     | starts as `""`                                                                                                     |
+| `at`          | timestamp with time zone |                                                                                                                    |
+| `outcome`     | text                     | optional, `innocent` `watching` `case_opened`                                                                      |
+| `note`        | text                     | optional                                                                                                           |
+| `reviewed_by` | text                     | optional, → `admin_users`                                                                                          |
+| `reviewed_at` | timestamp with time zone | optional                                                                                                           |
+
+Indexes:
+
+- `country, at ↓`
+- `account_id, at ↓`
+- `order_id`
 
 ### sign_in_events
 
@@ -849,6 +874,15 @@ An order. Amounts and rates are fixed when it is placed.
 | `address_directions`       | text                     | optional                                                                                                                                     |
 | `address_phone`            | text                     | optional                                                                                                                                     |
 | `address_location`         | point                    | optional                                                                                                                                     |
+| `recipient_name`           | text                     | optional                                                                                                                                     |
+| `recipient_phone`          | text                     | optional                                                                                                                                     |
+| `recipient_alt_phone`      | text                     | optional                                                                                                                                     |
+| `recipient_gift`           | boolean                  | optional                                                                                                                                     |
+| `recipient_message`        | text                     | optional                                                                                                                                     |
+| `recipient_show_sender`    | boolean                  | optional                                                                                                                                     |
+| `recipient_phone_hash`     | text                     | optional                                                                                                                                     |
+| `recipient_version`        | integer                  | optional                                                                                                                                     |
+| `recipient_link_hash`      | text                     | optional, can’t repeat                                                                                                                       |
 | `instructions`             | text                     | optional                                                                                                                                     |
 | `payment_method`           | text                     | `mpesa` `cash` `airtel` `mtn` `telecel` `tigo` `card` `bank` `ussd`                                                                          |
 | `payment_status`           | text                     | `unpaid` `processing` `paid` `failed` `refunded`, starts as `"unpaid"`                                                                       |
@@ -897,6 +931,7 @@ Must be true:
 
 Indexes:
 
+- `recipient_phone_hash, created_at ↓` · only where `recipient_phone_hash is not null`
 - `business_id, created_at ↓`
 - `customer_id, created_at ↓`
 - `rider_id, created_at ↓`
@@ -931,6 +966,82 @@ Where someone wants things brought.
 Indexes:
 
 - `account_id`
+
+### recipients
+
+Someone a buyer sends orders to, and where they are.
+
+| Column         | Type                     |                               |
+| -------------- | ------------------------ | ----------------------------- |
+| `id`           | text                     | the key                       |
+| `country`      | text                     | `KE` `UG` `TZ` `RW` `GH` `NG` |
+| `account_id`   | text                     | → `accounts`                  |
+| `name`         | text                     |                               |
+| `phone`        | text                     |                               |
+| `alt_phone`    | text                     | optional                      |
+| `estate`       | text                     |                               |
+| `city`         | text                     | optional                      |
+| `region`       | text                     | optional                      |
+| `street`       | text                     | optional                      |
+| `landmark`     | text                     |                               |
+| `building`     | text                     | starts as `""`                |
+| `house`        | text                     | optional                      |
+| `directions`   | text                     | optional                      |
+| `location`     | point                    | optional                      |
+| `keep`         | boolean                  | starts as `true`              |
+| `last_used_at` | timestamp with time zone | optional                      |
+| `created_at`   | timestamp with time zone |                               |
+| `updated_at`   | timestamp with time zone |                               |
+
+Indexes:
+
+- `account_id`
+
+### order_changes
+
+Each change to who an order goes to or where, and who made it. Never changed.
+
+**The database refuses any change or deletion.**
+
+| Column     | Type                     |                               |
+| ---------- | ------------------------ | ----------------------------- |
+| `id`       | text                     | the key                       |
+| `country`  | text                     | `KE` `UG` `TZ` `RW` `GH` `NG` |
+| `order_id` | text                     | → `orders`                    |
+| `by`       | text                     |                               |
+| `by_kind`  | text                     | `customer` `staff`            |
+| `verified` | text                     | `session` `code` `staff`      |
+| `changed`  | text                     |                               |
+| `before`   | jsonb                    |                               |
+| `after`    | jsonb                    |                               |
+| `reason`   | text                     | optional                      |
+| `at`       | timestamp with time zone |                               |
+
+Indexes:
+
+- `order_id, at ↓`
+
+### recipient_notices
+
+Each SMS KIOSK owed somebody who receives an order, and whether it went.
+
+| Column     | Type                     |                                                                |
+| ---------- | ------------------------ | -------------------------------------------------------------- |
+| `id`       | text                     | the key                                                        |
+| `country`  | text                     | `KE` `UG` `TZ` `RW` `GH` `NG`                                  |
+| `order_id` | text                     | → `orders`                                                     |
+| `kind`     | text                     | `sent_to_you` `on_the_way` `delivered` `cancelled` `withdrawn` |
+| `version`  | integer                  |                                                                |
+| `sent`     | boolean                  |                                                                |
+| `at`       | timestamp with time zone |                                                                |
+
+Must be true:
+
+- `version >= 1`
+
+Indexes:
+
+- `order_id, at`
 
 ### group_baskets
 
@@ -1521,7 +1632,7 @@ Fees, pay, limits and languages, by version.
 | ---------------- | ------------------------ | ----------------------------- |
 | `id`             | text                     | the key                       |
 | `country`        | text                     | `KE` `UG` `TZ` `RW` `GH` `NG` |
-| `key`            | text                     | one of 19 values              |
+| `key`            | text                     | one of 20 values              |
 | `value`          | jsonb                    |                               |
 | `effective_from` | timestamp with time zone |                               |
 | `note`           | text                     | optional                      |

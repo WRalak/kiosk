@@ -83,6 +83,20 @@ a `checkoutUrl` to open. Neither means paid: ask `GET /v1/payments/:orderId/stat
 | `PUT /v1/rider/emergency-contact`, `POST /v1/rider/sos`     | Safety. Opens an urgent ticket and messages the rider's own contact              |
 | `/v1/admin/countries`, `/check`, `/open`, `/v1/admin/zones` | Signing a country's checks, opening it, adding neighbourhoods                    |
 
+## Orders for someone else
+
+| Path                                    | What it does                                                   |
+| --------------------------------------- | -------------------------------------------------------------- |
+| `/v1/customer/recipients`, `/:id`       | The people a buyer sends to                                    |
+| `POST /v1/customer/confirm-code`        | Texts the buyer a code, for when an answer is `CONFIRM_NEEDED` |
+| `PUT /v1/customer/orders/:id/recipient` | Changes who receives it or where                               |
+| `POST /v1/recipient/order`, `/report`   | For the recipient, with the key from their link and no account |
+| `/v1/admin/risks`, `/:id`               | Unusual patterns, and what staff decided                       |
+| `POST /v1/admin/orders/:id/address`     | Staff correct an address, with a reason                        |
+
+A quote and an order take `recipientId` and `gift`. An order also takes `message`, `showSender` and `confirmCode`. The payment
+status has `cashAllowed`. All are optional or new, so older apps keep working.
+
 ## Live updates
 
 Socket.IO on the same address. Connect with `auth: { token }`, then watch an order. The server checks that the order is

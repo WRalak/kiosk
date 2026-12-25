@@ -106,4 +106,8 @@ export const wordsSw: Partial<Record<keyof typeof words, string>> = {
   'apply.open': 'Anza kazi',
   'ride.available': 'Kazi zinazopatikana',
   'ride.acceptOne': 'Kubali',
+  'job.callOther': 'Piga nambari nyingine, {phone}',
+  'job.otherNote':
+    'Mtu mwingine amemwagizia {name}. Kila unachohitaji kiko hapa. Usipompata, piga simu KIOSK.',
+  'job.giftNote': 'Hii ni zawadi ya {name}. Usiseme kilichomo wala bei. Usipompata, piga simu KIOSK.',
 };

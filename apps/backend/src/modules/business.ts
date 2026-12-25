@@ -57,6 +57,9 @@ const summary = (o: OrderDoc, customer: AccountDoc | undefined): z.input<typeof 
   scheduledFor: o.scheduledFor?.toISOString() ?? null,
   customer: { name: customer?.name || 'Customer', estate: o.address?.estate ?? null },
   items: toItems(o),
+  forOther: o.recipient
+    ? { name: o.recipient.name ?? 'Someone else', gift: o.recipient.gift ?? false }
+    : null,
 });
 
 /** How long after an order a shop can still see the customer's number and address. */
@@ -69,7 +72,8 @@ export async function carrierOf(o: OrderDoc): Promise<string | null> {
 }
 
 async function detail(o: OrderDoc): Promise<z.input<typeof businessOrder>> {
-  const [customer, rider] = await Promise.all([
+  const [business, customer, rider] = await Promise.all([
+    Business.findById(o.businessId).orFail(),
     Account.findById(o.customerId),
     o.riderId && !isClosed(o.status) ? Rider.findById(o.riderId) : null,
   ]);
@@ -78,6 +82,11 @@ async function detail(o: OrderDoc): Promise<z.input<typeof businessOrder>> {
   const closed = isClosed(o.status) && (o.history.at(-1)?.at ?? o.createdAt);
   const reachable = !closed || Date.now() - closed.getTime() < CONTACT_DAYS * 86_400_000;
   const address = toOrderAddress(o);
+  const to = o.recipient;
+  /** A KIOSK rider finds the recipient, so the shop needs their number and door only when its own staff go. */
+  const own =
+    o.deliveryMode === 'own_staff' || (!o.deliveryMode && !business.deliveryModes.includes('kiosk_rider'));
+  const seesDoor = reachable && (!to || own);
   return {
     ...summary(o, customer ?? undefined),
     customer: {
@@ -86,7 +95,7 @@ async function detail(o: OrderDoc): Promise<z.input<typeof businessOrder>> {
       estate: o.address?.estate ?? null,
     },
     address:
-      address && !reachable
+      address && !seesDoor
         ? {
             ...address,
             landmark: '',
@@ -110,6 +119,15 @@ async function detail(o: OrderDoc): Promise<z.input<typeof businessOrder>> {
         : null,
     carrier: await carrierOf(o),
     idAge: o.idAge ?? null,
+    recipient: to
+      ? {
+          name: to.name ?? 'Someone else',
+          phone: seesDoor ? (to.phone ?? null) : null,
+          altPhone: seesDoor ? (to.altPhone ?? null) : null,
+          gift: to.gift ?? false,
+          message: reachable ? (to.message ?? null) : null,
+        }
+      : null,
   };
 }
 

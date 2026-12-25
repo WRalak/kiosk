@@ -7,6 +7,7 @@ import type { shared } from './words';
  */
 export const sharedSw: Partial<Record<keyof typeof shared, string>> = {
   'common.back': 'Rudi',
+  'common.seeAll': 'Ona zote',
   'common.close': 'Funga',
   'common.change': 'Badilisha',
   'common.continue': 'Endelea',

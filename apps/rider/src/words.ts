@@ -16,7 +16,6 @@ export const words = {
   'apply.riderRules':
     'Every delivery ends with the customer’s 4-digit PIN. Cash you collect belongs to KIOSK until you send it in.',
   'apply.riderStatus': 'Rider application',
-  'ride.hi': 'Hi, {name}',
   'ride.on': 'Online',
   'ride.off': 'Offline',
   'ride.stuck': 'Your location isn’t getting through. Customers can’t see you until the signal is back.',
@@ -36,13 +35,10 @@ export const words = {
   'ride.shareNext':
     'Your phone will ask next. You can still go online without it; jobs are then matched by your area ({estate}).',
   'ride.without': 'Go online without location',
-  'ride.cash': 'Cash to hand in',
   'ride.rating': 'Rating',
   'ride.onTime': 'On time',
   'ride.yours': 'Your delivery · #{number}',
   'ride.open': 'Open delivery',
-  'ride.oneJob': '1 job near you',
-  'ride.nJobs': '{n} jobs near you',
   'ride.busy': 'Busy right now: {places}. Stay close to get jobs faster.',
   'ride.youEarn': 'You earn',
   'ride.trip': '{km} km · ~{n} min',
@@ -204,4 +200,7 @@ export const words = {
   'safety.tip3': 'Stop before you look at the phone.',
   'safety.tip4': 'If a drop feels wrong, don’t go in. Call the customer to come out, or report it.',
   'ride.hiLabel': 'Today you’ve earned',
+  'ride.available': 'Available deliveries',
+  'ride.acceptOne': 'Accept',
+  'ride.cashShort': 'Cash held',
 } as const;

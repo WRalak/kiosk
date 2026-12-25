@@ -1,7 +1,7 @@
 import { useSession } from '@kiosk/authentication';
 import { workPage } from '@kiosk/authentication/work';
-import { Button, Card, colors, Picture, Row, Screen, Text } from '@kiosk/ui';
-import { logo } from '@kiosk/ui/brand';
+import { Button, Card, colors, Row, Screen, Text } from '@kiosk/ui';
+import { Logo } from '@kiosk/ui/logo';
 import { ReceiptText, Store, Wallet } from '@kiosk/ui/icons';
 import { Redirect, useRouter } from 'expo-router';
 import { View } from 'react-native';
@@ -29,19 +29,11 @@ export default function Welcome() {
         </>
       }
     >
-      <Row gap={12}>
-        <Picture
-          source={logo}
-          size={56}
-          round={16}
-          accessible={false}
-          style={{ backgroundColor: 'transparent' }}
-        />
-        <Text v="title">{t('welcome.app')}</Text>
-      </Row>
-      <Text v="display" style={{ marginTop: 6 }}>
-        {t('welcome.title')}
+      <Logo size={52} />
+      <Text v="label" color={colors.muted}>
+        {t('welcome.app')}
       </Text>
+      <Text v="display">{t('welcome.title')}</Text>
       <Text>{t('welcome.intro')}</Text>
       {POINTS.map(({ icon: Icon, title, body }) => (
         <Card key={title}>

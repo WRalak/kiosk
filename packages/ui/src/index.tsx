@@ -1,8 +1,7 @@
 import { colors, radius, sizes } from '@kiosk/design-tokens';
 import { Image, type ImageProps } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import { Check, ChevronLeft, ChevronRight, Minus, Plus, type LucideIcon } from './icons';
+import { ArrowRight, Check, ChevronLeft, ChevronRight, Minus, Plus, type LucideIcon } from './icons';
 import type { ReactElement, ReactNode } from 'react';
 import {
   ActivityIndicator,
@@ -100,10 +99,8 @@ interface Frame {
   footer?: ReactNode;
   top?: number;
   refresh?: { busy: boolean; go: () => void };
-  /** The page starts with a dark `Hero`, so the clock and battery above it are drawn in white. */
-  dark?: boolean;
 }
-function Shell({ title, back, onBack, footer, dark = false, children }: Frame & { children: ReactNode }) {
+function Shell({ title, back, onBack, footer, children }: Frame & { children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const goBack = onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')));
@@ -113,8 +110,7 @@ function Shell({ title, back, onBack, footer, dark = false, children }: Frame & 
       // On Android too: the app draws behind the keyboard, which would otherwise cover the button at the bottom.
       behavior="padding"
     >
-      {dark && <StatusBar style="light" />}
-      <View style={{ height: insets.top, backgroundColor: dark ? colors.charcoal : undefined }} />
+      <View style={{ height: insets.top }} />
       {title !== undefined && (
         <Row gap={8} style={{ paddingHorizontal: 16, paddingTop: 18, paddingBottom: 10 }}>
           {back !== false && <IconButton icon={ChevronLeft} label={t('common.back')} onPress={goBack} />}
@@ -128,27 +124,6 @@ function Shell({ title, back, onBack, footer, dark = false, children }: Frame & 
     </KeyboardAvoidingView>
   );
 }
-/** The dark top of a work page, with rounded corners below. What matters most now goes in it, large. */
-export const Hero = ({ children, tint = colors.charcoal }: { children: ReactNode; tint?: string }) => (
-  <View
-    style={{
-      marginHorizontal: -16,
-      marginTop: -HERO_LIFT,
-      paddingTop: HERO_LIFT + 16,
-      paddingHorizontal: 20,
-      paddingBottom: 22,
-      gap: 14,
-      backgroundColor: tint,
-      borderBottomLeftRadius: 32,
-      borderBottomRightRadius: 32,
-    }}
-  >
-    {children}
-  </View>
-);
-/** Enough to colour what shows when the page is pulled down. */
-const HERO_LIFT = 400;
-
 const puller = (refresh: Frame['refresh']) =>
   refresh && <RefreshControl refreshing={refresh.busy} onRefresh={refresh.go} tintColor={colors.orange} />;
 
@@ -745,6 +720,95 @@ export const Line = ({
     </Text>
     <Text color={tone ?? colors.charcoal} style={{ fontFamily: total ? font.bold : font.semibold }}>
       {value}
+    </Text>
+  </Row>
+);
+
+/** One figure under a coloured icon. Four fit across a phone. */
+export const Tile = ({
+  icon: Icon,
+  color,
+  value,
+  label,
+}: {
+  icon: LucideIcon;
+  color: string;
+  value: string;
+  label: string;
+}) => (
+  <View
+    accessible
+    accessibilityLabel={`${label}, ${value}`}
+    style={{
+      flex: 1,
+      alignItems: 'center',
+      gap: 3,
+      paddingVertical: 12,
+      paddingHorizontal: 1,
+      borderRadius: 16,
+      backgroundColor: colors.white,
+    }}
+  >
+    <Icon size={24} color={color} />
+    <Text v="title" numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.3}>
+      {value}
+    </Text>
+    <Text
+      v="tiny"
+      center
+      numberOfLines={2}
+      maxFontSizeMultiplier={1.2}
+      style={{ fontSize: 12, lineHeight: 15 }}
+    >
+      {label}
+    </Text>
+  </View>
+);
+
+/** The name of a part of a page, how many it holds, and the way to the rest. */
+export const Heading = ({
+  title,
+  count = 0,
+  onAll,
+}: {
+  title: string;
+  count?: number;
+  onAll?: () => void;
+}) => (
+  <Row gap={8}>
+    <Text v="h3">{title}</Text>
+    {count > 0 && (
+      <View style={{ minWidth: 22, borderRadius: 11, paddingHorizontal: 6, backgroundColor: colors.red }}>
+        <Text v="label" center color={colors.white} maxFontSizeMultiplier={1.2} style={{ lineHeight: 22 }}>
+          {count}
+        </Text>
+      </View>
+    )}
+    <View style={{ flex: 1 }} />
+    {onAll && (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${t('common.seeAll')}, ${title}`}
+        hitSlop={14}
+        onPress={onAll}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}
+      >
+        <Text v="label" color={colors.muted}>
+          {t('common.seeAll')}
+        </Text>
+        <ArrowRight size={16} color={colors.muted} />
+      </Pressable>
+    )}
+  </Row>
+);
+/** On or off, in words as well as the dot's colour. */
+export const State = ({ on, label }: { on: boolean; label: string }) => (
+  <Row gap={6}>
+    <View
+      style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: on ? colors.green : colors.muted }}
+    />
+    <Text v="small" color={colors.charcoal}>
+      {label}
     </Text>
   </Row>
 );

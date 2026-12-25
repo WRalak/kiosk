@@ -7,20 +7,8 @@ import { View } from 'react-native';
 import { DayBars } from '@kiosk/ui/chart';
 import { PayoutCard } from '@kiosk/ui/money';
 import { Bones, Loaded, message } from '@kiosk/ui/states';
-import {
-  Button,
-  Card,
-  colors,
-  Confirm,
-  Divider,
-  ErrorText,
-  Hero,
-  Line,
-  Row,
-  Screen,
-  Stat,
-  Text,
-} from '@kiosk/ui';
+import { Button, Card, colors, Confirm, Divider, ErrorText, Line, Row, Screen, Stat, Text } from '@kiosk/ui';
+import { EarnedCard } from '@/components/earned';
 import { t } from '@/i18n';
 import { api } from '@kiosk/api-client';
 import { useAct } from '@kiosk/api-client/query';
@@ -44,36 +32,25 @@ export default function Earnings() {
   );
   return (
     <Screen
-      top={0}
-      dark={earnings.data !== undefined}
+      top={18}
       refresh={{ busy: earnings.isRefetching && !earnings.isPending, go: () => void earnings.refetch() }}
     >
       <Loaded
         query={earnings}
         bones={
-          <View style={{ paddingTop: 18, gap: 12 }}>
+          <View style={{ gap: 12 }}>
             <Bones of="row" count={5} />
           </View>
         }
       >
         {(e) => (
           <>
-            <Hero>
-              <Text v="h2" color={colors.white}>
-                {t('tab.earnings')}
-              </Text>
-              <View>
-                <Text v="small" color={colors.line}>
-                  {t('period.today')}
-                </Text>
-                <Text v="display" color={colors.yellow}>
-                  {formatMoney(e.today)}
-                </Text>
-                <Text v="small" color={colors.line}>
-                  {e.deliveriesToday === 1 ? t('earn.one') : t('earn.many', { n: e.deliveriesToday })}
-                </Text>
-              </View>
-            </Hero>
+            <Text v="h1">{t('tab.earnings')}</Text>
+            <EarnedCard
+              label={t('period.today')}
+              amount={e.today}
+              note={e.deliveriesToday === 1 ? t('earn.one') : t('earn.many', { n: e.deliveriesToday })}
+            />
             <Card>
               <Row>
                 <Text v="h3" style={{ flex: 1 }}>

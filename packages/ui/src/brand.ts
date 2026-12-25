@@ -1,6 +1,7 @@
 import type { ImageSource } from 'expo-image';
 
 type Art = ImageSource | number;
+/** Drawn in assets/logo.svg. */
 export const logo: Art = require('../assets/logo.png');
 export const avatars = {
   customer: require('../assets/avatar-customer.png') as Art,

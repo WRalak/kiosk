@@ -1,14 +1,13 @@
 /** The words only KIOSK Customer uses, and shared ones it says its own way. */
 export const words = {
   'app.tagline': 'Your Neighbourhood.\nEverything Delivered.',
-  'common.seeAll': 'See all',
   'common.signIn': 'Sign in',
   'common.minutes': '{from}–{to} min',
   'welcome.login': 'I already have an account',
   'tab.explore': 'Explore',
   'tab.favourites': 'Favourites',
   'home.deliverTo': 'Deliver to',
-  'home.search': 'What are you looking for today?',
+  'home.search': 'What do you need today?',
   'home.promoBody': 'Use code {code} at checkout',
   'home.near': 'Near you',
   'home.popular': 'Popular',
@@ -280,4 +279,6 @@ export const words = {
   'store.shareText': 'I’m shopping from {shop} in {estate} on KIOSK. Find it in the KIOSK app.',
   'store.share': 'Share this shop on WhatsApp',
   'track.shareText': 'My KIOSK order {number} from {shop}: {status}.',
+  'home.banner': 'Fresh groceries, delivered',
+  'home.shopNow': 'Shop now',
 } as const;

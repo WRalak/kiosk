@@ -104,19 +104,21 @@ Technical ones are in [ARCHITECTURE_DECISION_RECORDS](ARCHITECTURE_DECISION_RECO
 
 ## Other choices
 
-| Rule                                                                                                | Why                                                                                                                         |
-| --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Riders see jobs within 8 km of where they are, or of their home estate if they don't share location |                                                                                                                             |
-| 300 requests a minute per session, or per device before signing in                                  | Kenyan mobile networks put many people behind one address                                                                   |
-| Shops give a separate phone number, shown only to customers who order there                         | The owner's own number is their login                                                                                       |
-| Staff reorder and hide categories. Staff add estates; a new category needs a code change            | A category has a fixed picture and rules                                                                                    |
-| The console's live map uses Google's streets, with KIOSK's markers drawn over them                  | The owner chose Google. Markers of our own keep names and positions away from Google, and work without it                   |
-| Android without a Google Maps key, and the web version, draw a simple map                           | Google's map would crash                                                                                                    |
-| `0800 720 000` is the support number from the designs, shown until you set `SUPPORT_PHONE`          | **Placeholder. Production refuses it**                                                                                      |
-| Satoshi for all text, instead of Inter and Plus Jakarta Sans in the designs                         | The owner's choice. Its licence allows apps and websites but not repositories, so `npm install` downloads it from Fontshare |
-| Code lifetime, tries and request limits are not settings                                            | They are security rules, and a setting could weaken them by accident                                                        |
-| Live M-Pesa is refused unless `KIOSK_ENV` is production                                             | Anyone can sign in elsewhere with the public test code                                                                      |
-| The privacy policy and terms are a first draft                                                      | **A lawyer should read them before launch**                                                                                 |
+| Rule                                                                                                | Why                                                                                                                            |
+| --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Riders see jobs within 8 km of where they are, or of their home estate if they don't share location |                                                                                                                                |
+| 300 requests a minute per session, or per device before signing in                                  | Kenyan mobile networks put many people behind one address                                                                      |
+| Shops give a separate phone number, shown only to customers who order there                         | The owner's own number is their login                                                                                          |
+| Staff reorder and hide categories. Staff add estates; a new category needs a code change            | A category has a fixed picture and rules                                                                                       |
+| The console's live map uses Google's streets, with KIOSK's markers drawn over them                  | The owner chose Google. Markers of our own keep names and positions away from Google, and work without it                      |
+| Android without a Google Maps key, and the web version, draw a simple map                           | Google's map would crash                                                                                                       |
+| `0800 720 000` is the support number from the designs, shown until you set `SUPPORT_PHONE`          | **Placeholder. Production refuses it**                                                                                         |
+| The look follows the picture the owner sent: a light page, a white tab bar, coloured round icons    | The owner's choice, and it replaces the dark tops from the first designs. The logo is redrawn in `packages/ui/assets/logo.svg` |
+| Where the look differs from that picture                                                            | Only real figures, text dark enough to read on orange and yellow, and no customer names in the console's live orders table     |
+| Satoshi for all text, instead of Inter and Plus Jakarta Sans in the designs                         | The owner's choice. Its licence allows apps and websites but not repositories, so `npm install` downloads it from Fontshare    |
+| Code lifetime, tries and request limits are not settings                                            | They are security rules, and a setting could weaken them by accident                                                           |
+| Live M-Pesa is refused unless `KIOSK_ENV` is production                                             | Anyone can sign in elsewhere with the public test code                                                                         |
+| The privacy policy and terms are a first draft                                                      | **A lawyer should read them before launch**                                                                                    |
 
 ## Three apps, and more than one country
 

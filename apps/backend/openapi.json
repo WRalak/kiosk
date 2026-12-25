@@ -12703,6 +12703,12 @@
                     "waiting": {
                       "type": "integer"
                     },
+                    "preparing": {
+                      "type": "integer"
+                    },
+                    "outNow": {
+                      "type": "integer"
+                    },
                     "lowStock": {
                       "type": "integer"
                     },
@@ -12741,6 +12747,8 @@
                     "ordersToday",
                     "salesToday",
                     "waiting",
+                    "preparing",
+                    "outNow",
                     "lowStock",
                     "liveOrder"
                   ]
@@ -18624,6 +18632,9 @@
                       "type": "integer",
                       "minimum": 0
                     },
+                    "deliveredToday": {
+                      "type": "integer"
+                    },
                     "cashInHand": {
                       "type": "integer",
                       "minimum": 0
@@ -18664,6 +18675,7 @@
                     "onTimePct",
                     "documents",
                     "earnedToday",
+                    "deliveredToday",
                     "cashInHand",
                     "busy",
                     "emergency"
@@ -18852,6 +18864,9 @@
                       "type": "integer",
                       "minimum": 0
                     },
+                    "deliveredToday": {
+                      "type": "integer"
+                    },
                     "cashInHand": {
                       "type": "integer",
                       "minimum": 0
@@ -18892,6 +18907,7 @@
                     "onTimePct",
                     "documents",
                     "earnedToday",
+                    "deliveredToday",
                     "cashInHand",
                     "busy",
                     "emergency"
@@ -19177,6 +19193,9 @@
                       "type": "integer",
                       "minimum": 0
                     },
+                    "deliveredToday": {
+                      "type": "integer"
+                    },
                     "cashInHand": {
                       "type": "integer",
                       "minimum": 0
@@ -19217,6 +19236,7 @@
                     "onTimePct",
                     "documents",
                     "earnedToday",
+                    "deliveredToday",
                     "cashInHand",
                     "busy",
                     "emergency"

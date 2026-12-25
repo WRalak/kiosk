@@ -52,6 +52,10 @@ export const businessHome = z.object({
   /** Null for staff who can't see sales. */
   salesToday: money.nullable(),
   waiting: z.number().int(),
+  /** Accepted and not yet ready. */
+  preparing: z.number().int(),
+  /** With a rider, on the way to the customer. */
+  outNow: z.number().int(),
   lowStock: z.number().int(),
   liveOrder: z
     .object({ id: objectId, number: z.string(), rider: z.string(), plate: z.string().nullable() })
@@ -299,6 +303,7 @@ export const riderResponse = z.object({
   onTimePct: z.number().int().nullable(),
   documents: z.array(z.object({ type: z.string(), verified: z.boolean() })),
   earnedToday: money,
+  deliveredToday: z.number().int(),
   cashInHand: money,
   busy: z.array(z.string()),
   /** Who hears if they ask for help. */

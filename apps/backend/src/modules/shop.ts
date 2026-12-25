@@ -70,9 +70,11 @@ export function shopRoutes(api: Api, deps: Deps): void {
       const { businessId, staffRole } = staffOf(req);
       const can = STAFF_ACCESS[staffRole];
       const today = { businessId, createdAt: { $gte: dayStart() }, ...VISIBLE };
-      const [orders, waiting, lowStock, sales, live] = await Promise.all([
+      const [orders, waiting, preparing, outNow, lowStock, sales, live] = await Promise.all([
         Order.count({ ...today, status: { $nin: ['cancelled', 'rejected'] } }),
         Order.count({ businessId, status: 'pending', ...VISIBLE }),
+        Order.count({ businessId, status: { $in: ['accepted', 'preparing'] }, ...VISIBLE }),
+        Order.count({ businessId, status: { $in: ['picked_up', 'on_the_way'] }, ...VISIBLE }),
         Product.count({ businessId, available: true, $sql: RUNNING_LOW }),
         Order.totals<{ total: number }>(
           { total: addUp(t.orders.subtotal) },
@@ -90,6 +92,8 @@ export function shopRoutes(api: Api, deps: Deps): void {
         ordersToday: orders,
         salesToday: can.includes('sales') ? sales[0]!.total : null,
         waiting,
+        preparing,
+        outNow,
         lowStock,
         liveOrder:
           live && rider && person

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { env } from '@/lib/env';
+import { Logo } from '@/ui/logo';
 
 export const metadata: Metadata = {
   title: { default: 'KIOSK', template: '%s · KIOSK' },
@@ -16,16 +17,10 @@ const LINKS = [
 export default function Site({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col bg-[#F8F8F5]">
-      <header className="bg-yellow">
-        <div className="mx-auto flex max-w-3xl items-center gap-3 px-5 py-4">
-          <span
-            aria-hidden
-            className="flex size-10 items-center justify-center rounded-xl bg-ink font-head text-xl font-extrabold text-yellow"
-          >
-            K
-          </span>
-          <a href="/about" className="font-head text-xl font-extrabold">
-            KIOSK
+      <header className="border-b-4 border-orange bg-white">
+        <div className="mx-auto max-w-3xl px-5 py-4">
+          <a href="/about">
+            <Logo height={40} />
           </a>
         </div>
       </header>

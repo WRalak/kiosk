@@ -2,25 +2,38 @@ import { formatMoney } from '@kiosk/utilities';
 import { businessHome, businessResponse } from '@kiosk/validation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { Boxes, Calculator, Eye, EyeOff } from '@kiosk/ui/icons';
-import { useSession } from '@kiosk/authentication';
+import {
+  Boxes,
+  ChartColumn,
+  CircleCheck,
+  Eye,
+  EyeOff,
+  Package,
+  ReceiptText,
+  ShoppingCart,
+  Truck,
+} from '@kiosk/ui/icons';
+import { categoryColors } from '@kiosk/design-tokens';
+import { Cover } from '@kiosk/ui/product';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import { ShopOrderCard } from '@/components/shop-order';
+import { ShopOrderCard, ShopOrderRow } from '@/components/shop-order';
 import { Bones, Loaded, message } from '@kiosk/ui/states';
 import { TrackMap } from '@kiosk/ui/track';
 import { stageText } from '@kiosk/ui/stage';
 import {
-  Badge,
+  Button,
   Card,
   colors,
+  Divider,
   ErrorText,
-  Hero,
+  Heading,
   IconButton,
   Row,
   Screen,
-  Stat,
+  State,
   Text,
+  Tile,
   Tip,
   Toggle,
 } from '@kiosk/ui';
@@ -31,9 +44,11 @@ import { useLoad } from '@kiosk/api-client/query';
 import { useAct } from '@kiosk/api-client/query';
 import { useCan, useShop, useShopOrders } from '@/lib/work';
 
+/** On the yellow card, without a box of their own. */
+const plain = { backgroundColor: 'transparent', borderBottomWidth: 0 } as const;
+
 export default function BusinessHome() {
   const router = useRouter();
-  const me = useSession((s) => s.me);
   // For when a customer can see the phone.
   const [hidden, setHidden] = useState(false);
   const client = useQueryClient();
@@ -51,10 +66,11 @@ export default function BusinessHome() {
     (next) => client.setQueryData(['shop'], next),
   );
   const waiting = (orders.data?.orders ?? []).filter((o) => o.status === 'pending');
+  const recent = (orders.data?.orders ?? []).filter((o) => o.status !== 'pending').slice(0, 4);
+  const stocks = useCan('products');
   return (
     <Screen
-      top={0}
-      dark={shop.data !== undefined}
+      top={18}
       refresh={{
         busy: home.isRefetching && !home.isPending,
         go: () => void client.invalidateQueries({ queryKey: [] }),
@@ -63,7 +79,7 @@ export default function BusinessHome() {
       <Loaded
         query={shop}
         bones={
-          <View style={{ paddingTop: 18, gap: 12 }}>
+          <View style={{ gap: 12 }}>
             <Bones of="row" count={4} />
           </View>
         }
@@ -73,68 +89,54 @@ export default function BusinessHome() {
           const paused = s.status === 'suspended';
           return (
             <>
-              <Hero>
-                <Row>
-                  <View style={{ flex: 1 }}>
-                    <Text v="small" color={colors.line}>
-                      {t('shop.hello', { name: me?.name.split(' ')[0] ?? '' })}
-                    </Text>
-                    <Text v="h2" color={colors.white}>
-                      {s.name}
-                    </Text>
-                    <Text v="small" color={colors.line}>{`${t(`staff.${s.staffRole}`)} · ${s.estate}`}</Text>
-                  </View>
-                  {s.permissions.includes('sales') && (
-                    <IconButton
-                      icon={Calculator}
-                      size={20}
-                      label={t('day.title')}
-                      onPress={() => router.push('/day')}
-                    />
-                  )}
-                </Row>
-                {home.data?.salesToday !== null && (
-                  <Card tint={colors.yellow} gap={2}>
-                    <Row>
-                      <Text v="small" color={colors.charcoal} style={{ flex: 1 }}>
-                        {t('shop.salesToday')}
-                      </Text>
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={t(hidden ? 'shop.show' : 'shop.hide')}
-                        hitSlop={14}
-                        onPress={() => setHidden(!hidden)}
-                      >
-                        {hidden ? (
-                          <EyeOff size={20} color={colors.charcoal} />
-                        ) : (
-                          <Eye size={20} color={colors.charcoal} />
-                        )}
-                      </Pressable>
-                    </Row>
-                    <Text v="display">
-                      {hidden ? '••••' : home.data ? formatMoney(home.data.salesToday!) : '–'}
-                    </Text>
-                  </Card>
-                )}
-              </Hero>
-              {paused ? (
-                <Card tint={colors.redTint}>
-                  <Text v="strong">{t('shop.suspended')}</Text>
-                  <Text v="small" color={colors.charcoal}>
-                    {t('shop.suspendedBody')}
+              <Row gap={12}>
+                <View style={{ width: 56 }}>
+                  <Cover business={s} height={56} round={28} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text v="h2" numberOfLines={2}>
+                    {s.name}
                   </Text>
-                </Card>
-              ) : (
-                <Card tint={on ? colors.greenTint : colors.sand}>
-                  <Row>
-                    <View style={{ flex: 1 }}>
-                      <Text v="strong">{t(on ? 'shop.open' : 'shop.closed')}</Text>
-                      <Text v="tiny">
-                        {on ? t('shop.openUntil', { time: s.closesAt }) : t('shop.closedNote')}
+                  <State
+                    on={on && !paused}
+                    label={t(paused ? 'shop.suspended' : on ? 'shop.open' : 'shop.closed')}
+                  />
+                </View>
+                {!paused && <Toggle on={on} label={t('shop.open')} onChange={(next) => open.mutate(next)} />}
+              </Row>
+              <Text v="small">
+                {paused
+                  ? t('shop.suspendedBody')
+                  : [
+                      on ? t('shop.openUntil', { time: s.closesAt }) : t('shop.closedNote'),
+                      `${t(`staff.${s.staffRole}`)} · ${s.estate}`,
+                    ].join('\n')}
+              </Text>
+              {home.data?.salesToday !== null && (
+                <Card tint={colors.yellow} pad={18}>
+                  <Row gap={6}>
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text v="strong">{t('shop.salesToday')}</Text>
+                      <Text v="display" numberOfLines={1} adjustsFontSizeToFit>
+                        {hidden ? '••••' : home.data ? formatMoney(home.data.salesToday!) : '–'}
                       </Text>
                     </View>
-                    <Toggle on={on} label={t('shop.open')} onChange={(next) => open.mutate(next)} />
+                    <IconButton
+                      icon={hidden ? EyeOff : Eye}
+                      size={20}
+                      label={t(hidden ? 'shop.show' : 'shop.hide')}
+                      style={plain}
+                      onPress={() => setHidden(!hidden)}
+                    />
+                    {s.permissions.includes('sales') && (
+                      <IconButton
+                        icon={ChartColumn}
+                        size={34}
+                        label={t('day.title')}
+                        style={plain}
+                        onPress={() => router.push('/day')}
+                      />
+                    )}
                   </Row>
                 </Card>
               )}
@@ -143,9 +145,31 @@ export default function BusinessHome() {
         }}
       </Loaded>
       {open.error && <ErrorText>{message(open.error)}</ErrorText>}
-      <Row style={{ alignItems: 'stretch' }}>
-        <Stat label={t('shop.ordersToday')} value={String(home.data?.ordersToday ?? '–')} />
-        <Stat label={t('shop.waiting')} value={String(home.data?.waiting ?? '–')} />
+      <Row gap={8} style={{ alignItems: 'stretch' }}>
+        <Tile
+          icon={ShoppingCart}
+          color={categoryColors.electronics}
+          value={String(home.data?.waiting ?? '–')}
+          label={t('shop.newOrders')}
+        />
+        <Tile
+          icon={CircleCheck}
+          color={colors.green}
+          value={String(home.data?.preparing ?? '–')}
+          label={t('status.preparing')}
+        />
+        <Tile
+          icon={Truck}
+          color={categoryColors.fashion}
+          value={String(home.data?.outNow ?? '–')}
+          label={t('shop.outNow')}
+        />
+        <Tile
+          icon={ReceiptText}
+          color={categoryColors.hardware}
+          value={String(home.data?.ordersToday ?? '–')}
+          label={t('shop.ordersToday')}
+        />
       </Row>
       {live && track && track.stage !== 'none' && track.stage !== 'delivered' && (
         <Pressable accessibilityRole="button" onPress={() => router.push(`/order/${live.id}`)}>
@@ -170,22 +194,39 @@ export default function BusinessHome() {
         </Pressable>
       )}
       {sees && (
-        <>
-          <Row>
-            <Text v="h3" style={{ flex: 1 }}>
-              {t('shop.newOrders')}
-            </Text>
-            {waiting.length > 0 && <Badge tone="yellow" label={t('shop.nWaiting', { n: waiting.length })} />}
-          </Row>
-          <Loaded
-            query={orders}
-            bones={<Bones of="row" count={2} />}
-            isEmpty={() => waiting.length === 0}
-            empty={<Text>{t('shop.noneWaiting')}</Text>}
-          >
-            {() => waiting.map((o) => <ShopOrderCard key={o.id} order={o} />)}
-          </Loaded>
-        </>
+        <Loaded query={orders} bones={<Bones of="row" count={3} />}>
+          {() => (
+            <>
+              <Heading title={t('shop.newOrders')} count={waiting.length} />
+              {waiting.length ? (
+                waiting.map((o) => <ShopOrderCard key={o.id} order={o} />)
+              ) : (
+                <Text>{t('shop.noneWaiting')}</Text>
+              )}
+              {recent.length > 0 && (
+                <>
+                  <Heading title={t('shop.recent')} onAll={() => router.navigate('/orders')} />
+                  <Card pad={0} gap={0}>
+                    {recent.map((o, i) => (
+                      <View key={o.id}>
+                        {i > 0 && <Divider />}
+                        <ShopOrderRow order={o} />
+                      </View>
+                    ))}
+                  </Card>
+                </>
+              )}
+            </>
+          )}
+        </Loaded>
+      )}
+      {stocks && (
+        <Button
+          kind="yellow"
+          icon={Package}
+          label={t('shop.manage')}
+          onPress={() => router.navigate('/products')}
+        />
       )}
     </Screen>
   );

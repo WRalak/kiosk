@@ -96,6 +96,60 @@ export const ShopCard = memo(function ShopCard({
   );
 });
 
+/** Half as wide as the page, for the rails on the home page. */
+export const SmallShop = memo(function SmallShop({ business }: { business: BusinessCard }) {
+  const router = useRouter();
+  const about = [
+    business.rating?.toFixed(1) ?? t('store.new'),
+    business.distanceKm !== null && `${Math.max(0.1, business.distanceKm).toFixed(1)} km`,
+  ].filter(Boolean);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={[
+        business.name,
+        place(business),
+        business.openNow ? t('store.open') : t('store.closed'),
+        business.offer,
+        t('common.minutes', business.minutes),
+        fee(business.deliveryFee),
+      ]
+        .filter(Boolean)
+        .join(', ')}
+      onPress={() => router.push(`/store/${business.id}`)}
+      style={{
+        flexGrow: 1,
+        flexBasis: '46%',
+        maxWidth: '50%',
+        borderRadius: 18,
+        overflow: 'hidden',
+        backgroundColor: colors.white,
+      }}
+    >
+      <Cover business={business} height={96} round={0} />
+      <View style={{ position: 'absolute', left: 8, top: 8, right: 8, flexDirection: 'row' }}>
+        {!business.openNow ? (
+          <Badge tone="sand" label={t('store.closed')} />
+        ) : (
+          business.offer && <Badge tone="dark" label={business.offer} />
+        )}
+      </View>
+      <View style={{ padding: 10, gap: 3, flex: 1 }}>
+        <Text v="name" numberOfLines={2} style={{ flex: 1 }}>
+          {business.name}
+        </Text>
+        <Row gap={4}>
+          <Star size={14} color={colors.orangeText} />
+          <Text v="tiny" bold color={colors.charcoal} style={{ flex: 1 }}>
+            {about.join(' · ')}
+          </Text>
+        </Row>
+        <Text v="tiny">{`${t('common.minutes', business.minutes)} · ${fee(business.deliveryFee)}`}</Text>
+      </View>
+    </Pressable>
+  );
+});
+
 /** Paid placements, if advertising is switched on. Nothing is shown, and no space is left, when it isn't. */
 export function Sponsored({ placement, category }: { placement: AdPlacement; category?: Category }) {
   const { estate } = useChosenAddress();

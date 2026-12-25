@@ -2,7 +2,8 @@ import type { OrderStatus } from '@kiosk/shared-types';
 import { formatMoney } from '@kiosk/utilities';
 import type { businessOrderSummary } from '@kiosk/validation';
 import { useRouter } from 'expo-router';
-import { Lock } from '@kiosk/ui/icons';
+import { Dot } from '@kiosk/ui/category';
+import { Lock, ShoppingBag } from '@kiosk/ui/icons';
 import { Pressable, View } from 'react-native';
 import type { z } from 'zod';
 import { t, type Key } from '@/i18n';
@@ -94,6 +95,32 @@ export function ShopOrderCard({ order }: { order: ShopOrder }) {
           <Badge label={t(paid.label)} tone={paid.tone} />
         </Row>
       </Card>
+    </Pressable>
+  );
+}
+
+/** One line for an order that nobody has to answer. */
+export function ShopOrderRow({ order }: { order: ShopOrder }) {
+  const router = useRouter();
+  const state = shopBadge(order.status);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={[
+        `#${order.number}`,
+        ago(order.placedAt),
+        formatMoney(order.total),
+        t(state.label),
+      ].join(', ')}
+      onPress={() => router.push(`/order/${order.id}`)}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, minHeight: 64 }}
+    >
+      <Dot icon={ShoppingBag} color={colors.orangeDeep} size={40} />
+      <View style={{ flex: 1 }}>
+        <Text v="strong">{`#${order.number}`}</Text>
+        <Text v="tiny">{`${ago(order.placedAt)} · ${formatMoney(order.total)}`}</Text>
+      </View>
+      <Badge label={t(state.label)} tone={state.tone} />
     </Pressable>
   );
 }

@@ -16,6 +16,7 @@
     "tailwindcss": "^4.3.5"
   },
   "dependencies": {
+    "@kiosk/design-tokens": "^0.1.0",
     "@kiosk/shared-types": "^0.1.0",
     "@kiosk/utilities": "^0.1.0",
     "@kiosk/validation": "^0.1.0",

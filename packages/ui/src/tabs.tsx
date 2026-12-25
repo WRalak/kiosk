@@ -1,4 +1,3 @@
-import { roleColors } from '@kiosk/design-tokens';
 import type { Role } from '@kiosk/shared-types';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import type { LucideIcon } from 'lucide-react-native';
@@ -6,15 +5,16 @@ import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, font } from '.';
 
-/** The bar in the designs: a pill in the role's colour behind the current tab's icon. */
+/** Readable on white, which the plain orange and yellow aren't. */
+const INK = { customer: colors.orangeText, business: colors.yellowText, rider: colors.greenDark } as const;
+const TINT = { customer: colors.orangeTint, business: colors.yellowTint, rider: colors.greenTint } as const;
+
+/** The bar in the designs: the current tab is in the app's colour, bold, with a tint behind its icon. */
 export const tabBar = (role: Role, tabs: () => Record<string, { icon: LucideIcon; label: string }>) =>
   function TabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
     const insets = useSafeAreaInsets();
     // Asked for each time, so the words follow the chosen language.
     const shown = tabs();
-    // The two work apps have a dark bar, so nobody mistakes them for the shopping one.
-    const dark = role !== 'customer';
-    const quiet = dark ? '#C9CCD1' : colors.muted;
     return (
       <View
         accessibilityRole="tablist"
@@ -23,10 +23,9 @@ export const tabBar = (role: Role, tabs: () => Record<string, { icon: LucideIcon
           paddingTop: 6,
           paddingHorizontal: 6,
           paddingBottom: Math.max(14, insets.bottom),
-          backgroundColor: dark ? colors.charcoal : colors.white,
-          borderTopWidth: dark ? 0 : 1,
+          backgroundColor: colors.white,
+          borderTopWidth: 1,
           borderColor: colors.line,
-          ...(dark && { borderTopLeftRadius: 24, borderTopRightRadius: 24 }),
         }}
       >
         {state.routes.map((route, i) => {
@@ -57,10 +56,10 @@ export const tabBar = (role: Role, tabs: () => Record<string, { icon: LucideIcon
                   borderRadius: 16,
                   alignItems: 'center',
                   justifyContent: 'center',
-                  backgroundColor: on ? roleColors[role].background : 'transparent',
+                  backgroundColor: on ? TINT[role] : 'transparent',
                 }}
               >
-                <Icon size={20} color={on ? roleColors[role].text : quiet} />
+                <Icon size={21} color={on ? INK[role] : colors.muted} />
               </View>
               <Text
                 numberOfLines={1}
@@ -68,7 +67,7 @@ export const tabBar = (role: Role, tabs: () => Record<string, { icon: LucideIcon
                 style={{
                   fontFamily: on ? font.bold : font.medium,
                   fontSize: 11,
-                  color: on ? (dark ? colors.white : colors.charcoal) : quiet,
+                  color: on ? INK[role] : colors.muted,
                 }}
               >
                 {tab.label}

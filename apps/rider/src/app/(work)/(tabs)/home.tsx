@@ -1,17 +1,32 @@
+import { useSession } from '@kiosk/authentication';
+import { useTracking } from '@kiosk/api-client/live';
+import { categoryColors } from '@kiosk/design-tokens';
+import {
+  Button,
+  Card,
+  colors,
+  ErrorText,
+  Heading,
+  IconButton,
+  Row,
+  Screen,
+  Text,
+  Tile,
+  Tip,
+} from '@kiosk/ui';
+import { Dot } from '@kiosk/ui/category';
+import { Banknote, CircleCheck, Clock, MapPin, Shield, ShoppingBag, Star } from '@kiosk/ui/icons';
+import { Bones, Loaded, message } from '@kiosk/ui/states';
+import { TrackMap } from '@kiosk/ui/track';
 import { formatMoney } from '@kiosk/utilities';
+import type { RiderJob } from '@kiosk/validation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { MapPin, Shield } from '@kiosk/ui/icons';
 import { View } from 'react-native';
+import { EarnedCard } from '@/components/earned';
 import { OnlineCard } from '@/components/online';
-import { Bones, Loaded } from '@kiosk/ui/states';
-import { TrackMap } from '@kiosk/ui/track';
-import { Button, Card, colors, Hero, IconButton, Picture, Row, Screen, Stat, Text, Tip } from '@kiosk/ui';
 import { t } from '@/i18n';
-import { avatars } from '@kiosk/ui/brand';
-import { useTracking } from '@kiosk/api-client/live';
-import { useJobs, useRider } from '@/lib/work';
-import { useSession } from '@kiosk/authentication';
+import { useAccept, useJobs, useRider } from '@/lib/work';
 
 export default function RiderHome() {
   const router = useRouter();
@@ -22,11 +37,11 @@ export default function RiderHome() {
   const active = jobs.data?.active;
   const drop = active?.drops.find((d) => d.status === 'waiting');
   const track = useTracking(drop?.orderId, Boolean(drop));
-  const offers = jobs.data?.offers.length ?? 0;
+  const offers = jobs.data?.offers ?? [];
+  const accept = useAccept();
   return (
     <Screen
-      top={0}
-      dark={rider.data !== undefined}
+      top={18}
       refresh={{
         busy: rider.isRefetching && !rider.isPending,
         go: () => void client.invalidateQueries({ queryKey: [] }),
@@ -35,47 +50,47 @@ export default function RiderHome() {
       <Loaded
         query={rider}
         bones={
-          <View style={{ paddingTop: 18, gap: 12 }}>
+          <View style={{ gap: 12 }}>
             <Bones of="row" count={4} />
           </View>
         }
       >
         {(r) => (
           <>
-            <Hero>
-              <Row gap={12}>
-                <View style={{ flex: 1 }}>
-                  <Text v="small" color={colors.line}>
-                    {[t(`vehicle.${r.vehicle}`), r.plate, r.estate].filter(Boolean).join(' · ')}
-                  </Text>
-                  <Text v="h2" color={colors.white}>
-                    {t('ride.hi', { name: me?.name.split(' ')[0] ?? '' })}
-                  </Text>
-                </View>
-                <IconButton
-                  icon={Shield}
-                  size={20}
-                  label={t('safety.title')}
-                  onPress={() => router.push('/safety')}
-                />
-              </Row>
-              <Row style={{ alignItems: 'flex-end' }}>
-                <View style={{ flex: 1 }}>
-                  <Text v="small" color={colors.line}>
-                    {t('ride.hiLabel')}
-                  </Text>
-                  <Text v="display" color={colors.yellow}>
-                    {formatMoney(r.earnedToday)}
-                  </Text>
-                </View>
-                <Picture source={avatars.rider} size={72} round={36} />
-              </Row>
-              <OnlineCard />
-            </Hero>
-            <Row style={{ alignItems: 'stretch' }}>
-              <Stat label={t('ride.cash')} value={formatMoney(r.cashInHand)} />
-              <Stat label={t('ride.rating')} value={r.rating ? `★ ${r.rating.toFixed(1)}` : t('store.new')} />
-              <Stat label={t('ride.onTime')} value={r.onTimePct === null ? '–' : `${r.onTimePct}%`} />
+            <OnlineCard name={me?.name ?? ''}>
+              <IconButton
+                icon={Shield}
+                size={20}
+                label={t('safety.title')}
+                onPress={() => router.push('/safety')}
+              />
+            </OnlineCard>
+            <EarnedCard label={t('ride.hiLabel')} amount={r.earnedToday} />
+            <Row gap={8} style={{ alignItems: 'stretch' }}>
+              <Tile
+                icon={CircleCheck}
+                color={categoryColors.electronics}
+                value={String(r.deliveredToday)}
+                label={t('status.delivered')}
+              />
+              <Tile
+                icon={Star}
+                color={categoryColors.fashion}
+                value={r.rating ? r.rating.toFixed(1) : t('store.new')}
+                label={t('ride.rating')}
+              />
+              <Tile
+                icon={Clock}
+                color={categoryColors.bakery}
+                value={r.onTimePct === null ? '–' : `${r.onTimePct}%`}
+                label={t('ride.onTime')}
+              />
+              <Tile
+                icon={Banknote}
+                color={colors.green}
+                value={formatMoney(r.cashInHand)}
+                label={t('ride.cashShort')}
+              />
             </Row>
             {active && drop && (
               <Card>
@@ -88,17 +103,70 @@ export default function RiderHome() {
                 />
               </Card>
             )}
-            {!active && offers > 0 && r.status === 'online' && (
-              <Button
-                kind="green"
-                label={offers === 1 ? t('ride.oneJob') : t('ride.nJobs', { n: offers })}
-                onPress={() => router.navigate('/jobs')}
-              />
+            {!active && offers.length > 0 && r.status === 'online' && (
+              <>
+                <Heading
+                  title={t('ride.available')}
+                  count={offers.length}
+                  onAll={() => router.navigate('/jobs')}
+                />
+                {accept.error && <ErrorText>{message(accept.error)}</ErrorText>}
+                {offers.slice(0, 3).map((job) => (
+                  <Offer
+                    key={job.id}
+                    job={job}
+                    busy={accept.isPending && accept.variables === job.id}
+                    disabled={accept.isPending}
+                    onAccept={() => accept.mutate(job.id)}
+                  />
+                ))}
+              </>
             )}
             {r.busy.length > 0 && <Tip icon={MapPin}>{t('ride.busy', { places: r.busy.join(', ') })}</Tip>}
           </>
         )}
       </Loaded>
     </Screen>
+  );
+}
+
+/** Enough to decide on: where from, where to, how far, what it pays and the cash to take. */
+function Offer({
+  job,
+  busy,
+  disabled,
+  onAccept,
+}: {
+  job: RiderJob;
+  busy: boolean;
+  disabled: boolean;
+  onAccept: () => void;
+}) {
+  return (
+    <Card>
+      <Row gap={12}>
+        <Dot icon={ShoppingBag} color={colors.orangeDeep} size={44} />
+        <View style={{ flex: 1 }}>
+          <Text v="strong">{job.pickup.name}</Text>
+          <Text v="small">{[job.pickup.estate, ...job.drops.map((d) => d.estate)].join(' → ')}</Text>
+          <Text v="small" bold color={colors.charcoal}>
+            {`${job.distanceKm.toFixed(1)} km · ${formatMoney(job.earnings)}`}
+          </Text>
+          {job.cash > 0 && (
+            <Text v="small" color={colors.orangeText}>
+              {t('ride.collect', { amount: formatMoney(job.cash) })}
+            </Text>
+          )}
+        </View>
+        <Button
+          kind="green"
+          small
+          label={t('ride.acceptOne')}
+          busy={busy}
+          disabled={disabled}
+          onPress={onAccept}
+        />
+      </Row>
+    </Card>
   );
 }

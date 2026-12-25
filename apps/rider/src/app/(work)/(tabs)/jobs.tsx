@@ -1,5 +1,5 @@
 import { formatMoney } from '@kiosk/utilities';
-import { okResponse, riderJob, type RiderJob } from '@kiosk/validation';
+import { okResponse, type RiderJob } from '@kiosk/validation';
 import { useRouter } from 'expo-router';
 import { Briefcase, MapPin, Store } from '@kiosk/ui/icons';
 import type { ReactNode } from 'react';
@@ -10,17 +10,13 @@ import { Badge, Button, Card, colors, ErrorText, Row, Screen, Text } from '@kios
 import { t } from '@/i18n';
 import { api } from '@kiosk/api-client';
 import { useAct } from '@kiosk/api-client/query';
-import { useJobs, useRider } from '@/lib/work';
+import { useAccept, useJobs, useRider } from '@/lib/work';
 
 export default function Jobs() {
   const router = useRouter();
   const rider = useRider().data;
   const jobs = useJobs();
-  const accept = useAct(
-    (id: string) => api('POST', `/v1/rider/jobs/${id}/accept`, riderJob),
-    ['jobs', 'rider'],
-    (job) => router.push(`/job/${job.id}`),
-  );
+  const accept = useAccept();
   const decline = useAct((id: string) => api('POST', `/v1/rider/jobs/${id}/decline`, okResponse), ['jobs']);
   const error = accept.error ?? decline.error;
   const busy = accept.isPending || decline.isPending;

@@ -1,7 +1,7 @@
 import { useSession } from '@kiosk/authentication';
-import { Button, colors, Hero, Picture, Screen, Text } from '@kiosk/ui';
+import { Button, colors, Picture, Screen, Text } from '@kiosk/ui';
 import { CATEGORY_ART } from '@kiosk/ui/art';
-import { logo } from '@kiosk/ui/brand';
+import { Logo } from '@kiosk/ui/logo';
 import { Redirect, useRouter } from 'expo-router';
 import { View } from 'react-native';
 import { t } from '@/i18n';
@@ -14,8 +14,7 @@ export default function Welcome() {
   if (signedIn || browsing) return <Redirect href="/home" />;
   return (
     <Screen
-      top={0}
-      dark
+      top={40}
       footer={
         <>
           <Button
@@ -40,25 +39,33 @@ export default function Welcome() {
         </>
       }
     >
-      <Hero>
-        <Picture
-          source={logo}
-          size={64}
-          round={18}
-          accessible
-          accessibilityLabel="KIOSK"
-          style={{ backgroundColor: 'transparent' }}
-        />
-        <Text v="display" color={colors.white} style={{ marginTop: 6 }}>
+      <View style={{ alignItems: 'center', gap: 14 }}>
+        <Logo size={68} />
+        <Text v="h1" center style={{ marginTop: 6 }}>
           {t('app.tagline')}
         </Text>
-        <Text color={colors.line}>{t('welcome.intro')}</Text>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingTop: 16 }}>
+        <Text center>{t('welcome.intro')}</Text>
+        <View
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            justifyContent: 'center',
+            gap: 12,
+            paddingTop: 10,
+          }}
+        >
           {(['restaurants', 'groceries', 'mama_mboga', 'gas'] as const).map((key) => (
-            <Picture key={key} source={CATEGORY_ART[key]!} size={118} round={28} contain />
+            <Picture
+              key={key}
+              source={CATEGORY_ART[key]!}
+              size={118}
+              round={28}
+              contain
+              style={{ backgroundColor: colors.orangeTint }}
+            />
           ))}
         </View>
-      </Hero>
+      </View>
     </Screen>
   );
 }

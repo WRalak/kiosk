@@ -129,7 +129,7 @@ describe('a delivery', () => {
       expect((await who.call('get', path).expect(200)).text.toLowerCase()).not.toContain('pin"');
 
     const me = (await kevin.call('get', '/v1/rider/me')).body;
-    expect(me).toMatchObject({ status: 'online', earnedToday: 110, cashInHand: 725 });
+    expect(me).toMatchObject({ status: 'online', earnedToday: 110, deliveredToday: 1, cashInHand: 725 });
     const money = (await kevin.call('get', '/v1/rider/earnings')).body;
     expect(money).toMatchObject({ today: 110, deliveriesToday: 1, owed: 110, cashHeld: 725, available: 0 });
     // Rider pay is worked out from the distance, never as a share of the fee.

@@ -37,7 +37,7 @@ import { LiveChip } from './updates';
 
 /** One marker for each state. They differ in shape as well as colour. */
 const MARK = {
-  available: <circle r="8" fill="#fff" stroke="#168a45" strokeWidth="5" />,
+  available: <circle r="8" fill="#fff" stroke="#14853f" strokeWidth="5" />,
   collecting: (
     <rect
       x="-8"
@@ -53,7 +53,7 @@ const MARK = {
   ),
   delivering: (
     <>
-      <circle r="12" fill="#168a45" stroke="#fff" strokeWidth="2.5" />
+      <circle r="12" fill="#14853f" stroke="#fff" strokeWidth="2.5" />
       <path d="M-4 -5.5 L6 0 L-4 5.5 Z" fill="#fff" />
     </>
   ),
@@ -80,7 +80,7 @@ const MARK = {
   ),
   customer: (
     <>
-      <path d="M0 10 C-9 0 -8 -10 0 -10 C8 -10 9 0 0 10 Z" fill="#ff9f1c" stroke="#fff" strokeWidth="2" />
+      <path d="M0 10 C-9 0 -8 -10 0 -10 C8 -10 9 0 0 10 Z" fill="#ff8a0c" stroke="#fff" strokeWidth="2" />
       <circle cy="-3" r="2.5" fill="#fff" />
     </>
   ),
@@ -146,6 +146,7 @@ type LiveData = z.output<typeof adminLive>;
 export function Live({
   live,
   orders,
+  aside,
   mayReveal,
   height = 520,
   ridersOnly = false,
@@ -154,6 +155,8 @@ export function Live({
   live: LiveData;
   /** The orders that moved last, beside the map. */
   orders?: AdminNow['orders'];
+  /** Beside the map and the orders on a wide screen, and above them on a narrow one. */
+  aside?: ReactNode;
   mayReveal: boolean;
   height?: number;
   ridersOnly?: boolean;
@@ -261,7 +264,13 @@ export function Live({
   return (
     <>
       <div
-        className={`mb-5 grid items-start gap-4 ${orders || pick ? 'xl:grid-cols-[minmax(0,1fr)_22rem]' : ''}`}
+        className={`mb-5 grid items-start gap-4 ${
+          !(orders || pick)
+            ? ''
+            : aside
+              ? 'lg:grid-cols-[minmax(0,1fr)_21rem] xl:grid-cols-[minmax(0,1fr)_21rem_17rem]'
+              : 'xl:grid-cols-[minmax(0,1fr)_22rem]'
+        }`}
       >
         <section aria-label="Live map" className="card">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
@@ -328,6 +337,7 @@ export function Live({
         ) : (
           orders && <OrderFeed orders={orders} onPick={(id) => setPick({ kind: 'order', id })} />
         )}
+        {aside && <div className="max-xl:order-first max-xl:col-span-full">{aside}</div>}
       </div>
       {lists && !ridersOnly && <Deliveries deliveries={deliveries} now={now} />}
       {lists && (

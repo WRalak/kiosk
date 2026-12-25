@@ -124,7 +124,7 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-foreground.png",
         "monochromeImage": "./assets/adaptive-monochrome.png",
-        "backgroundColor": "#168A45"
+        "backgroundColor": "#14853F"
       }
     },
     "web": {
@@ -154,7 +154,7 @@
         {
           "image": "./assets/splash.png",
           "imageWidth": 160,
-          "backgroundColor": "#168A45"
+          "backgroundColor": "#14853F"
         }
       ],
       [
@@ -181,7 +181,7 @@
         "expo-notifications",
         {
           "icon": "./assets/notification.png",
-          "color": "#168A45",
+          "color": "#14853F",
           "defaultChannel": "orders"
         }
       ],

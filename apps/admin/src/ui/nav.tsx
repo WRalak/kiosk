@@ -26,6 +26,7 @@ import { useEffect, useRef, useState } from 'react';
 import { signOut } from '@/lib/actions';
 import { initials, menuFor, whereIs } from '@/lib/format';
 import { CountrySwitch } from './country';
+import { Logo } from './logo';
 
 const ICONS: Record<string, LucideIcon> = {
   Overview: LayoutDashboard,
@@ -54,13 +55,10 @@ export function Nav({ me }: { me: AdminUser }) {
   return (
     <aside className="bg-navy text-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-60 lg:shrink-0 lg:flex-col">
       <div className="flex items-center gap-2.5 px-4 py-3">
-        <span
-          aria-hidden
-          className="flex size-8 items-center justify-center rounded-lg bg-yellow font-head text-base font-extrabold text-ink"
-        >
-          K
+        <span className="flex-1">
+          <Logo height={34} />
+          <span className="sr-only"> Admin</span>
         </span>
-        <span className="flex-1 font-head text-base font-extrabold">KIOSK Admin</span>
         <button
           type="button"
           className="p-2 lg:hidden"
@@ -88,7 +86,7 @@ export function Nav({ me }: { me: AdminUser }) {
                 prefetch={false}
                 onClick={() => setOpen(false)}
                 aria-current={inside ? 'page' : undefined}
-                className={`${LINE} ${inside ? 'bg-white text-navy' : 'hover:bg-white/10'}`}
+                className={`${LINE} ${inside ? 'bg-orange text-ink' : 'hover:bg-white/10'}`}
               >
                 <Icon size={16} aria-hidden />
                 {g.name}
@@ -118,7 +116,7 @@ export function Nav({ me }: { me: AdminUser }) {
                           onClick={() => setOpen(false)}
                           aria-current={on ? 'page' : undefined}
                           className={`flex min-h-8 items-center rounded-lg px-2.5 text-[13px] ${
-                            on ? 'bg-white font-semibold text-navy' : 'text-white/85 hover:bg-white/10'
+                            on ? 'bg-orange font-semibold text-ink' : 'text-white/85 hover:bg-white/10'
                           }`}
                         >
                           {item.label}
@@ -223,7 +221,7 @@ export function TopBar({ me, role }: { me: AdminUser; role: string }) {
         >
           <span
             aria-hidden
-            className="flex size-8 items-center justify-center rounded-full bg-yellow text-xs font-bold"
+            className="flex size-8 items-center justify-center rounded-full bg-navy-mid text-xs font-bold text-white"
           >
             {initials(me.name)}
           </span>
@@ -279,7 +277,7 @@ export function Tabs({ me }: { me: AdminUser }) {
           href={t.path}
           prefetch={false}
           aria-current={t.path === at!.tab.path ? 'page' : undefined}
-          className="-mb-px border-b-2 border-transparent px-3 py-2 text-[13px] font-semibold whitespace-nowrap text-muted hover:text-ink aria-[current]:border-navy aria-[current]:text-navy"
+          className="-mb-px border-b-2 border-transparent px-3 py-2 text-[13px] font-semibold whitespace-nowrap text-muted hover:text-ink aria-[current]:border-orange aria-[current]:text-ink"
         >
           {t.label}
         </Link>

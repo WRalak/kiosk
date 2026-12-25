@@ -1,47 +1,79 @@
 import { CATEGORY_KEYS } from '@kiosk/shared-types';
-import { businessesResponse } from '@kiosk/validation';
+import { businessesResponse, type BusinessCard } from '@kiosk/validation';
 import { useIsFetching, useQueryClient } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
-import { MapPin, Search, Store } from '@kiosk/ui/icons';
+import { ChevronDown, LayoutGrid, MapPin, Search, Store } from '@kiosk/ui/icons';
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useSignIn } from '@/components/guest';
-import { ShopCard, Sponsored } from '@/components/shop';
+import { SmallShop, Sponsored } from '@/components/shop';
 import { Bones, Loaded, Notice } from '@kiosk/ui/states';
-import { Button, Card, colors, font, Picture, Row, Screen, styles, Text } from '@kiosk/ui';
+import { Button, Card, colors, font, Heading, Picture, Row, Screen, styles, Text } from '@kiosk/ui';
 import { t } from '@/i18n';
 import { CATEGORY_ART } from '@kiosk/ui/art';
+import { Logo } from '@kiosk/ui/logo';
+import { CategoryDot, Dot } from '@kiosk/ui/category';
 import { api } from '@kiosk/api-client';
 import { nearParam, useCategories, useChosenAddress } from '@/lib/data';
 import { useLoad } from '@kiosk/api-client/query';
 import { useSession } from '@kiosk/authentication';
 
-const RAIL = 5;
-const TINTS = [colors.yellowTint, colors.greenTint, colors.orangeTint, colors.sand];
+const RAIL = 4;
+/** Two rows of four. The last one opens the rest. */
+const ROUND = 8;
 
-function Rail({ title, href, children }: { title: string; href: Href; children: ReactNode }) {
+const Rail = ({ title, href, shops }: { title: string; href: Href; shops: BusinessCard[] }) => {
   const router = useRouter();
   return (
     <>
-      <Row>
-        <Text v="h3" style={{ flex: 1 }}>
-          {title}
-        </Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${t('common.seeAll')}, ${title}`}
-          hitSlop={14}
-          onPress={() => router.push(href)}
-        >
-          <Text v="label" color={colors.muted}>
-            {t('common.seeAll')}
-          </Text>
-        </Pressable>
-      </Row>
-      {children}
+      <Heading title={title} onAll={() => router.push(href)} />
+      <Pair shops={shops} />
     </>
   );
-}
+};
+const Pair = ({ shops }: { shops: BusinessCard[] }) => (
+  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
+    {shops.map((b) => (
+      <SmallShop key={b.id} business={b} />
+    ))}
+  </View>
+);
+
+/** A white pill on the banner. */
+const Pill = ({ label }: { label: string }) => (
+  <View
+    style={{
+      alignSelf: 'flex-start',
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 999,
+      backgroundColor: colors.white,
+    }}
+  >
+    <Text v="label">{label}</Text>
+  </View>
+);
+/** The way to one category, or to all of them. */
+const Round = ({ label, onPress, children }: { label: string; onPress: () => void; children: ReactNode }) => (
+  <Pressable
+    accessibilityRole="button"
+    accessibilityLabel={label}
+    onPress={onPress}
+    style={({ pressed }) => [{ width: '25%', alignItems: 'center', gap: 6 }, pressed && styles.pressed]}
+  >
+    {children}
+    <Text
+      v="tiny"
+      center
+      numberOfLines={2}
+      maxFontSizeMultiplier={1.2}
+      color={colors.charcoal}
+      style={{ fontFamily: font.medium, fontSize: 12, lineHeight: 15 }}
+    >
+      {label}
+    </Text>
+  </Pressable>
+);
 
 export default function Home() {
   const router = useRouter();
@@ -58,6 +90,7 @@ export default function Home() {
   const offers = useLoad(...shops('offers', 'offers=true'));
   const front = useCategories().data;
   const categories = front?.categories ?? CATEGORY_KEYS;
+  const more = categories.length > ROUND;
   const client = useQueryClient();
   const fetching = useIsFetching({ queryKey: ['businesses'] });
 
@@ -82,14 +115,21 @@ export default function Home() {
         onPress={() => router.push('/addresses')}
         style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}
       >
-        <MapPin size={22} color={colors.orange} />
-        <View>
+        <MapPin size={22} color={colors.charcoal} />
+        <View style={{ flexShrink: 1 }}>
           <Text v="tiny">{t('home.deliverTo')}</Text>
-          <Text v="name" style={{ fontFamily: font.heavy }}>
+          <Text v="name" numberOfLines={1} style={{ fontFamily: font.heavy }}>
             {address ? `${address.label} · ${address.estate}` : estate}
           </Text>
         </View>
+        <ChevronDown size={18} color={colors.charcoal} />
       </Pressable>
+      <View style={{ alignItems: 'center', gap: 4 }}>
+        <Logo size={46} />
+        <Text v="small" center color={colors.charcoal} style={{ fontFamily: font.medium }}>
+          {t('app.tagline').replace('\n', ' ')}
+        </Text>
+      </View>
       <Pressable
         accessibilityRole="search"
         onPress={() => router.push('/explore')}
@@ -106,26 +146,37 @@ export default function Home() {
         <Search size={20} color={colors.charcoal} />
         <Text style={{ fontFamily: font.medium, fontSize: 15 }}>{t('home.search')}</Text>
       </Pressable>
-      {front?.welcome && (
-        <Card tint={colors.orange} pad={16}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() =>
+          router.push(
+            front?.welcome ? '/explore' : { pathname: '/explore', params: { category: 'groceries' } },
+          )
+        }
+      >
+        <Card tint={colors.orangeDeep} pad={18}>
           <Row>
-            <View style={{ flex: 1 }}>
-              <Text v="h2" style={{ fontSize: 20, lineHeight: 23 }}>
-                {front.welcome.title}
+            <View style={{ flex: 1, gap: 12 }}>
+              <Text v="h2" color={colors.white}>
+                {front?.welcome?.title ?? t('home.banner')}
               </Text>
-              <Text v="small" color={colors.charcoal}>
-                {t('home.promoBody', { code: front.welcome.code })}
-              </Text>
+              <Pill
+                label={
+                  front?.welcome
+                    ? t('home.promoBody', { code: front.welcome.code })
+                    : `${t('home.shopNow')} →`
+                }
+              />
             </View>
             <Picture
-              source={CATEGORY_ART.restaurants!}
-              size={84}
+              source={CATEGORY_ART[front?.welcome ? 'restaurants' : 'mama_mboga']!}
+              size={104}
               contain
               style={{ backgroundColor: 'transparent' }}
             />
           </Row>
         </Card>
-      )}
+      </Pressable>
       {!signedIn && (
         <Card tint={colors.orangeTint}>
           <Text v="small" color={colors.charcoal}>
@@ -134,71 +185,37 @@ export default function Home() {
           <Button small label={t('common.signIn')} onPress={signIn} />
         </Card>
       )}
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={{ marginHorizontal: -16, flexGrow: 0 }}
-        contentContainerStyle={{ paddingHorizontal: 16, gap: 10 }}
-      >
-        {categories.map((category, i) => (
-          <Pressable
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 14, marginHorizontal: -10 }}>
+        {categories.slice(0, more ? ROUND - 1 : ROUND).map((category) => (
+          <Round
             key={category}
-            accessibilityRole="button"
+            label={t(`category.${category}`)}
             onPress={() => router.push({ pathname: '/explore', params: { category } })}
-            style={({ pressed }) => [
-              {
-                width: 104,
-                gap: 8,
-                padding: 10,
-                borderRadius: 20,
-                backgroundColor: TINTS[i % TINTS.length],
-              },
-              pressed && styles.pressed,
-            ]}
           >
-            <Text
-              numberOfLines={2}
-              maxFontSizeMultiplier={1.2}
-              color={colors.charcoal}
-              style={{ fontFamily: font.bold, fontSize: 13, lineHeight: 16, minHeight: 32 }}
-            >
-              {t(`category.${category}`)}
-            </Text>
-            <Picture
-              source={CATEGORY_ART[category] ?? CATEGORY_ART.groceries}
-              size={56}
-              contain
-              style={{ backgroundColor: 'transparent', alignSelf: 'flex-end' }}
-            />
-          </Pressable>
+            <CategoryDot category={category} size={52} />
+          </Round>
         ))}
-      </ScrollView>
+        {more && (
+          <Round label={t('common.seeAll')} onPress={() => router.push('/explore')}>
+            <Dot icon={LayoutGrid} color={colors.charcoal} size={52} />
+          </Round>
+        )}
+      </View>
       <Sponsored placement="home_banner" />
       <Sponsored placement="featured_store" />
       <Sponsored placement="featured_product" />
-      <Rail title={t('home.near')} href="/explore?sort=nearest">
-        <Loaded
-          query={near}
-          bones={<Bones of="shop" count={2} />}
-          isEmpty={(d) => d.businesses.length === 0}
-          empty={<Notice icon={Store} title={t('home.empty', { estate })} body={t('home.emptyBody')} />}
-        >
-          {(d) => d.businesses.slice(0, RAIL).map((b) => <ShopCard key={b.id} business={b} />)}
-        </Loaded>
-      </Rail>
-      {offerRail.length > 0 && (
-        <Rail title={t('home.offers')} href="/explore?offers=1">
-          {offerRail.map((b) => (
-            <ShopCard key={b.id} business={b} />
-          ))}
-        </Rail>
-      )}
+      <Heading title={t('home.near')} onAll={() => router.push('/explore?sort=nearest')} />
+      <Loaded
+        query={near}
+        bones={<Bones of="shop" count={2} />}
+        isEmpty={(d) => d.businesses.length === 0}
+        empty={<Notice icon={Store} title={t('home.empty', { estate })} body={t('home.emptyBody')} />}
+      >
+        {(d) => <Pair shops={d.businesses.slice(0, RAIL)} />}
+      </Loaded>
+      {offerRail.length > 0 && <Rail title={t('home.offers')} href="/explore?offers=1" shops={offerRail} />}
       {popularRail.length > 0 && (
-        <Rail title={t('home.popular')} href="/explore?sort=rating">
-          {popularRail.map((b) => (
-            <ShopCard key={b.id} business={b} />
-          ))}
-        </Rail>
+        <Rail title={t('home.popular')} href="/explore?sort=rating" shops={popularRail} />
       )}
     </Screen>
   );

@@ -3,7 +3,6 @@ import type { words } from './words';
 /** Kiswahili for KIOSK Customer. The rules for what is left out are in packages/ui/src/words.sw.ts. */
 export const wordsSw: Partial<Record<keyof typeof words, string>> = {
   'app.tagline': 'Mtaa Wako.\nKila Kitu Kinaletwa.',
-  'common.seeAll': 'Ona zote',
   'common.signIn': 'Ingia',
   'common.minutes': 'Dakika {from}–{to}',
   'welcome.login': 'Nina akaunti tayari',
@@ -221,4 +220,6 @@ export const wordsSw: Partial<Record<keyof typeof words, string>> = {
   'store.shareText': 'Ninanunua kutoka {shop}, {estate}, kwenye KIOSK. Lipate kwenye programu ya KIOSK.',
   'store.share': 'Tuma duka hili kwa WhatsApp',
   'track.shareText': 'Oda yangu ya KIOSK {number} kutoka {shop}: {status}.',
+  'home.banner': 'Bidhaa freshi, hadi mlangoni',
+  'home.shopNow': 'Nunua sasa',
 };

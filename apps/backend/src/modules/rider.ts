@@ -140,6 +140,11 @@ export function riderRoutes(api: Api, deps: Deps): void {
         : (rider.onTimePct ?? null),
       documents: rider.documents.map((d) => ({ type: d.type, verified: d.verified })),
       earnedToday: await sumOf({ type: 'rider_earning', riderId: rider.id, at: { $gte: dayStart() } }),
+      deliveredToday: await Order.count({
+        riderId: rider.id,
+        status: 'delivered',
+        deliveredAt: { $gte: dayStart() },
+      }),
       cashInHand: rider.cashInHand,
       emergency:
         rider.emergency?.name && rider.emergency.phone

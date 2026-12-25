@@ -1,6 +1,7 @@
 import { adminWays } from '@kiosk/validation';
 import type { Metadata } from 'next';
 import { call } from '@/lib/api';
+import { Logo } from '@/ui/logo';
 import { SignInForm } from './form';
 
 export const metadata: Metadata = { title: 'Staff sign-in', robots: { index: false, follow: false } };
@@ -13,17 +14,9 @@ export default async function SignIn() {
   return (
     <main className="flex min-h-[calc(100vh-2rem)] items-center justify-center bg-navy p-4">
       <div className="w-full max-w-sm rounded-2xl bg-white p-7">
-        <div className="mb-6 flex items-center gap-3">
-          <span
-            aria-hidden
-            className="flex size-11 items-center justify-center rounded-xl bg-yellow font-head text-xl font-extrabold"
-          >
-            K
-          </span>
-          <div>
-            <p className="font-head text-lg font-extrabold">KIOSK Admin</p>
-            <h1 className="font-sans text-sm font-normal text-muted">Staff sign-in</h1>
-          </div>
+        <div className="mb-6">
+          <Logo height={44} />
+          <h1 className="mt-3 font-sans text-sm font-normal text-muted">Admin · Staff sign-in</h1>
         </div>
         <SignInForm asksCode={code} />
         {!code && (

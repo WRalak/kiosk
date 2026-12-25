@@ -1,6 +1,7 @@
 /** Words that more than one app uses. Kiswahili is beside this file. */
 export const shared = {
   'common.back': 'Back',
+  'common.seeAll': 'See all',
   'common.close': 'Close',
   'common.change': 'Change',
   'common.continue': 'Continue',

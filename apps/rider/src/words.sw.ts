@@ -14,7 +14,6 @@ export const wordsSw: Partial<Record<keyof typeof words, string>> = {
   'apply.plate': 'Nambari ya usajili',
   'apply.where': 'Utafanya kazi wapi?',
   'apply.riderStatus': 'Ombi la upelekaji',
-  'ride.hi': 'Habari, {name}',
   'ride.on': 'Uko hewani',
   'ride.off': 'Hauko hewani',
   'ride.stuck': 'Mahali ulipo hapafiki kwetu. Wateja hawawezi kukuona hadi mtandao urudi.',
@@ -31,8 +30,6 @@ export const wordsSw: Partial<Record<keyof typeof words, string>> = {
   'ride.onTime': 'Kwa wakati',
   'ride.yours': 'Oda yako · #{number}',
   'ride.open': 'Fungua oda',
-  'ride.oneJob': 'Kazi 1 karibu nawe',
-  'ride.nJobs': 'Kazi {n} karibu nawe',
   'ride.busy': 'Kuna shughuli nyingi: {places}. Kaa karibu upate kazi haraka.',
   'ride.youEarn': 'Utapata',
   'ride.trip': 'km {km} · ~dakika {n}',
@@ -108,4 +105,6 @@ export const wordsSw: Partial<Record<keyof typeof words, string>> = {
     'Timu yetu hukagua kitambulisho, leseni na bima, kwa kawaida ndani ya siku moja ya kazi. Tutakutumia SMS tukimaliza.',
   'apply.approvedBody': 'Washa ukiwa tayari kwa kazi ya kwanza.',
   'apply.open': 'Anza kazi',
+  'ride.available': 'Kazi zinazopatikana',
+  'ride.acceptOne': 'Kubali',
 };

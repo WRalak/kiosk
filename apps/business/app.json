@@ -186,7 +186,7 @@
         "expo-notifications",
         {
           "icon": "./assets/notification.png",
-          "color": "#FF9F1C",
+          "color": "#FF8A0C",
           "defaultChannel": "orders"
         }
       ],

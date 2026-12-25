@@ -9,6 +9,7 @@ export interface PricedLine {
   variant?: string | undefined;
   addons: { label: string; price: number }[];
   note?: string | undefined;
+  measurements?: { label: string; value: string }[] | undefined;
   qty: number;
   /** The item or size price, before extras. Offers apply to this. */
   base: number;
@@ -58,12 +59,20 @@ export function priceLines(items: Basket['items'], products: ProductDoc[]): Pric
       if (!extra) throw changed(`${label} is no longer available with ${product.name}.`);
       return { label: extra.label, price: extra.price };
     });
+    const asked = product.measurements;
+    const measurements = asked.map((label) => {
+      const value = item.measurements?.[label];
+      if (!value)
+        throw new ApiError(400, 'MEASUREMENTS', `Add your ${label.toLowerCase()} for ${product.name}.`);
+      return { label, value };
+    });
     const unitPrice = addons.reduce((sum, a) => sum + a.price, base);
     return {
       product,
       variant: item.variant,
       addons,
       note: item.note || undefined,
+      ...(asked.length && { measurements }),
       qty: item.qty,
       base,
       unitPrice,

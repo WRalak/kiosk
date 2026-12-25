@@ -102,6 +102,8 @@ export const words = {
   'failed.refused': 'Customer refused the order',
   'failed.no_cash': 'Customer can’t pay cash',
   'failed.unsafe': 'Unsafe to deliver',
+  'failed.no_id': 'No ID, or too young for this order',
+  'failed.too_late': 'Too late to hand these goods over',
   'failed.details': 'Details (optional)',
   'failed.hint': 'Called twice, gate locked',
   'failed.send': 'Report failed delivery',

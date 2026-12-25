@@ -32,6 +32,7 @@ import { adminOf, bearer, checkSection, guards, wherefrom, whoDid } from '../mid
 import { AdminSession, Approval, type AdminUserDoc } from '../models/admin';
 import { Account, RoleGrant } from '../models/identity';
 import { Business, Rider } from '../models/marketplace';
+import { categoryRows, toInfo } from '../services/categories';
 import { adminSetUp, adminSignIn, changeKey } from '../services/admin-auth';
 import { forgot, invitationOf, join, reset, resetOf } from '../services/admin-links';
 import { consume } from '../services/rate-limit';
@@ -203,8 +204,9 @@ export function adminRoutes(api: Api, deps: Deps): void {
       requests: await Approval.count({ status: 'waiting', expiresAt: { $gt: new Date() } }),
       zones: (await Zone.find().sort({ city: 1, estate: 1 })).map((z) => {
         const [lng, lat] = centreOf(z);
-        return { estate: z.estate, lng: lng!, lat: lat! };
+        return { estate: z.estate, region: z.region, lng: lng!, lat: lat! };
       }),
+      categories: (await categoryRows()).map(toInfo),
     }),
   });
 

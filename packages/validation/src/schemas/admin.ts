@@ -1,16 +1,16 @@
 import { z } from 'zod';
+import { categoryInfo } from './orders';
 import {
   COUNTRY_CODES,
   ADMIN_LIMITS,
   ADMIN_POWER_KEYS,
   ADMIN_SECTIONS,
-  CATEGORY_KEYS,
   DOCUMENT_TYPES,
   GRANT_STATUSES,
   VEHICLES,
   DASHBOARDS,
 } from '@kiosk/shared-types';
-import { isoDate, objectId, estate } from './common';
+import { categoryKey, isoDate, objectId, estate } from './common';
 
 export const adminSignInBody = z.strictObject({
   email: z.email().max(254).toLowerCase(),
@@ -49,7 +49,9 @@ export const adminMe = adminUser.extend({
   alerts: z.number().int(),
   requests: z.number().int(),
   country: z.enum(COUNTRY_CODES),
-  zones: z.array(z.object({ estate: z.string(), lng: z.number(), lat: z.number() })),
+  zones: z.array(z.object({ estate: z.string(), region: z.string(), lng: z.number(), lat: z.number() })),
+  /** Every kind of shop, so the console can call each by its name. */
+  categories: z.array(categoryInfo),
 });
 export type AdminUser = z.infer<typeof adminMe>;
 export const adminSignInResponse = z.object({ token: z.string(), expiresAt: isoDate, user: adminUser });
@@ -72,7 +74,7 @@ export const adminApplication = z.object({
   business: z
     .object({
       name: z.string(),
-      category: z.enum(CATEGORY_KEYS),
+      category: categoryKey,
       estate,
       landmark: z.string(),
       till: z.string(),

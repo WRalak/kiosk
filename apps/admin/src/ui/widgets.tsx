@@ -21,7 +21,6 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import Link from 'next/link';
-import { CATEGORY_KEYS } from '@kiosk/shared-types';
 import { categoryLabel, ksh, minutes, whole } from '@/lib/format';
 
 type Widget = AdminDashboard['groups'][number]['widgets'][number];
@@ -52,10 +51,7 @@ const lookOf = (key: WidgetKey) =>
 /** Says what is missing instead of showing a nought nobody counted. */
 export function shown({ kind, value, key }: Pick<Widget, 'kind' | 'value' | 'key'>): string {
   if (value === null) return kind === 'change' ? 'Nothing to compare' : 'Nothing yet';
-  if (typeof value === 'string')
-    return key === 'category_top' && (CATEGORY_KEYS as readonly string[]).includes(value)
-      ? categoryLabel(value as (typeof CATEGORY_KEYS)[number])
-      : value;
+  if (typeof value === 'string') return key === 'category_top' ? categoryLabel(value) : value;
   if (kind === 'money') return ksh(value);
   if (kind === 'percent') return `${value}%`;
   if (kind === 'minutes') return minutes(value);

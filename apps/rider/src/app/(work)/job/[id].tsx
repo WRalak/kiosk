@@ -10,6 +10,7 @@ import { TrackMap } from '@kiosk/ui/track';
 import {
   Button,
   Card,
+  Choice,
   colors,
   Confirm,
   ErrorText,
@@ -184,6 +185,11 @@ function Job({ job }: { job: RiderJob }) {
         {drop.instructions && <Text v="small">“{drop.instructions}”</Text>}
         <Links at={drop.at} label={drop.customer} phone={drop.phone} call={t('common.call')} />
       </Card>
+      {drop.idAge && (
+        <Card tint={colors.orangeTint}>
+          <Text v="strong">{t('hand.age', { age: drop.idAge })}</Text>
+        </Card>
+      )}
       {drop.collectCash > 0 && (
         <Card tint={colors.orangeTint}>
           <Text v="h3">{t('job.cash', { amount: formatMoney(drop.collectCash) })}</Text>
@@ -238,9 +244,10 @@ function Pin({ drop, jobId }: { drop: Drop; jobId: string }) {
   const client = useQueryClient();
   const key = ['jobs', jobId];
   const [pin, setPin] = useState('');
+  const [idSeen, setIdSeen] = useState(false);
   const input = useRef<ComponentRef<typeof TextInput>>(null);
   const confirm = useAct(
-    () => api('POST', `/v1/rider/drops/${drop.orderId}/confirm`, riderJob, { pin }),
+    () => api('POST', `/v1/rider/drops/${drop.orderId}/confirm`, riderJob, { pin, idChecked: idSeen }),
     MONEY,
     (next) => client.setQueryData(key, next),
   );
@@ -281,11 +288,20 @@ function Pin({ drop, jobId }: { drop: Drop; jobId: string }) {
           style={{ position: 'absolute', inset: 0, opacity: 0.02, fontFamily: font.regular, fontSize: 16 }}
         />
       </Pressable>
+      {drop.idAge && (
+        <Choice
+          many
+          label={t('hand.id', { age: drop.idAge })}
+          note={t('hand.idNote')}
+          on={idSeen}
+          onPress={() => setIdSeen(!idSeen)}
+        />
+      )}
       {confirm.error && <ErrorText>{message(confirm.error)}</ErrorText>}
       <Button
         kind="green"
         label={drop.collectCash > 0 ? t('job.confirmCash') : t('job.confirm')}
-        disabled={pin.length < 4}
+        disabled={pin.length < 4 || (drop.idAge !== null && !idSeen)}
         busy={confirm.isPending}
         onPress={() => confirm.mutate()}
       />
@@ -293,7 +309,12 @@ function Pin({ drop, jobId }: { drop: Drop; jobId: string }) {
         small
         kind="quiet"
         label={t('job.noPin')}
-        onPress={() => router.push({ pathname: '/proof/[id]', params: { id: drop.orderId, job: jobId } })}
+        onPress={() =>
+          router.push({
+            pathname: '/proof/[id]',
+            params: { id: drop.orderId, job: jobId, ...(drop.idAge && { age: String(drop.idAge) }) },
+          })
+        }
       />
     </Card>
   );

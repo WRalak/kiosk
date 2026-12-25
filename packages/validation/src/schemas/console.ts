@@ -2,7 +2,6 @@ import { z } from 'zod';
 import {
   ADMIN_SECTIONS,
   BUSINESS_STATUSES,
-  CATEGORY_KEYS,
   DELIVERY_MODES,
   DOCUMENT_TYPES,
   FAULT_KINDS,
@@ -16,9 +15,13 @@ import {
   ROLES,
   TICKET_TOPICS,
   VEHICLES,
+  CATEGORY_ICONS,
+  RESTRICTED_EVENTS,
 } from '@kiosk/shared-types';
 import { AD_PLACEMENTS, CONFIG_KEYS, PLANS, percent } from '../config';
-import { isoDate, money, objectId, estate } from './common';
+import { categoryInfo } from './orders';
+import { licenceRow } from './workspace';
+import { categoryKey, isoDate, money, objectId, estate } from './common';
 import { tracking } from './live';
 import { payoutView } from './money';
 
@@ -141,7 +144,11 @@ export const adminOrder = adminOrderRow.extend({
     }),
   ),
   cases: z.array(z.object({ id: objectId, number: z.string(), title: z.string(), status: z.string() })),
-  items: z.array(z.object({ name: z.string(), qty: z.number().int(), unitPrice: money })),
+  items: z.array(
+    z.object({ name: z.string(), qty: z.number().int(), unitPrice: money, madeToOrder: z.boolean() }),
+  ),
+  /** The youngest age it may be handed to. */
+  idAge: z.number().int().nullable(),
   subtotal: money,
   deliveryFee: money,
   serviceFee: money,
@@ -251,7 +258,7 @@ const businessRow = z.object({
   id: objectId,
   name: z.string(),
   owner: z.string(),
-  category: z.enum(CATEGORY_KEYS),
+  category: categoryKey,
   estate,
   rating: z.number().nullable(),
   orders30: z.number().int(),
@@ -354,16 +361,34 @@ export const creditBody = z.strictObject({ key: requestKey, amount: money.min(1)
 export const adminCategories = z.object({
   categories: z.array(
     z.object({
-      key: z.enum(CATEGORY_KEYS),
-      label: z.string(),
+      ...categoryInfo.shape,
       businesses: z.number().int(),
       shown: z.boolean(),
+      /** Off everywhere: nobody can choose it, and shops that have it keep it. */
+      active: z.boolean(),
     }),
   ),
+  /** Whether this person may add and change them, and say which are restricted. */
+  mayRestrict: z.boolean(),
+});
+const categoryFields = {
+  label: z.string().trim().min(2).max(60),
+  icon: z.enum(CATEGORY_ICONS),
+  parent: categoryKey.nullable().default(null),
+  restricted: z.boolean().default(false),
+};
+export const newCategoryBody = z.strictObject(categoryFields);
+export const categoryBody = z.strictObject({
+  label: categoryFields.label.optional(),
+  icon: categoryFields.icon.optional(),
+  parent: categoryKey.nullable().optional(),
+  restricted: z.boolean().optional(),
+  active: z.boolean().optional(),
+  reason,
 });
 export const categoriesBody = z.strictObject({
-  order: z.array(z.enum(CATEGORY_KEYS)).max(50),
-  hidden: z.array(z.enum(CATEGORY_KEYS)).max(50),
+  order: z.array(categoryKey).max(200),
+  hidden: z.array(categoryKey).max(200),
 });
 
 const productRow = z.object({
@@ -380,7 +405,7 @@ const productRow = z.object({
 });
 export const adminProducts = paged(productRow);
 export const productActionBody = z.strictObject({
-  action: z.enum(['hide', 'show', 'prescription', 'age', 'dismiss', 'photo']),
+  action: z.enum(['hide', 'show', 'prescription', 'age', 'age_clear', 'dismiss', 'photo']),
   reason,
 });
 
@@ -464,7 +489,7 @@ export const reportFilters = z.strictObject({
   from: isoDate.optional(),
   to: isoDate.optional(),
   businessId: objectId.optional(),
-  category: z.enum(CATEGORY_KEYS).optional(),
+  category: categoryKey.optional(),
   riderId: objectId.optional(),
   customerId: objectId.optional(),
   estate: estate.optional(),
@@ -830,7 +855,7 @@ export const adminSettings = z.object({
     }),
   ),
   commission: z.object({
-    byCategory: z.array(z.object({ category: z.enum(CATEGORY_KEYS), pct: z.number() })),
+    byCategory: z.array(z.object({ category: categoryKey, pct: z.number() })),
     rules: z.array(commissionRule),
   }),
   /** What one delivery earns at each distance with the prices in force. */
@@ -857,7 +882,7 @@ export const configBody = z.strictObject({
   acceptLoss: z.boolean().optional(),
 });
 export const commissionBody = z.strictObject({
-  category: z.enum(CATEGORY_KEYS).optional(),
+  category: categoryKey.optional(),
   businessId: objectId.optional(),
   pct: percent,
   kind: z.enum(['standard', 'promotional']),
@@ -882,7 +907,70 @@ export const reportProductBody = z.strictObject({
   reason: z.enum(['wrong_price', 'wrong_photo', 'not_allowed', 'other']),
 });
 export const categoriesResponse = z.object({
-  categories: z.array(z.enum(CATEGORY_KEYS)),
+  /** The kinds of shop to show, in order. */
+  categories: z.array(categoryKey),
+  /** Every kind and what is under it, with its name and picture. */
+  list: z.array(categoryInfo),
   /** KIOSK's own offer for a first order, if one is running. */
   welcome: z.object({ code: z.string(), title: z.string() }).nullable(),
+});
+
+// ---- Goods with a minimum age ----
+
+export const adminLicences = paged(licenceRow);
+export const licenceDecision = z.discriminatedUnion('decision', [
+  z.strictObject({
+    decision: z.literal('approve'),
+    /** As printed on it, read by the person who approves. */
+    expiresOn: z.iso.date(),
+    /** Who or what confirmed that it is real, such as the issuer's register. */
+    checkedWith: z.string().trim().min(5, 'Say how you checked it with the issuer').max(300),
+  }),
+  z.strictObject({ decision: z.literal('reject'), reason }),
+]);
+export const withdrawLicenceBody = z.strictObject({ reason });
+export const adminRestricted = z.object({
+  live: z.boolean(),
+  /** Why nothing can be sold, in words. Empty when it can. */
+  blockers: z.array(z.string()),
+  minimumAge: z.number().int(),
+  licences: z.array(z.string()),
+  places: z.array(z.object({ region: z.string(), hours: z.string(), except: z.array(z.string()) })),
+  legal: z.object({
+    source: z.string(),
+    checkedBy: z.string(),
+    checkedOn: z.string(),
+    reviewBy: z.string(),
+  }),
+  figures: z.object({
+    licensedShops: z.number().int(),
+    waitingLicences: z.number().int(),
+    expiringSoon: z.number().int(),
+    stoppedShops: z.number().int(),
+    openOrders: z.number().int(),
+    refusedAtDoor: z.number().int(),
+  }),
+  orders: z.array(
+    z.object({
+      id: objectId,
+      number: z.string(),
+      business: z.string(),
+      estate: z.string().nullable(),
+      status: z.string(),
+      idAge: z.number().int(),
+      idChecked: z.boolean(),
+      placedAt: isoDate,
+    }),
+  ),
+  events: z.array(
+    z.object({
+      id: objectId,
+      kind: z.enum(RESTRICTED_EVENTS),
+      business: z.string().nullable(),
+      order: z.object({ id: objectId, number: z.string() }).nullable(),
+      by: z.string(),
+      detail: z.string(),
+      at: isoDate,
+    }),
+  ),
 });

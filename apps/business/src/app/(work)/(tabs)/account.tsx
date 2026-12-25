@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { Building2, Calculator, Clock, Megaphone, Store, Users } from '@kiosk/ui/icons';
+import { Building2, Calculator, Clock, IdCard, Megaphone, Store, Users } from '@kiosk/ui/icons';
 import { AccountRest, AccountTop } from '@kiosk/authentication/account';
 import { Menu, MenuRow, Screen } from '@kiosk/ui';
 import { t } from '@/i18n';
@@ -8,7 +8,12 @@ import { useCan, useShop } from '@/lib/work';
 export default function BusinessAccount() {
   const router = useRouter();
   const shop = useShop().data;
-  const [staff, grow, sales] = [useCan('staff'), useCan('promotions'), useCan('sales')];
+  const [staff, grow, sales, profile] = [
+    useCan('staff'),
+    useCan('promotions'),
+    useCan('sales'),
+    useCan('profile'),
+  ];
   return (
     <Screen top={18}>
       <AccountTop />
@@ -26,6 +31,14 @@ export default function BusinessAccount() {
             note={t('branch.menuNote')}
             onPress={() => router.push('/branches')}
           />
+          {profile && (
+            <MenuRow
+              icon={IdCard}
+              label={t('licence.title')}
+              note={t('licence.menuNote')}
+              onPress={() => router.push('/licences')}
+            />
+          )}
           {sales && (
             <MenuRow
               icon={Calculator}

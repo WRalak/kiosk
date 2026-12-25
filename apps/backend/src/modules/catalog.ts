@@ -1,8 +1,7 @@
-import { CATEGORY_KEYS } from '@kiosk/shared-types';
 import {
   categoriesResponse,
+  categoryKey,
   reportProductBody,
-  shownCategories,
   businessesResponse,
   catalogQuery,
   objectId,
@@ -25,13 +24,19 @@ import { auth, guards, maybeAuth } from '../middleware/auth';
 import { Account } from '../models/identity';
 import { Promotion } from '../models/commerce';
 import { Business, Order, Product, ProductReport, type ProductDoc } from '../models/marketplace';
-import { configAt } from '../services/config';
+import { shownCategories } from '../services/categories';
+import { productsShown, restrictedAmong, restrictedNow, shopsShown } from '../services/restricted';
+import { inStock } from '../services/stock';
 import { consume } from '../services/rate-limit';
 import { adsFor, countAd } from '../services/growth';
 import { matches, photo, searchBusinesses, storefront, toCards } from '../services/catalog';
 import { isReviewer } from '../services/orders';
 
-const toProduct = (p: ProductDoc, businessName: string): z.input<typeof catalogProduct> => ({
+const toProduct = (
+  p: ProductDoc,
+  businessName: string,
+  aged: Set<string>,
+): z.input<typeof catalogProduct> => ({
   id: String(p.id),
   businessId: String(p.businessId),
   businessName,
@@ -40,12 +45,22 @@ const toProduct = (p: ProductDoc, businessName: string): z.input<typeof catalogP
   section: p.section,
   price: p.price,
   wasPrice: p.wasPrice ?? null,
-  variants: p.variants,
+  variants: p.variants.map((v) => ({
+    label: v.label,
+    price: v.price,
+    size: v.size ?? null,
+    colour: v.colour ?? null,
+    inStock: inStock(p, v),
+  })),
   addons: p.addons,
-  inStock: p.stock > 0,
+  inStock: inStock(p),
   prescription: p.flags?.prescription ?? false,
-  ageRestricted: p.flags?.ageRestricted ?? false,
+  ageRestricted: aged.has(p.id),
   images: p.images.map((i) => photo(i)!),
+  fabric: p.fabric ?? null,
+  measurements: p.measurements,
+  makeDays: p.makeDays ?? null,
+  finalSale: p.finalSale,
 });
 
 /** Open to guests. A session only matters for store reviewers, who see their own test businesses. */
@@ -58,7 +73,12 @@ export function catalogRoutes(api: Api, deps: Deps): void {
     return phone !== undefined && isReviewer(deps, phone);
   };
   const find = async (businessId: string, req: Request) => {
-    const business = await Business.findOne({ id: businessId, status: 'active', review: review(req) });
+    const business = await Business.findOne({
+      id: businessId,
+      status: 'active',
+      review: review(req),
+      ...shopsShown(await restrictedNow()),
+    });
     if (!business) throw notFound('Business not found.');
     return business;
   };
@@ -81,16 +101,21 @@ export function catalogRoutes(api: Api, deps: Deps): void {
     query: productSearchQuery,
     response: productsResponse,
     handler: async ({ query }, req) => {
-      const businesses = await Business.find({ status: 'active', review: review(req) }).select('name');
+      const rule = await restrictedNow();
+      const all = await Business.find({ status: 'active', review: review(req), ...shopsShown(rule) });
+      const cards = query.near || query.to ? await toCards(all, query.near, query.to) : null;
+      const businesses = cards ? all.filter((b) => cards.some((c) => c.id === b.id && c.delivers)) : all;
       const names = new Map(businesses.map((b) => [String(b.id), b.name]));
       const products = await Product.find({
         name: matches(query.q),
         available: true,
         businessId: { $in: businesses.map((b) => b.id) },
+        $and: [productsShown(rule)],
       })
         .sort({ name: 1, id: 1 })
         .limit(50);
-      return { products: products.map((p) => toProduct(p, names.get(String(p.businessId))!)) };
+      const aged = await restrictedAmong(products.map((p) => p.id));
+      return { products: products.map((p) => toProduct(p, names.get(String(p.businessId))!, aged)) };
     },
   });
 
@@ -102,7 +127,7 @@ export function catalogRoutes(api: Api, deps: Deps): void {
     params: id,
     query: nearQuery,
     response: storefrontResponse,
-    handler: async ({ params, query }, req) => storefront(await find(params.id, req), query.near),
+    handler: async ({ params, query }, req) => storefront(await find(params.id, req), query.near, query.to),
   });
 
   api.route({
@@ -114,11 +139,16 @@ export function catalogRoutes(api: Api, deps: Deps): void {
     response: productsResponse,
     handler: async ({ params }, req) => {
       const business = await find(params.id, req);
-      const products = await Product.find({ businessId: business.id, available: true }).sort({
+      const products = await Product.find({
+        businessId: business.id,
+        available: true,
+        ...productsShown(await restrictedNow()),
+      }).sort({
         section: 1,
         name: 1,
       });
-      return { products: products.map((p) => toProduct(p, business.name)) };
+      const aged = await restrictedAmong(products.map((p) => p.id));
+      return { products: products.map((p) => toProduct(p, business.name, aged)) };
     },
   });
 
@@ -154,7 +184,7 @@ export function catalogRoutes(api: Api, deps: Deps): void {
     summary: 'Paid placements running now, always labelled Sponsored. Empty while advertising is off.',
     query: nearQuery.extend({
       placement: z.enum(AD_PLACEMENTS),
-      category: z.enum(CATEGORY_KEYS).optional(),
+      category: categoryKey.optional(),
     }),
     response: adsResponse,
     handler: async ({ query }, req) => {
@@ -162,8 +192,9 @@ export function catalogRoutes(api: Api, deps: Deps): void {
       const businesses = await Business.find({
         id: { $in: live.map((c) => c.businessId) },
         status: 'active',
+        ...shopsShown(await restrictedNow()),
       });
-      const cards = await toCards(businesses, query.near);
+      const cards = (await toCards(businesses, query.near, query.to)).filter((c) => c.delivers !== false);
       return {
         ads: live.flatMap((c) => {
           const business = cards.find((b) => b.id === String(c.businessId));
@@ -203,8 +234,8 @@ export function catalogRoutes(api: Api, deps: Deps): void {
     response: categoriesResponse,
     handler: async () => {
       const now = new Date();
-      const [catalog, offers] = await Promise.all([
-        configAt('catalog'),
+      const [shown, offers] = await Promise.all([
+        shownCategories(),
         Promotion.find({
           businessId: { $exists: false },
           code: { $exists: true },
@@ -216,7 +247,7 @@ export function catalogRoutes(api: Api, deps: Deps): void {
       ]);
       const offer = offers.find((p) => !p.budget || p.spent < p.budget);
       return {
-        categories: shownCategories(catalog),
+        ...shown,
         welcome: offer ? { code: offer.code!, title: offer.name } : null,
       };
     },

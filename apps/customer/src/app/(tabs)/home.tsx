@@ -1,4 +1,3 @@
-import { CATEGORY_KEYS } from '@kiosk/shared-types';
 import { businessesResponse, type BusinessCard } from '@kiosk/validation';
 import { useIsFetching, useQueryClient } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
@@ -12,9 +11,10 @@ import { Button, Card, colors, font, Heading, Picture, Row, Screen, styles, Text
 import { t } from '@/i18n';
 import { CATEGORY_ART } from '@kiosk/ui/art';
 import { Logo } from '@kiosk/ui/logo';
-import { CategoryDot, Dot } from '@kiosk/ui/category';
+import { useMarket } from '@kiosk/api-client/market';
+import { categoryName, CategoryDot, Dot } from '@kiosk/ui/category';
 import { api } from '@kiosk/api-client';
-import { nearParam, useCategories, useChosenAddress } from '@/lib/data';
+import { useCategories, useChosenAddress } from '@/lib/data';
 import { useLoad } from '@kiosk/api-client/query';
 import { useSession } from '@kiosk/authentication';
 
@@ -79,17 +79,18 @@ export default function Home() {
   const router = useRouter();
   const signedIn = useSession((s) => s.signedIn);
   const signIn = useSignIn();
-  const { address, estate } = useChosenAddress();
+  const { address, estate, from } = useChosenAddress();
   const shops = (key: string, query: string) =>
     [
-      ['businesses', key, estate],
-      () => api('GET', `/v1/catalog/businesses?${nearParam(estate)}&${query}`, businessesResponse),
+      ['businesses', key, from],
+      () => api('GET', `/v1/catalog/businesses?${from}&${query}`, businessesResponse),
     ] as const;
   const near = useLoad(...shops('near', 'sort=nearest'));
   const popular = useLoad(...shops('popular', 'sort=rating'));
   const offers = useLoad(...shops('offers', 'offers=true'));
   const front = useCategories().data;
-  const categories = front?.categories ?? CATEGORY_KEYS;
+  const market = useMarket();
+  const categories = front?.categories ?? market.categories;
   const more = categories.length > ROUND;
   const client = useQueryClient();
   const fetching = useIsFetching({ queryKey: ['businesses'] });
@@ -189,7 +190,7 @@ export default function Home() {
         {categories.slice(0, more ? ROUND - 1 : ROUND).map((category) => (
           <Round
             key={category}
-            label={t(`category.${category}`)}
+            label={categoryName(category)}
             onPress={() => router.push({ pathname: '/explore', params: { category } })}
           >
             <CategoryDot category={category} size={52} />

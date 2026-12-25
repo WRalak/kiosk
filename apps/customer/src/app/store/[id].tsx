@@ -30,7 +30,7 @@ import {
 } from '@kiosk/ui';
 import { countItems, t } from '@/i18n';
 import { itemCount, itemsTotal, makeLine, type CatalogProduct } from '@/lib/basket';
-import { useFavourites, useProducts, useSaveFavourite, useStore } from '@/lib/data';
+import { useChosenAddress, useFavourites, useProducts, useSaveFavourite, useStore } from '@/lib/data';
 import { useBasket } from '@/stores/basket';
 import { useSession } from '@kiosk/authentication';
 
@@ -39,6 +39,7 @@ export default function Storefront() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const store = useStore(id);
+  const { estate } = useChosenAddress();
   const products = useProducts(id);
   const signedIn = useSession((s) => s.signedIn);
   const signIn = useSignIn();
@@ -62,7 +63,14 @@ export default function Storefront() {
   const choose = useCallback(
     (p: CatalogProduct) => {
       // Anything with a choice to make opens its own page.
-      if (!s || p.variants.length || p.addons.length || p.prescription || p.ageRestricted)
+      if (
+        !s ||
+        p.variants.length ||
+        p.addons.length ||
+        p.prescription ||
+        p.ageRestricted ||
+        p.measurements.length
+      )
         router.push({ pathname: '/product/[id]', params: { id: p.id, shop: id } });
       else latest.current({ id: s.id, name: s.name, cover: s.cover }, makeLine(p, { addons: [], qty: 1 }));
     },
@@ -125,7 +133,9 @@ export default function Storefront() {
                         ? [t('store.new'), t('store.noRatings')]
                         : [`${s.rating.toFixed(1)}★`, t('store.ratings', { n: s.ratingCount })],
                       [`${s.minutes.from}–${s.minutes.to}`, t('store.minutes')],
-                      [s.deliveryFee ? formatMoney(s.deliveryFee) : t('store.free'), t('store.delivery')],
+                      s.delivers === false
+                        ? ['–', t('store.delivery')]
+                        : [s.deliveryFee ? formatMoney(s.deliveryFee) : t('store.free'), t('store.delivery')],
                       [formatMoney(s.minOrder), t('store.minOrder')],
                     ].map(([value, label]) => (
                       <Card
@@ -151,6 +161,23 @@ export default function Storefront() {
                   {!s.openNow && (
                     <Text v="small">{t('store.opens', { opens: s.opensAt, closes: s.closesAt })}</Text>
                   )}
+                  {s.delivers === false && (
+                    <Card tint={colors.orangeTint} pad={12}>
+                      <Text v="small" bold color={colors.charcoal}>
+                        {t(s.deliveryModes.includes('pickup') ? 'store.notHere' : 'store.notHereAtAll', {
+                          estate,
+                        })}
+                      </Text>
+                    </Card>
+                  )}
+                  {s.deliveryHours && (
+                    <Text v="small">
+                      {t('store.deliveryHours', { from: s.deliveryHours.from, to: s.deliveryHours.to })}
+                    </Text>
+                  )}
+                  {s.areas.length > 0 && (
+                    <Text v="small">{t('store.areas', { areas: s.areas.join(', ') })}</Text>
+                  )}
                   {s.offers.map((offer) => (
                     <Card key={offer} tint={colors.orangeTint} pad={12}>
                       <Row>
@@ -161,6 +188,12 @@ export default function Storefront() {
                       </Row>
                     </Card>
                   ))}
+                  {s.returnsPolicy && (
+                    <Card pad={12} gap={4}>
+                      <Text v="label">{t('product.returns')}</Text>
+                      <Text v="small">{s.returnsPolicy}</Text>
+                    </Card>
+                  )}
                   <Row style={{ alignItems: 'stretch' }}>
                     <Button
                       small

@@ -16,6 +16,8 @@ export const phoneInput = z
   });
 
 export const objectId = z.string().regex(/^[0-9a-f]{24}$/, 'Not a valid id');
+/** The key of a category. The API checks that it exists. */
+export const categoryKey = z.string().regex(/^[a-z][a-z0-9_]{1,39}$/, 'Choose a category from the list');
 /** A delivery zone's name. The API checks that it exists. */
 export const estate = z.string().trim().min(2).max(60);
 export const isoDate = z.iso.datetime();

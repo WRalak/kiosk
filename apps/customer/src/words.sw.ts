@@ -233,4 +233,12 @@ export const wordsSw: Partial<Record<keyof typeof words, string>> = {
   'track.shareText': 'Oda yangu ya KIOSK {number} kutoka {shop}: {status}.',
   'home.banner': 'Bidhaa freshi, hadi mlangoni',
   'home.shopNow': 'Nunua sasa',
+  'explore.how': 'Utakavyoipata',
+  'store.pickupOnly': 'Kuchukua tu',
+  'store.notHere': 'Duka hili halileti {estate}. Unaweza kuagiza na kuchukua mwenyewe.',
+  'store.notHereAtAll': 'Duka hili halileti {estate}.',
+  'store.deliveryHours': 'Huleta kati ya {from} na {to}',
+  'store.areas': 'Huleta {areas}',
+  'checkout.makeBody': '{shop} hukutengenezea, kwa hivyo huja ikiwa tayari. Tutakujulisha.',
+  'track.carrier': '{name} kutoka {shop} anakuletea',
 };

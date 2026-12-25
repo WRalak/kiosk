@@ -7,22 +7,24 @@ import { memo, useState, type ReactElement } from 'react';
 import { Pressable, View } from 'react-native';
 import { t } from '@/i18n';
 import { api } from '@kiosk/api-client';
+import { categoryName } from '@kiosk/ui/category';
 import { Cover } from '@kiosk/ui/product';
 import { needsClearing, type Line, type Shop } from '@/lib/basket';
-import { nearParam, useChosenAddress } from '@/lib/data';
+import { useChosenAddress } from '@/lib/data';
 import { useLoad } from '@kiosk/api-client/query';
 import { useBasket } from '@/stores/basket';
 import { Badge, colors, Confirm, Row, Text } from '@kiosk/ui';
 
 export const place = (b: BusinessCard) =>
   [
-    t(`category.${b.category}`),
+    categoryName(b.category),
     b.estate,
     b.distanceKm === null ? null : `${Math.max(0.1, b.distanceKm).toFixed(1)} km`,
   ]
     .filter(Boolean)
     .join(' · ');
-const fee = (amount: number) => (amount ? formatMoney(amount) : t('store.free'));
+const fee = (b: BusinessCard) =>
+  b.delivers === false ? t('store.pickupOnly') : b.deliveryFee ? formatMoney(b.deliveryFee) : t('store.free');
 
 export const ShopCard = memo(function ShopCard({
   business,
@@ -89,7 +91,7 @@ export const ShopCard = memo(function ShopCard({
         </Row>
         <Row gap={4}>
           <Motorbike size={14} color={colors.muted} />
-          <Text v="tiny">{fee(business.deliveryFee)}</Text>
+          <Text v="tiny">{fee(business)}</Text>
         </Row>
       </Row>
     </Pressable>
@@ -112,7 +114,7 @@ export const SmallShop = memo(function SmallShop({ business }: { business: Busin
         business.openNow ? t('store.open') : t('store.closed'),
         business.offer,
         t('common.minutes', business.minutes),
-        fee(business.deliveryFee),
+        fee(business),
       ]
         .filter(Boolean)
         .join(', ')}
@@ -144,7 +146,7 @@ export const SmallShop = memo(function SmallShop({ business }: { business: Busin
             {about.join(' · ')}
           </Text>
         </Row>
-        <Text v="tiny">{`${t('common.minutes', business.minutes)} · ${fee(business.deliveryFee)}`}</Text>
+        <Text v="tiny">{`${t('common.minutes', business.minutes)} · ${fee(business)}`}</Text>
       </View>
     </Pressable>
   );
@@ -152,11 +154,11 @@ export const SmallShop = memo(function SmallShop({ business }: { business: Busin
 
 /** Paid placements, if advertising is switched on. Nothing is shown, and no space is left, when it isn't. */
 export function Sponsored({ placement, category }: { placement: AdPlacement; category?: Category }) {
-  const { estate } = useChosenAddress();
-  const ads = useLoad(['ads', placement, category, estate], () =>
+  const { from } = useChosenAddress();
+  const ads = useLoad(['ads', placement, category, from], () =>
     api(
       'GET',
-      `/v1/catalog/ads?placement=${placement}&${nearParam(estate)}${category ? `&category=${category}` : ''}`,
+      `/v1/catalog/ads?placement=${placement}&${from}${category ? `&category=${category}` : ''}`,
       adsResponse,
     ),
   );

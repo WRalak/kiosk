@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { CATEGORY_KEYS, PAYMENT_METHODS, PAYMENT_PROVIDERS, READY_LANGUAGES } from '@kiosk/shared-types';
-import { estate, money, timeOfDay } from './schemas/common';
+import { PAYMENT_METHODS, PAYMENT_PROVIDERS, READY_LANGUAGES } from '@kiosk/shared-types';
+import { categoryKey, estate, money, timeOfDay } from './schemas/common';
 
 /**
  * Every price and rate KIOSK staff can change. Defaults are the Mombasa launch values. Each change is
@@ -239,12 +239,67 @@ export const subscriptionConfig = z.strictObject({
 
 export const catalogConfig = z.strictObject({
   /** Categories in the order customers see them; any left out follow in the usual order. */
-  order: z.array(z.enum(CATEGORY_KEYS)).max(50).default([]),
-  hidden: z.array(z.enum(CATEGORY_KEYS)).max(50).default([]),
+  order: z.array(categoryKey).max(200).default([]),
+  hidden: z.array(categoryKey).max(200).default([]),
 });
-/** The categories customers see, in order. */
-export const shownCategories = (c: z.output<typeof catalogConfig>) =>
-  [...new Set([...c.order, ...CATEGORY_KEYS])].filter((k) => !c.hidden.includes(k));
+/** The order staff chose, then any category left out of it. */
+export const inOrder = <T extends { key: string }>(order: readonly string[], all: readonly T[]): T[] =>
+  [...new Set([...order, ...all.map((c) => c.key)])].flatMap((key) => all.find((c) => c.key === key) ?? []);
+
+const window = z.strictObject({
+  /** 0 is Sunday. A window past midnight belongs to the day it starts on. */
+  days: z.array(z.number().int().min(0).max(6)).min(1, 'Choose the days').max(7),
+  from: timeOfDay,
+  to: timeOfDay,
+});
+const day = z.union([z.literal(''), z.iso.date()]).default('');
+/**
+ * Goods with a minimum age, such as alcohol. Nothing here is a statement of the law: staff fill in what somebody
+ * qualified has checked for this country and each county, and until then nothing of the kind can be sold.
+ */
+export const restrictedConfig = z
+  .strictObject({
+    on: flag(false),
+    minimumAge: z.number().int().min(18).max(30).default(18),
+    /** What each licence a shop must hold is called. Every one of them has to be approved and in date. */
+    licences: z.array(z.string().trim().min(3).max(80)).max(5).default([]),
+    /** The regions where it may be sold, and when it may be handed over there. Nowhere else. */
+    places: z
+      .array(
+        z.strictObject({
+          region: z.string().trim().min(2).max(60),
+          except: z.array(estate).max(200).default([]),
+          hours: z.array(window).min(1, 'Add the hours').max(14),
+        }),
+      )
+      .max(100)
+      .refine((p) => new Set(p.map((x) => x.region)).size === p.length, 'List each region once')
+      .default([]),
+    /** What customers and shops agree to. It never replaces the licence or the ID check. */
+    terms: z.string().trim().max(5000).default(''),
+    legal: z
+      .strictObject({
+        /** The laws and local rules that were read. */
+        source: z.string().trim().max(500).default(''),
+        checkedBy: z.string().trim().max(120).default(''),
+        checkedOn: day,
+        /** Sales stop by themselves after this day unless somebody has checked again. */
+        reviewBy: day,
+      })
+      .prefault({}),
+  })
+  .superRefine((c, ctx) => {
+    if (!c.on) return;
+    const need = (ok: unknown, path: (string | number)[], message: string) =>
+      ok || ctx.addIssue({ code: 'custom', path, message });
+    need(c.licences.length, ['licences'], 'Name the licence a shop needs');
+    need(c.places.length, ['places'], 'Add a region where it may be sold, with its hours');
+    need(c.terms.length >= 40, ['terms'], 'Write the terms people agree to');
+    need(c.legal.source.length >= 10, ['legal', 'source'], 'Say which laws were checked');
+    need(c.legal.checkedBy.length >= 3, ['legal', 'checkedBy'], 'Say who checked them');
+    need(c.legal.checkedOn, ['legal', 'checkedOn'], 'Say when they were checked');
+    need(c.legal.reviewBy > c.legal.checkedOn, ['legal', 'reviewBy'], 'Say when to check again');
+  });
 
 /** Which languages the apps offer. English is always there, for any word that isn't translated yet. */
 export const languageConfig = z.strictObject({
@@ -306,6 +361,7 @@ export const CONFIG = {
   ads: adConfig,
   subscriptions: subscriptionConfig,
   catalog: catalogConfig,
+  restricted: restrictedConfig,
   languages: languageConfig,
   approvals: approvalConfig,
   features: featureConfig,
@@ -329,6 +385,7 @@ export const CONFIG_LABELS: Record<ConfigKey, string> = {
   ads: 'Advertising',
   subscriptions: 'Business subscriptions',
   catalog: 'Categories',
+  restricted: 'Alcohol and other age-restricted goods',
   languages: 'Languages',
   approvals: 'Second approvals',
   features: 'Switches',
@@ -351,11 +408,12 @@ export const FINANCIAL_KEYS: readonly ConfigKey[] = [
 ];
 
 /** Launch commission by category; anything not listed is 5%. */
-export const LAUNCH_COMMISSION: Partial<Record<(typeof CATEGORY_KEYS)[number], number>> = {
+export const LAUNCH_COMMISSION: Partial<Record<string, number>> = {
   restaurants: 10,
   butchery: 7,
   bakery: 7,
   fashion: 8,
+  african_fashion: 8,
   beauty: 8,
 };
 export const DEFAULT_COMMISSION = 5;

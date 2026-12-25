@@ -1,13 +1,13 @@
 'use client';
 
 import type { AUDIENCES } from '@kiosk/shared-types';
-import { CATEGORIES, MESSAGE_KINDS, type Category, type Language } from '@kiosk/shared-types';
+import { MESSAGE_KINDS, type Category, type Language } from '@kiosk/shared-types';
 import type { adminMessages } from '@kiosk/validation';
 import type { z } from 'zod';
 import { useRouter } from 'next/navigation';
 import { useState, useTransition, type FormEvent } from 'react';
 import { run } from '@/lib/actions';
-import { words } from '@/lib/format';
+import { mainCategories, words } from '@/lib/format';
 import { useZones } from './country';
 import { toast } from './toast';
 
@@ -127,7 +127,7 @@ export function Composer({ languages, templates }: Pick<Data, 'languages' | 'tem
         <fieldset>
           <legend className="label">Categories (none ticked means all)</legend>
           <div className={boxes}>
-            {CATEGORIES.map((c) => (
+            {mainCategories().map((c) => (
               <label key={c.key} className="flex items-center gap-2 text-[13px]">
                 <input
                   type="checkbox"

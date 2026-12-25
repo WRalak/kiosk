@@ -17,18 +17,27 @@ import { run } from '@/lib/actions';
 import { BY_ESTATE, changes, DAYS, EMPTY_OK, FIELD, NEW_ROW } from '@/lib/config';
 import { inMoney, words } from '@/lib/format';
 import { outcome } from '@/lib/outcome';
-import { useMay, useZones } from './country';
+import { useMay, usePower, useZones } from './country';
 import { Margins } from './margins';
 import { toast } from './toast';
 
 /** Lists where each item is one of a few, shown as boxes to tick. Methods without a provider can't be ticked at all. */
-const MANY: Record<string, () => [string, string][]> = {
+const MANY: Record<string, (zones: ReturnType<typeof useZones>) => [string | number, string][]> = {
   'checkout.methods': () =>
     Object.entries(here().payments).flatMap(([m, provider]) =>
       provider ? [[m, PAYMENT_LABELS[m as PaymentMethod]]] : [],
     ),
   'languages.on': () => READY_LANGUAGES.map((l) => [l, LANGUAGES[l].name]),
+  'restricted.places.except': (zones) => zones.map((z) => [z.estate, z.estate]),
+  'restricted.places.hours.days': () => DAYS.map((d, i) => [i, d]),
 };
+const LONG = new Set(['terms', 'source']);
+const typeOf = (name: string, value: string) =>
+  ['checkedOn', 'reviewBy'].includes(name)
+    ? 'date'
+    : ['from', 'to'].includes(name) || /^\d\d:\d\d$/.test(value)
+      ? 'time'
+      : 'text';
 type Json = Record<string, unknown>;
 type Change = (value: unknown) => void;
 
@@ -78,7 +87,8 @@ export function ConfigEditor({
   const [errors, setErrors] = useState<string[]>([]);
   const [busy, start] = useTransition();
   const router = useRouter();
-  const mayChange = useMay('settings.set');
+  const [mayAll, mayRestrict] = [useMay('settings.set'), usePower('restricted')];
+  const mayChange = name === 'restricted' ? mayRestrict : mayAll;
   const [acceptLoss, setAcceptLoss] = useState(false);
   const margins = preview(name, draft, pricing);
   /** Checks the form here, then hands the values on. */
@@ -299,7 +309,7 @@ function Field({
   const id = useId();
   const zones = useZones();
   const label = inMoney(FIELD[name] ?? words(name));
-  const picks = MANY[path]?.();
+  const picks = MANY[path]?.(zones);
   if (typeof value === 'boolean')
     return (
       <label className="flex min-h-11 items-center gap-2.5 self-end font-semibold">
@@ -335,7 +345,7 @@ function Field({
       </fieldset>
     );
   if (picks) {
-    const on = value as string[];
+    const on = value as (string | number)[];
     return (
       <fieldset className="sm:col-span-2">
         <legend className="label">{label}</legend>
@@ -376,7 +386,24 @@ function Field({
               ['day', 'Every day'],
               ['month', 'Every month'],
             ]
-          : null;
+          : name === 'region'
+            ? ['', ...new Set(zones.map((z) => z.region))].map((r) => [r, r || 'Choose'])
+            : null;
+  if (LONG.has(name))
+    return (
+      <div className="sm:col-span-2">
+        <label className="label" htmlFor={id}>
+          {label}
+        </label>
+        <textarea
+          id={id}
+          className="field"
+          rows={name === 'terms' ? 8 : 3}
+          value={String(value)}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      </div>
+    );
   return (
     <div>
       <label className="label" htmlFor={id}>
@@ -400,7 +427,7 @@ function Field({
       ) : (
         <input
           id={id}
-          type={/^\d\d:\d\d$/.test(String(value)) ? 'time' : 'text'}
+          type={typeOf(name, String(value))}
           className="field"
           value={String(value)}
           onChange={(e) => onChange(e.target.value)}

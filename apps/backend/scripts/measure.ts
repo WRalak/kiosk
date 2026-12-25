@@ -7,7 +7,7 @@
 import { createServer } from 'node:http';
 import { gzipSync } from 'node:zlib';
 import type { AddressInfo } from 'node:net';
-import { CATEGORY_KEYS, ESTATE_CENTRES, MOMBASA_ESTATES } from '@kiosk/shared-types';
+import { FIRST_CATEGORIES, ESTATE_CENTRES, MOMBASA_ESTATES } from '@kiosk/shared-types';
 import { createApp, createDeps } from '../src/app';
 import { connectDb, disconnectDb, migrateDb } from '../src/db';
 import { loadEnv } from '../src/env';
@@ -27,6 +27,7 @@ const uri = new URL(env.DATABASE_URL);
 uri.pathname = `${uri.pathname}_measure`;
 await createDatabase(uri.toString());
 await migrateDb(uri.toString());
+const MAINS = FIRST_CATEGORIES.filter((c) => !c.parent && !c.restricted).map((c) => c.key);
 await connectDb(uri.toString());
 const deps = createDeps(env, createLogger(env));
 
@@ -39,7 +40,7 @@ if ((await Business.count()) < SHOPS) {
     const centre = ESTATE_CENTRES[estate];
     return {
       name: `Test Shop ${i}`,
-      category: CATEGORY_KEYS[i % CATEGORY_KEYS.length]!,
+      category: MAINS[i % MAINS.length]!,
       estate,
       landmark: 'Near the stage',
       location: {

@@ -6,7 +6,14 @@ import {
   type PaymentMethod,
   type OrderStatus,
 } from '@kiosk/shared-types';
-import { deliveryPrice, distanceKm, serviceFee, isWithinHours, formatMoney } from '@kiosk/utilities';
+import {
+  fromLocal,
+  localTime,
+  serviceFee,
+  isWithinHours,
+  formatMoney,
+  deliveryPrice,
+} from '@kiosk/utilities';
 import type { Basket, ConfigOf, CreateOrder } from '@kiosk/validation';
 import { isDuplicate, newId, transaction, type Tx } from '../db';
 import type { Deps } from '../app';
@@ -20,6 +27,8 @@ import { assessDelivery, closeSubsidy, openBudget, reserveSubsidy } from './marg
 import { stopped } from './accounts';
 import { paymentMethods } from './countries';
 import { commissionFor, configAt } from './config';
+import { delivers, deliversAt, reach } from './area';
+import { checkRestricted, checkRestrictedOrder, noted, restrictedAmong } from './restricted';
 import { priceLines, priceOrder, type Price } from './pricing';
 import { moveCredit } from './rewards';
 import { settleOrder } from './settle';
@@ -68,7 +77,7 @@ async function gather(
       }))
     );
 
-  if (delivery && !business.deliveryModes.some((m) => m !== 'pickup'))
+  if (delivery && !delivers(business))
     throw new ApiError(409, 'PICKUP_ONLY', `${business.name} is pickup only.`);
   if (!delivery && !business.deliveryModes.includes('pickup'))
     throw new ApiError(409, 'NO_PICKUP', `${business.name} doesn’t offer pickup.`);
@@ -98,20 +107,38 @@ async function gather(
     if (!from || (address && !zones.some((z) => z.estate === address.estate)))
       throw new ApiError(409, 'NO_DELIVERY', 'KIOSK doesn’t deliver there at the moment.');
     const to = zones.find((z) => z.estate === address?.estate);
-    const start = business.location?.coordinates ?? centreOf(from);
-    // Without an address yet, show the price for a delivery close by.
-    km = address ? distanceKm(start, address.location?.coordinates ?? centreOf(to!)) : 0;
-    const charge = deliveryPrice(deliveryRules, {
-      km,
-      from: business.estate,
-      to: address?.estate,
-      zoneFee: from.deliveryFee,
-    });
-    if (!charge) throw new ApiError(409, 'TOO_FAR', `${business.name} is too far away to deliver there.`);
-    deliveryFee = charge.fee;
-    surge = charge.surge;
+    if (address) {
+      const there = reach(deliveryRules, zones, business, {
+        estate: address.estate,
+        at: address.location?.coordinates ?? centreOf(to!),
+      });
+      if (!there.ok)
+        throw new ApiError(
+          409,
+          there.code,
+          there.code === 'OUT_OF_AREA'
+            ? `${business.name} doesn’t deliver to ${address.estate}.`
+            : `${business.name} is too far away to deliver there.`,
+        );
+      ({ km } = there);
+      deliveryFee = there.charge.fee;
+      surge = there.charge.surge;
+    } else {
+      // Without an address yet, show the price for a delivery close by.
+      km = 0;
+      const nearby = deliveryPrice(deliveryRules, { km, from: business.estate, zoneFee: from.deliveryFee });
+      deliveryFee = nearby?.fee ?? 0;
+      surge = nearby?.surge ?? 0;
+    }
   }
-  const itemTotal = priceLines(basket.items, products).reduce((sum, l) => sum + l.unitPrice * l.qty, 0);
+  const lines = priceLines(basket.items, products);
+  const itemTotal = lines.reduce((sum, l) => sum + l.unitPrice * l.qty, 0);
+  const restricted = await checkRestricted(
+    business,
+    lines.map((l) => l.product),
+    delivery && address ? address.estate : business.estate,
+  );
+  const makeDays = Math.max(0, ...lines.map((l) => l.product.makeDays ?? 0));
   if (deliveryFee && deliveryRules.freeOver && itemTotal >= deliveryRules.freeOver) {
     deliveryFee = 0;
     surge = 0;
@@ -145,12 +172,17 @@ async function gather(
           review: business.review,
         })
       : undefined;
-  return { business, address, price, surge, km, checkout, rate, delivered };
+  return { business, address, price, surge, km, checkout, rate, delivered, restricted, makeDays };
 }
 
 export async function quote(deps: Deps, account: AccountDoc, basket: Basket) {
-  const { business, price, surge, km, checkout } = await gather(deps, account, basket);
-  return { business, price, surge, km, checkout, credit: account.credit };
+  const {
+    address: _address,
+    rate: _rate,
+    delivered: _delivered,
+    ...priced
+  } = await gather(deps, account, basket);
+  return { ...priced, credit: account.credit };
 }
 
 /** The app only offers ways to pay that work here. This is for one that has just been switched off. */
@@ -189,9 +221,42 @@ export async function checkCash(
   }
 }
 
-function checkTiming(business: BusinessDoc, scheduledFor: Date | undefined): void {
+const DAY = 86_400_000;
+/** The first moment, once it is made, that the shop is open and sending things out. */
+function readyAt(business: BusinessDoc, days: number, delivery: boolean): Date {
+  const made = new Date(Date.now() + days * DAY);
+  const fits = (at: Date) =>
+    isWithinHours(business.opensAt, business.closesAt, at) && (!delivery || deliversAt(business, at));
+  if (fits(made)) return made;
+  const start = (delivery && business.deliveryHours?.from) || business.opensAt;
+  const that = (n: number) =>
+    fromLocal(
+      localTime(made.getTime() + n * DAY)
+        .toISOString()
+        .slice(0, 10),
+      start,
+    );
+  return that(0) > made ? that(0) : that(1);
+}
+
+/** When it was asked for, or when it can be ready if that is later. */
+function timeFor(business: BusinessDoc, input: CreateOrder, makeDays: number): Date | undefined {
+  const asked = input.scheduledFor ? new Date(input.scheduledFor) : undefined;
+  if (!makeDays) return asked;
+  const ready = readyAt(business, makeDays, input.fulfilment === 'delivery');
+  return asked && asked > ready ? asked : ready;
+}
+
+function checkTiming(
+  business: BusinessDoc,
+  scheduledFor: Date | undefined,
+  { delivery, makeDays }: { delivery: boolean; makeDays: number },
+): void {
   const now = Date.now();
-  if (scheduledFor) {
+  if (scheduledFor && makeDays) {
+    if (scheduledFor.getTime() > now + (makeDays + 31) * DAY)
+      throw new ApiError(400, 'BAD_TIME', 'Choose a time within a month of when it is made.');
+  } else if (scheduledFor) {
     const wait = scheduledFor.getTime() - now;
     if (wait < 30 * 60_000 || wait > 7 * 86_400_000)
       throw new ApiError(400, 'BAD_TIME', 'Choose a time between 30 minutes and 7 days from now.');
@@ -201,6 +266,12 @@ function checkTiming(business: BusinessDoc, scheduledFor: Date | undefined): voi
       409,
       'CLOSED',
       `${business.name} is closed${scheduledFor ? ' at that time' : ''}. It opens ${business.opensAt} to ${business.closesAt}.`,
+    );
+  if (delivery && !deliversAt(business, scheduledFor ?? new Date(now)))
+    throw new ApiError(
+      409,
+      'NO_DELIVERY_NOW',
+      `${business.name} delivers from ${business.deliveryHours!.from} to ${business.deliveryHours!.to}. Choose a time inside those hours.`,
     );
 }
 
@@ -228,6 +299,24 @@ async function reservePromotions(deps: Deps, price: Price, orderId: string, phon
   }
 }
 
+/** What an order takes from the shelf: one change for each product and size, in a fixed order, so two can't block each other. */
+function stockOf(
+  items: {
+    productId: string;
+    variant?: string | undefined;
+    qty: number;
+    madeToOrder?: boolean | undefined;
+  }[],
+) {
+  const wanted = new Map<string, { productId: string; variant?: string | undefined; qty: number }>();
+  for (const { productId, variant, qty, madeToOrder } of items) {
+    if (madeToOrder) continue;
+    const key = `${productId} ${variant ?? ''}`;
+    wanted.set(key, { productId, variant, qty: (wanted.get(key)?.qty ?? 0) + qty });
+  }
+  return [...wanted].sort(([a], [b]) => (a < b ? -1 : 1)).map(([, w]) => w);
+}
+
 /** Per-order PIN, derived from a secret so it can be shown to the customer while only its hash is stored. */
 export function deliveryPin(deps: Deps, orderId: string): string {
   return String(deps.vault.number('delivery-pin', String(orderId)) % 10_000).padStart(4, '0');
@@ -249,20 +338,36 @@ export async function placeOrder(deps: Deps, account: AccountDoc, input: CreateO
   if (!account.name) throw new ApiError(409, 'NAME_REQUIRED', 'Add your name before you order.');
   if (input.fulfilment === 'delivery' && !input.addressId)
     throw new ApiError(400, 'ADDRESS_REQUIRED', 'Choose a delivery address.');
-  const { business, address, price, surge, km, checkout, rate, delivered } = await gather(
-    deps,
-    account,
-    input,
-  );
+  /** Someone tried to buy something with a minimum age and couldn't. Kept without saying who it was for. */
+  const refused = async (err: unknown): Promise<never> => {
+    if (err instanceof ApiError) {
+      const marked = await restrictedAmong(input.items.map((i) => i.productId));
+      if (marked.size && (await Business.exists({ id: input.businessId })))
+        await noted('order_refused', { businessId: input.businessId, by: account.id, detail: err.message });
+    }
+    throw err;
+  };
+  const { business, address, price, surge, km, checkout, rate, delivered, restricted, makeDays } =
+    await gather(deps, account, input).catch(refused);
+  const delivery = input.fulfilment === 'delivery';
   await checkMethod(deps, input.paymentMethod);
   if (input.paymentMethod === 'cash') await checkCash(checkout, account, price.total);
-  const scheduledFor = input.scheduledFor ? new Date(input.scheduledFor) : undefined;
-  checkTiming(business, scheduledFor);
+  const scheduledFor = timeFor(business, input, makeDays);
+  checkTiming(business, scheduledFor, { delivery, makeDays });
   const minimum = Math.max(business.minOrder, checkout.minimumOrder);
   if (price.subtotal < minimum)
     throw new ApiError(409, 'BELOW_MINIMUM', `The minimum order here is ${formatMoney(minimum)}.`);
-  if (price.lines.some((l) => l.product.flags?.ageRestricted) && !input.confirmAdult)
-    throw new ApiError(409, 'ADULT_ONLY', 'Confirm you’re 18 or older to order this.');
+  if (restricted)
+    try {
+      checkRestrictedOrder(restricted, {
+        ...input,
+        delivery,
+        at: scheduledFor ?? new Date(),
+        now: !scheduledFor,
+      });
+    } catch (err) {
+      await refused(err);
+    }
   if (input.expectedTotal !== undefined && input.expectedTotal !== price.total)
     throw new ApiError(409, 'PRICE_CHANGED', 'The price has changed. Check the new total before you order.');
 
@@ -274,10 +379,14 @@ export async function placeOrder(deps: Deps, account: AccountDoc, input: CreateO
   const budget = delivered?.subsidy ? await openBudget() : undefined;
   const orderId = newId();
   const now = new Date();
-  // One change per product, in a fixed order, so two baskets can't block each other.
-  const wanted = new Map<string, number>();
-  for (const line of price.lines)
-    wanted.set(String(line.product.id), (wanted.get(String(line.product.id)) ?? 0) + line.qty);
+  const wanted = stockOf(
+    price.lines.map((l) => ({
+      productId: l.product.id,
+      variant: l.variant,
+      qty: l.qty,
+      madeToOrder: Boolean(l.product.makeDays),
+    })),
+  );
 
   try {
     return await transaction(async (session) => {
@@ -295,6 +404,8 @@ export async function placeOrder(deps: Deps, account: AccountDoc, input: CreateO
               variant: l.variant,
               addons: l.addons,
               note: l.note,
+              measurements: l.measurements,
+              ...(l.product.makeDays && { madeToOrder: true }),
               qty: l.qty,
               unitPrice: l.unitPrice,
             })),
@@ -319,6 +430,7 @@ export async function placeOrder(deps: Deps, account: AccountDoc, input: CreateO
             subsidy: budget && { reserved: delivered!.subsidy, budget: budget.key },
             flags: delivered?.flags ?? [],
             review: business.review,
+            idAge: restricted?.config.minimumAge,
             slot: scheduledFor ? 'scheduled' : 'now',
             scheduledFor,
             address: address && {
@@ -345,12 +457,23 @@ export async function placeOrder(deps: Deps, account: AccountDoc, input: CreateO
         ],
         { session },
       );
-      for (const productId of [...wanted.keys()].sort())
+      if (restricted)
+        await noted(
+          'order_placed',
+          {
+            businessId: business.id,
+            orderId,
+            by: account.id,
+            detail: `${restricted.names.join(', ')}. Said they are ${restricted.config.minimumAge} or older and accepted terms ${restricted.version}`,
+          },
+          session,
+        );
+      for (const { qty, ...what } of wanted)
         await moveStock(
           {
-            productId,
+            ...what,
             businessId: business.id,
-            change: -wanted.get(productId)!,
+            change: -qty,
             reason: 'order',
             by: account.id,
           },
@@ -371,7 +494,17 @@ export async function placeOrder(deps: Deps, account: AccountDoc, input: CreateO
 }
 
 type Set = Partial<
-  Pick<OrderDoc, 'deliveryMode' | 'closeReason' | 'paymentStatus' | 'riderId' | 'failReason' | 'deliveredAt'>
+  Pick<
+    OrderDoc,
+    | 'deliveryMode'
+    | 'closeReason'
+    | 'paymentStatus'
+    | 'riderId'
+    | 'carrierId'
+    | 'idCheckedAt'
+    | 'failReason'
+    | 'deliveredAt'
+  >
 >;
 
 /**
@@ -413,17 +546,14 @@ export async function closeOrder(
   set: Set = {},
 ): Promise<OrderDoc> {
   const order = await moveOrder(scope, from, to, session, { ...set, closeReason: reason });
-  const quantities = new Map<string, number>();
-  for (const item of order.items)
-    quantities.set(String(item.productId), (quantities.get(String(item.productId)) ?? 0) + item.qty);
-  for (const [productId, change] of [...quantities].sort())
+  for (const { qty, ...what } of stockOf(order.items))
     // A product the business has since removed has no stock to return to.
-    if (await Product.exists({ id: productId }, { session }))
+    if (await Product.exists({ id: what.productId }, { session }))
       await moveStock(
         {
-          productId,
+          ...what,
           businessId: order.businessId,
-          change,
+          change: qty,
           reason: 'order',
           by,
         },
@@ -448,14 +578,27 @@ export async function closeOrder(
   return order;
 }
 
-/** Marks it delivered and shares out the money. Cash counts as paid from now. */
+/**
+ * Marks it delivered and shares out the money. Cash counts as paid from now. `by` is whoever handed it over; for goods
+ * with a minimum age they have looked at ID by now, which `checkHandover` makes sure of.
+ */
 export async function completeOrder(
   scope: object,
   from: readonly OrderStatus[],
+  by: string,
   session: Tx,
   when: object = {},
 ): Promise<OrderDoc> {
-  const order = await moveOrder(scope, from, 'delivered', session, { deliveredAt: new Date() }, when);
+  const now = new Date();
+  const order = await moveOrder(scope, from, 'delivered', session, { deliveredAt: now }, when);
+  if (order.idAge) {
+    await Order.updateOne({ id: order.id }, { $set: { idCheckedAt: now } }, { session });
+    await noted(
+      'id_checked',
+      { businessId: order.businessId, orderId: order.id, by, detail: `${order.idAge} or older` },
+      session,
+    );
+  }
   if (order.paymentMethod === 'cash' && order.paymentStatus !== 'paid') {
     await Order.updateOne({ id: order.id }, { $set: { paymentStatus: 'paid' } }, { session });
     order.paymentStatus = 'paid';

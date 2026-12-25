@@ -219,8 +219,8 @@ describe('placing an order', () => {
     ).toBe('PRESCRIPTION');
     const mtwapa = (await Business.findOne({ name: /Mtwapa/ }))!.id;
     const beer = { businessId: mtwapa, items: [{ productId: ids['Tusker Lager 500ml'], qty: 1 }] };
-    expect(await code(beer)).toBe('ADULT_ONLY');
-    await place({ ...beer, confirmAdult: true }).expect(201);
+    // Nothing with a minimum age is sold until the rules for it are in place. See neighbourhood.test.ts.
+    expect(await code({ ...beer, confirmAdult: true })).toBe('RESTRICTED_OFF');
     await Zone.updateOne({ estate: 'Bamburi' }, { $set: { active: false } });
     expect(await code({})).toBe('NO_DELIVERY');
     const other = await signIn(app, '0700000009', 'Someone Else');
@@ -338,7 +338,7 @@ describe('the life of an order', () => {
       { id: id },
       { $set: { riderId, status: 'on_the_way', deliveryMode: 'kiosk_rider' } },
     );
-    const finish = () => transaction((s) => completeOrder({ id: id }, ['on_the_way'], s));
+    const finish = () => transaction((s) => completeOrder({ id: id }, ['on_the_way'], 'test', s));
     await finish();
     await expect(finish()).rejects.toThrow();
     expect((await Rider.findById(riderId))!.cashInHand).toBe(1055);

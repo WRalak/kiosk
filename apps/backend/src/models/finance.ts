@@ -1,4 +1,4 @@
-import { CATEGORY_KEYS, PAYMENT_PROVIDERS } from '@kiosk/shared-types';
+import { PAYMENT_PROVIDERS } from '@kiosk/shared-types';
 import { AD_PLACEMENTS, CONFIG_KEYS, PLANS } from '@kiosk/validation';
 import { sql } from 'drizzle-orm';
 import { boolean, index, integer, pgTable, text, uniqueIndex, type AnyPgColumn } from 'drizzle-orm/pg-core';
@@ -18,7 +18,7 @@ import {
 } from '../database/columns';
 import { model, type Doc } from '../database/model';
 import { accounts } from './identity';
-import { businesses, orders, products, riders } from './marketplace';
+import { businesses, categories, orders, products, riders } from './marketplace';
 import { payments, refunds } from './payments';
 
 /** One version of one group of settings. The newest that has started is in force. */
@@ -44,7 +44,7 @@ export const commissionRules = pgTable(
   {
     id: recordId(),
     country: country(),
-    category: text({ enum: CATEGORY_KEYS }),
+    category: ref((): AnyPgColumn => categories.key),
     businessId: ref((): AnyPgColumn => businesses.id),
     pct: decimal().notNull(),
     kind: text({ enum: ['standard', 'promotional'] })

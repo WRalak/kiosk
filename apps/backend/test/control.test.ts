@@ -63,7 +63,7 @@ const deliver = async (order: { id: string }) => {
     { id: order.id },
     { $set: { status: 'on_the_way', deliveryMode: 'kiosk_rider', riderId: kevin.id } },
   );
-  return transaction((s) => completeOrder({ id: order.id }, ['on_the_way'], s));
+  return transaction((s) => completeOrder({ id: order.id }, ['on_the_way'], 'test', s));
 };
 const reason = 'Agreed on the phone';
 const trip = (orderId: string) => ({

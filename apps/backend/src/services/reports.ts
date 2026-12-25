@@ -1,8 +1,8 @@
+import { categoryNames } from './categories';
 import { sql, type SQL } from 'drizzle-orm';
 import { addUp, like, localDay, rows, type Filter } from '../database/model';
 import * as t from '../models';
 import { aheadBy, localTime, maskPhone } from '@kiosk/utilities';
-import { CATEGORIES } from '@kiosk/shared-types';
 import { REPORTS, type Profitability, type ReportFilters, type ReportKey } from '@kiosk/validation';
 import { AdminSignIn, AdminUser, AuditLog } from '../models/admin';
 import { Promotion } from '../models/commerce';
@@ -169,7 +169,6 @@ type Cell = string | number | null;
 type Table = Cell[][];
 const names = async (ids: string[]) =>
   new Map((await Account.find({ id: { $in: ids } }).select('name phone')).map((a) => [String(a.id), a]));
-const label = (key: string) => CATEGORIES.find((c) => c.key === key)?.label ?? key;
 const MAX_ROWS = 50_000;
 
 const BUILD: Record<ReportKey, (f: ReportFilters, r: Range) => Promise<Table>> = {
@@ -277,6 +276,7 @@ const BUILD: Record<ReportKey, (f: ReportFilters, r: Range) => Promise<Table>> =
     ];
   },
   async businesses(f, r) {
+    const label = await categoryNames();
     const reached = (status: string) =>
       sql`(select min((h ->> 'at')::timestamptz) from jsonb_array_elements(${t.orders.history}) h where h ->> 'status' = ${status})`;
     const found = await Order.totals<{
@@ -372,6 +372,7 @@ const BUILD: Record<ReportKey, (f: ReportFilters, r: Range) => Promise<Table>> =
   revenue_weekly: (f, r) => revenue(f, r, 'week'),
   revenue_monthly: (f, r) => revenue(f, r, 'month'),
   async commission(f, r) {
+    const label = await categoryNames();
     const found = await LedgerEntry.totals<{ id: string; charged: number; back: number }>(
       {
         id: sql`${l.businessId}`,

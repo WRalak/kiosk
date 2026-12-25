@@ -23,7 +23,7 @@ import {
   Segments,
   Text,
 } from '@kiosk/ui';
-import { t } from '@/i18n';
+import { makeText, t } from '@/i18n';
 import { api, ApiError, OfflineError } from '@kiosk/api-client';
 import { toItems } from '@/lib/basket';
 import { addressLine, useChosenAddress, useStore } from '@/lib/data';
@@ -72,8 +72,11 @@ export default function Checkout() {
   const [phone, setPhone] = useState(me ? formatPhone(me.phone) : '');
   const [editPhone, setEditPhone] = useState(false);
   const payer = normalisePhone(phone);
-  const adult = basket.lines.some((l) => l.ageRestricted);
+  /** The server says whether anything here has a minimum age, and what has to be agreed to. */
+  const rule = quote.data?.restricted;
   const [isAdult, setIsAdult] = useState(false);
+  const [agreed, setAgreed] = useState<string | null>(null);
+  const makeDays = quote.data?.makeDays;
 
   const place = useMutation({
     mutationFn: async () => {
@@ -85,10 +88,11 @@ export default function Checkout() {
         ...(fulfilment === 'delivery' && address && { addressId: address.id }),
         ...(basket.code && { code: basket.code }),
         ...(basket.instructions.trim() && { instructions: basket.instructions.trim() }),
-        ...(scheduled && time && { scheduledFor: time.toISOString() }),
+        ...(scheduled && !makeDays && time && { scheduledFor: time.toISOString() }),
         useCredit,
         paymentMethod: method,
         confirmAdult: isAdult,
+        ...(rule && agreed === rule.version && { acceptTerms: agreed }),
         expectedTotal: quote.data!.total,
       });
       // The order exists now. If the prompt fails to send, the payment screen offers another.
@@ -109,7 +113,8 @@ export default function Checkout() {
       basket.clear();
     },
     onError: (error) => {
-      if (error instanceof ApiError && error.code === 'PRICE_CHANGED') void quote.refetch();
+      if (error instanceof ApiError && ['PRICE_CHANGED', 'TERMS_CHANGED'].includes(error.code))
+        void quote.refetch();
     },
   });
 
@@ -123,9 +128,9 @@ export default function Checkout() {
     !quote.isPlaceholderData &&
     !quote.isError &&
     (pickup || address) &&
-    (!scheduled || time) &&
+    (!scheduled || makeDays || time) &&
     (!byPhone || payer) &&
-    (!adult || isAdult);
+    (!rule || (isAdult && agreed === rule.version));
 
   return (
     <Screen
@@ -150,9 +155,17 @@ export default function Checkout() {
       }
     >
       <Text v="h3">{t('checkout.when')}</Text>
-      {closed && <Text v="small">{t('checkout.closed', { shop: basket.shop?.name ?? '' })}</Text>}
+      {makeDays && (
+        <Card>
+          <Text v="strong">{makeText(makeDays)}</Text>
+          <Text v="small">{t('checkout.makeBody', { shop: basket.shop?.name ?? '' })}</Text>
+        </Card>
+      )}
+      {closed && !makeDays && (
+        <Text v="small">{t('checkout.closed', { shop: basket.shop?.name ?? '' })}</Text>
+      )}
       <Chips>
-        {!closed && (
+        {!closed && !makeDays && (
           <Chip
             accent="orange"
             label={t('checkout.asap')}
@@ -160,14 +173,16 @@ export default function Checkout() {
             onPress={() => choose({ later: false })}
           />
         )}
-        <Chip
-          accent="orange"
-          label={t('checkout.schedule')}
-          on={scheduled}
-          onPress={() => choose({ later: true })}
-        />
+        {!makeDays && (
+          <Chip
+            accent="orange"
+            label={t('checkout.schedule')}
+            on={scheduled}
+            onPress={() => choose({ later: true })}
+          />
+        )}
       </Chips>
-      {scheduled && (
+      {scheduled && !makeDays && (
         <Card>
           <Chips>
             {days.map((d) => (
@@ -302,14 +317,28 @@ export default function Checkout() {
           onPress={() => setUseCredit(!useCredit)}
         />
       )}
-      {adult && (
-        <Choice
-          many
-          label={t('checkout.adult')}
-          note={t('product.adult')}
-          on={isAdult}
-          onPress={() => setIsAdult(!isAdult)}
-        />
+      {rule && (
+        <>
+          <Text v="h3">{t('checkout.restricted')}</Text>
+          <Text v="small">{t('checkout.restrictedHours', { hours: rule.hours })}</Text>
+          <Choice
+            many
+            label={t('checkout.adult', { age: rule.minimumAge })}
+            note={t('product.adult')}
+            on={isAdult}
+            onPress={() => setIsAdult(!isAdult)}
+          />
+          <Card>
+            <Text v="label">{t('checkout.terms')}</Text>
+            <Text v="small">{rule.terms}</Text>
+          </Card>
+          <Choice
+            many
+            label={t('checkout.agree')}
+            on={agreed === rule.version}
+            onPress={() => setAgreed(agreed === rule.version ? null : rule.version)}
+          />
+        </>
       )}
       {quote.error && <ErrorText>{message(quote.error)}</ErrorText>}
       {quote.data && <Totals quote={quote.data} />}

@@ -1,6 +1,10 @@
 import type { ReactNode } from 'react';
 import { Chip, Chips, ErrorText, Text } from '.';
 
+/** Adds it, or takes it out if it was there. */
+export const toggle = <T,>(list: readonly T[], one: T): T[] =>
+  list.includes(one) ? list.filter((x) => x !== one) : [...list, one];
+
 export function Pick<T extends string>({
   label,
   options,

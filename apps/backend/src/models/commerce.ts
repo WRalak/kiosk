@@ -99,6 +99,8 @@ export const stockMoves = pgTable(
     change: integer().notNull(),
     reason: text({ enum: [...STOCK_REASONS, 'order', 'counter'] }).notNull(),
     balance: integer().notNull(),
+    /** The size and colour, when each has a count of its own. */
+    variant: text(),
     /** A person with an account, or a member of KIOSK's staff. */
     by: text().notNull(),
     ...stamps,

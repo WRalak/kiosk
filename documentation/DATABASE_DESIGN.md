@@ -79,7 +79,8 @@ Nothing yet deletes financial records after the legal period. It isn't needed fo
 | businesses, business_branches                                  | `businesses` with `parent_id`                                                     |
 | business_documents, business_verifications                     | in `businesses`, `role_grants`                                                    |
 | business_staff, business_payout_accounts                       | `staff`; Till in `businesses`                                                     |
-| categories                                                     | `constants.ts`; order and visibility in `config_versions`                         |
+| categories                                                     | `categories`; each country's order and visibility in `config_versions`            |
+| licences, restricted_goods_history                             | `licences`, `restricted_events` (never changed or removed)                        |
 | products, product_variants, product_images, product_attributes | all in `products`; **no attributes**                                              |
 | inventory, inventory_movements                                 | `products.stock`, `stock_moves`                                                   |
 | carts, cart_items, saved_carts                                 | on the phone; `group_baskets`; **no saved baskets**                               |

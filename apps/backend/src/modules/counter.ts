@@ -125,6 +125,8 @@ export function counterRoutes(api: Api, deps: Deps): void {
           throw new ApiError(400, 'NO_SIZE', `Choose a size for ${product.name}.`);
         return {
           productId: product.id,
+          variant: size?.label,
+          madeToOrder: Boolean(product.makeDays),
           name: size ? `${product.name}, ${size.label}` : product.name,
           qty,
           total: (size?.price ?? product.price) * qty,
@@ -143,8 +145,12 @@ export function counterRoutes(api: Api, deps: Deps): void {
       try {
         await transaction(async (session) => {
           await CounterSale.create([sale], { session });
-          for (const { productId, qty } of items)
-            await moveStock({ productId, businessId, change: -qty, reason: 'counter', by }, session);
+          for (const { productId, variant, qty, madeToOrder } of items)
+            if (!madeToOrder)
+              await moveStock(
+                { productId, variant, businessId, change: -qty, reason: 'counter', by },
+                session,
+              );
         });
       } catch (err) {
         if (!isDuplicate(err)) throw err;
@@ -177,9 +183,9 @@ export function counterRoutes(api: Api, deps: Deps): void {
           { session },
         );
         if (!sale) throw new ApiError(409, 'CANT_VOID', 'Only today’s sales can be taken back, once.');
-        for (const { productId, qty } of sale.items)
-          if (productId && (await Product.exists({ id: productId, businessId }, { session })))
-            await moveStock({ productId, businessId, change: qty, reason: 'counter', by }, session);
+        for (const { productId, variant, qty, madeToOrder } of sale.items)
+          if (productId && !madeToOrder && (await Product.exists({ id: productId, businessId }, { session })))
+            await moveStock({ productId, variant, businessId, change: qty, reason: 'counter', by }, session);
       });
       return dayOf(businessId, today());
     },

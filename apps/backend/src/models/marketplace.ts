@@ -1,6 +1,6 @@
 import {
   BUSINESS_STATUSES,
-  CATEGORY_KEYS,
+  CATEGORY_ICONS,
   COUNTER_METHODS,
   DELIVERY_MODES,
   ORDER_STATUSES,
@@ -42,6 +42,32 @@ export interface Priced {
   label: string;
   price: number;
 }
+/** A size, a colour, or both. `stock` is there only when the shop counts each one, and then `products.stock` is the sum. */
+export interface Variant extends Priced {
+  size?: string | undefined;
+  colour?: string | undefined;
+  stock?: number | undefined;
+}
+
+/** The kinds of shop, and what is under each. Staff add to it, so nothing in the code may assume it is complete. */
+export const categories = pgTable(
+  'categories',
+  {
+    id: recordId(),
+    key: text().notNull().unique(),
+    label: text().notNull(),
+    icon: text({ enum: CATEGORY_ICONS }).notNull(),
+    parentKey: ref((): AnyPgColumn => categories.key),
+    /** Selling here needs a licence and a buyer who is old enough. */
+    restricted: boolean().notNull().default(false),
+    /** Off means that nobody can choose it. Shops that have it keep it. */
+    active: boolean().notNull().default(true),
+    sort: integer().notNull().default(0),
+    ...stamps,
+  },
+  (t) => rules('categories', t, { key_shape: sql`key ~ '^[a-z][a-z0-9_]{1,39}$'` }),
+);
+export const CategoryRow = model(categories);
 
 export const businesses = pgTable(
   'businesses',
@@ -49,7 +75,8 @@ export const businesses = pgTable(
     id: recordId(),
     country: country(),
     name: text().notNull(),
-    category: text({ enum: CATEGORY_KEYS }).notNull(),
+    category: ref(() => categories.key).notNull(),
+    subcategories: words(),
     estate: text().notNull(),
     landmark: text().notNull(),
     location: point(),
@@ -79,10 +106,23 @@ export const businesses = pgTable(
     payoutHold: boolean().notNull().default(false),
     /** Chosen by KIOSK to be shown first, until this time. Nobody pays for it: paid places are campaigns. */
     featuredUntil: when(),
+    /** How far it delivers. Without it, as far as KIOSK goes. */
+    radiusKm: decimal(),
+    /** The only neighbourhoods it delivers to. Empty means any within reach. */
+    areas: words(),
+    'deliveryHours.from': text(),
+    'deliveryHours.to': text(),
+    returnsPolicy: text(),
+    /** KIOSK paused it because a licence ran out, so a new one brings it back. */
+    licenceStop: boolean().notNull().default(false),
     ...stamps,
   },
   (t) => [
-    ...rules('businesses', t, { rating_range: sql`rating between 0 and 5` }),
+    ...rules('businesses', t, {
+      rating_range: sql`rating between 0 and 5`,
+      radius_range: sql`radius_km > 0`,
+      delivery_hours: together(t['deliveryHours.from'], t['deliveryHours.to']),
+    }),
     index().using('gist', t.location),
     index().on(t.country, t.status, t.category, t.estate),
     index().on(t.parentId),
@@ -156,7 +196,7 @@ export const products = pgTable(
     section: text().notNull(),
     price: money().notNull(),
     wasPrice: money(),
-    variants: list<Priced>(),
+    variants: list<Variant>(),
     addons: list<Priced>(),
     stock: integer().notNull().default(0),
     lowStockAt: integer().notNull().default(0),
@@ -168,18 +208,27 @@ export const products = pgTable(
     images: words(),
     'flags.prescription': boolean().notNull().default(false),
     'flags.ageRestricted': boolean().notNull().default(false),
+    /** Staff looked, and it only sounds like something with a minimum age. */
+    'flags.ageCleared': boolean().notNull().default(false),
+    fabric: text(),
+    measurements: words(),
+    /** Made after someone orders, in this many days. It has no stock to run out of. */
+    makeDays: integer(),
+    finalSale: boolean().notNull().default(false),
     ...stamps,
   },
   (t) => [
     ...rules('products', t, {
       stock_left: sql`stock >= 0`,
       low_stock_at_not_negative: sql`low_stock_at >= 0`,
+      make_days_range: sql`make_days between 1 and 120`,
     }),
     index().on(t.businessId, t.section, t.name),
   ],
 );
 export const Product = model(products);
-export const RUNNING_LOW = sql`${products.stock} <= ${products.lowStockAt}`;
+/** Something made after it is ordered has no stock to run low. */
+export const RUNNING_LOW = sql`(${products.stock} <= ${products.lowStockAt} and ${products.makeDays} is null)`;
 export type ProductDoc = Doc<typeof products>;
 
 export const productReports = pgTable(
@@ -205,6 +254,10 @@ export interface OrderItem {
   variant?: string | undefined;
   addons: Priced[];
   note?: string | undefined;
+  /** The customer's own, so they go when the account does. */
+  measurements?: { label: string; value: string }[] | undefined;
+  /** Nothing was taken from stock for it. */
+  madeToOrder?: boolean | undefined;
   qty: number;
   unitPrice: number;
 }
@@ -282,6 +335,12 @@ export const orders = pgTable(
     history: list<{ status: OrderStatus; at: Date }>('at'),
     deliveryMode: text({ enum: DELIVERY_MODES }),
     riderId: ref(() => riders.id),
+    /** Who is bringing it, when the shop sends its own staff. */
+    carrierId: ref(() => staff.id),
+    /** The youngest age it may be handed to, fixed when it was placed. Missing for ordinary goods. */
+    idAge: integer(),
+    /** When whoever handed it over said they had looked at ID. */
+    idCheckedAt: when(),
     /** Hidden: read only where a PIN is checked, and never leaves the API. */
     deliveryPinHash: text(),
     proofPhotoKey: text(),
@@ -337,7 +396,14 @@ export const counterSales = pgTable(
     businessId: ref(() => businesses.id).notNull(),
     by: ref((): AnyPgColumn => accounts.id).notNull(),
     clientKey: text().notNull(),
-    items: list<{ productId?: string | undefined; name: string; qty: number; total: number }>(),
+    items: list<{
+      productId?: string | undefined;
+      variant?: string | undefined;
+      madeToOrder?: boolean | undefined;
+      name: string;
+      qty: number;
+      total: number;
+    }>(),
     total: money().notNull(),
     method: text({ enum: COUNTER_METHODS }).notNull(),
     reference: text(),
@@ -362,6 +428,7 @@ export interface GroupItem {
   variant?: string | undefined;
   addons: string[];
   note?: string | undefined;
+  measurements?: Record<string, string> | undefined;
   qty: number;
 }
 /** People choosing together from one shop. The host takes it all to their own basket, and it goes after a day. */

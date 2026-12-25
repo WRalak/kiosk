@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { type DocOf } from '../database/model';
 import type { commissionRule } from '@kiosk/validation';
-import { CATEGORIES, CATEGORY_KEYS, type DocumentType } from '@kiosk/shared-types';
+import { type DocumentType } from '@kiosk/shared-types';
 import {
   adminExpiring,
   adminSettings,
@@ -37,7 +37,7 @@ import { ConfigDraft } from '../models/care';
 import { AdminSession, AdminUser } from '../models/admin';
 import { CommissionRule, ConfigVersion } from '../models/finance';
 import { Account, RoleGrant } from '../models/identity';
-import { Business, Rider } from '../models/marketplace';
+import { CategoryRow, Business, Rider } from '../models/marketplace';
 import { hashPassword } from '../services/admin-auth';
 import {
   addCommissionRule,
@@ -50,6 +50,7 @@ import {
   saveConfig,
   upgrade,
 } from '../services/config';
+import { categoryRows } from '../services/categories';
 import { losingRows, marginNow } from '../services/margin';
 import { choosePlan } from '../services/growth';
 import { notify } from '../services/notify';
@@ -165,14 +166,15 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
   const settings = { ...common, use: requireSection('settings') } as const;
   const readSettings = async (): Promise<z.input<typeof adminSettings>> => {
     const now = new Date();
-    const [versions, rules] = await Promise.all([
+    const [versions, rules, kinds] = await Promise.all([
       ConfigVersion.find().sort({ effectiveFrom: -1, id: -1 }),
       CommissionRule.find().sort({ effectiveFrom: -1, id: -1 }),
+      categoryRows(),
     ]);
     const shops = await Business.find({ id: { $in: rules.flatMap((r) => r.businessId ?? []) } }).select(
       'name',
     );
-    const label = (key: string) => CATEGORIES.find((c) => c.key === key)!.label;
+    const label = (key: string) => kinds.find((c) => c.key === key)?.label ?? key;
     const who = (r: Rule) =>
       r.businessId
         ? (shops.find((b) => b.id === r.businessId)?.name ?? 'A business')
@@ -200,10 +202,12 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
         }),
       ),
       commission: {
-        byCategory: CATEGORY_KEYS.map((category) => ({
-          category,
-          pct: pickRate(rules, { id: newId(), category }, now).pct,
-        })),
+        byCategory: kinds
+          .filter((c) => !c.parentKey)
+          .map(({ key: category }) => ({
+            category,
+            pct: pickRate(rules, { id: newId(), category }, now).pct,
+          })),
         rules: rules.slice(0, 200).map((r) => toRule(r, who(r), rules)),
       },
       margins: await marginNow(),
@@ -227,9 +231,12 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
     response: adminSettings,
     handler: readSettings,
   });
-  const needsSecond = async (key: ConfigKey) =>
+  const needsSecond = async (key: ConfigKey, value: Record<string, unknown>) =>
     // Anyone who could loosen the rule about two people alone could then do the rest alone too.
-    key === 'approvals' || (FINANCIAL_KEYS.includes(key) && (await configAt('approvals')).pricing);
+    key === 'approvals' ||
+    // Nobody opens the sale of alcohol alone. Stopping it is for whoever notices first.
+    (key === 'restricted' && value.on !== false) ||
+    (FINANCIAL_KEYS.includes(key) && (await configAt('approvals')).pricing);
   const publishing = z.object({
     key: z.enum(CONFIG_KEYS),
     value: z.record(z.string(), z.unknown()),
@@ -253,6 +260,7 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
   const publishNow = twoPeople(deps, 'config', publishing, async (req, input) => {
     const { key, value, note } = input;
     if (key === 'approvals' || key === 'features') await needPower(req, 'staff');
+    if (key === 'restricted') await needPower(req, 'restricted');
     const from = startOf(input.effectiveFrom);
     const losing = await checkLoss(input, from);
     const before = await configAt(key);
@@ -267,12 +275,13 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
   const publish = async (req: Request, input: Publishing) => {
     await needPower(req, 'prices');
     if (input.key === 'approvals' || input.key === 'features') await needPower(req, 'staff');
+    if (input.key === 'restricted') await needPower(req, 'restricted');
     if (input.effectiveFrom) notPast(new Date(input.effectiveFrom));
     checkValue(input.key, input.value);
     const from = startOf(input.effectiveFrom);
     const losing = await checkLoss(input, from);
     const changes = differences(await configAt(input.key), input.value);
-    return publishNow(req, await needsSecond(input.key), input, {
+    return publishNow(req, await needsSecond(input.key, input.value), input, {
       title: `Change ${CONFIG_LABELS[input.key]}`,
       detail: [
         ...changes.slice(0, 12).map((c) => `${c.what}: ${c.before} → ${c.after}`),
@@ -313,7 +322,7 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
       return {
         changes: differences(await configAt(params.key), body.value),
         losing: await losingRows(params.key, body.value, startOf(body.effectiveFrom)),
-        needsSecond: await needsSecond(params.key),
+        needsSecond: await needsSecond(params.key, body.value),
       };
     },
   });
@@ -390,6 +399,8 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
   });
 
   const addRate = twoPeople(deps, 'commission', commissionBody, async (req, body) => {
+    if (body.category && !(await CategoryRow.exists({ key: body.category, parentKey: { $exists: false } })))
+      throw notFound('Category not found.');
     const business = body.businessId ? await Business.findById(body.businessId) : null;
     const from = startOf(body.effectiveFrom);
     await act(

@@ -1,7 +1,7 @@
-import { CATEGORIES, ORDER_STATUSES, PAYMENT_LABELS, PAYMENT_METHODS } from '@kiosk/shared-types';
+import { ORDER_STATUSES, PAYMENT_LABELS, PAYMENT_METHODS } from '@kiosk/shared-types';
 import { reportFilters, type ReportFilters } from '@kiosk/validation';
 import { fromLocal } from '@kiosk/utilities';
-import { isoDay, ORDER, search } from './format';
+import { mainCategories, isoDay, ORDER, search } from './format';
 
 const DAY = 86_400_000;
 const FIELDS = [
@@ -43,7 +43,7 @@ export function readFilters(params: Record<string, string | string[] | undefined
   return { from, to, filters, query: search(filters).slice(1), invalid: !parsed.success || from > to };
 }
 export const choices = (estates: string[]): [(typeof FIELDS)[number], string, [string, string][]][] => [
-  ['category', 'Category', CATEGORIES.map((c) => [c.key, c.label])],
+  ['category', 'Category', mainCategories().map((c) => [c.key, c.label])],
   ['estate', 'Estate', estates.map((e) => [e, e])],
   ['paymentMethod', 'Payment', PAYMENT_METHODS.map((m) => [m, PAYMENT_LABELS[m]])],
   ['status', 'Order status', ORDER_STATUSES.map((s) => [s, ORDER[s][0]])],

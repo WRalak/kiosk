@@ -62,7 +62,7 @@ const deliver = async (order: { id: unknown }) => {
     { id: order.id },
     { $set: { status: 'on_the_way', deliveryMode: 'kiosk_rider', riderId: kevin.id } },
   );
-  return transaction((s) => completeOrder({ id: order.id }, ['on_the_way'], s));
+  return transaction((s) => completeOrder({ id: order.id }, ['on_the_way'], 'test', s));
 };
 const payNow = async (order: { id: string }) => {
   await amina.call('post', '/v1/payments/start', { orderId: order.id }).expect(200);

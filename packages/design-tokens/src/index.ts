@@ -60,6 +60,11 @@ export const categoryColors = {
   pets: '#92400E',
   household: '#4D7C0F',
   farm: '#3F6212',
+  wine: '#881337',
+  beer: '#A16207',
+  dress: '#A21CAF',
+  fabric: '#6D28D9',
+  bag: '#9A3412',
   other: '#4B5563',
 } as const;
 

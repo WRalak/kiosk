@@ -6,6 +6,7 @@ import { cache } from 'react';
 import type { z } from 'zod';
 import { pickCountry } from './country';
 import { env } from './env';
+import { nameCategories } from './format';
 import { clientIp, openSession, sealSession } from './seal';
 import { sessionCookie } from './session';
 
@@ -84,6 +85,8 @@ export async function call<S extends z.ZodType>(
 /** For pages. Signed out goes to sign-in, a section this role can't open is a 403, a missing record a 404. */
 export async function load<S extends z.ZodType>(path: string, schema: S): Promise<z.output<S>> {
   try {
+    // The names of the categories come with it, so they are there before any page is drawn.
+    if (path !== '/me') await whoAmI();
     return await call('GET', `/v1/admin${path}`, schema);
   } catch (e) {
     if (e instanceof ApiFailure) {
@@ -104,4 +107,8 @@ export async function mayLoad<S extends z.ZodType>(path: string, schema: S): Pro
   }
 }
 /** Once per request, however many parts of the page ask. */
-export const whoAmI = cache(() => load('/me', adminMe));
+export const whoAmI = cache(async () => {
+  const me = await load('/me', adminMe);
+  nameCategories(me.categories);
+  return me;
+});

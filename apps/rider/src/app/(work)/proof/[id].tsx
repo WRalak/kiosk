@@ -5,21 +5,26 @@ import { Camera } from '@kiosk/ui/icons';
 import { useState } from 'react';
 import { Image, View } from 'react-native';
 import { message } from '@kiosk/ui/states';
-import { Button, colors, ErrorText, Screen, Text, Tip } from '@kiosk/ui';
+import { Button, Choice, colors, ErrorText, Screen, Text, Tip } from '@kiosk/ui';
 import { t } from '@/i18n';
 import { api } from '@kiosk/api-client';
 import { takePhoto, upload, type Picked } from '@kiosk/ui/files';
 import { useAct } from '@kiosk/api-client/query';
 
 export default function Proof() {
-  const { id, job } = useLocalSearchParams<{ id: string; job: string }>();
+  const { id, job, age } = useLocalSearchParams<{ id: string; job: string; age?: string }>();
   const router = useRouter();
   const client = useQueryClient();
   const key = ['jobs', job];
+  const [idSeen, setIdSeen] = useState(false);
   const [photo, setPhoto] = useState<Picked | null>(null);
   const shoot = useMutation({ mutationFn: takePhoto, onSuccess: (p) => p && setPhoto(p) });
   const send = useAct(
-    async () => api('POST', `/v1/rider/drops/${id}/photo`, riderJob, { key: await upload('proof', photo!) }),
+    async () =>
+      api('POST', `/v1/rider/drops/${id}/photo`, riderJob, {
+        key: await upload('proof', photo!),
+        idChecked: idSeen,
+      }),
     ['jobs', 'rider', 'earnings', 'history'],
     (next) => {
       client.setQueryData(key, next);
@@ -38,6 +43,7 @@ export default function Proof() {
               kind="green"
               label={t('proof.send')}
               busy={send.isPending}
+              disabled={Boolean(age) && !idSeen}
               onPress={() => send.mutate()}
             />
           )}
@@ -53,6 +59,15 @@ export default function Proof() {
       }
     >
       <Tip icon={Camera}>{t('proof.body')}</Tip>
+      {age && (
+        <Choice
+          many
+          label={t('hand.id', { age })}
+          note={t('hand.idNote')}
+          on={idSeen}
+          onPress={() => setIdSeen(!idSeen)}
+        />
+      )}
       {photo ? (
         <Image
           source={{ uri: photo.uri }}

@@ -7,6 +7,7 @@ import { inEachCountry } from './countries';
 import { configAt } from './config';
 import { markStuck, prepareBatch } from './payouts';
 import { expirePoints } from './rewards';
+import { expireLicences } from './restricted';
 import { beat } from './monitor';
 
 const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
@@ -43,6 +44,7 @@ export async function runMoneyJobs(deps: Deps, now = new Date()): Promise<void> 
         'Business payouts ready',
       );
   }
+  await expireLicences(deps, claim, now);
   await markStuck();
   await expirePoints(now);
   await settleCampaigns(now);

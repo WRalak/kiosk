@@ -7,7 +7,6 @@ import {
   groupResponse,
   marketResponse,
   okResponse,
-  shownCategories,
 } from '@kiosk/validation';
 import type { Request } from 'express';
 import { randomInt } from 'node:crypto';
@@ -20,6 +19,7 @@ import { auth, guards } from '../middleware/auth';
 import { Zone } from '../models/commerce';
 import { Account } from '../models/identity';
 import { Business, GroupBasket, Product } from '../models/marketplace';
+import { shownCategories } from '../services/categories';
 import { configAt } from '../services/config';
 import { openCountries, paymentMethods } from '../services/countries';
 import { isReviewer } from '../services/orders';
@@ -43,11 +43,11 @@ export function marketRoutes(api: Api, deps: Deps): void {
     security: 'public',
     response: marketResponse,
     handler: async () => {
-      const [open, zones, languages, catalog, methods] = await Promise.all([
+      const [open, zones, languages, shown, methods] = await Promise.all([
         openCountries(),
         Zone.find({ active: true }).sort({ city: 1, estate: 1 }),
         configAt('languages'),
-        configAt('catalog'),
+        shownCategories(),
         paymentMethods(deps),
       ]);
       return {
@@ -55,7 +55,8 @@ export function marketRoutes(api: Api, deps: Deps): void {
         open,
         languages: languages.on,
         paymentMethods: methods,
-        categories: shownCategories(catalog),
+        categories: shown.categories,
+        categoryList: shown.list,
         vehicles: [...VEHICLES],
         zones: zones.map((z) => {
           const [lng, lat] = centreOf(z);
@@ -95,6 +96,7 @@ export function marketRoutes(api: Api, deps: Deps): void {
           variant: i.variant ?? undefined,
           addons: i.addons,
           note: i.note ?? undefined,
+          measurements: i.measurements,
           qty: i.qty,
         };
         try {

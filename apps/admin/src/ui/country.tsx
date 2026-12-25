@@ -4,6 +4,7 @@ import { COUNTRIES, HOME_COUNTRY, setHere, type AdminPower, type CountryCode } f
 import type { AdminUser } from '@kiosk/validation';
 import { createContext, useContext, type ReactNode } from 'react';
 import { chooseCountry } from '@/lib/actions';
+import { nameCategories } from '@/lib/format';
 import { kindOf, partsOf, type ActionName } from '@/lib/actions-list';
 
 let code: CountryCode = HOME_COUNTRY;
@@ -40,6 +41,7 @@ export function InCountry({
   children: ReactNode;
 }) {
   work(me.country);
+  nameCategories(me.categories);
   return (
     <Mine value={me}>
       <Zones value={me.zones}>

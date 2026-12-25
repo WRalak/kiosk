@@ -8,6 +8,7 @@ import { ApiError } from '../http/errors';
 import { AdEvent, Campaign, Subscription } from '../models/finance';
 import { Business } from '../models/marketplace';
 import { configAt } from './config';
+import { restrictedNow, shopsShown } from './restricted';
 import { balance, lockPayee, post } from './ledger';
 
 const DAY = 86_400_000;
@@ -119,7 +120,11 @@ export async function adsFor(deps: Deps, placement: AdPlacement, viewer: string,
   if (!(await configAt('ads')).on) return [];
   const now = new Date();
   // Only adverts the person will really be shown may count as seen.
-  const shown = await Business.find({ status: 'active', ...(category && { category }) }).distinct('id');
+  const shown = await Business.find({
+    status: 'active',
+    ...(category && { category }),
+    ...shopsShown(await restrictedNow()),
+  }).distinct('id');
   const live = await Campaign.find({
     businessId: { $in: shown },
     placement,

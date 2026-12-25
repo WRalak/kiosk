@@ -105,14 +105,30 @@ function Adjust({ product, onClose }: { product: BusinessProduct; onClose: () =>
   // Damaged goods leave; restocks and returns come in; an adjustment can go either way.
   const out = reason === 'damaged' || (reason === 'adjustment' && less);
   const change = out ? -qty : qty;
-  const after = product.stock + change;
+  const counted = product.variants.filter((v) => v.stock !== null);
+  const [variant, setVariant] = useState(counted[0]?.label);
+  const stock = counted.find((v) => v.label === variant)?.stock ?? product.stock;
+  const after = stock + change;
   const save = useAct(
-    () => api('POST', `/v1/business/inventory/${product.id}/adjust`, adjustStockResponse, { change, reason }),
+    () =>
+      api('POST', `/v1/business/inventory/${product.id}/adjust`, adjustStockResponse, {
+        change,
+        reason,
+        ...(variant && { variant }),
+      }),
     ['products', 'stock', 'home'],
     onClose,
   );
   return (
     <Sheet open onClose={onClose} title={t('inventory.adjustTitle', { name: product.name })}>
+      {counted.length > 0 && (
+        <Pick
+          label={t('inventory.which')}
+          options={counted.map((v) => ({ key: v.label, label: `${v.label} (${v.stock})` }))}
+          on={variant ? [variant] : []}
+          onPick={setVariant}
+        />
+      )}
       <Pick
         options={STOCK_REASONS.map((key) => ({ key, label: t(`stock.${key}`) }))}
         on={[reason]}
@@ -147,7 +163,7 @@ function Adjust({ product, onClose }: { product: BusinessProduct; onClose: () =>
         ))}
       </Row>
       {save.error && <ErrorText>{message(save.error)}</ErrorText>}
-      {after < 0 && <ErrorText>{t('inventory.notEnough', { n: product.stock })}</ErrorText>}
+      {after < 0 && <ErrorText>{t('inventory.notEnough', { n: stock })}</ErrorText>}
       <Button
         label={t('inventory.save', { change: change > 0 ? `+${change}` : `−${-change}`, after })}
         disabled={after < 0}

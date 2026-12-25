@@ -1,13 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { formatMoney, formatPhone, fromLocal, localTime, moneyText, parseMoney } from '../src';
-import {
-  ADMIN_ACCESS,
-  ADMIN_SECTIONS,
-  CATEGORIES,
-  HOME_COUNTRY,
-  setHere,
-  STAFF_ACCESS,
-} from '@kiosk/shared-types';
+import { ADMIN_ACCESS, ADMIN_SECTIONS, HOME_COUNTRY, setHere, STAFF_ACCESS } from '@kiosk/shared-types';
 import { normalisePhone, phoneInput } from '@kiosk/validation';
 
 describe('Kenyan phone numbers', () => {
@@ -39,7 +32,6 @@ describe('money', () => {
 
 describe('access tables', () => {
   it('matches the brief', () => {
-    expect(CATEGORIES).toHaveLength(20);
     expect(ADMIN_SECTIONS).toHaveLength(27);
     expect(Object.fromEntries(Object.entries(ADMIN_ACCESS).map(([r, s]) => [r, s.length]))).toEqual({
       super_admin: 27,

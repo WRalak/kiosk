@@ -100,6 +100,19 @@ export const FIELD: Record<string, string> = {
   promotionsPerWeek: 'Most promotions one person gets in 7 days (0 = none)',
   quietFrom: 'Quiet from',
   quietTo: 'Quiet until',
+  minimumAge: 'Youngest age that may buy',
+  licences: 'Licences a shop must hold, by name',
+  places: 'Where it may be sold, and when it may be handed over',
+  region: 'Region',
+  except: 'Neighbourhoods in it where it may not be sold',
+  hours: 'Hours',
+  days: 'Days',
+  terms: 'Terms that customers and shops agree to',
+  legal: 'Who checked the law',
+  source: 'Laws and local rules that were read',
+  checkedBy: 'Checked by (name and qualification)',
+  checkedOn: 'Checked on',
+  reviewBy: 'Check again by. Sales stop after this day',
 };
 export const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 export const ABOUT: Partial<Record<ConfigKey, string>> = {
@@ -120,6 +133,8 @@ export const ABOUT: Partial<Record<ConfigKey, string>> = {
   approvals: 'What one person can’t do alone. Deleting an account and handing over data always need two.',
   features: 'Turn ordering or applications off in an emergency. Orders already placed carry on.',
   messaging: 'How often and when people can be written to. Outage notices ignore both.',
+  restricted:
+    'Off until somebody qualified has checked the law here. Then only licensed shops can sell, in these places and hours, to people who show ID.',
   subscriptions: 'Keep this off until the benefits listed in each plan are ready.',
 };
 /** The empty row for each list, so a new one has the right shape. */
@@ -127,6 +142,8 @@ export const NEW_ROW: Record<string, unknown> = {
   'delivery.bands': { upToKm: 10, fee: 0 },
   'serviceFee.bands': { upTo: null, fee: 0 },
   'riderPay.firstDrop.bands': { upToKm: 10, pay: 0 },
+  'restricted.places': { region: '', except: [], hours: [{ days: [], from: '', to: '' }] },
+  'restricted.places.hours': { days: [], from: '', to: '' },
   'riderPay.peak': { from: '17:00', to: '20:00', bonusPerDrop: 0 },
 };
 /** Fields that may be left empty. */
@@ -135,6 +152,11 @@ export const EMPTY_OK = new Set(['upTo', 'price']);
 export const BY_ESTATE = new Set(['zoneFees', 'zoneExtra', 'zoneBonus']);
 
 const flat = (value: unknown, path: string[] = []): [string, string][] => {
+  // A plain list reads as one thing: "Days: Monday, Tuesday".
+  if (Array.isArray(value) && value.every((v) => v === null || typeof v !== 'object')) {
+    const shown = path.at(-1) === FIELD.days ? value.map((d) => DAYS[Number(d)]) : value;
+    return value.length ? [[path.join(' › '), shown.join(', ')]] : [];
+  }
   if (value !== null && typeof value === 'object')
     return Object.entries(value).flatMap(([k, v]) =>
       flat(v, [

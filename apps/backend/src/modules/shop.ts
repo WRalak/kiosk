@@ -26,24 +26,42 @@ import type { Api } from '../http/route';
 import { auth, guards, staffOf } from '../middleware/auth';
 import { Promotion } from '../models/commerce';
 import { Account, RoleGrant } from '../models/identity';
-import { Business, Order, Product, Rider, Staff, type ProductDoc, RUNNING_LOW } from '../models/marketplace';
+import {
+  Business,
+  Order,
+  Product,
+  Rider,
+  Staff,
+  type ProductDoc,
+  type Variant,
+  RUNNING_LOW,
+} from '../models/marketplace';
 import { findOrCreateAccount } from '../services/accounts';
 import { photo } from '../services/catalog';
 import { configAt } from '../services/config';
 import { dayStart } from '../services/finance';
 import { consume } from '../services/rate-limit';
-import { openStock } from '../services/stock';
+import { checkCategories } from '../services/categories';
+import { isRestrictedShop, RESTRICTED, restrictedAmong } from '../services/restricted';
+import { countsEach, openStock, recount, totalOf } from '../services/stock';
+import { zoneNamed } from '../services/zones';
 import { attachFile } from '../services/storage';
 import { toBusiness, VISIBLE } from './business';
 
-const toProduct = (p: ProductDoc): z.input<typeof businessProduct> => ({
+const toProduct = (p: ProductDoc, restricted: boolean): z.input<typeof businessProduct> => ({
   id: String(p.id),
   name: p.name,
   description: p.description,
   section: p.section,
   price: p.price,
   wasPrice: p.wasPrice ?? null,
-  variants: p.variants.map((v) => ({ label: v.label, price: v.price })),
+  variants: p.variants.map((v) => ({
+    label: v.label,
+    price: v.price,
+    size: v.size ?? null,
+    colour: v.colour ?? null,
+    stock: v.stock ?? null,
+  })),
   addons: p.addons.map((v) => ({ label: v.label, price: v.price })),
   stock: p.stock,
   lowStockAt: p.lowStockAt,
@@ -51,7 +69,13 @@ const toProduct = (p: ProductDoc): z.input<typeof businessProduct> => ({
   images: p.images.map((i) => photo(i)!),
   prescription: p.flags?.prescription ?? false,
   ageRestricted: p.flags?.ageRestricted ?? false,
+  restricted,
+  fabric: p.fabric ?? null,
+  measurements: p.measurements,
+  makeDays: p.makeDays ?? null,
+  finalSale: p.finalSale,
 });
+const oneProduct = async (p: ProductDoc) => toProduct(p, (await restrictedAmong([p.id])).has(p.id));
 
 /** Running the shop: profile, products, offers and staff. Scoped to the business on the session. */
 export function shopRoutes(api: Api, deps: Deps): void {
@@ -113,14 +137,40 @@ export function shopRoutes(api: Api, deps: Deps): void {
     response: businessResponse,
     handler: async ({ body }, req) => {
       const { businessId, staffRole } = staffOf(req);
-      const { cover, ...rest } = body;
+      const { cover, radiusKm, deliveryHours, returnsPolicy, ...rest } = body;
       const business = await Business.findById(businessId).orFail();
+      if (rest.subcategories) {
+        const was = business.subcategories;
+        const now = await checkCategories(business.category, rest.subcategories, was);
+        // Otherwise a shop could take itself out of the kinds that need a licence.
+        if (!now.restricted && (await isRestrictedShop(businessId)))
+          throw new ApiError(
+            409,
+            'ASK_KIOSK',
+            'Your shop is registered for age-restricted goods. Contact support to change what it sells.',
+          );
+      }
+      for (const name of rest.areas ?? []) await zoneNamed(name);
       const [opens, closes] = [rest.opensAt ?? business.opensAt, rest.closesAt ?? business.closesAt];
       if (opens === closes) throw new ApiError(400, 'BAD_HOURS', 'Choose different times.');
       const photo = cover && (await attachFile(deps.storage, cover, 'product', auth(req).account.id));
       const changed = await Business.findOneAndUpdate(
         { id: businessId },
-        { $set: { ...rest, ...(photo && { cover: photo }) } },
+        {
+          $set: {
+            ...rest,
+            ...(rest.areas && { areas: [...new Set(rest.areas)] }),
+            ...(photo && { cover: photo }),
+            ...(radiusKm != null && { radiusKm }),
+            ...(deliveryHours && { deliveryHours }),
+            ...(returnsPolicy && { returnsPolicy }),
+          },
+          $unset: {
+            ...(radiusKm === null && { radiusKm: 1 }),
+            ...(deliveryHours === null && { deliveryHours: 1 }),
+            ...(returnsPolicy !== undefined && !returnsPolicy && { returnsPolicy: 1 }),
+          },
+        },
       ).orFail();
       return toBusiness(changed, staffRole);
     },
@@ -135,23 +185,60 @@ export function shopRoutes(api: Api, deps: Deps): void {
     summary: 'Products',
     use: requireStaff('products'),
     response: businessProductsResponse,
-    handler: async (_input, req) => ({
-      products: (
-        await Product.find({ businessId: staffOf(req).businessId }).sort({ section: 1, name: 1 })
-      ).map(toProduct),
-    }),
+    handler: async (_input, req) => {
+      const { businessId } = staffOf(req);
+      const [products, marked] = await Promise.all([
+        Product.find({ businessId }).sort({ section: 1, name: 1 }),
+        Product.distinct('id', { businessId, $sql: RESTRICTED }),
+      ]);
+      return { products: products.map((p) => toProduct(p, marked.includes(p.id))) };
+    },
   });
 
-  const save = async (body: z.output<typeof productBody>, accountId: string) => {
-    const { image, stock: _stock, prescription, ageRestricted, wasPrice, ...rest } = body;
+  type Saved = z.output<typeof productBody>;
+  const PHOTOS = '/v1/photos/';
+  /** Photos already on the product stay, in the order asked for. Anything else has to be this person's new upload. */
+  const photosOf = async (body: Saved, had: string[], accountId: string) => {
+    const wanted = body.images ?? (body.image ? [body.image] : had);
+    const kept: string[] = [];
+    for (const image of wanted) {
+      const key = image.startsWith(PHOTOS) ? image.slice(PHOTOS.length) : image;
+      kept.push(had.includes(key) ? key : await attachFile(deps.storage, key, 'product', accountId));
+    }
+    return [...new Set(kept)];
+  };
+  /** The sizes and colours asked for. A size keeps the count it has; only a new one starts with the count given. */
+  const variantsOf = (body: Saved, had: Variant[]) => {
+    const each = had.some((v) => v.stock !== undefined) || body.variants.some((v) => v.stock !== null);
+    return body.variants.map(({ label, price, size, colour, stock }) => ({
+      label,
+      price,
+      ...(size && { size }),
+      ...(colour && { colour }),
+      ...(each && { stock: had.find((v) => v.label === label)?.stock ?? stock ?? 0 }),
+    }));
+  };
+  const save = async (body: Saved, accountId: string, had?: ProductDoc) => {
+    const { image: _image, images: _images, stock: _stock, variants: _variants, ...given } = body;
+    const { prescription, ageRestricted, wasPrice, makeDays, fabric, ...rest } = given;
     return {
       $set: {
         ...rest,
         ...(wasPrice !== null && { wasPrice }),
-        flags: { prescription, ageRestricted },
-        ...(image && { images: [await attachFile(deps.storage, image, 'product', accountId)] }),
+        ...(makeDays !== null && { makeDays }),
+        ...(fabric && { fabric }),
+        images: await photosOf(body, had?.images ?? [], accountId),
+        'flags.prescription': prescription,
+        // Once something is marked as having a minimum age, only KIOSK can say that it hasn't.
+        ...(ageRestricted && { 'flags.ageRestricted': true }),
+        // What staff looked at was the old name.
+        ...(had && had.name !== rest.name && { 'flags.ageCleared': false }),
       },
-      ...(wasPrice === null && { $unset: { wasPrice: 1 } }),
+      $unset: {
+        ...(wasPrice === null && { wasPrice: 1 }),
+        ...(makeDays === null && { makeDays: 1 }),
+        ...(!fabric && { fabric: 1 }),
+      },
     };
   };
 
@@ -170,13 +257,14 @@ export function shopRoutes(api: Api, deps: Deps): void {
       if ((await Product.count({ businessId })) >= 2000)
         throw new ApiError(409, 'TOO_MANY', 'You can list up to 2,000 products.');
       const { $set } = await save(body, by);
-      const stock = body.stock ?? 0;
+      const variants = variantsOf(body, []);
+      const stock = countsEach({ variants }) ? totalOf(variants) : (body.stock ?? 0);
       const product = await transaction(async (session) => {
-        const [made] = await Product.create([{ ...$set, businessId, stock }], { session });
+        const [made] = await Product.create([{ ...$set, variants, businessId, stock }], { session });
         await openStock({ productId: made!.id, businessId, by }, stock, session);
         return made!;
       });
-      return toProduct(product);
+      return oneProduct(product);
     },
   });
 
@@ -190,13 +278,23 @@ export function shopRoutes(api: Api, deps: Deps): void {
     body: productBody,
     response: businessProduct,
     handler: async ({ params, body }, req) => {
-      const product = await Product.findOneAndUpdate(
-        { id: params.id, businessId: staffOf(req).businessId },
-        await save(body, auth(req).account.id),
-        {},
-      );
-      if (!product) throw notFound('Product not found.');
-      return toProduct(product);
+      const { businessId } = staffOf(req);
+      const by = auth(req).account.id;
+      const mine = { id: params.id, businessId };
+      const before = await Product.findOne(mine);
+      if (!before) throw notFound('Product not found.');
+      const { $set, $unset } = await save(body, by, before);
+      const product = await transaction(async (session) => {
+        const now = await Product.findOne(mine).session(session).forUpdate().orFail();
+        const variants = variantsOf(body, now.variants);
+        const stock = await recount(now, variants, by, session);
+        return Product.findOneAndUpdate(
+          mine,
+          { $set: { ...$set, variants, stock }, $unset },
+          { session },
+        ).orFail();
+      });
+      return oneProduct(product);
     },
   });
 
@@ -225,7 +323,7 @@ export function shopRoutes(api: Api, deps: Deps): void {
           throw new ApiError(409, 'BLOCKED', 'KIOSK has hidden this listing. Contact support.');
         throw notFound('Product not found.');
       }
-      return toProduct(product);
+      return oneProduct(product);
     },
   });
 

@@ -3,8 +3,10 @@ import {
   ADMIN_ROLE_NOTES,
   ADMIN_ROLES,
   ESTATE_CENTRES,
+  FIRST_CATEGORIES,
   MOMBASA_ESTATES,
 } from '@kiosk/shared-types';
+import { CategoryRow } from './models/marketplace';
 import type { Env } from './env';
 import { AdminRoleRow } from './models/admin';
 import { Address, Zone } from './models/commerce';
@@ -50,6 +52,17 @@ export async function setupRoles(): Promise<void> {
       builtIn: true,
       by: 'KIOSK',
     })),
+  );
+}
+
+/** The kinds of shop KIOSK starts with. Adds any that isn't there yet, and leaves what staff changed alone. */
+export async function setupCategories(): Promise<void> {
+  const known = new Set((await CategoryRow.find()).map((c) => c.key));
+  // Those with something under them come first in the list, so a parent is there before what is under it.
+  await CategoryRow.create(
+    FIRST_CATEGORIES.map((c, sort) => ({ c, sort }))
+      .filter(({ c }) => !known.has(c.key))
+      .map(({ c: { parent, ...c }, sort }) => ({ ...c, parentKey: parent, sort })),
   );
 }
 

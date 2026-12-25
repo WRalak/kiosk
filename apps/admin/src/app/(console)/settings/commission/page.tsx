@@ -1,8 +1,7 @@
-import { CATEGORIES } from '@kiosk/shared-types';
 import { adminSettings } from '@kiosk/validation';
 import type { Metadata } from 'next';
 import { load } from '@/lib/api';
-import { categoryLabel } from '@/lib/format';
+import { categoryLabel, mainCategories } from '@/lib/format';
 import { Act } from '@/ui/act';
 import { Head } from '@/ui/parts';
 import { REASON } from '@/ui/record';
@@ -29,7 +28,7 @@ export default async function Commission() {
               name: 'category',
               label: 'Category',
               type: 'select',
-              options: CATEGORIES.map((c) => [c.key, c.label]),
+              options: mainCategories().map((c) => [c.key, c.label]),
             },
             { name: 'pct', label: 'Commission (%)', type: 'number' },
             {

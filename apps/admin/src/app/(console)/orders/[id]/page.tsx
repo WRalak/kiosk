@@ -60,6 +60,7 @@ export default async function Order({ params }: PageProps<'/orders/[id]'>) {
       <div className="mb-5 flex flex-wrap gap-2">
         <Chip tone={statusTone}>{status}</Chip>
         <Chip tone={paidTone}>{paid}</Chip>
+        {o.idAge && <Chip tone="navy">{`ID check, ${o.idAge} or older`}</Chip>}
         {o.flags.map((f) => (
           <Chip key={f} tone={flagTone(f)}>
             {words(f)}
@@ -75,7 +76,10 @@ export default async function Order({ params }: PageProps<'/orders/[id]'>) {
             <Table cols={['Item', '#Each', '#Total']} count={o.items.length} empty="">
               {o.items.map((i, n) => (
                 <tr key={n}>
-                  <td>{`${i.qty}× ${i.name}`}</td>
+                  <td>
+                    {`${i.qty}× ${i.name}`}
+                    {i.madeToOrder && <div className="text-xs text-muted">Made for this order</div>}
+                  </td>
                   <td className="num">{ksh(i.unitPrice)}</td>
                   <td className="num">{ksh(i.unitPrice * i.qty)}</td>
                 </tr>

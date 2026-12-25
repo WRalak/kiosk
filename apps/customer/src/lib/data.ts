@@ -17,10 +17,16 @@ import { api } from '@kiosk/api-client';
 import { marketNow, zoneAt } from '@kiosk/api-client/market';
 import { usePolled, useLoad } from '@kiosk/api-client/query';
 
-/** Where to look from. An estate this phone doesn't know yet looks from the first one it does. */
-export const nearParam = (estate: string) => {
+/** Where to look from, and where it would go, so only shops that can serve that place are listed. An estate this phone doesn't know yet looks from the first one it does. */
+const nearParam = (estate: string, at?: { lng: number; lat: number } | null) => {
   const zone = zoneAt(estate) ?? marketNow().zones[0];
-  return zone ? `near=${zone.lng},${zone.lat}` : '';
+  // Someone who hasn't chosen yet looks from the first neighbourhood there is. Anyone else sees what reaches them.
+  const to = zoneAt(estate) || estate !== usePlace.getInitialState().estate ? estate : zone?.estate;
+  // A saved pin prices the trip as the checkout will. Without one, both use the middle of the neighbourhood.
+  const from = at ?? zone;
+  return [from && `near=${from.lng},${from.lat}`, to && `to=${encodeURIComponent(to)}`]
+    .filter(Boolean)
+    .join('&');
 };
 /** An address the way people there say it, most useful part first. */
 export const addressLine = (a: {
@@ -48,14 +54,14 @@ export function useChosenAddress() {
   useEffect(() => {
     usePlace.setState({ estate: at });
   }, [at]);
-  return { address, estate: at };
+  return { address, estate: at, from: nearParam(at, address?.location) };
 }
 
 export function useStore(id: string | undefined) {
-  const { estate } = useChosenAddress();
+  const { from } = useChosenAddress();
   return useLoad(
-    ['store', id, estate],
-    () => api('GET', `/v1/catalog/businesses/${id}?${nearParam(estate)}`, storefrontResponse),
+    ['store', id, from],
+    () => api('GET', `/v1/catalog/businesses/${id}?${from}`, storefrontResponse),
     { enabled: Boolean(id) },
   );
 }
@@ -85,10 +91,10 @@ export const useOrder = (id: string, poll?: number) =>
 
 export function useFavourites() {
   const { signedIn } = useSession();
-  const estate = useChosenAddress().estate;
+  const { from } = useChosenAddress();
   return useLoad(
-    ['favourites', estate],
-    () => api('GET', `/v1/customer/favourites?${nearParam(estate)}`, businessesResponse),
+    ['favourites', from],
+    () => api('GET', `/v1/customer/favourites?${from}`, businessesResponse),
     { enabled: signedIn },
   );
 }

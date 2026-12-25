@@ -21,6 +21,14 @@ A zone is a neighbourhood with a middle and edges. An address or shop names its 
 when it doesn't. Distance is a straight line. The edges are only drawn for staff: **the name decides the zone, not the point**: a
 customer who picks the wrong neighbourhood is charged for it. P2: check the point against the edges, which are already indexed.
 
+## Where each shop delivers
+
+A shop can set a farthest distance, a list of neighbourhoods and its own delivery hours. KIOSK's limits still apply on
+top. `reach()` in `services/area.ts` decides, and the list of shops, the shop's page, the quote and the order all ask it.
+A shop that doesn't reach someone is still listed if they can collect, and says so.
+
+The shop's own staff can take an order out. The shop picks who, and the customer sees the name.
+
 ## Trips
 
 A trip is one pickup and up to three drops. A second order from the same shop joins a trip nobody has taken yet, if one of its drops is within 3 km. Drops go
@@ -46,6 +54,9 @@ Only someone who hasn't collected can be replaced. After that they hold the good
   PIN.
 - If it can't be delivered: one of five reasons, 60 for the rider, the order is cancelled, and a paid customer gets a refund to approve. The goods go back to the shop. **KIOSK
   doesn't yet record that the shop received them** (P2).
+
+Goods with a minimum age need one more thing: whoever hands them over says that they looked at ID. Without it the order
+can't be finished. "No ID, or too young" and "too late" are reasons to take it back.
 
 ## Pay and cash
 

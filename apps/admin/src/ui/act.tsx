@@ -51,7 +51,7 @@ export function Act(props: Props) {
   if (!useMay(action)) return null;
   const go = () => {
     // Opened now, while the click still counts, or the browser blocks it as a pop-up.
-    const isLink = action.startsWith('document.') || action === 'order.photo';
+    const isLink = action.startsWith('document.') || ['order.photo', 'licence.open'].includes(action);
     const tab = isLink ? window.open('', '_blank') : null;
     start(async () => {
       const result = await run(action, id, fixed);

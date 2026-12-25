@@ -4,18 +4,11 @@ import { addUp, rows, type DocOf } from '../database/model';
 import * as t from '../models';
 import type { adminOrderRow } from '@kiosk/validation';
 import { isDuplicate } from '../db';
-import {
-  CATEGORIES,
-  CATEGORY_KEYS,
-  REQUIRED_DOCUMENTS,
-  type Category,
-  type DocumentType,
-} from '@kiosk/shared-types';
+import { REQUIRED_DOCUMENTS, type DocumentType } from '@kiosk/shared-types';
 import { formatMoney, maskCode, maskPhone } from '@kiosk/utilities';
 import {
   adminBusiness,
   adminBusinesses,
-  adminCategories,
   adminCustomers,
   adminLive,
   adminOrder,
@@ -29,7 +22,6 @@ import {
   businessStatusBody,
   campaignDecisionBody,
   cashReceivedBody,
-  categoriesBody,
   creditBody,
   documentExpiryBody,
   documentLinkBody,
@@ -61,7 +53,7 @@ import { Account, RoleGrant } from '../models/identity';
 import { Business, Order, Product, ProductReport, Rider, type OrderDoc } from '../models/marketplace';
 import { Payment, Refund, Ticket } from '../models/payments';
 import { lastContacts, NEVER_ORDERED } from '../services/contacts';
-import { commissionFor, configAt, pickRate, saveConfig } from '../services/config';
+import { commissionFor, configAt, pickRate } from '../services/config';
 import { MARGIN_FLAGS, marginNow } from '../services/margin';
 import { orderChanged } from '../services/events';
 import { dayStart, REAL, sumOf } from '../services/finance';
@@ -79,6 +71,8 @@ import { centres } from '../services/zones';
 import { countryNow } from '../country';
 import { Case } from '../models/care';
 import { count } from '../services/rate-limit';
+import { categoryRows } from '../services/categories';
+import { ALCOHOL } from '../services/restricted';
 import { countryRoutes } from './console-countries';
 import { act, can, like, may, needPower, PAGE, paging, phoneLike, record, twoPeople } from './console';
 import { toRule } from './console-settings';
@@ -87,7 +81,6 @@ const DAY = 86_400_000;
 /** How many times above or below the middle price of its category makes a price worth asking about. */
 const ODD = 10;
 const REAL_ORDER = { review: { $ne: true } };
-const ALCOHOL = /\b(beer|lager|wine|vodka|whisky|whiskey|gin|rum|brandy|tusker|chrome|konyagi|cigarette)\b/i;
 const MEDICINE = /\b(amoxicillin|antibiotic|azithromycin|ciprofloxacin|codeine|tramadol|diazepam|insulin)\b/i;
 
 export async function orderRows(orders: OrderDoc[]): Promise<z.input<typeof adminOrderRow>[]> {
@@ -370,6 +363,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
           name: [i.name, i.variant, ...i.addons.map((a) => a.label)].filter(Boolean).join(' · '),
           qty: i.qty,
           unitPrice: i.unitPrice,
+          madeToOrder: i.madeToOrder ?? false,
         })),
         subtotal: o.subtotal,
         deliveryFee: o.deliveryFee,
@@ -399,6 +393,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
           status: p.status,
           at: p.createdAt.toISOString(),
         })),
+        idAge: o.idAge ?? null,
         proofPhoto: Boolean(o.proofPhotoKey),
         canCancel: !isClosed(o.status),
         canUnassign: o.status === 'rider_assigned' && may(req, 'dispatch'),
@@ -596,12 +591,13 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
     query: pageQuery,
     response: adminBusinesses,
     handler: async ({ query }) => {
+      const kinds = (await categoryRows()).map((c) => c.key);
       const match = {
         ...REAL_ORDER,
         ...(['active', 'pending', 'suspended'].includes(query.view) && {
           status: query.view as 'active' | 'pending' | 'suspended',
         }),
-        ...((CATEGORY_KEYS as string[]).includes(query.view) && { category: query.view as Category }),
+        ...(kinds.includes(query.view) && { category: query.view }),
         ...(query.view === 'open' && { id: { $in: await openShops() } }),
         ...(query.view === 'selling' && { $sql: SOLD_LATELY() }),
         ...(query.view === 'new' && { createdAt: { $gte: dayStart(29) } }),
@@ -713,14 +709,30 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
           : business.parentId && business.status === 'pending'
             ? 'pending'
             : 'suspended';
+      if (body.status !== 'suspended' && business.licenceStop)
+        throw new ApiError(
+          409,
+          'NO_LICENCE',
+          'This shop is paused because its licence isn’t in date. It opens again when a new one is approved.',
+        );
       await act(
         req,
         `${body.status === 'suspended' ? 'Suspended' : 'Reinstated'} a business: ${body.reason}`,
         business.name,
         async (session) => {
           const done = await Business.updateOne(
-            { id: business.id, status: from },
-            { $set: { status: body.status, ...(body.status === 'suspended' && { open: false }) } },
+            // Paused for its licence as well as for something else: a new licence alone won't bring it back.
+            {
+              id: business.id,
+              ...(from === 'active' ? { $or: [{ status: from }, { licenceStop: true }] } : { status: from }),
+            },
+            {
+              $set: {
+                status: body.status,
+                licenceStop: false,
+                ...(body.status === 'suspended' && { open: false }),
+              },
+            },
             { session },
           );
           if (!done.matchedCount) throw new ApiError(409, 'NO_CHANGE', `This business isn’t ${from}.`);
@@ -1193,50 +1205,6 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
     },
   });
 
-  // ---- Categories ----
-  const categories = { ...common, use: requireSection('categories'), response: adminCategories } as const;
-  const categoryList = async (): Promise<z.input<typeof adminCategories>> => {
-    const [config, counts] = await Promise.all([
-      configAt('catalog'),
-      Business.totals<{ id: string; n: number }>(
-        { id: sql`${t.businesses.category}`, n: sql`count(*)` },
-        { status: 'active', ...REAL_ORDER },
-        sql`group by 1`,
-      ),
-    ]);
-    return {
-      categories: [...new Set([...config.order, ...CATEGORY_KEYS])].map((key) => ({
-        key,
-        label: CATEGORIES.find((c) => c.key === key)!.label,
-        businesses: counts.find((c) => c.id === key)?.n ?? 0,
-        shown: !config.hidden.includes(key),
-      })),
-    };
-  };
-  api.route({
-    ...categories,
-    method: 'get',
-    path: '/v1/admin/categories',
-    summary: 'Categories in the order customers see them',
-    handler: categoryList,
-  });
-  api.route({
-    ...categories,
-    method: 'put',
-    path: '/v1/admin/categories',
-    summary: 'Change the order, or hide a category',
-    body: categoriesBody,
-    handler: async ({ body }, req) => {
-      await act(
-        req,
-        'Changed the categories',
-        body.hidden.length ? `Hidden: ${body.hidden.join(', ')}` : 'All shown',
-        (session) => saveConfig('catalog', body, new Date(), adminOf(req).user.email, undefined, session),
-      );
-      return categoryList();
-    },
-  });
-
   // ---- Products ----
   const products = { ...common, use: requireSection('products') } as const;
   api.route({
@@ -1254,7 +1222,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         from ${t.products} join ${t.businesses} on ${t.businesses.id} = ${t.products.businessId}
         where ${Business.where({ review: false })} group by 1 having count(*) >= 8`);
       const unmarked = [
-        { name: ALCOHOL, 'flags.ageRestricted': { $ne: true } },
+        { name: ALCOHOL, 'flags.ageRestricted': { $ne: true }, 'flags.ageCleared': { $ne: true } },
         { name: MEDICINE, 'flags.prescription': { $ne: true } },
       ];
       const views: Record<string, object> = {
@@ -1312,7 +1280,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
           price: p.price,
           reason: p.reports
             ? (REASONS[reports.find((r) => r.productId === p.id)?.reason ?? ''] ?? 'Reported')
-            : ALCOHOL.test(p.name) && !p.flags?.ageRestricted
+            : ALCOHOL.test(p.name) && !p.flags?.ageRestricted && !p.flags?.ageCleared
               ? 'Looks age restricted'
               : MEDICINE.test(p.name) && !p.flags?.prescription
                 ? 'Looks prescription only'
@@ -1341,10 +1309,15 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         hide: ['Hid a listing', { blocked: true, available: false, reports: 0 }],
         show: ['Allowed a listing again', { blocked: false }],
         prescription: ['Marked a listing prescription only', { 'flags.prescription': true, reports: 0 }],
-        age: ['Marked a listing 18+', { 'flags.ageRestricted': true, reports: 0 }],
+        age: ['Marked a listing 18+', { 'flags.ageRestricted': true, 'flags.ageCleared': false, reports: 0 }],
+        age_clear: [
+          'Said a listing has no minimum age',
+          { 'flags.ageRestricted': false, 'flags.ageCleared': true, reports: 0 },
+        ],
         dismiss: ['Dismissed reports on a listing', { reports: 0 }],
         photo: ['Took down a listing’s photo', { images: [] }],
       }[body.action] as [string, object];
+      if (body.action === 'age_clear') await needPower(req, 'licences');
       const product = await Product.findById(params.id);
       if (!product) throw notFound('Product not found.');
       await act(

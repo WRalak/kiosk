@@ -2,7 +2,7 @@ import { formatMoney } from '@kiosk/utilities';
 import { customerOrder, okResponse, type CustomerOrder } from '@kiosk/validation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Check, MessageCircle, Phone, Shield, Star } from '@kiosk/ui/icons';
+import { Check, MessageCircle, Phone, Shield, Star, IdCard } from '@kiosk/ui/icons';
 import { shareOnWhatsApp } from '@kiosk/ui/share';
 import { useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
@@ -179,6 +179,21 @@ function OrderDetail({ order }: { order: CustomerOrder }) {
           </Row>
         </Card>
       )}
+      {order.carrier && !order.rider && (
+        <Card>
+          <Text v="strong">{t('track.carrier', { name: order.carrier, shop })}</Text>
+        </Card>
+      )}
+      {order.idAge && !closed && (
+        <Card tint={colors.orangeTint}>
+          <Row>
+            <IdCard size={22} color={colors.charcoal} />
+            <Text v="small" color={colors.charcoal} style={{ flex: 1 }}>
+              {t('track.id', { age: order.idAge })}
+            </Text>
+          </Row>
+        </Card>
+      )}
       {order.status === 'delivered' && <Rating order={order} />}
       {!lost && <Timeline order={order} />}
       <Card>
@@ -186,7 +201,12 @@ function OrderDetail({ order }: { order: CustomerOrder }) {
         {order.items.map((item, i) => (
           <Line
             key={i}
-            label={`${item.qty} × ${[item.name, item.variant, ...item.addons.map((a) => a.label)]
+            label={`${item.qty} × ${[
+              item.name,
+              item.variant,
+              ...item.addons.map((a) => a.label),
+              ...item.measurements.map((m) => `${m.label} ${m.value}`),
+            ]
               .filter(Boolean)
               .join(' · ')}`}
             value={formatMoney(item.qty * item.unitPrice)}
@@ -206,6 +226,12 @@ function OrderDetail({ order }: { order: CustomerOrder }) {
           value={formatMoney(order.total)}
         />
       </Card>
+      {order.business.returnsPolicy && (
+        <Card>
+          <Text v="label">{t('product.returns')}</Text>
+          <Text v="small">{order.business.returnsPolicy}</Text>
+        </Card>
+      )}
       {cancel.error && <ErrorText>{message(cancel.error)}</ErrorText>}
       {closed && <OrderAgain order={order} />}
       {order.business.phone && (

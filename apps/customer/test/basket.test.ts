@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { t } from '@/i18n';
 import {
   addLine,
+  choicesOf,
   emptyBasket,
   fromGroup,
   itemCount,
@@ -28,14 +29,18 @@ const product = (over: Partial<CatalogProduct> = {}): CatalogProduct => ({
   price: 450,
   wasPrice: null,
   variants: [
-    { label: 'Regular', price: 450 },
-    { label: 'Large', price: 600 },
+    { label: 'Regular', price: 450, size: 'Regular', colour: null, inStock: true },
+    { label: 'Large', price: 600, size: 'Large', colour: null, inStock: true },
   ],
   addons: [{ label: 'Extra kachumbari', price: 30 }],
   inStock: true,
   prescription: false,
   ageRestricted: false,
   images: [],
+  fabric: null,
+  measurements: [],
+  makeDays: null,
+  finalSale: false,
   ...over,
 });
 const shop = { id: 's1', name: 'Swahili Bites', cover: null };
@@ -95,6 +100,32 @@ describe('basket', () => {
     expect(setQty(basket, large.key, 3)).toMatchObject({ clientKey: null, lines: [{ qty: 3 }] });
     expect(setQty(basket, large.key, 500).lines[0]!.qty).toBe(99);
     expect(setQty(basket, large.key, 0)).toEqual(emptyBasket);
+  });
+
+  it('keeps clothes made to different measurements apart, and sends what was measured', () => {
+    const agbada = product({ variants: [], measurements: ['Chest'], makeDays: 14 });
+    const made = (Chest: string) => makeLine(agbada, { addons: [], qty: 1, measurements: { Chest } });
+    const basket = addLine(addLine(emptyBasket, shop, made('102 cm')), shop, made('96 cm'));
+    expect(toItems(basket).map((i) => i.measurements)).toEqual([{ Chest: '102 cm' }, { Chest: '96 cm' }]);
+    expect(choicesOf(basket.lines[0]!)).toBe('Chest 102 cm');
+    const past = (measurements: object[]) =>
+      ({
+        items: [
+          { productId: 'p1', name: 'Agbada', variant: null, addons: [], note: null, qty: 1, measurements },
+        ],
+      }) as unknown as CustomerOrder;
+    const again = reorder(past([{ label: 'Chest', value: '102 cm' }]), [agbada], shop);
+    expect(again.basket.lines[0]!.measurements).toEqual({ Chest: '102 cm' });
+    expect(reorder(past([]), [agbada], shop).missing).toEqual(['Agbada']);
+  });
+
+  it('leaves a size that has sold out of a repeat order', () => {
+    const [regular, large] = product().variants;
+    const today = product({ variants: [regular!, { ...large!, inStock: false }] });
+    const order = {
+      items: [{ productId: 'p1', name: 'Pilau', variant: 'Large', addons: [], note: null, qty: 1 }],
+    } as unknown as CustomerOrder;
+    expect(reorder(order, [today], shop).missing).toEqual(['Pilau']);
   });
 
   it('never sends a price', () => {

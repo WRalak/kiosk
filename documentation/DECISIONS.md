@@ -109,7 +109,8 @@ Technical ones are in [ARCHITECTURE_DECISION_RECORDS](ARCHITECTURE_DECISION_RECO
 | Riders see jobs within 8 km of where they are, or of their home estate if they don't share location |                                                                                                                                                |
 | 300 requests a minute per session, or per device before signing in                                  | Kenyan mobile networks put many people behind one address                                                                                      |
 | Shops give a separate phone number, shown only to customers who order there                         | The owner's own number is their login                                                                                                          |
-| Staff reorder and hide categories. Staff add estates; a new category needs a code change            | A category has a fixed picture and rules                                                                                                       |
+| Staff add, rename, order and hide categories and the kinds under them, and add estates              | Pictures come from a fixed set, so every app can draw them                                                                                     |
+| African fashion pays the fashion rate, 8%. Wines and spirits pay the rate for others, 5%            | The owner's rates, read for the new kinds. Change them on the commission page                                                                  |
 | The console's live map uses Google's streets, with KIOSK's markers drawn over them                  | The owner chose Google. Markers of our own keep names and positions away from Google, and work without it                                      |
 | Android without a Google Maps key, and the web version, draw a simple map                           | Google's map would crash                                                                                                                       |
 | `0800 720 000` is the support number from the designs, shown until you set `SUPPORT_PHONE`          | **Placeholder. Production refuses it**                                                                                                         |
@@ -163,3 +164,33 @@ For the console only; the three apps are not affected. Deploy the API and the co
 - `GET` and `PUT /v1/admin/dashboard` are new: the dashboard of whoever asks, and how they arranged it.
 - `GET /v1/admin/reports/{key}` also needs the `exports` action.
 - `POST /v1/admin/promotions` can answer with `waiting`: a large budget needs a second person.
+
+## Neighbourhood businesses and goods with a minimum age
+
+| Decision                                                                                                                                                                              | Why                                                                                                 |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Alcohol is off in every country until a super admin writes down who checked the law, when to look again, where, when and from what age it may be sold                                 | KIOSK can't know the law of each county. Accepting terms is not proof of anything                   |
+| Licences, hours, places and terms start empty. The form starts at 18, and whoever switches it on must check that too                                                                  | A list in the code would look as if someone had checked it                                          |
+| Four things must all be true before anyone can see or buy it: the country is on and in date, the shop has every licence in date, the place is on the list, and it is inside the hours | Any one missing hides the goods and refuses the order                                               |
+| The buyer says their age and accepts the terms. Whoever hands it over must say they looked at ID                                                                                      | The PIN alone doesn't show how old someone is. KIOSK records what they said; it doesn't read the ID |
+| Names such as beer, wine and vodka count as alcohol even when a shop doesn't mark them                                                                                                | A shop could forget, or hope nobody notices. Staff can clear a wrong match                          |
+| A shop can mark a product as having a minimum age but can't take that off                                                                                                             | Only staff can, with a reason                                                                       |
+| A shop that is only for these goods is paused when a licence runs out, and comes back when a new one is approved. Others only lose those goods                                        | A supermarket can go on selling bread                                                               |
+| Licences are read by staff. No register is asked                                                                                                                                      | No register with a service KIOSK can use was found or checked                                       |
+| Shops are listed only if they can serve the place: a trip that fits the shop's distance, neighbourhoods and KIOSK's limits, or collecting                                             | The list and the checkout ask the same function, so they can't disagree                             |
+| Distances are straight lines                                                                                                                                                          | See ADR 12                                                                                          |
+| A size keeps its own count only if the shop asks for it                                                                                                                               | Existing products keep one count. Nothing changes by itself                                         |
+| Something made to order isn't given a delivery time at checkout. The shop starts it and says when it is ready                                                                         | Nobody knows the hour two weeks ahead                                                               |
+
+### What changed in the API
+
+Old versions of the apps keep working, with two limits: they can't order goods with a minimum age, or clothes that need
+measurements. Update the API first, then the console and the apps.
+
+- `GET /v1/market` answers with `categoryList`: names, pictures and what is under what. `categories` is still the keys.
+- `category` is any key from that list, no longer one of twenty.
+- `GET /v1/catalog/businesses` takes `to` (the neighbourhood), `subcategory` and `fulfilment`. Without `to` it works
+  from the closest neighbourhood to `near`.
+- A quote answers with `restricted` and `makeDays`. An order takes `acceptTerms`, and `measurements` on each item.
+- `delivered`, `confirm` and `photo` take `idChecked`, and refuse without it when the order has goods with a minimum age.
+- New: `/v1/business/licences`, `/v1/business/carriers`, `/v1/admin/licences`, `/v1/admin/restricted`.

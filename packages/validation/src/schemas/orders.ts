@@ -1,13 +1,13 @@
 import { z } from 'zod';
 import {
-  CATEGORY_KEYS,
+  CATEGORY_ICONS,
   DELIVERY_MODES,
   ORDER_STATUSES,
   PAYMENT_METHODS,
   PAYMENT_STATUSES,
   VEHICLES,
 } from '@kiosk/shared-types';
-import { isoDate, money, objectId, estate, phoneInput } from './common';
+import { categoryKey, isoDate, money, objectId, estate, phoneInput } from './common';
 
 const text = (min: number, max: number) => z.string().trim().min(min).max(max);
 export const coordinates = z.strictObject({
@@ -17,6 +17,16 @@ export const coordinates = z.strictObject({
 });
 
 // ---- Catalog ----
+
+export const categoryInfo = z.object({
+  key: categoryKey,
+  label: z.string(),
+  icon: z.enum(CATEGORY_ICONS),
+  parent: categoryKey.nullable(),
+  /** Selling here needs a licence and a buyer who is old enough. */
+  restricted: z.boolean(),
+});
+export type CategoryInfo = z.infer<typeof categoryInfo>;
 
 export const catalogQuery = z.strictObject({
   near: z
@@ -28,7 +38,11 @@ export const catalogQuery = z.strictObject({
     })
     .pipe(coordinates)
     .optional(),
-  category: z.enum(CATEGORY_KEYS).optional(),
+  category: categoryKey.optional(),
+  subcategory: categoryKey.optional(),
+  /** The neighbourhood it would go to. With this or `near`, only shops that can serve that place are listed. */
+  to: estate.optional(),
+  fulfilment: z.enum(['delivery', 'pickup']).default('delivery'),
   q: z.string().trim().max(60).optional(),
   open: z.enum(['true', 'false']).optional(),
   offers: z.enum(['true', 'false']).optional(),
@@ -39,12 +53,13 @@ export const catalogQuery = z.strictObject({
 });
 export type CatalogQuery = z.infer<typeof catalogQuery>;
 /** Lets a single shop, or saved shops, show the same distance and time as the search results. */
-export const nearQuery = catalogQuery.pick({ near: true });
+export const nearQuery = catalogQuery.pick({ near: true, to: true });
 
 export const businessCard = z.object({
   id: objectId,
   name: z.string(),
-  category: z.enum(CATEGORY_KEYS),
+  category: categoryKey,
+  subcategories: z.array(categoryKey),
   estate,
   landmark: z.string(),
   rating: z.number().nullable(),
@@ -54,6 +69,8 @@ export const businessCard = z.object({
   deliveryFee: money,
   minOrder: money,
   openNow: z.boolean(),
+  /** Whether its deliveries reach the place asked about. Null when no place was given. */
+  delivers: z.boolean().nullable(),
   offer: z.string().nullable(),
   cover: z.string().nullable(),
 });
@@ -69,6 +86,12 @@ export const storefrontResponse = businessCard.extend({
   closesAt: z.string(),
   deliveryModes: z.array(z.enum(DELIVERY_MODES)),
   offers: z.array(z.string()),
+  /** How far it delivers and to where. Null and empty mean as far as KIOSK goes. */
+  radiusKm: z.number().nullable(),
+  areas: z.array(z.string()),
+  deliveryHours: z.object({ from: z.string(), to: z.string() }).nullable(),
+  /** What the shop does about returns and exchanges, in its own words. */
+  returnsPolicy: z.string().nullable(),
   sections: z.array(z.string()),
 });
 
@@ -82,15 +105,26 @@ export const catalogProduct = z.object({
   section: z.string(),
   price: money,
   wasPrice: money.nullable(),
-  variants: z.array(priced),
+  variants: z.array(
+    priced.extend({ size: z.string().nullable(), colour: z.string().nullable(), inStock: z.boolean() }),
+  ),
   addons: z.array(priced),
   inStock: z.boolean(),
   prescription: z.boolean(),
   ageRestricted: z.boolean(),
   images: z.array(z.string()),
+  fabric: z.string().nullable(),
+  /** What the tailor needs to know, such as Chest or Length. */
+  measurements: z.array(z.string()),
+  /** Days it takes to make. Null for something ready to go. */
+  makeDays: z.number().int().nullable(),
+  /** The shop doesn't take this one back unless something is wrong with it. */
+  finalSale: z.boolean(),
 });
 export const productsResponse = z.object({ products: z.array(catalogProduct) });
-export const productSearchQuery = z.strictObject({ q: z.string().trim().min(2).max(60) });
+export const productSearchQuery = catalogQuery
+  .pick({ near: true, to: true })
+  .extend({ q: z.string().trim().min(2).max(60) });
 export const reviewsResponse = z.object({
   reviews: z.array(z.object({ rating: z.number().int(), name: z.string(), at: isoDate })),
 });
@@ -122,6 +156,8 @@ export const address = z.object({
   directions: z.string().nullable(),
   phone: z.string().nullable(),
   hasLocation: z.boolean(),
+  /** Only ever shown to whoever saved it. Shops are listed, and trips priced, from here. */
+  location: coordinates.nullable(),
 });
 export const addressesResponse = z.object({ addresses: z.array(address) });
 
@@ -140,6 +176,8 @@ const basket = z.object({
         variant: z.string().max(60).optional(),
         addons: z.array(z.string().max(60)).max(20).default([]),
         note: z.string().trim().max(200).optional(),
+        /** One answer for each measurement the product asks for, with its unit. */
+        measurements: z.record(z.string().max(40), z.string().trim().min(1).max(30)).optional(),
         qty: z.number().int().min(1).max(99),
       }),
     )
@@ -160,7 +198,9 @@ export const createOrderBody = basket.extend({
   scheduledFor: isoDate.optional(),
   instructions: z.string().trim().max(300).optional(),
   paymentMethod: z.enum(PAYMENT_METHODS),
+  /** For goods with a minimum age: the person says they are old enough, and agrees to these terms. ID is checked too. */
   confirmAdult: z.boolean().default(false),
+  acceptTerms: z.string().max(40).optional(),
   /** The total the customer saw. If the real total differs, the order is refused so they can look again. */
   expectedTotal: money.optional(),
 });
@@ -172,6 +212,8 @@ export const orderItem = z.object({
   variant: z.string().nullable(),
   addons: z.array(priced),
   note: z.string().nullable(),
+  measurements: z.array(z.object({ label: z.string(), value: z.string() })),
+  madeToOrder: z.boolean(),
   qty: z.number().int(),
   unitPrice: money,
 });
@@ -206,6 +248,12 @@ export const quoteResponse = z.object({
   creditAvailable: money,
   cashAllowed: z.boolean(),
   items: z.array(z.object({ productId: objectId, unitPrice: money, lineTotal: money })),
+  /** Days until the slowest thing in the basket is made. */
+  makeDays: z.number().int().nullable(),
+  /** Set when something in the basket has a minimum age. */
+  restricted: z
+    .object({ minimumAge: z.number().int(), terms: z.string(), version: z.string(), hours: z.string() })
+    .nullable(),
 });
 
 export const customerOrderSummary = z.object({
@@ -220,7 +268,7 @@ export const customerOrderSummary = z.object({
   business: z.object({
     id: objectId,
     name: z.string(),
-    category: z.enum(CATEGORY_KEYS),
+    category: categoryKey,
     cover: z.string().nullable(),
   }),
 });
@@ -230,11 +278,12 @@ export const customerOrder = customerOrderSummary.extend({
   business: z.object({
     id: objectId,
     name: z.string(),
-    category: z.enum(CATEGORY_KEYS),
+    category: categoryKey,
     cover: z.string().nullable(),
     estate: z.string(),
     landmark: z.string(),
     phone: z.string().nullable(),
+    returnsPolicy: z.string().nullable(),
   }),
   address: orderAddress.nullable(),
   instructions: z.string().nullable(),
@@ -252,6 +301,10 @@ export const customerOrder = customerOrderSummary.extend({
       rating: z.number().nullable(),
     })
     .nullable(),
+  /** Who is bringing it, when the shop sends its own staff. */
+  carrier: z.string().nullable(),
+  /** The youngest age it may be handed to. ID is checked at the door. */
+  idAge: z.number().int().nullable(),
   history: z.array(orderEvent),
   reason: z.string().nullable(),
   rating: z.number().int().nullable(),

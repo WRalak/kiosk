@@ -1,6 +1,6 @@
 import type { DELIVERY_MODES } from '@kiosk/shared-types';
 import { formatMoney, formatPhone } from '@kiosk/utilities';
-import { businessOrder } from '@kiosk/validation';
+import { businessOrder, carriersResponse } from '@kiosk/validation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
@@ -25,6 +25,7 @@ import {
   Badge,
   Button,
   Card,
+  Choice,
   colors,
   Confirm,
   Divider,
@@ -43,12 +44,12 @@ import { api } from '@kiosk/api-client';
 import { avatars } from '@kiosk/ui/brand';
 import { useTracking } from '@kiosk/api-client/live';
 import { clock, dayName } from '@kiosk/utilities/time';
-import { useAct } from '@kiosk/api-client/query';
+import { useAct, useLoad } from '@kiosk/api-client/query';
 import { useShop, useShopOrder, useShopProducts } from '@/lib/work';
 
 type Mode = (typeof DELIVERY_MODES)[number];
 type Order = z.output<typeof businessOrder>;
-type Move = { status: string; reason?: string; deliveryMode?: Mode };
+type Move = { status: string; reason?: string; deliveryMode?: Mode; staffId?: string; idChecked?: boolean };
 const LEAVE: { mode: Mode; icon: LucideIcon }[] = [
   { mode: 'kiosk_rider', icon: Motorbike },
   { mode: 'own_staff', icon: User },
@@ -65,6 +66,8 @@ export default function BusinessOrder() {
   const [reason, setReason] = useState('');
   const [leaving, setLeaving] = useState(false);
   const [handing, setHanding] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [idSeen, setIdSeen] = useState(false);
   const move = useAct(
     (body: Move) => api('POST', `/v1/business/orders/${id}/status`, businessOrder, body),
     ['orders', 'home', 'finance'],
@@ -73,6 +76,7 @@ export default function BusinessOrder() {
       setAsking(null);
       setLeaving(false);
       setHanding(false);
+      setSending(false);
       setReason('');
     },
   );
@@ -98,6 +102,9 @@ export default function BusinessOrder() {
   );
   const pickup = o && !o.address;
   const own = o?.deliveryMode === 'own_staff';
+  const carriers = useLoad(['carriers'], () => api('GET', '/v1/business/carriers', carriersResponse), {
+    enabled: o?.status === 'ready' && own,
+  }).data?.staff;
   const actions = !o ? null : o.status === 'pending' ? (
     <Row>
       {stop('rejected')}
@@ -123,7 +130,20 @@ export default function BusinessOrder() {
       )}
     </Row>
   ) : o.status === 'ready' && own ? (
-    go('shopOrder.left', { status: 'on_the_way' })
+    <Button
+      kind="green"
+      style={{ flex: 1 }}
+      label={t('shopOrder.left')}
+      busy={move.isPending}
+      onPress={() =>
+        (carriers?.length ?? 0) > 1
+          ? setSending(true)
+          : move.mutate({
+              status: 'on_the_way',
+              ...(carriers?.[0] && { staffId: carriers[0].id }),
+            })
+      }
+    />
   ) : (o.status === 'ready' && o.deliveryMode === 'pickup') || (o.status === 'on_the_way' && own) ? (
     <Button
       kind="green"
@@ -131,6 +151,7 @@ export default function BusinessOrder() {
       label={t(pickup ? 'shopOrder.collected' : 'shopOrder.delivered')}
       onPress={() => {
         move.reset();
+        setIdSeen(false);
         setHanding(true);
       }}
     />
@@ -153,7 +174,7 @@ export default function BusinessOrder() {
         {(data) => <Details order={data} />}
       </Loaded>
       <Confirm
-        open={handing}
+        open={handing && !o?.idAge}
         danger={false}
         title={t('shopOrder.handTitle')}
         body={
@@ -168,6 +189,46 @@ export default function BusinessOrder() {
         onYes={() => move.mutate({ status: 'delivered' })}
         onClose={() => setHanding(false)}
       />
+      <Sheet
+        open={handing && Boolean(o?.idAge)}
+        onClose={() => setHanding(false)}
+        title={t('shopOrder.handTitle')}
+      >
+        <Text>
+          {t(o?.paymentMethod === 'cash' ? 'shopOrder.handCash' : 'shopOrder.handBody', {
+            amount: formatMoney(o?.total ?? 0),
+          })}
+        </Text>
+        <Choice
+          many
+          label={t('hand.id', { age: o?.idAge ?? 0 })}
+          note={t('hand.idNote')}
+          on={idSeen}
+          onPress={() => setIdSeen(!idSeen)}
+        />
+        {move.error && <ErrorText>{message(move.error)}</ErrorText>}
+        <Button
+          kind="green"
+          label={t(pickup ? 'shopOrder.collected' : 'shopOrder.delivered')}
+          disabled={!idSeen}
+          busy={move.isPending}
+          onPress={() => move.mutate({ status: 'delivered', idChecked: idSeen })}
+        />
+        <Button kind="outline" label={t('common.close')} onPress={() => setHanding(false)} />
+      </Sheet>
+      <Sheet open={sending} onClose={() => setSending(false)} title={t('shopOrder.who')}>
+        {carriers?.map((c) => (
+          <Button
+            key={c.id}
+            kind="quiet"
+            icon={User}
+            label={c.you ? t('shopOrder.me', { name: c.name }) : c.name}
+            disabled={move.isPending}
+            onPress={() => move.mutate({ status: 'on_the_way', staffId: c.id })}
+          />
+        ))}
+        {move.error && <ErrorText>{message(move.error)}</ErrorText>}
+      </Sheet>
       <LeaveSheet
         open={leaving}
         busy={move.isPending}
@@ -322,6 +383,16 @@ function Details({ order: o }: { order: Order }) {
           </Row>
         )}
       </Card>
+      {o.idAge && (
+        <Card tint={colors.orangeTint}>
+          <Text v="strong">{t('hand.age', { age: o.idAge })}</Text>
+        </Card>
+      )}
+      {o.carrier && (
+        <Card>
+          <Text v="strong">{t('shopOrder.carrier', { name: o.carrier })}</Text>
+        </Card>
+      )}
       {track && track.stage !== 'none' && track.stage !== 'delivered' && (
         <Card>
           <Text v="h3">{t('shopOrder.rider')}</Text>
@@ -363,6 +434,11 @@ function Details({ order: o }: { order: Order }) {
                   {[item.variant, ...item.addons.map((a) => a.label)].filter(Boolean).join(' · ')}
                 </Text>
               )}
+              {item.measurements.map((m) => (
+                <Text key={m.label} v="small" color={colors.charcoal}>
+                  {`${m.label}: ${m.value}`}
+                </Text>
+              ))}
               {item.note && (
                 <Text v="tiny" color={colors.orangeText}>
                   “{item.note}”
@@ -417,7 +493,7 @@ function Details({ order: o }: { order: Order }) {
               items: o.items
                 .map(
                   (i) =>
-                    `${i.qty} × ${[i.name, i.variant, ...i.addons.map((a) => a.label), i.note].filter(Boolean).join(', ')}`,
+                    `${i.qty} × ${[i.name, i.variant, ...i.addons.map((a) => a.label), ...i.measurements.map((m) => `${m.label} ${m.value}`), i.note].filter(Boolean).join(', ')}`,
                 )
                 .join('\n'),
               when: o.scheduledFor

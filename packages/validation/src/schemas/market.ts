@@ -1,14 +1,7 @@
-import {
-  CATEGORY_KEYS,
-  COUNTRY_CODES,
-  LANGUAGE_CODES,
-  LAUNCH_CHECKS,
-  PAYMENT_METHODS,
-  VEHICLES,
-} from '@kiosk/shared-types';
+import { COUNTRY_CODES, LANGUAGE_CODES, LAUNCH_CHECKS, PAYMENT_METHODS, VEHICLES } from '@kiosk/shared-types';
 import { z } from 'zod';
-import { estate, isoDate, money, objectId } from './common';
-import { coordinates, quoteBody } from './orders';
+import { categoryKey, estate, isoDate, money, objectId } from './common';
+import { categoryInfo, coordinates, quoteBody } from './orders';
 
 const code = z.enum(COUNTRY_CODES);
 
@@ -19,7 +12,10 @@ export const marketResponse = z.object({
   open: z.array(code),
   languages: z.array(z.enum(LANGUAGE_CODES)),
   paymentMethods: z.array(z.enum(PAYMENT_METHODS)),
-  categories: z.array(z.enum(CATEGORY_KEYS)),
+  /** The kinds of shop customers see, in order. */
+  categories: z.array(categoryKey),
+  /** Every kind and what is under it, with its name and picture. */
+  categoryList: z.array(categoryInfo),
   vehicles: z.array(z.enum(VEHICLES)),
   zones: z.array(
     z.object({ estate, city: z.string(), region: z.string(), lng: z.number(), lat: z.number() }),
@@ -59,6 +55,7 @@ export const groupResponse = z.object({
           variant: z.string().nullable(),
           addons: z.array(z.string()),
           note: z.string().nullable(),
+          measurements: z.record(z.string(), z.string()).optional(),
           qty: z.number().int(),
           /** Today's price for this line. The real one is worked out when the order is placed. */
           total: money,

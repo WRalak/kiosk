@@ -141,17 +141,33 @@ Each person does only their job.
 
 Put shops in order.
 
-|                    |                                                                             |
-| ------------------ | --------------------------------------------------------------------------- |
-| Does               | 20 kinds, each country shows and orders its own. Commission may follow them |
-| Depends on         | Settings                                                                    |
-| Tables             | `config_versions`                                                           |
-| API                | `/v1/catalog/categories` `/v1/admin/categories`                             |
-| Who may            | Anyone reads; staff with the categories section change                      |
-| Events produced    | –                                                                           |
-| Events consumed    | –                                                                           |
-| When it goes wrong | A new kind needs a release: it has a picture and rules                      |
-| Tests              | `settings.test.ts`                                                          |
+|                    |                                                                                                                                          |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Does               | Kinds of shop and the kinds under them. Staff add, rename, order, hide and mark them as having a minimum age. Commission may follow them |
+| Depends on         | Settings                                                                                                                                 |
+| Tables             | `categories`, `config_versions`                                                                                                          |
+| API                | `/v1/catalog/categories` `/v1/admin/categories`                                                                                          |
+| Who may            | Anyone reads; staff with the categories section change                                                                                   |
+| Events produced    | –                                                                                                                                        |
+| Events consumed    | –                                                                                                                                        |
+| When it goes wrong | A kind in use can be hidden but never removed. Pictures come from a fixed set                                                            |
+| Tests              | `settings.test.ts` `neighbourhood.test.ts`                                                                                               |
+
+### Goods with a minimum age
+
+Keep alcohol and the like off sale until the law, the place, the shop and the person have each been checked.
+
+|                    |                                                                                                                   |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| Does               | Licences, the rules of each country, who sees these goods, the checks at checkout and at the door                 |
+| Depends on         | Settings, categories, orders, storage                                                                             |
+| Tables             | `licences`, `restricted_events`, `config_versions`                                                                |
+| API                | `/v1/business/licences` `/v1/admin/licences` `/v1/admin/restricted`                                               |
+| Who may            | A shop sends its licence. Staff with the `licences` action decide. Only the `restricted` action changes the rules |
+| Events produced    | A message to the shop before a licence runs out, and when it does                                                 |
+| Events consumed    | –                                                                                                                 |
+| When it goes wrong | It fails closed: off, hidden and refused                                                                          |
+| Tests              | `neighbourhood.test.ts`                                                                                           |
 
 ### Products and variants
 

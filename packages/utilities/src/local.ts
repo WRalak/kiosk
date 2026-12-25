@@ -62,6 +62,37 @@ export function isWithinHours(opensAt: string, closesAt: string, date: Date): bo
   return open < close ? now >= open && now < close : now >= open || now < close;
 }
 
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+interface Window {
+  days: readonly number[];
+  from: string;
+  to: string;
+}
+/** Whether a moment is in one of these windows. One that runs past midnight belongs to the day it starts on. */
+export function isInWindow(windows: readonly Window[], at: Date): boolean {
+  const today = localTime(at).getUTCDay();
+  return windows.some(({ days, from, to }) => {
+    if (!isWithinHours(from, to, at)) return false;
+    const early = from >= to && localTime(at).toISOString().slice(11, 16) < to;
+    return days.includes(early ? (today + 6) % 7 : today);
+  });
+}
+/** "Mon, Tue 10:00 to 21:00; Sat 12:00 to 18:00" */
+export const windowsText = (windows: readonly Window[]): string =>
+  windows
+    .map(
+      ({ days, from, to }) =>
+        `${
+          days.length === 7
+            ? 'Every day'
+            : [...days]
+                .sort()
+                .map((d) => DAYS[d])
+                .join(', ')
+        } ${from} to ${to}`,
+    )
+    .join('; ');
+
 /** What someone typed, as an amount: "1,240" or, where the smallest coin counts, "12.40". Null if it isn't one. */
 export function parseMoney(text: string): number | null {
   const { minor } = here().currency;

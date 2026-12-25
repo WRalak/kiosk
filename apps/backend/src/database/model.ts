@@ -88,6 +88,8 @@ const isAsk = (v: unknown): v is Record<string, unknown> =>
   isPlain(v) && Object.keys(v).length > 0 && Object.keys(v).every((k) => k.startsWith('$'));
 const both = (parts: SQL[], word: 'and' | 'or') =>
   parts.length ? sql`(${sql.join(parts, sql.raw(` ${word} `))})` : word === 'and' ? sql`true` : sql`false`;
+/** PostgreSQL writes the edge of a word as `\y`; its `\b` is a backspace, which matches nothing. */
+export const pattern = (r: RegExp) => r.source.replace(/\\b/g, '\\y');
 const array = (values: unknown[]) => sql`${sql.param(values)}`;
 
 export interface Options {
@@ -315,7 +317,7 @@ export class Model<T extends PgTable> {
   ): SQL {
     if (value === null) return sql`${target} is null`;
     if (value instanceof RegExp)
-      return sql`${target} ${sql.raw(value.flags.includes('i') ? '~*' : '~')} ${value.source}`;
+      return sql`${target} ${sql.raw(value.flags.includes('i') ? '~*' : '~')} ${pattern(value)}`;
     const words = is(target, PgArray);
     const item = (v: unknown) => sql`${String(v)}`;
     if (!isAsk(value)) return words ? sql`${item(value)} = any(${target})` : sql`${target} = ${param(value)}`;

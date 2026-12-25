@@ -1,7 +1,6 @@
 import {
   ADMIN_SECTIONS,
   BLOCK_KEYS,
-  CATEGORY_KEYS,
   CHART_KEYS,
   DASHBOARDS,
   INCIDENT_LEVELS,
@@ -12,7 +11,7 @@ import {
   WIDGET_KEYS,
 } from '@kiosk/shared-types';
 import { z } from 'zod';
-import { isoDate, money, objectId } from './common';
+import { categoryKey, isoDate, money, objectId } from './common';
 import { paged, reason } from './console';
 import { TRACKING_STAGES } from './live';
 
@@ -334,7 +333,7 @@ export const adminBusinessBoard = z.object({
     z.object({
       id: objectId,
       name: z.string(),
-      category: z.enum(CATEGORY_KEYS),
+      category: categoryKey,
       orders: count,
       delivered: count,
       sales: money,
@@ -400,7 +399,7 @@ const sales = { orders: count, delivered: count, gmv: money };
 export const adminSalesBoard = z.object({
   days: count,
   byDay: z.array(z.object({ day: z.string(), ...sales })),
-  byCategory: z.array(z.object({ category: z.enum(CATEGORY_KEYS), ...sales })),
+  byCategory: z.array(z.object({ category: categoryKey, ...sales })),
   byPayment: z.array(z.object({ method: z.enum(PAYMENT_METHODS), ...sales })),
   places: z.array(
     z.object({

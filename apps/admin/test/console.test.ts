@@ -329,7 +329,7 @@ describe('periods and filters', () => {
     expect(f.filters.to).toBe('2026-12-23T21:00:00.000Z');
   });
   it('drops filters it doesn’t know', () => {
-    expect(readFilters({ category: 'weapons' }, now)).toMatchObject({ invalid: true });
+    expect(readFilters({ category: '../orders' }, now)).toMatchObject({ invalid: true });
     expect(readFilters({ category: 'bakery' }, now).query).toContain('category=bakery');
   });
   it('cleans list addresses', () => {

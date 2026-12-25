@@ -1,19 +1,20 @@
-import { CATEGORY_KEYS, DELIVERY_MODES, type Category, type Estate } from '@kiosk/shared-types';
+import { DELIVERY_MODES, type Category, type Estate } from '@kiosk/shared-types';
 import { formatPhone } from '@kiosk/utilities';
 import { businessApplication, meResponse } from '@kiosk/validation';
 import { useMutation } from '@tanstack/react-query';
 import { Redirect, useRouter } from 'expo-router';
-import { Navigation } from '@kiosk/ui/icons';
+import { IdCard, Navigation } from '@kiosk/ui/icons';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { DocumentCard, documentList, missing, type Sent } from '@kiosk/ui/documents';
-import { Pick } from '@kiosk/ui/form';
+import { categoryName } from '@kiosk/ui/category';
+import { Pick, toggle } from '@kiosk/ui/form';
 import { EstatePick } from '@kiosk/ui/place';
 import { useMarket } from '@kiosk/api-client/market';
 import { problems } from '@kiosk/api-client/check';
 import { message } from '@kiosk/ui/states';
 import { useUnsaved } from '@/components/unsaved';
-import { Button, colors, ErrorText, Field, Row, Screen, Steps, Text } from '@kiosk/ui';
+import { Button, colors, ErrorText, Field, Row, Screen, Steps, Text, Tip } from '@kiosk/ui';
 import { t } from '@/i18n';
 import { api } from '@kiosk/api-client';
 import { whereAmI } from '@kiosk/utilities/location';
@@ -30,12 +31,13 @@ const PAGES = [
 export default function ApplyBusiness() {
   const router = useRouter();
   const { signedIn, me, setMe } = useSession();
-  const { categories } = useMarket();
+  const { categories, categoryList } = useMarket();
   const [page, setPage] = useState(0);
   const [tried, setTried] = useState(false);
   const [form, setForm] = useState({
     name: '',
     category: null as Category | null,
+    subcategories: [] as Category[],
     phone: me ? formatPhone(me.phone) : '',
     estate: null as Estate | null,
     landmark: '',
@@ -60,6 +62,7 @@ export default function ApplyBusiness() {
   };
   const bad = problems(businessApplication, body);
   const here = PAGES[page]!;
+  const kinds = categoryList.filter((c) => c.parent && c.parent === form.category);
   const stuck = here.some((f) => bad[f]) || (page === 3 && missing('business', sent));
   const error = (field: string) =>
     tried ? bad[field] && t(`apply.bad.${field}` as 'apply.bad.name') : undefined;
@@ -118,14 +121,25 @@ export default function ApplyBusiness() {
           />
           <Pick
             label={t('apply.sell')}
-            options={(categories.length ? categories : CATEGORY_KEYS).map((key) => ({
+            options={categories.map((key) => ({
               key,
-              label: t(`category.${key}`),
+              label: categoryName(key),
             }))}
             on={form.category ? [form.category] : []}
-            onPick={(category) => put({ category })}
+            onPick={(category) => put({ category, subcategories: [] })}
             error={error('category')}
           />
+          {kinds.length > 0 && (
+            <Pick
+              label={t('apply.kinds')}
+              options={kinds.map(({ key }) => ({ key, label: categoryName(key) }))}
+              on={form.subcategories}
+              onPick={(key) => put({ subcategories: toggle(form.subcategories, key) })}
+            />
+          )}
+          {categoryList.some((c) => c.key === form.category && c.restricted) && (
+            <Tip icon={IdCard}>{t('apply.licence')}</Tip>
+          )}
           <Field
             label={t('apply.phone')}
             note={t('apply.phoneNote')}
@@ -181,13 +195,7 @@ export default function ApplyBusiness() {
             label={t('apply.modes')}
             options={DELIVERY_MODES.map((key) => ({ key, label: t(`mode.${key}`) }))}
             on={form.deliveryModes}
-            onPick={(key) =>
-              put({
-                deliveryModes: form.deliveryModes.includes(key)
-                  ? form.deliveryModes.filter((m) => m !== key)
-                  : [...form.deliveryModes, key],
-              })
-            }
+            onPick={(key) => put({ deliveryModes: toggle(form.deliveryModes, key) })}
             error={error('deliveryModes')}
           />
         </>

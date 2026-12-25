@@ -3,7 +3,7 @@
 Written by `npm run docs:db` from [`apps/backend/src/models`](../../apps/backend/src/models). Don’t edit it by hand.
 [DATABASE_DESIGN.md](../DATABASE_DESIGN.md) explains the rules, and [the diagrams](../diagrams/database.md) show the links.
 
-65 tables, 90 foreign keys. A `bigint` holds a whole number of the currency’s smallest unit, or a count.
+68 tables, 99 foreign keys. A `bigint` holds a whole number of the currency’s smallest unit, or a count.
 A `jsonb` column is a list that belongs to its row and is only ever read and written with it.
 
 ## People and access
@@ -332,7 +332,7 @@ What each staff role may open and do, by version.
 | `role`     | text                     | → `admin_roles`                                    |
 | `sections` | text[]                   | one of 27 values                                   |
 | `manage`   | text[]                   | optional, one of 27 values                         |
-| `powers`   | text[]                   | one of 21 values                                   |
+| `powers`   | text[]                   | one of 23 values                                   |
 | `without`  | text[]                   | `create` `edit` `delete`, starts as `'{}'::text[]` |
 | `by`       | text                     |                                                    |
 | `reason`   | text                     |                                                    |
@@ -527,39 +527,47 @@ Indexes:
 
 A shop: its own stock, staff, hours, Till and approval. A branch is a business with a `parent_id`.
 
-| Column           | Type                     |                                                       |
-| ---------------- | ------------------------ | ----------------------------------------------------- |
-| `id`             | text                     | the key                                               |
-| `country`        | text                     | `KE` `UG` `TZ` `RW` `GH` `NG`                         |
-| `name`           | text                     |                                                       |
-| `category`       | text                     | one of 20 values                                      |
-| `estate`         | text                     |                                                       |
-| `landmark`       | text                     |                                                       |
-| `location`       | point                    | optional                                              |
-| `opens_at`       | text                     |                                                       |
-| `closes_at`      | text                     |                                                       |
-| `open`           | boolean                  | starts as `false`                                     |
-| `min_order`      | bigint                   | starts as `0`                                         |
-| `delivery_modes` | text[]                   | `kiosk_rider` `own_staff` `pickup`                    |
-| `till`           | text                     |                                                       |
-| `till_kind`      | text                     | `till` `paybill`, starts as `"till"`                  |
-| `phone`          | text                     | optional                                              |
-| `kra_pin`        | text                     |                                                       |
-| `status`         | text                     | `pending` `active` `suspended`, starts as `"pending"` |
-| `cover`          | text                     | optional                                              |
-| `rating`         | double precision         | optional                                              |
-| `rating_count`   | integer                  | starts as `0`                                         |
-| `review`         | boolean                  | starts as `false`                                     |
-| `documents`      | jsonb                    | starts as `'[]'::jsonb`                               |
-| `parent_id`      | text                     | optional, → `businesses`                              |
-| `payout_hold`    | boolean                  | starts as `false`                                     |
-| `featured_until` | timestamp with time zone | optional                                              |
-| `created_at`     | timestamp with time zone |                                                       |
-| `updated_at`     | timestamp with time zone |                                                       |
+| Column                | Type                     |                                                       |
+| --------------------- | ------------------------ | ----------------------------------------------------- |
+| `id`                  | text                     | the key                                               |
+| `country`             | text                     | `KE` `UG` `TZ` `RW` `GH` `NG`                         |
+| `name`                | text                     |                                                       |
+| `category`            | text                     | → `categories`                                        |
+| `subcategories`       | text[]                   | starts as `'{}'::text[]`                              |
+| `estate`              | text                     |                                                       |
+| `landmark`            | text                     |                                                       |
+| `location`            | point                    | optional                                              |
+| `opens_at`            | text                     |                                                       |
+| `closes_at`           | text                     |                                                       |
+| `open`                | boolean                  | starts as `false`                                     |
+| `min_order`           | bigint                   | starts as `0`                                         |
+| `delivery_modes`      | text[]                   | `kiosk_rider` `own_staff` `pickup`                    |
+| `till`                | text                     |                                                       |
+| `till_kind`           | text                     | `till` `paybill`, starts as `"till"`                  |
+| `phone`               | text                     | optional                                              |
+| `kra_pin`             | text                     |                                                       |
+| `status`              | text                     | `pending` `active` `suspended`, starts as `"pending"` |
+| `cover`               | text                     | optional                                              |
+| `rating`              | double precision         | optional                                              |
+| `rating_count`        | integer                  | starts as `0`                                         |
+| `review`              | boolean                  | starts as `false`                                     |
+| `documents`           | jsonb                    | starts as `'[]'::jsonb`                               |
+| `parent_id`           | text                     | optional, → `businesses`                              |
+| `payout_hold`         | boolean                  | starts as `false`                                     |
+| `featured_until`      | timestamp with time zone | optional                                              |
+| `radius_km`           | double precision         | optional                                              |
+| `areas`               | text[]                   | starts as `'{}'::text[]`                              |
+| `delivery_hours_from` | text                     | optional                                              |
+| `delivery_hours_to`   | text                     | optional                                              |
+| `returns_policy`      | text                     | optional                                              |
+| `licence_stop`        | boolean                  | starts as `false`                                     |
+| `created_at`          | timestamp with time zone |                                                       |
+| `updated_at`          | timestamp with time zone |                                                       |
 
 Must be true:
 
 - `rating between 0 and 5`
+- `radius_km > 0`
 - `min_order >= 0`
 
 Indexes:
@@ -587,6 +595,27 @@ Indexes:
 
 - `account_id`
 
+### categories
+
+The kinds of shop, and what is under each. Staff change them.
+
+| Column       | Type                     |                          |
+| ------------ | ------------------------ | ------------------------ |
+| `id`         | text                     | the key                  |
+| `key`        | text                     | can’t repeat             |
+| `label`      | text                     |                          |
+| `icon`       | text                     | one of 25 values         |
+| `parent_key` | text                     | optional, → `categories` |
+| `restricted` | boolean                  | starts as `false`        |
+| `active`     | boolean                  | starts as `true`         |
+| `sort`       | integer                  | starts as `0`            |
+| `created_at` | timestamp with time zone |                          |
+| `updated_at` | timestamp with time zone |                          |
+
+Must be true:
+
+- `key ~ '^[a-z][a-z0-9_]{1,39}$'`
+
 ### products
 
 Something a business sells, with how many there are.
@@ -611,6 +640,11 @@ Something a business sells, with how many there are.
 | `images`               | text[]                   | starts as `'{}'::text[]`      |
 | `flags_prescription`   | boolean                  | starts as `false`             |
 | `flags_age_restricted` | boolean                  | starts as `false`             |
+| `flags_age_cleared`    | boolean                  | starts as `false`             |
+| `fabric`               | text                     | optional                      |
+| `measurements`         | text[]                   | starts as `'{}'::text[]`      |
+| `make_days`            | integer                  | optional                      |
+| `final_sale`           | boolean                  | starts as `false`             |
 | `created_at`           | timestamp with time zone |                               |
 | `updated_at`           | timestamp with time zone |                               |
 
@@ -618,6 +652,7 @@ Must be true:
 
 - `stock >= 0`
 - `low_stock_at >= 0`
+- `make_days between 1 and 120`
 - `price >= 0`
 - `was_price >= 0`
 
@@ -640,6 +675,7 @@ Every change to stock, and why.
 | `change`      | integer                  |                                                             |
 | `reason`      | text                     | `restock` `adjustment` `damaged` `return` `order` `counter` |
 | `balance`     | integer                  |                                                             |
+| `variant`     | text                     | optional                                                    |
 | `by`          | text                     |                                                             |
 | `created_at`  | timestamp with time zone |                                                             |
 | `updated_at`  | timestamp with time zone |                                                             |
@@ -709,6 +745,58 @@ Shops someone has saved.
 | `created_at`  | timestamp with time zone |                               |
 | `updated_at`  | timestamp with time zone |                               |
 
+### licences
+
+A shop’s licence to sell goods with a minimum age, and who checked it.
+
+| Column        | Type                     |                                                                              |
+| ------------- | ------------------------ | ---------------------------------------------------------------------------- |
+| `id`          | text                     | the key                                                                      |
+| `country`     | text                     | `KE` `UG` `TZ` `RW` `GH` `NG`                                                |
+| `business_id` | text                     | → `businesses`                                                               |
+| `kind`        | text                     |                                                                              |
+| `number`      | text                     |                                                                              |
+| `issuer`      | text                     |                                                                              |
+| `file_key`    | text                     |                                                                              |
+| `expires_at`  | timestamp with time zone |                                                                              |
+| `status`      | text                     | `pending` `approved` `rejected` `expired` `withdrawn`, starts as `"pending"` |
+| `sent_by`     | text                     | → `accounts`                                                                 |
+| `terms`       | text                     |                                                                              |
+| `note`        | text                     | optional                                                                     |
+| `decided_by`  | text                     | optional                                                                     |
+| `decided_at`  | timestamp with time zone | optional                                                                     |
+| `created_at`  | timestamp with time zone |                                                                              |
+| `updated_at`  | timestamp with time zone |                                                                              |
+
+Indexes:
+
+- `business_id, status`
+- `country, status, expires_at`
+
+### restricted_events
+
+Every sale, refusal and ID check for those goods, and every licence decision.
+
+**The database refuses any change or deletion.**
+
+| Column        | Type                     |                                                                                                                                                                                         |
+| ------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`          | text                     | the key                                                                                                                                                                                 |
+| `country`     | text                     | `KE` `UG` `TZ` `RW` `GH` `NG`                                                                                                                                                           |
+| `at`          | timestamp with time zone |                                                                                                                                                                                         |
+| `kind`        | text                     | `order_placed` `order_refused` `id_checked` `not_handed_over` `licence_sent` `licence_approved` `licence_rejected` `licence_expired` `licence_withdrawn` `shop_stopped` `shop_restored` |
+| `business_id` | text                     | optional, → `businesses`                                                                                                                                                                |
+| `order_id`    | text                     | optional, → `orders`                                                                                                                                                                    |
+| `licence_id`  | text                     | optional, → `licences`                                                                                                                                                                  |
+| `by`          | text                     |                                                                                                                                                                                         |
+| `detail`      | text                     | starts as `""`                                                                                                                                                                          |
+
+Indexes:
+
+- `country, at ↓`
+- `order_id`
+- `business_id, at ↓`
+
 ## Orders and offers
 
 ### orders
@@ -769,6 +857,9 @@ An order. Amounts and rates are fixed when it is placed.
 | `history`                  | jsonb                    | starts as `'[]'::jsonb`                                                                                                                      |
 | `delivery_mode`            | text                     | optional, `kiosk_rider` `own_staff` `pickup`                                                                                                 |
 | `rider_id`                 | text                     | optional, → `riders`                                                                                                                         |
+| `carrier_id`               | text                     | optional, → `staff`                                                                                                                          |
+| `id_age`                   | integer                  | optional                                                                                                                                     |
+| `id_checked_at`            | timestamp with time zone | optional                                                                                                                                     |
 | `delivery_pin_hash`        | text                     | optional                                                                                                                                     |
 | `proof_photo_key`          | text                     | optional                                                                                                                                     |
 | `fail_reason`              | text                     | optional                                                                                                                                     |
@@ -1237,7 +1328,7 @@ A commission rate, from a date.
 | ---------------- | ------------------------ | ------------------------------------------------ |
 | `id`             | text                     | the key                                          |
 | `country`        | text                     | `KE` `UG` `TZ` `RW` `GH` `NG`                    |
-| `category`       | text                     | optional, one of 20 values                       |
+| `category`       | text                     | optional, → `categories`                         |
 | `business_id`    | text                     | optional, → `businesses`                         |
 | `pct`            | double precision         |                                                  |
 | `kind`           | text                     | `standard` `promotional`, starts as `"standard"` |
@@ -1430,7 +1521,7 @@ Fees, pay, limits and languages, by version.
 | ---------------- | ------------------------ | ----------------------------- |
 | `id`             | text                     | the key                       |
 | `country`        | text                     | `KE` `UG` `TZ` `RW` `GH` `NG` |
-| `key`            | text                     | one of 18 values              |
+| `key`            | text                     | one of 19 values              |
 | `value`          | jsonb                    |                               |
 | `effective_from` | timestamp with time zone |                               |
 | `note`           | text                     | optional                      |

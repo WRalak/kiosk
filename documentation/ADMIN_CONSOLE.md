@@ -167,6 +167,18 @@ A session lasts 8 hours. Its key changes every 10 minutes while it is used; if a
 it, so the session ends and it is recorded. A sign-in from a new address, or after wrong tries, is marked in the history.
 That is a reason to ask the person, not proof.
 
+## Alcohol and other goods with a minimum age
+
+Everything is off until each step is done, in this order:
+
+1. A lawyer in the country tells you the age, hours, places and licences. KIOSK doesn't know them.
+2. **Settings, Alcohol and other age-restricted goods**: a super admin writes those down, with who checked the law and the
+   date to look again, and switches it on. After that date it switches itself off.
+3. The shop sends each licence from the business app. Staff open **Licences**, read the file and decide, with a note.
+4. **Restricted goods** shows orders, refusals, ID checks and what stops a sale. Nothing on it can be changed or removed.
+
+A shop hears about a licence before it runs out. When it does, its restricted goods disappear the same day.
+
 ## Two people
 
 | Change                                                                                                              | Second person needed                 | Setting          |

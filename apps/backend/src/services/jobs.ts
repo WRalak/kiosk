@@ -16,6 +16,7 @@ import { safeEqual } from './crypto';
 import { lockPayee, post } from './ledger';
 import { bookSubsidies } from './margin';
 import { closeOrder, completeOrder, moveOrder } from './orders';
+import { checkHandover, noted } from './restricted';
 import { consume } from './rate-limit';
 import { centres } from './zones';
 import { attachFile } from './storage';
@@ -294,8 +295,8 @@ export async function collectJob(riderId: string, jobId: string): Promise<JobDoc
 }
 
 type Finish =
-  | { how: 'pin'; pin: string }
-  | { how: 'photo'; key: string }
+  | { how: 'pin'; pin: string; idChecked: boolean }
+  | { how: 'photo'; key: string; idChecked: boolean }
   | { how: 'fail'; reason: (typeof FAIL_REASONS)[number]['key']; note?: string | undefined };
 
 /** Changes one waiting drop of a job. The job is locked first, so two changes to one trip take turns. */
@@ -328,6 +329,7 @@ export async function finishDrop(
     drops: { $elemMatch: { orderId, status: 'waiting' } },
   });
   if (!live) throw notFound('This drop isn’t on your current job.');
+  if (finish.how !== 'fail') await checkHandover(await Order.findById(orderId).orFail(), finish.idChecked);
   if (finish.how === 'pin') {
     // Five tries, then only a photo will do.
     await consume(`pin:${orderId}`, 5, 86_400, 'Too many wrong PINs. Use photo proof instead.');
@@ -376,7 +378,13 @@ export async function finishDrop(
             session,
             { failReason: finish.reason },
           )
-        : await completeOrder(scope, from, session);
+        : await completeOrder(scope, from, rider.accountId, session);
+    if (finish.how === 'fail' && order.idAge)
+      await noted(
+        'not_handed_over',
+        { businessId: order.businessId, orderId: order.id, by: rider.accountId, detail: finish.reason },
+        session,
+      );
     const late = now > dueAt(order);
     await Rider.updateOne({ id: rider.id }, { $inc: { drops: 1, lateDrops: late ? 1 : 0 } }, { session });
     const next = job.drops.find((d) => d.status === 'waiting');

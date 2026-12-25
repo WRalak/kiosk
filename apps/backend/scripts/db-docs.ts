@@ -42,11 +42,14 @@ const GROUPS: [string, Record<string, string>][] = [
       businesses:
         'A shop: its own stock, staff, hours, Till and approval. A branch is a business with a `parent_id`',
       staff: 'Who works in a business, and as what',
+      categories: 'The kinds of shop, and what is under each. Staff change them',
       products: 'Something a business sells, with how many there are',
       stock_moves: 'Every change to stock, and why',
       counter_sales: 'A sale in the shop, outside KIOSK. None of this money is KIOSK’s',
       product_reports: 'A customer says a listing is wrong',
       favourites: 'Shops someone has saved',
+      licences: 'A shop’s licence to sell goods with a minimum age, and who checked it',
+      restricted_events: 'Every sale, refusal and ID check for those goods, and every licence decision',
     },
   ],
   [

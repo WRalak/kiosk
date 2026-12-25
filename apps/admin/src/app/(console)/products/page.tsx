@@ -1,6 +1,6 @@
 import { adminProducts } from '@kiosk/validation';
 import type { Metadata } from 'next';
-import { load } from '@/lib/api';
+import { load, whoAmI } from '@/lib/api';
 import { ksh, listQuery, search } from '@/lib/format';
 import { Act } from '@/ui/act';
 import { Chip, Filters, Head, Pager, Table } from '@/ui/parts';
@@ -10,6 +10,7 @@ export const metadata: Metadata = { title: 'Products' };
 
 export default async function Products({ searchParams }: PageProps<'/products'>) {
   const query = listQuery(await searchParams, 'flagged');
+  const mayClear = (await whoAmI()).powers.includes('licences');
   const data = await load(`/products${search(query)}`, adminProducts);
   return (
     <>
@@ -40,7 +41,7 @@ export default async function Products({ searchParams }: PageProps<'/products'>)
               {p.reason}
               <div className="mt-1 flex gap-1">
                 {p.prescription && <Chip tone="navy">Prescription</Chip>}
-                {p.ageRestricted && <Chip tone="navy">18+</Chip>}
+                {p.ageRestricted && <Chip tone="navy">Age restricted</Chip>}
                 {p.blocked && <Chip tone="red">Hidden</Chip>}
               </div>
             </td>
@@ -55,6 +56,17 @@ export default async function Products({ searchParams }: PageProps<'/products'>)
                     fixed={{ action: 'prescription' }}
                     title={`Mark ${p.name} as prescription only?`}
                     note="Customers must show a prescription."
+                    fields={[REASON]}
+                  />
+                )}
+                {(p.ageRestricted || p.reason === 'Looks age restricted') && mayClear && (
+                  <Act
+                    action="product.act"
+                    id={p.id}
+                    label="No minimum age"
+                    fixed={{ action: 'age_clear' }}
+                    title={`${p.name} has no minimum age?`}
+                    note="For something that only sounds like alcohol, such as ginger beer. It can then be sold without a licence. Renaming it undoes this."
                     fields={[REASON]}
                   />
                 )}

@@ -7,12 +7,15 @@ import { ImageIcon } from '@kiosk/ui/icons';
 import { useState } from 'react';
 import { View } from 'react-native';
 import type { z } from 'zod';
-import { Pick } from '@kiosk/ui/form';
+import { useMarket } from '@kiosk/api-client/market';
+import { categoryName } from '@kiosk/ui/category';
+import { Pick, toggle } from '@kiosk/ui/form';
+import { EstatePick } from '@kiosk/ui/place';
 import { fieldError, problems } from '@kiosk/api-client/check';
 import { Cover } from '@kiosk/ui/product';
 import { Bones, Loaded, message } from '@kiosk/ui/states';
 import { useUnsaved } from '@/components/unsaved';
-import { Button, Card, ErrorText, Field, Line, Row, Screen, Text } from '@kiosk/ui';
+import { Button, Card, Chip, Chips, ErrorText, Field, Line, Row, Screen, Text } from '@kiosk/ui';
 import { t } from '@/i18n';
 import { api } from '@kiosk/api-client';
 import { choosePhoto, upload } from '@kiosk/ui/files';
@@ -49,13 +52,30 @@ function Editor({ shop }: { shop: Shop }) {
     closesAt: shop.closesAt,
     minOrder: moneyText(shop.minOrder),
     deliveryModes: shop.deliveryModes,
+    subcategories: shop.subcategories,
+    radiusKm: shop.radiusKm ? String(shop.radiusKm) : '',
+    areas: shop.areas,
+    from: shop.deliveryHours?.from ?? '',
+    to: shop.deliveryHours?.to ?? '',
+    returnsPolicy: shop.returnsPolicy ?? '',
   });
   const [form, setForm] = useState(start);
   const { dialog, leave } = useUnsaved(JSON.stringify(form) !== JSON.stringify(start));
   const [tried, setTried] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const put = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
-  const { phone, ...rest } = form;
-  const body = { ...rest, minOrder: parseMoney(form.minOrder) ?? Number.NaN, ...(phone && { phone }) };
+  const { phone, from, to, ...rest } = form;
+  const body = {
+    ...rest,
+    minOrder: parseMoney(form.minOrder) ?? Number.NaN,
+    radiusKm: form.radiusKm.trim() ? Number(form.radiusKm.replace(',', '.')) : null,
+    deliveryHours: from.trim() || to.trim() ? { from, to } : null,
+    returnsPolicy: form.returnsPolicy.trim() || null,
+    ...(phone && { phone }),
+  };
+  const { categoryList } = useMarket();
+  const kinds = categoryList.filter((c) => c.parent === shop.category);
+  const delivers = form.deliveryModes.some((m) => m !== 'pickup');
   const bad = problems(updateBusinessBody, body);
   const save = useAct(
     () => api('PATCH', '/v1/business/me', businessResponse, body),
@@ -127,18 +147,91 @@ function Editor({ shop }: { shop: Shop }) {
         label={t('apply.modes')}
         options={DELIVERY_MODES.map((k) => ({ key: k, label: t(`mode.${k}`) }))}
         on={form.deliveryModes}
-        onPick={(k) =>
-          may &&
-          put({
-            deliveryModes: form.deliveryModes.includes(k)
-              ? form.deliveryModes.filter((m) => m !== k)
-              : [...form.deliveryModes, k],
-          })
-        }
+        onPick={(k) => may && put({ deliveryModes: toggle(form.deliveryModes, k) })}
         error={tried && bad.deliveryModes ? t('apply.bad.deliveryModes') : undefined}
       />
+      {delivers && (
+        <Card>
+          <Text v="h3">{t('profileShop.where')}</Text>
+          <Field
+            label={t('profileShop.radiusKm')}
+            note={t('profileShop.radiusNote')}
+            value={form.radiusKm}
+            onChangeText={(radiusKm) => put({ radiusKm })}
+            editable={may}
+            keyboardType="decimal-pad"
+            maxLength={5}
+            placeholder={t('common.optional')}
+            error={tried && bad.radiusKm ? t('profileShop.badRadius') : undefined}
+          />
+          <Text v="label">{t('profileShop.areas')}</Text>
+          <Text v="small">{t(form.areas.length ? 'profileShop.areasSome' : 'profileShop.areasAll')}</Text>
+          {form.areas.length > 0 && (
+            <Chips>
+              {form.areas.map((area) => (
+                <Chip
+                  key={area}
+                  on
+                  label={area}
+                  onPress={() => may && put({ areas: toggle(form.areas, area) })}
+                />
+              ))}
+            </Chips>
+          )}
+          {may && (
+            <Button
+              small
+              kind="quiet"
+              label={t(choosing ? 'common.close' : 'profileShop.addArea')}
+              onPress={() => setChoosing(!choosing)}
+            />
+          )}
+          {choosing && (
+            <EstatePick
+              accent="dark"
+              value={undefined}
+              onPick={(area) => !form.areas.includes(area) && put({ areas: [...form.areas, area] })}
+            />
+          )}
+          <Text v="label">{t('profileShop.when')}</Text>
+          <Text v="small">{t('profileShop.whenNote')}</Text>
+          <Row style={{ alignItems: 'flex-start' }}>
+            {(['from', 'to'] as const).map((k) => (
+              <View key={k} style={{ flex: 1 }}>
+                <Field
+                  label={t(`profileShop.${k}`)}
+                  value={form[k]}
+                  onChangeText={(v) => put({ [k]: v })}
+                  editable={may}
+                  placeholder={k === 'from' ? form.opensAt : form.closesAt}
+                  maxLength={5}
+                />
+              </View>
+            ))}
+          </Row>
+          {tried && bad.deliveryHours && <ErrorText>{t('apply.bad.closesAt')}</ErrorText>}
+        </Card>
+      )}
+      {kinds.length > 0 && (
+        <Pick
+          label={t('apply.kinds')}
+          options={kinds.map(({ key: k }) => ({ key: k, label: categoryName(k) }))}
+          on={form.subcategories}
+          onPick={(k) => may && put({ subcategories: toggle(form.subcategories, k) })}
+        />
+      )}
+      <Field
+        label={t('profileShop.returns')}
+        note={t('profileShop.returnsNote')}
+        value={form.returnsPolicy}
+        onChangeText={(returnsPolicy) => put({ returnsPolicy })}
+        editable={may}
+        multiline
+        maxLength={500}
+        style={{ paddingVertical: 14 }}
+      />
       <Card>
-        <Line label={t('profileShop.category')} value={t(`category.${shop.category}`)} />
+        <Line label={t('profileShop.category')} value={categoryName(shop.category)} />
         <Line label={t('address.estate')} value={shop.estate} />
         <Line label={t('profileShop.till')} value={shop.till} />
         <Text v="tiny">{t('profileShop.tillNote')}</Text>

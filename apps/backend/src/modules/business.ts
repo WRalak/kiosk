@@ -6,6 +6,7 @@ import {
   businessOrdersResponse,
   businessOrderStatusBody,
   businessResponse,
+  carriersResponse,
   objectId,
   openBody,
   stockHistoryResponse,
@@ -28,9 +29,10 @@ import {
   type BusinessDoc,
   type OrderDoc,
 } from '../models/marketplace';
-import { photo } from '../services/catalog';
+import { photo, serviceOf } from '../services/catalog';
 import { orderChanged } from '../services/events';
 import { dispatch } from '../services/jobs';
+import { checkHandover } from '../services/restricted';
 import { closeOrder, completeOrder, isClosed, moveOrder } from '../services/orders';
 import { moveStock } from '../services/stock';
 import { toItems, toOrderAddress } from './order-view';
@@ -50,6 +52,12 @@ const summary = (o: OrderDoc, customer: AccountDoc | undefined): z.input<typeof 
 
 /** How long after an order a shop can still see the customer's number and address. */
 const CONTACT_DAYS = 7;
+
+/** Who from the shop is bringing it. */
+export async function carrierOf(o: OrderDoc): Promise<string | null> {
+  const member = o.carrierId && (await Staff.findById(o.carrierId));
+  return member ? (await Account.findById(member.accountId))?.name || 'Staff' : null;
+}
 
 async function detail(o: OrderDoc): Promise<z.input<typeof businessOrder>> {
   const [customer, rider] = await Promise.all([
@@ -91,6 +99,8 @@ async function detail(o: OrderDoc): Promise<z.input<typeof businessOrder>> {
       rider && riderAccount
         ? { name: riderAccount.name, phone: riderAccount.phone, plate: rider.plate ?? null }
         : null,
+    carrier: await carrierOf(o),
+    idAge: o.idAge ?? null,
   };
 }
 
@@ -106,6 +116,7 @@ export const toBusiness = (b: BusinessDoc, staffRole: StaffRole): z.input<typeof
   id: String(b.id),
   name: b.name,
   category: b.category,
+  subcategories: b.subcategories,
   estate: b.estate,
   landmark: b.landmark,
   opensAt: b.opensAt,
@@ -117,6 +128,7 @@ export const toBusiness = (b: BusinessDoc, staffRole: StaffRole): z.input<typeof
   minOrder: b.minOrder,
   deliveryModes: b.deliveryModes,
   cover: photo(b.cover),
+  ...serviceOf(b),
   staffRole,
   permissions: [...STAFF_ACCESS[staffRole]],
 });
@@ -196,6 +208,10 @@ export function businessRoutes(api: Api, deps: Deps): void {
       const by = auth(req).account.id;
       const scope = { id: params.id, businessId, ...VISIBLE };
       const from = BUSINESS_ORDER_MOVES[body.status];
+      if (body.status === 'delivered') {
+        const waiting = await Order.findOne({ ...scope, status: { $in: from } });
+        if (waiting) await checkHandover(waiting, body.idChecked);
+      }
       const order = await transaction(async (session) => {
         switch (body.status) {
           case 'rejected':
@@ -224,10 +240,22 @@ export function businessRoutes(api: Api, deps: Deps): void {
             return ready;
           }
           case 'on_the_way':
-            return moveOrder(scope, from, 'on_the_way', session, {}, { deliveryMode: 'own_staff' });
+            if (
+              body.staffId &&
+              !(await Staff.exists({ id: body.staffId, businessId, active: true }, { session }))
+            )
+              throw notFound('That person doesn’t work here.');
+            return moveOrder(
+              scope,
+              from,
+              'on_the_way',
+              session,
+              { carrierId: body.staffId },
+              { deliveryMode: 'own_staff' },
+            );
           case 'delivered':
             // KIOSK riders finish their own deliveries, with the customer's PIN.
-            return completeOrder(scope, from, session, {
+            return completeOrder(scope, from, by, session, {
               $and: [
                 {
                   $or: [
@@ -243,6 +271,26 @@ export function businessRoutes(api: Api, deps: Deps): void {
       });
       orderChanged(deps, order.id);
       return detail(order);
+    },
+  });
+
+  api.route({
+    ...common,
+    method: 'get',
+    path: '/v1/business/carriers',
+    summary: 'Who in the shop can take an order out',
+    use: requireStaff('orders'),
+    response: carriersResponse,
+    handler: async (_input, req) => {
+      const staff = await Staff.find({ businessId: staffOf(req).businessId, active: true });
+      const people = await Account.find({ id: { $in: staff.map((s) => s.accountId) } }).select('name');
+      return {
+        staff: staff.map((s) => ({
+          id: s.id,
+          name: people.find((p) => p.id === s.accountId)?.name || 'Hasn’t signed in yet',
+          you: s.accountId === auth(req).account.id,
+        })),
+      };
     },
   });
 
@@ -308,7 +356,7 @@ export function businessRoutes(api: Api, deps: Deps): void {
       return {
         moves: moves.map((m) => ({
           id: String(m.id),
-          product: products.find((p) => p.id === m.productId)?.name ?? 'Removed product',
+          product: `${products.find((p) => p.id === m.productId)?.name ?? 'Removed product'}${m.variant ? `, ${m.variant}` : ''}`,
           change: m.change,
           balance: m.balance,
           reason: m.reason,

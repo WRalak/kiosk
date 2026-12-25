@@ -48,6 +48,11 @@ export const ACTIONS = {
   'rider.cash': ['POST', '/riders/:id/cash', okResponse],
   'customer.credit': ['POST', '/customers/:id/credit', doneResponse],
   'categories.set': ['PUT', '/categories', adminCategories],
+  'category.add': ['POST', '/categories', adminCategories],
+  'category.edit': ['PATCH', '/categories/:id', adminCategories],
+  'licence.open': ['POST', '/licences/:id/link', linkResponse],
+  'licence.decide': ['POST', '/licences/:id/decide', okResponse],
+  'licence.withdraw': ['POST', '/licences/:id/withdraw', okResponse],
   'product.act': ['POST', '/products/:id', okResponse],
   'promotion.add': ['POST', '/promotions', promotionStarted],
   'promotion.active': ['POST', '/promotions/:id/active', adminPromotions],
@@ -128,6 +133,7 @@ const PART: Record<string, AdminSection[]> = {
   expenses: ['finance'],
   transfers: ['finance'],
   expiring: ['compliance'],
+  licences: ['compliance'],
   commission: ['settings'],
   countries: ['settings'],
   drafts: ['settings'],
@@ -163,11 +169,11 @@ export function partsOf(name: ActionName): AdminSection[] {
 export const kindOf = (name: ActionName): AdminLimit | null =>
   /^me\.|^dashboard\./.test(name)
     ? null
-    : /\.(delete|retire|discard|revoke)$/.test(name)
+    : /\.(delete|retire|discard|revoke)$|^licence\.withdraw$/.test(name)
       ? 'delete'
       : /\.(add|write|ask)$|^(case|privacy)\.open$|^refund\.recommend$/.test(name)
         ? 'create'
-        : /\.(photo|preview)$|^document\.|^reveal$|^request\./.test(name)
+        : /\.(photo|preview)$|^licence\.open$|^document\.|^reveal$|^request\./.test(name)
           ? null
           : 'edit';
 

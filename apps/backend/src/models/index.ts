@@ -8,3 +8,4 @@ export * from './identity';
 export * from './marketplace';
 export * from './ops';
 export * from './payments';
+export * from './restricted';

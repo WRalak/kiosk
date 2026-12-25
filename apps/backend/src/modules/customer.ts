@@ -29,6 +29,9 @@ import { Address, Favourite } from '../models/commerce';
 import { Account } from '../models/identity';
 import { Business, Order, Rider, type OrderDoc } from '../models/marketplace';
 import { Refund, Ticket } from '../models/payments';
+import { carrierOf } from './business';
+import { windowsText } from '@kiosk/utilities';
+import { restrictedNow, shopsShown } from '../services/restricted';
 import { photo, toCards } from '../services/catalog';
 import { askRefund } from '../services/settle';
 import { orderArrived, orderChanged } from '../services/events';
@@ -50,6 +53,7 @@ const toAddress = (a: AddressDoc): z.input<typeof address> => ({
   directions: a.directions ?? null,
   phone: a.phone ?? null,
   hasLocation: Boolean(a.location),
+  location: a.location ? { lng: a.location.coordinates[0]!, lat: a.location.coordinates[1]! } : null,
 });
 
 async function toCustomerOrder(deps: Deps, o: OrderDoc): Promise<z.input<typeof customerOrder>> {
@@ -57,6 +61,7 @@ async function toCustomerOrder(deps: Deps, o: OrderDoc): Promise<z.input<typeof 
     Business.findById(o.businessId).orFail(),
     o.riderId ? Rider.findById(o.riderId) : null,
   ]);
+  const carrier = await carrierOf(o);
   const riderAccount = rider && !isClosed(o.status) ? await Account.findById(rider.accountId) : null;
   return {
     id: String(o.id),
@@ -83,6 +88,7 @@ async function toCustomerOrder(deps: Deps, o: OrderDoc): Promise<z.input<typeof 
       estate: business.estate,
       landmark: business.landmark,
       phone: business.phone ?? null,
+      returnsPolicy: business.returnsPolicy ?? null,
     },
     address: toOrderAddress(o),
     instructions: o.instructions ?? null,
@@ -98,6 +104,8 @@ async function toCustomerOrder(deps: Deps, o: OrderDoc): Promise<z.input<typeof 
             rating: rider.rating ?? null,
           }
         : null,
+    carrier: carrier ? carrier.split(' ')[0]! : null,
+    idAge: o.idAge ?? null,
     history: o.history.map((h) => ({ status: h.status, at: h.at.toISOString() })),
     reason: o.closeReason ?? null,
     rating: o.rating ?? null,
@@ -124,7 +132,11 @@ export function customerRoutes(api: Api, deps: Deps): void {
     body: quoteBody,
     response: quoteResponse,
     handler: async ({ body }, req) => {
-      const { business, price, surge, km, checkout, credit } = await quote(deps, auth(req).account, body);
+      const { business, price, surge, km, checkout, credit, restricted, makeDays } = await quote(
+        deps,
+        auth(req).account,
+        body,
+      );
       return {
         subtotal: price.subtotal,
         deliveryFee: price.deliveryFee,
@@ -140,6 +152,15 @@ export function customerRoutes(api: Api, deps: Deps): void {
         code: body.code ?? null,
         codeDiscount: price.codeDiscount,
         minOrder: Math.max(business.minOrder, checkout.minimumOrder),
+        makeDays: makeDays || null,
+        restricted: restricted
+          ? {
+              minimumAge: restricted.config.minimumAge,
+              terms: restricted.config.terms,
+              version: restricted.version,
+              hours: windowsText(restricted.hours),
+            }
+          : null,
         items: price.lines.map((l) => ({
           productId: String(l.product.id),
           unitPrice: l.unitPrice,
@@ -355,8 +376,9 @@ export function customerRoutes(api: Api, deps: Deps): void {
       const businesses = await Business.find({
         id: { $in: saved.map((f) => f.businessId) },
         status: 'active',
+        ...shopsShown(await restrictedNow()),
       });
-      const cards = await toCards(businesses, query.near);
+      const cards = await toCards(businesses, query.near, query.to);
       return { businesses: cards, total: cards.length, nextPage: null };
     },
   });

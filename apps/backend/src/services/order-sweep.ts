@@ -10,6 +10,7 @@ import { ARRIVED, orderArrived, orderChanged } from './events';
 import { closeOrder } from './orders';
 
 const MINUTE = 60_000;
+const DAY = 86_400_000;
 /** A shop can act on it: it is paid, or cash on delivery. */
 const PAYABLE = { $or: [{ paymentMethod: 'cash' as const }, { paymentStatus: 'paid' as const }] };
 
@@ -47,6 +48,11 @@ export async function closeUnanswered(deps: Deps, now = Date.now()): Promise<num
         $or: [
           { scheduledFor: { $exists: false }, updatedAt: { $lte: cut } },
           { scheduledFor: { $lte: cut } },
+          // Something that takes weeks to make still needs its answer within a day.
+          {
+            'items.madeToOrder': true,
+            createdAt: { $lte: new Date(Math.min(now - DAY, cut.getTime())) },
+          },
         ],
       },
     ],

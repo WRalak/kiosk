@@ -315,7 +315,7 @@ describe('dashboards', () => {
   it('keeps what KIOSK earned apart from what belongs to shops and riders', async () => {
     const order = await place();
     await ride(order);
-    await transaction((s) => completeOrder({ id: order.id }, ['on_the_way'], s));
+    await transaction((s) => completeOrder({ id: order.id }, ['on_the_way'], 'test', s));
     const { body } = await (await staff('finance')).get('/v1/admin/boards/finance').expect(200);
     expect(body.gmv.today).toBe(order.subtotal);
     expect(body.own.commission.today).toBe(60);
@@ -370,7 +370,7 @@ describe('dashboards', () => {
     const order = await place();
     const failed = await place();
     await ride(order);
-    await transaction((s) => completeOrder({ id: order.id }, ['on_the_way'], s));
+    await transaction((s) => completeOrder({ id: order.id }, ['on_the_way'], 'test', s));
     await Order.updateOne(
       { id: failed.id },
       { $set: { status: 'cancelled', failReason: 'no_answer', riderId: kevin.id } },
@@ -411,7 +411,7 @@ describe('dashboards', () => {
     expect((await ops.get(`/v1/admin/orders/${order.id}`)).status).toBe(200);
     await Rider.updateOne({ id: kevin.id }, { $set: { lastSeenAt: ago(9) } });
     expect((await read()).current.kmLeft).toBeNull();
-    await transaction((s) => completeOrder({ id: order.id }, ['on_the_way'], s));
+    await transaction((s) => completeOrder({ id: order.id }, ['on_the_way'], 'test', s));
     await Job.updateMany({}, { $set: { status: 'completed', finishedAt: new Date() } });
     expect(await read()).toMatchObject({ current: null, previous: { to: 'Nyali', earnings: 75 } });
   });

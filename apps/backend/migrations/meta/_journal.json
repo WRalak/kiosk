@@ -64,6 +64,13 @@
       "when": 1798205700760,
       "tag": "0008_role_dashboards",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798207151115,
+      "tag": "0009_new_businesses",
+      "breakpoints": true
     }
   ]
 }

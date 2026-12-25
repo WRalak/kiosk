@@ -5,7 +5,6 @@ import {
   AUDIENCES,
   CASE_KINDS,
   CASE_OUTCOMES,
-  CATEGORY_KEYS,
   CONTACT_CHANNELS,
   CONTACT_OUTCOMES,
   LANGUAGE_CODES,
@@ -17,7 +16,7 @@ import {
   TICKET_TOPICS,
 } from '@kiosk/shared-types';
 import { CONFIG_KEYS } from '../config';
-import { estate, isoDate, money, objectId } from './common';
+import { categoryKey, estate, isoDate, money, objectId } from './common';
 import { pageQuery, paged, reason } from './console';
 
 /** Requests and responses for the parts of the console that watch over the others. */
@@ -285,7 +284,7 @@ export const adminGrowth = z.object({
   promotions: z.array(
     z.object({ name: z.string(), uses: int, cost: money, sales: money, newCustomers: int }),
   ),
-  categories: z.array(z.object({ category: z.enum(CATEGORY_KEYS), orders: int, gmv: money, revenue: money })),
+  categories: z.array(z.object({ category: categoryKey, orders: int, gmv: money, revenue: money })),
   places: z.array(z.object({ estate: z.string(), orders: int, buyers: int, gmv: money })),
   /** Each in its own money. They are never added together. */
   countries: z.array(
@@ -580,7 +579,7 @@ const texts = z.partialRecord(z.enum(LANGUAGE_CODES), words);
 export const audience = z.strictObject({
   to: z.enum(AUDIENCES),
   estates: z.array(estate).max(200).default([]),
-  categories: z.array(z.enum(CATEGORY_KEYS)).max(CATEGORY_KEYS.length).default([]),
+  categories: z.array(categoryKey).max(100).default([]),
   activity: z.enum(['any', 'new', 'active', 'quiet']).default('any'),
 });
 export const messageBody = z.strictObject({

@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { sweepExpired } from '../database/model';
 import type { Deps } from '../app';
 import { acrossCountries } from '../country';
@@ -39,6 +40,10 @@ export async function purgeDeletedAccounts(
           'address.phone': 1,
           'address.location': 1,
           instructions: 1,
+        },
+        // Their measurements, on anything that was made for them.
+        $set: {
+          items: sql`(select coalesce(jsonb_agg(i - 'measurements' order by n), '[]'::jsonb) from jsonb_array_elements(items) with ordinality x(i, n))`,
         },
       },
     );

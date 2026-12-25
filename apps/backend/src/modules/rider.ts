@@ -100,6 +100,7 @@ async function toJobs(jobs: JobDoc[]): Promise<RiderJob[]> {
           phone: theirs && customer && !customer.deletion ? order.address?.phone || customer.phone : null,
           items: order.items.reduce((n, i) => n + i.qty, 0),
           collectCash: d.collectCash,
+          idAge: order.idAge ?? null,
           status: d.status,
           failReason: d.failReason ?? null,
           at: theirs ? at(d.location.coordinates) : around(d.location.coordinates),
@@ -360,7 +361,7 @@ export function riderRoutes(api: Api, deps: Deps): void {
     summary: 'Finish a delivery with the customer’s PIN, checked on the server',
     body: pinBody,
     handler: async ({ params, body }, req) =>
-      done((await finishDrop(deps, await riderOf(req), params.orderId, { how: 'pin', pin: body.pin })).job),
+      done((await finishDrop(deps, await riderOf(req), params.orderId, { how: 'pin', ...body })).job),
   });
   api.route({
     ...drop,
@@ -368,7 +369,7 @@ export function riderRoutes(api: Api, deps: Deps): void {
     summary: 'Finish a delivery with a photo. These are flagged for a look.',
     body: photoBody,
     handler: async ({ params, body }, req) =>
-      done((await finishDrop(deps, await riderOf(req), params.orderId, { how: 'photo', key: body.key })).job),
+      done((await finishDrop(deps, await riderOf(req), params.orderId, { how: 'photo', ...body })).job),
   });
   api.route({
     ...drop,

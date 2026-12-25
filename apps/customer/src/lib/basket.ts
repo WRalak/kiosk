@@ -16,6 +16,8 @@ export interface Line {
   /** For display until the server prices the basket. It is never sent. */
   unitPrice: number;
   ageRestricted: boolean;
+  /** What the tailor asked for, by name. */
+  measurements?: Record<string, string>;
 }
 export interface Shop {
   id: string;
@@ -54,14 +56,37 @@ export const unitPrice = (product: CatalogProduct, variant: string | undefined, 
   (product.variants.find((v) => v.label === variant)?.price ?? product.price) +
   product.addons.filter((a) => addons.includes(a.label)).reduce((sum, a) => sum + a.price, 0);
 
+/** "M · Blue · Chest 92 cm": what was chosen, in a line. */
+export const choicesOf = (line: Pick<Line, 'variant' | 'addons' | 'measurements'>) =>
+  [
+    line.variant,
+    ...line.addons,
+    ...Object.entries(line.measurements ?? {}).map(([name, value]) => `${name} ${value}`),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
 export function makeLine(
   product: CatalogProduct,
-  choice: { variant?: string; addons: string[]; note?: string; qty: number },
+  choice: {
+    variant?: string;
+    addons: string[];
+    note?: string;
+    qty: number;
+    measurements?: Record<string, string>;
+  },
 ): Line {
   const addons = [...choice.addons].sort();
   const note = choice.note?.trim() || undefined;
+  const measurements = product.measurements?.length ? choice.measurements : undefined;
   return {
-    key: [product.id, choice.variant ?? '', ...addons, note ?? ''].join('|'),
+    key: [
+      product.id,
+      choice.variant ?? '',
+      ...addons,
+      note ?? '',
+      ...Object.entries(measurements ?? {}).flat(),
+    ].join('|'),
     productId: product.id,
     name: product.name,
     image: product.images[0] ?? null,
@@ -71,6 +96,7 @@ export function makeLine(
     qty: choice.qty,
     unitPrice: unitPrice(product, choice.variant, addons),
     ageRestricted: product.ageRestricted,
+    ...(measurements && { measurements }),
   };
 }
 
@@ -107,12 +133,13 @@ export const itemsTotal = (basket: BasketState) =>
 
 /** Only choices leave the phone. The server works out every amount. */
 export const toItems = (basket: BasketState): z.input<typeof quoteBody>['items'] =>
-  basket.lines.map(({ productId, variant, addons, note, qty }) => ({
+  basket.lines.map(({ productId, variant, addons, note, qty, measurements }) => ({
     productId,
     variant,
     addons,
     note,
     qty,
+    ...(measurements && { measurements }),
   }));
 
 /** What everyone in a group chose, as one basket for the host to pay. Each line says who it is for. */
@@ -128,11 +155,17 @@ export function fromGroup(
       const product = products.find((p) => p.id === item.productId);
       if (!product?.inStock) continue;
       const note = [person.you ? '' : label(person.name), item.note].filter(Boolean).join(': ');
-      const { addons, qty } = item;
+      const { addons, qty, measurements } = item;
       basket = addLine(
         basket,
         shop,
-        makeLine(product, { variant: item.variant ?? undefined, addons, note: note.slice(0, NOTE_MAX), qty }),
+        makeLine(product, {
+          variant: item.variant ?? undefined,
+          addons,
+          note: note.slice(0, NOTE_MAX),
+          qty,
+          measurements,
+        }),
       );
     }
   return basket;
@@ -149,10 +182,13 @@ export function reorder(
   for (const item of order.items) {
     const product = products.find((p) => p.id === item.productId);
     const variant = item.variant ?? undefined;
+    const measured = Object.fromEntries((item.measurements ?? []).map((m) => [m.label, m.value]));
     const known =
       product?.inStock &&
       !product.prescription &&
-      (product.variants.length ? product.variants.some((v) => v.label === variant) : !variant);
+      (product.variants.length ? product.variants.some((v) => v.label === variant && v.inStock) : !variant) &&
+      // A tailor who asks for something new now has to be told it.
+      product.measurements.every((name) => measured[name]);
     if (!known) {
       missing.push(item.name);
       continue;
@@ -161,7 +197,7 @@ export function reorder(
     basket = addLine(
       basket,
       shop,
-      makeLine(product, { variant, addons, note: item.note ?? '', qty: item.qty }),
+      makeLine(product, { variant, addons, note: item.note ?? '', qty: item.qty, measurements: measured }),
     );
   }
   return { basket, missing };

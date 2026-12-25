@@ -89,6 +89,7 @@ describe('the backend’s shape', () => {
       'disclosures',
       'ledger_entries',
       'point_moves',
+      'restricted_events',
       'role_access',
       'stock_moves',
       'ticket_events',

@@ -99,7 +99,7 @@ const deliver = async (
       $set: { status: 'on_the_way', deliveryMode: how, ...(how === 'kiosk_rider' && { riderId: kevin.id }) },
     },
   );
-  return tx((s) => completeOrder({ id: order.id }, ['on_the_way'], s));
+  return tx((s) => completeOrder({ id: order.id }, ['on_the_way'], 'test', s));
 };
 const pay = async (order: { id: string }) => {
   await amina.call('post', '/v1/payments/start', { orderId: order.id }).expect(200);
@@ -315,7 +315,7 @@ describe('sharing out a delivered order', () => {
       { id: order.id },
       { $set: { status: 'on_the_way', deliveryMode: 'kiosk_rider', riderId: kevin.id } },
     );
-    const finish = () => tx((s) => completeOrder({ id: order.id }, ['on_the_way'], s));
+    const finish = () => tx((s) => completeOrder({ id: order.id }, ['on_the_way'], 'test', s));
     const both = await Promise.allSettled([finish(), finish()]);
     expect(both.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     expect(await owed()).toBe(540);

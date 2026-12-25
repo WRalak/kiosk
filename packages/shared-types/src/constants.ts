@@ -44,30 +44,101 @@ export const MOMBASA_ESTATES = [
 export type Estate = string;
 
 /** In the order they appear on the customer home screen. */
-export const CATEGORIES = [
-  { key: 'groceries', label: 'Groceries' },
-  { key: 'kiosks', label: 'Kiosks and dukas' },
-  { key: 'supermarkets', label: 'Supermarkets' },
-  { key: 'convenience', label: 'Convenience stores' },
-  { key: 'restaurants', label: 'Restaurants' },
-  { key: 'pharmacy', label: 'Pharmacy' },
-  { key: 'gas', label: 'Gas' },
-  { key: 'bakery', label: 'Bakery' },
-  { key: 'butchery', label: 'Butchery' },
-  { key: 'mama_mboga', label: 'Mama mboga' },
-  { key: 'fish', label: 'Fish market' },
-  { key: 'drinks', label: 'Drinks' },
-  { key: 'electronics', label: 'Electronics' },
-  { key: 'fashion', label: 'Fashion' },
-  { key: 'beauty', label: 'Beauty' },
-  { key: 'hardware', label: 'Hardware' },
-  { key: 'pets', label: 'Pets' },
-  { key: 'household', label: 'Household' },
-  { key: 'farm', label: 'Farm supplies' },
-  { key: 'other', label: 'Other shops' },
+/** The pictures a category can have. The apps ship them, so a new picture needs a new version of the apps. */
+export const CATEGORY_ICONS = [
+  'groceries',
+  'kiosks',
+  'supermarkets',
+  'convenience',
+  'restaurants',
+  'pharmacy',
+  'gas',
+  'bakery',
+  'butchery',
+  'mama_mboga',
+  'fish',
+  'drinks',
+  'electronics',
+  'fashion',
+  'beauty',
+  'hardware',
+  'pets',
+  'household',
+  'farm',
+  'wine',
+  'beer',
+  'dress',
+  'fabric',
+  'bag',
+  'other',
 ] as const;
-export type Category = (typeof CATEGORIES)[number]['key'];
-export const CATEGORY_KEYS = CATEGORIES.map((c) => c.key) as [Category, ...Category[]];
+export type CategoryIcon = (typeof CATEGORY_ICONS)[number];
+/** The key of a category. Staff add their own, so it is any key and the API checks that it exists. */
+export type Category = string;
+interface FirstCategory {
+  key: string;
+  label: string;
+  icon: CategoryIcon;
+  parent?: string;
+  /** Selling here needs a licence and a buyer who is old enough. */
+  restricted?: true;
+}
+const main = (key: CategoryIcon, label: string): FirstCategory => ({ key, label, icon: key });
+const under =
+  (parent: string, icon: CategoryIcon, restricted?: true) =>
+  (key: string, label: string, own: Partial<FirstCategory> = {}): FirstCategory => ({
+    key,
+    label,
+    icon,
+    parent,
+    ...(restricted && { restricted }),
+    ...own,
+  });
+const drink = under('wines_spirits', 'wine', true);
+const wear = under('african_fashion', 'dress');
+/** What a new database starts with. From then on the list is the `categories` table, which staff change. */
+export const FIRST_CATEGORIES: readonly FirstCategory[] = [
+  main('groceries', 'Groceries'),
+  main('kiosks', 'Kiosks and dukas'),
+  main('supermarkets', 'Supermarkets'),
+  main('convenience', 'Convenience stores'),
+  main('restaurants', 'Restaurants'),
+  main('pharmacy', 'Pharmacy'),
+  main('gas', 'Gas'),
+  main('bakery', 'Bakery'),
+  main('butchery', 'Butchery'),
+  main('mama_mboga', 'Mama mboga'),
+  main('fish', 'Fish market'),
+  main('drinks', 'Drinks'),
+  main('electronics', 'Electronics'),
+  main('fashion', 'Fashion'),
+  { key: 'african_fashion', label: 'African fashion and clothing', icon: 'dress' },
+  { key: 'wines_spirits', label: 'Wines, spirits and bars', icon: 'wine', restricted: true },
+  main('beauty', 'Beauty'),
+  main('hardware', 'Hardware'),
+  main('pets', 'Pets'),
+  main('household', 'Household'),
+  main('farm', 'Farm supplies'),
+  main('other', 'Other shops'),
+  drink('wine_shops', 'Wine shops'),
+  drink('spirits_liquor', 'Spirits and liquor stores'),
+  drink('licensed_bars', 'Licensed bars'),
+  drink('pubs_lounges', 'Pubs and lounges'),
+  drink('beer_distributors', 'Beer distributors', { icon: 'beer' }),
+  under('wines_spirits', 'drinks')('soft_drinks', 'Non-alcoholic drinks shops'),
+  wear('ankara_dresses', 'Ankara dresses'),
+  wear('kitenge', 'Kitenge clothing'),
+  wear('african_prints', 'African print fashion'),
+  wear('kente', 'Kente clothing'),
+  wear('dashikis', 'Dashikis'),
+  wear('traditional_wear', 'Traditional African wear'),
+  wear('mens_fashion', 'Men’s fashion'),
+  wear('womens_fashion', 'Women’s fashion'),
+  wear('childrens_clothing', 'Children’s clothing'),
+  wear('custom_outfits', 'Custom African outfits'),
+  wear('fabrics', 'Fabrics and textiles', { icon: 'fabric' }),
+  wear('shoes_bags', 'Shoes, bags and accessories', { icon: 'bag' }),
+];
 
 export const DELIVERY_MODES = ['kiosk_rider', 'own_staff', 'pickup'] as const;
 export const VEHICLES = ['motorbike', 'bicycle', 'tuktuk', 'car', 'van'] as const;
@@ -216,6 +287,10 @@ export const ADMIN_POWERS = {
   dispatch: ['super_admin', 'operations', 'support', 'rider_ops'],
   /** Making roles and saying what each may do, where staff work, and the rules about two people. */
   staff: ['super_admin'],
+  /** Which goods need a licence and an adult, and where and when they may be sold. */
+  restricted: ['super_admin'],
+  /** Checking a shop's licence to sell them, and taking it away. */
+  licences: ['super_admin', 'verification'],
   /** The four below never reach a super admin, nor anyone who can do more than the person using them. */
   admins_create: ['super_admin'],
   admins_update: ['super_admin'],
@@ -250,6 +325,8 @@ export const ADMIN_POWER_LABELS: Record<AdminPower, string> = {
   suspend: 'Suspend and restore businesses and riders',
   dispatch: 'Give jobs to riders and take them back',
   staff: 'Manage roles, permissions and countries',
+  restricted: 'Set the rules for alcohol and other age-restricted goods',
+  licences: 'Check and withdraw licences to sell age-restricted goods',
   admins_create: 'Invite and create administrators',
   admins_update: 'Edit administrators, change roles, reset sign-ins',
   admins_suspend: 'Suspend, restore and sign out administrators',
@@ -274,6 +351,8 @@ export const ADMIN_POWER_CODES: Record<AdminPower, string> = {
   suspend: 'accounts.suspend',
   dispatch: 'deliveries.manage',
   staff: 'permissions.manage',
+  restricted: 'restricted_goods.manage',
+  licences: 'licences.decide',
   admins_create: 'admins.create',
   admins_update: 'admins.update',
   admins_suspend: 'admins.suspend',
@@ -288,7 +367,7 @@ export const ADMIN_POWER_CODES: Record<AdminPower, string> = {
   exports: 'reports.export',
 };
 /** Never given to anyone else, whatever the console asks for. */
-export const OWNER_ONLY: readonly AdminPower[] = ['staff'];
+export const OWNER_ONLY: readonly AdminPower[] = ['staff', 'restricted'];
 /** Roles that never change anything, and the most each can ever open. An analyst sees totals only. */
 export const ROLE_LIMITS: Partial<Record<AdminRole, readonly AdminSection[]>> = {
   analyst: ['overview', 'growth', 'reports'],
@@ -459,6 +538,24 @@ export const STOCK_REASONS = ['restock', 'adjustment', 'damaged', 'return'] as c
 export const COUNTER_METHODS = ['cash', 'mobile_money', 'credit'] as const;
 export type CounterMethod = (typeof COUNTER_METHODS)[number];
 
+export const LICENCE_STATUSES = ['pending', 'approved', 'rejected', 'expired', 'withdrawn'] as const;
+export type LicenceStatus = (typeof LICENCE_STATUSES)[number];
+/** Everything that is written down about goods with a minimum age. Never changed or removed. */
+export const RESTRICTED_EVENTS = [
+  'order_placed',
+  'order_refused',
+  'id_checked',
+  'not_handed_over',
+  'licence_sent',
+  'licence_approved',
+  'licence_rejected',
+  'licence_expired',
+  'licence_withdrawn',
+  'shop_stopped',
+  'shop_restored',
+] as const;
+export type RestrictedEventKind = (typeof RESTRICTED_EVENTS)[number];
+
 export const MPESA_WAIT_SECONDS = 60;
 
 /** Approximate centres [lng, lat], used when someone picks an estate instead of sharing their location. */
@@ -504,6 +601,9 @@ export const FAIL_REASONS = [
   { key: 'refused', label: 'Customer refused the order' },
   { key: 'no_cash', label: 'Customer can’t pay cash' },
   { key: 'unsafe', label: 'Unsafe to deliver' },
+  /** The two below are for goods with a minimum age. */
+  { key: 'no_id', label: 'No ID, or under age' },
+  { key: 'too_late', label: 'Past the hours it may be handed over' },
 ] as const;
 export const FAIL_REASON_KEYS = FAIL_REASONS.map((r) => r.key) as unknown as [string, ...string[]];
 

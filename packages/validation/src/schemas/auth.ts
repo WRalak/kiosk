@@ -1,7 +1,6 @@
 import { z } from 'zod';
 import {
   BUSINESS_STATUSES,
-  CATEGORY_KEYS,
   DELIVERY_MODES,
   DOCUMENT_TYPES,
   GRANT_STATUSES,
@@ -12,7 +11,7 @@ import {
   here,
   LANGUAGE_CODES,
 } from '@kiosk/shared-types';
-import { isoDate, objectId, phoneInput, timeOfDay, estate } from './common';
+import { categoryKey, isoDate, objectId, phoneInput, timeOfDay, estate } from './common';
 
 export const requestOtpBody = z.strictObject({ phone: phoneInput });
 export const requestOtpResponse = z.object({ phone: z.string(), resendAfter: z.number().int() });
@@ -114,7 +113,8 @@ export const businessApplication = z
   .strictObject({
     role: z.literal('business'),
     name: z.string().trim().min(2).max(80),
-    category: z.enum(CATEGORY_KEYS),
+    category: categoryKey,
+    subcategories: z.array(categoryKey).max(12).default([]),
     estate,
     landmark: z.string().trim().min(3).max(160),
     location: z

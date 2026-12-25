@@ -9,6 +9,8 @@ export const toItems = (o: OrderDoc): z.input<typeof orderItem>[] =>
     variant: i.variant ?? null,
     addons: i.addons,
     note: i.note ?? null,
+    measurements: i.measurements ?? [],
+    madeToOrder: i.madeToOrder ?? false,
     qty: i.qty,
     unitPrice: i.unitPrice,
   }));

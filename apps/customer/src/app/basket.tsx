@@ -21,10 +21,10 @@ import {
   Stepper,
   Text,
 } from '@kiosk/ui';
-import { t } from '@/i18n';
+import { makeText, t } from '@/i18n';
 import { ApiError } from '@kiosk/api-client';
 import { picture } from '@kiosk/ui/art';
-import { itemsTotal } from '@/lib/basket';
+import { choicesOf, itemsTotal } from '@/lib/basket';
 import { useChosenAddress, useStore } from '@/lib/data';
 import { useBasket } from '@/stores/basket';
 import { useSession } from '@kiosk/authentication';
@@ -103,9 +103,7 @@ export default function Basket() {
                 <Text v="strong" style={{ fontFamily: font.semibold }}>
                   {line.name}
                 </Text>
-                {(line.variant || line.addons.length > 0) && (
-                  <Text v="tiny">{[line.variant, ...line.addons].filter(Boolean).join(' · ')}</Text>
-                )}
+                {choicesOf(line) !== '' && <Text v="tiny">{choicesOf(line)}</Text>}
                 {line.note && <Text v="tiny">“{line.note}”</Text>}
                 <Text v="name" style={{ fontFamily: font.heavy, fontSize: 14 }}>
                   {formatMoney(quote.data?.items[i]?.unitPrice ?? line.unitPrice)}
@@ -176,6 +174,7 @@ export default function Basket() {
       {codeError && <ErrorText>{codeError.fields.code?.[0] ?? message(codeError)}</ErrorText>}
       {quote.error && !codeError && <ErrorText>{message(quote.error)}</ErrorText>}
       {collect && <Text v="small">{t('basket.collect')}</Text>}
+      {quote.data?.makeDays && <Text v="small">{makeText(quote.data.makeDays)}</Text>}
       <Totals quote={quote.data} />
       {short > 0 && (
         <Text v="small" color={colors.orangeText}>

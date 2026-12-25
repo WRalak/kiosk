@@ -1,4 +1,4 @@
-import { ESTATE_CENTRES, here, HOME_COUNTRY, VEHICLES } from '@kiosk/shared-types';
+import { ESTATE_CENTRES, FIRST_CATEGORIES, here, HOME_COUNTRY, VEHICLES } from '@kiosk/shared-types';
 import { marketResponse, type Market } from '@kiosk/validation';
 import { api } from '.';
 import { DAY, queryClient, useLoad } from './query';
@@ -10,7 +10,13 @@ const BUILT_IN: Market = {
   open: [HOME_COUNTRY],
   languages: ['en'],
   paymentMethods: ['mpesa'],
-  categories: [],
+  // Nothing with a minimum age until the server says it may be sold.
+  categories: FIRST_CATEGORIES.filter((c) => !c.parent && !c.restricted).map((c) => c.key),
+  categoryList: FIRST_CATEGORIES.map((c) => ({
+    ...c,
+    parent: c.parent ?? null,
+    restricted: c.restricted ?? false,
+  })),
   vehicles: [...VEHICLES],
   zones: Object.entries(ESTATE_CENTRES).map(([estate, [lng, lat]]) => ({
     estate,

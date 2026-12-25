@@ -3,14 +3,29 @@ import { okResponse } from '@kiosk/validation';
 import { useMutation } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Store } from '@kiosk/ui/icons';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
+import { Pressable } from 'react-native';
 import { ProductPicture } from '@kiosk/ui/product';
 import { useAddToBasket } from '@/components/shop';
 import { Bone, Loaded, message, Notice } from '@kiosk/ui/states';
-import { Button, Card, Choice, colors, ErrorText, Field, Row, Screen, Sheet, Stepper, Text } from '@kiosk/ui';
-import { t } from '@/i18n';
+import {
+  Button,
+  Card,
+  Chip,
+  Chips,
+  Choice,
+  colors,
+  ErrorText,
+  Field,
+  Row,
+  Screen,
+  Sheet,
+  Stepper,
+  Text,
+} from '@kiosk/ui';
+import { makeText, t } from '@/i18n';
 import { api } from '@kiosk/api-client';
-import { makeLine, unitPrice } from '@/lib/basket';
+import { makeLine, unitPrice, type CatalogProduct } from '@/lib/basket';
 import { useProducts, useStore } from '@/lib/data';
 import { useSession } from '@kiosk/authentication';
 
@@ -27,8 +42,18 @@ export default function Product() {
   const [qty, setQty] = useState(1);
   const { add, dialog } = useAddToBasket(() => router.back());
 
-  const variant = chosen ?? product?.variants[0]?.label;
-  const ready = product && store.data && product.inStock && !product.prescription;
+  const [measured, setMeasured] = useState<Record<string, string>>({});
+  const [photo, setPhoto] = useState(0);
+
+  const variants = product?.variants ?? [];
+  const variant = chosen ?? (variants.find((v) => v.inStock) ?? variants[0])?.label;
+  const picked = variants.find((v) => v.label === variant);
+  const inStock = product?.inStock && (picked?.inStock ?? true);
+  const ready =
+    inStock &&
+    store.data &&
+    !product.prescription &&
+    product.measurements.every((name) => measured[name]?.trim());
   const price = product ? unitPrice(product, variant, addons) * qty : 0;
 
   return (
@@ -42,13 +67,21 @@ export default function Product() {
               kind="orange"
               style={{ flex: 1 }}
               disabled={!ready}
-              label={product.inStock ? t('product.add', { price: formatMoney(price) }) : t('store.soldOut')}
+              label={inStock ? t('product.add', { price: formatMoney(price) }) : t('store.soldOut')}
               onPress={() => {
                 const s = store.data;
                 if (s)
                   add(
                     { id: s.id, name: s.name, cover: s.cover },
-                    makeLine(product, { variant, addons, note, qty }),
+                    makeLine(product, {
+                      variant,
+                      addons,
+                      note,
+                      qty,
+                      measurements: Object.fromEntries(
+                        product.measurements.map((name) => [name, measured[name]?.trim() ?? '']),
+                      ),
+                    }),
                   );
               }}
             />
@@ -73,12 +106,38 @@ export default function Product() {
           product && (
             <>
               <Card pad={8} style={{ alignItems: 'center', borderRadius: 22 }}>
-                <ProductPicture image={product.images[0] ?? null} size={160} plain />
+                <ProductPicture
+                  image={product.images[photo] ?? null}
+                  size={product.images.length > 1 ? 260 : 160}
+                  plain
+                />
               </Card>
+              {product.images.length > 1 && (
+                <Chips>
+                  {product.images.map((image, i) => (
+                    <Pressable
+                      key={image}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('product.photo', { n: i + 1, of: product.images.length })}
+                      accessibilityState={{ selected: i === photo }}
+                      onPress={() => setPhoto(i)}
+                      style={{
+                        borderRadius: 14,
+                        borderWidth: 2,
+                        borderColor: i === photo ? colors.orange : 'transparent',
+                      }}
+                    >
+                      <ProductPicture image={image} size={56} />
+                    </Pressable>
+                  ))}
+                </Chips>
+              )}
               <Text v="h1" style={{ fontSize: 24, lineHeight: 28 }}>
                 {product.name}
               </Text>
               {product.description !== '' && <Text>{product.description}</Text>}
+              {product.fabric && <Text>{t('product.fabric', { fabric: product.fabric })}</Text>}
+              {product.makeDays && <Text v="strong">{makeText(product.makeDays)}</Text>}
               {product.prescription && (
                 <Card tint={colors.orangeTint}>
                   <Text v="small" color={colors.charcoal}>
@@ -93,16 +152,22 @@ export default function Product() {
                   </Text>
                 </Card>
               )}
-              {product.variants.length > 0 && <Text v="h3">{t('product.size')}</Text>}
-              {product.variants.map((v) => (
-                <Choice
-                  key={v.label}
-                  label={v.label}
-                  detail={formatMoney(v.price)}
-                  on={v.label === variant}
-                  onPress={() => setChosen(v.label)}
-                />
-              ))}
+              <Variants of={product.variants} picked={picked} onPick={setChosen} />
+              {product.measurements.length > 0 && (
+                <>
+                  <Text v="h3">{t('product.measure')}</Text>
+                  <Text v="small">{t('product.measureBody')}</Text>
+                  {product.measurements.map((name) => (
+                    <Field
+                      key={name}
+                      label={name}
+                      value={measured[name] ?? ''}
+                      onChangeText={(value) => setMeasured((now) => ({ ...now, [name]: value }))}
+                      maxLength={30}
+                    />
+                  ))}
+                </>
+              )}
               {product.addons.length > 0 && <Text v="h3">{t('product.extras')}</Text>}
               {product.addons.map((a) => (
                 <Choice
@@ -125,6 +190,13 @@ export default function Product() {
                 onChangeText={setNote}
                 maxLength={200}
               />
+              {(product.finalSale || store.data?.returnsPolicy) && (
+                <Card>
+                  <Text v="label">{t('product.returns')}</Text>
+                  {product.finalSale && <Text v="small">{t('product.finalSale')}</Text>}
+                  {store.data?.returnsPolicy && <Text v="small">{store.data.returnsPolicy}</Text>}
+                </Card>
+              )}
               {signedIn && <Report id={product.id} />}
             </>
           )
@@ -133,6 +205,62 @@ export default function Product() {
       {dialog}
     </Screen>
   );
+}
+
+type Variant = CatalogProduct['variants'][number];
+/** Sizes and colours as two short rows when the shop gave both, and otherwise a list. */
+function Variants({
+  of: all,
+  picked,
+  onPick,
+}: {
+  of: Variant[];
+  picked: Variant | undefined;
+  onPick: (label: string) => void;
+}) {
+  if (!all.length) return null;
+  const parts = (['size', 'colour'] as const).filter((part) => all.every((v) => v[part]));
+  // Two that differ in neither can only be told apart by their full names.
+  const apart = new Set(all.map((v) => `${v.size}|${v.colour}`)).size === all.length;
+  if (!parts.length || !apart)
+    return (
+      <>
+        <Text v="h3">{t('product.size')}</Text>
+        {all.map((v) => (
+          <Choice
+            key={v.label}
+            label={v.label}
+            detail={v.inStock ? formatMoney(v.price) : t('store.soldOut')}
+            on={v === picked}
+            onPress={() => onPick(v.label)}
+          />
+        ))}
+      </>
+    );
+  return parts.map((part) => {
+    const other = part === 'size' ? 'colour' : 'size';
+    return (
+      <Fragment key={part}>
+        <Text v="h3">{t(`product.${part}`)}</Text>
+        <Chips>
+          {[...new Set(all.map((v) => v[part]!))].map((value) => {
+            const having = all.filter((v) => v[part] === value);
+            // Keeps the other choice if this one comes in it.
+            const next = having.find((v) => v[other] === picked?.[other]) ?? having[0]!;
+            return (
+              <Chip
+                key={value}
+                accent="orange"
+                label={next.inStock ? value : `${value} · ${t('store.soldOut')}`}
+                on={picked?.[part] === value}
+                onPress={() => onPick(next.label)}
+              />
+            );
+          })}
+        </Chips>
+      </Fragment>
+    );
+  });
 }
 
 const REASONS = ['wrong_price', 'wrong_photo', 'not_allowed', 'other'] as const;

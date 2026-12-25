@@ -1,6 +1,6 @@
+import type { CategoryInfo } from '@kiosk/validation';
 import {
   ADMIN_ROLE_LABELS,
-  CATEGORIES,
   CUSTOM_ROLE,
   here,
   PAYMENT_LABELS,
@@ -8,7 +8,6 @@ import {
   type AdminPower,
   type AdminSection,
   type Dashboard,
-  type Category,
   type OrderStatus,
   type Priority,
   type Subject,
@@ -69,7 +68,13 @@ export const change = (now: number, before: number) =>
 export const count = (n: number, one: string, many = `${one}s`) => `${whole(n)} ${n === 1 ? one : many}`;
 export const share = (part: number, of: number) => (of > 0 ? `${((part / of) * 100).toFixed(1)}%` : '–');
 
-export const categoryLabel = (key: Category) => CATEGORIES.find((c) => c.key === key)?.label ?? key;
+/** Staff add and rename categories, so their names come from the server with every page. */
+let named: CategoryInfo[] = [];
+export const nameCategories = (list: CategoryInfo[]) => void (named = list);
+export const categoryNamed = (key: string) => named.find((c) => c.key === key);
+export const categoryLabel = (key: string) => categoryNamed(key)?.label ?? words(key);
+/** The kinds of shop, without what is under each. */
+export const mainCategories = () => named.filter((c) => !c.parent);
 /** `business_payable` → `Business payable` */
 export const words = (key: string) => {
   const text = key.replace(/[_.]/g, ' ');
@@ -122,6 +127,8 @@ const TONES: Record<string, Tone> = {
   high: 'orange',
   ready: 'navy',
   restricted: 'red',
+  rejected: 'red',
+  withdrawn: 'grey',
   verified: 'green',
   resolved: 'green',
   ok: 'green',
@@ -247,6 +254,7 @@ export const MENU: Group[] = [
           tab('approvals'),
           page('Branches', '/businesses?view=branches', 'businesses'),
           tab('compliance'),
+          page('Licences', '/licences', 'compliance'),
           page('Complaints', '/businesses/complaints', 'businesses'),
         ],
       },
@@ -302,6 +310,7 @@ export const MENU: Group[] = [
       },
       page('Complaints', '/safety?view=complaints', 'safety'),
       page('Reports', '/products?view=flagged', 'products'),
+      page('Restricted goods', '/restricted', 'compliance'),
       { ...tab('safety'), more: [page('Shared details', '/safety/shared', 'safety')] },
     ],
   },

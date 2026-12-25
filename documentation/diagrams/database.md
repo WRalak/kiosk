@@ -149,9 +149,11 @@ erDiagram
 erDiagram
   businesses {
     text id PK
+    text category FK
     text status
     text parent_id FK
   }
+  categories ||--o{ businesses : "category"
   businesses |o--o{ businesses : "parent_id"
   staff {
     text id PK
@@ -160,6 +162,12 @@ erDiagram
   }
   businesses ||--o{ staff : "business_id"
   accounts ||--o{ staff : "account_id"
+  categories {
+    text id PK
+    text key UK
+    text parent_key FK
+  }
+  categories |o--o{ categories : "parent_key"
   products {
     text id PK
     text business_id FK
@@ -197,6 +205,23 @@ erDiagram
   }
   accounts ||--o{ favourites : "account_id"
   businesses ||--o{ favourites : "business_id"
+  licences {
+    text id PK
+    text business_id FK
+    text status
+    text sent_by FK
+  }
+  businesses ||--o{ licences : "business_id"
+  accounts ||--o{ licences : "sent_by"
+  restricted_events {
+    text id PK
+    text business_id FK
+    text order_id FK
+    text licence_id FK
+  }
+  businesses |o--o{ restricted_events : "business_id"
+  orders |o--o{ restricted_events : "order_id"
+  licences |o--o{ restricted_events : "licence_id"
 ```
 
 ## Orders and offers
@@ -215,11 +240,13 @@ erDiagram
     text payment_status
     text status
     text rider_id FK
+    text carrier_id FK
   }
   accounts ||--o{ orders : "customer_id"
   businesses ||--o{ orders : "business_id"
   commission_rules |o--o{ orders : "commission_rule_id"
   riders |o--o{ orders : "rider_id"
+  staff |o--o{ orders : "carrier_id"
   addresses {
     text id PK
     text account_id FK
@@ -340,8 +367,10 @@ erDiagram
   payments |o--o| payouts : "payment_id"
   commission_rules {
     text id PK
+    text category FK
     text business_id FK
   }
+  categories |o--o{ commission_rules : "category"
   businesses |o--o{ commission_rules : "business_id"
   campaigns {
     text id PK

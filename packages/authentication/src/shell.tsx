@@ -156,8 +156,11 @@ export function AppShell({ onExpired }: { onExpired?: () => void }) {
   }, [load]);
   useEffect(() => {
     if (go || late) void SplashScreen.hideAsync();
-    if (go) void watchHealth();
   }, [go, late]);
+  // On its own, so it runs once: a second look finds the note of this very start and takes it for a crash.
+  useEffect(() => {
+    if (go) void watchHealth();
+  }, [go]);
   if (!go)
     return <Starting waitingFor={__DEV__ && late ? (settled ? 'the sign-in' : 'the settings') : null} />;
   return (

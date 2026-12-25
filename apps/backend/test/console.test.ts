@@ -463,6 +463,26 @@ describe('unmatched M-Pesa money', () => {
 });
 
 describe('running the marketplace', () => {
+  it('finds people by name, and riders whose documents run out within 30 days', async () => {
+    const a = await admin('super_admin');
+    for (const list of ['customers', 'riders', 'transactions', 'orders'])
+      for (const q of ['Kevin', '0798']) await a.get(`/v1/admin/${list}?q=${q}`).expect(200);
+    const named = (await a.get('/v1/admin/riders?q=Kevin').expect(200)).body.rows;
+    expect(named.map((r: { id: string }) => r.id)).toEqual([kevin.id]);
+
+    const due = async (days: number) => {
+      const expiresAt = new Date(Date.now() + days * 86_400_000);
+      await Rider.updateOne(
+        { id: kevin.id },
+        { $set: { documents: [{ type: 'licence', fileKey: 'x', verified: true, expiresAt }] } },
+      );
+      const { rows } = (await a.get('/v1/admin/riders?view=documents').expect(200)).body;
+      return rows.some((r: { id: string }) => r.id === kevin.id);
+    };
+    expect(await due(10)).toBe(true);
+    expect(await due(90)).toBe(false);
+  });
+
   it('suspends a business, which then can’t take orders', async () => {
     const ops = await admin('operations');
     const path = `/v1/admin/businesses/${shop.id}/status`;

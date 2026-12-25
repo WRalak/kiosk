@@ -866,7 +866,10 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         on_delivery: { status: 'on_delivery' },
         offline: { status: 'offline' },
         suspended: { suspended: true },
-        documents: { 'documents.expiresAt': { $lt: new Date(Date.now() + 30 * DAY) } },
+        documents: {
+          $sql: sql`exists (select 1 from jsonb_array_elements(${t.riders.documents}) as d
+            where (d ->> 'expiresAt')::timestamptz < ${new Date(Date.now() + 30 * DAY).toISOString()}::timestamptz)`,
+        },
         cash: { cashInHand: { $gt: 0 } },
       };
       const approved = await RoleGrant.find({ role: 'rider', status: 'approved' }).distinct('riderId');

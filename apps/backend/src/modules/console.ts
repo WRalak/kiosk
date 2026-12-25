@@ -14,9 +14,9 @@ export const PAGE = 25;
 export const paging = (page: number) => ({ skip: (page - 1) * PAGE, limit: PAGE });
 /** Text from a search box, safe to use as a pattern. */
 export const like = (q: string) => new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-/** 0712… as people type it, matched against 254712… as it is stored. */
+/** 0712… as people type it, matched against 254712… as it is stored. A name has no digits, and matches no number. */
 export const phoneLike = (q: string) =>
-  like(q.replace(/\D/g, '').replace(/^0/, here().phone.prefix) || '\u0000');
+  like(q.replace(/\D/g, '').replace(/^0/, here().phone.prefix) || 'no number');
 
 /** Set while something a second person agreed to is being carried out, so its audit entries say so. */
 const agreed = new WeakMap<Request, string>();

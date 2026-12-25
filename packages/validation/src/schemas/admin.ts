@@ -14,9 +14,14 @@ import { isoDate, objectId, estate } from './common';
 export const adminSignInBody = z.strictObject({
   email: z.email().max(254).toLowerCase(),
   password: z.string().min(1).max(200),
-  code: z.string().regex(/^\d{6}$/),
+  /** Only a development API with ADMIN_SKIP_CODE lets anyone in without it. */
+  code: z
+    .string()
+    .regex(/^\d{6}$/)
+    .optional(),
 });
 export const adminSetUpBody = adminSignInBody.omit({ code: true });
+export const adminWays = z.object({ code: z.boolean() });
 export const adminSetUpResponse = z.object({ key: z.string(), url: z.string() });
 export const adminUser = z.object({
   id: objectId,

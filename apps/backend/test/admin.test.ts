@@ -102,6 +102,25 @@ describe('staff sign-in', () => {
     await ask(email, password).expect(401);
   });
 
+  it('needs no code only where a developer turned it off, and still needs the password', async () => {
+    const { deps, app } = setup();
+    const admin = await createAdmin(deps, 'finance');
+    const ways = (to: typeof app) =>
+      request(to).get('/v1/admin/auth/ways').set('X-Service-Token', deps.env.ADMIN_SERVICE_TOKEN).expect(200);
+    await admin.attempt(app, { code: undefined }).expect(401);
+    expect((await ways(app)).body).toEqual({ code: true });
+    const easy = createApp({
+      ...deps,
+      env: { ...deps.env, KIOSK_ENV: 'development', ADMIN_SKIP_CODE: true },
+    });
+    expect((await ways(easy)).body).toEqual({ code: false });
+    await admin.attempt(easy, { code: undefined, password: 'wrong' }).expect(401);
+    await admin.attempt(easy, { code: undefined }).expect(200);
+    // Even if the start-up check were passed by, production would still ask.
+    const real = createApp({ ...deps, env: { ...deps.env, KIOSK_ENV: 'production', ADMIN_SKIP_CODE: true } });
+    await admin.attempt(real, { code: undefined }).expect(401);
+  });
+
   it('accepts each authenticator code once', async () => {
     const { deps, app } = setup();
     const admin = await createAdmin(deps, 'finance');

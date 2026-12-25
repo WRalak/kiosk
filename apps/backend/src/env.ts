@@ -108,6 +108,8 @@ const schema = z
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
     SESSION_PEPPER: secret,
     ADMIN_SERVICE_TOKEN: secret,
+    /** Staff sign in with a password alone. Your own computer only: the API won't start with it anywhere else. */
+    ADMIN_SKIP_CODE: optional.pipe(z.enum(['true', 'false']).optional()).transform((v) => v === 'true'),
     DARAJA_ENV: z.enum(['sandbox', 'production']).default('sandbox'),
     DARAJA_CONSUMER_KEY: optional,
     DARAJA_CONSUMER_SECRET: optional,
@@ -178,6 +180,12 @@ const schema = z
     RELEASE: optional,
   })
   .superRefine((env, ctx) => {
+    if (env.ADMIN_SKIP_CODE && env.KIOSK_ENV !== 'development')
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ADMIN_SKIP_CODE'],
+        message: 'only works in development. Remove it',
+      });
     // Several accounts and keys go together. Half of a set would look ready and then fail.
     const whole = [
       ['AIRTEL_CLIENT_ID', 'AIRTEL_CLIENT_SECRET', 'AIRTEL_COUNTRIES'],

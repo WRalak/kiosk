@@ -44,9 +44,9 @@ export async function signIn(_before: string | null, form: FormData): Promise<st
   const body = adminSignInBody.safeParse({
     email: form.get('email'),
     password: form.get('password'),
-    code: form.get('code'),
+    code: form.get('code') ?? undefined,
   });
-  if (!body.success) return 'Enter your work email, password and 6-digit code.';
+  if (!body.success) return 'Check your work email, your password and the 6-digit code.';
   try {
     const { token, expiresAt, user } = await call(
       'POST',

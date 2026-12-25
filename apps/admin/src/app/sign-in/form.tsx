@@ -5,7 +5,7 @@ import { setUp, signIn, type SetUp } from '@/lib/actions';
 
 type Ready = Extract<SetUp, { key: string }>;
 
-export function SignInForm() {
+export function SignInForm({ asksCode }: { asksCode: boolean }) {
   const [error, action, busy] = useActionState(signIn, null);
   const [first, setFirst] = useState(false);
   const [ready, setReady] = useState<Ready | null>(null);
@@ -14,7 +14,7 @@ export function SignInForm() {
   // Kept here because React empties a form once it has been sent.
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const needsCode = !first || ready !== null;
+  const signingIn = !first || ready !== null;
   const show = () =>
     ask(async () => {
       const answer = await setUp(email, password);
@@ -22,9 +22,9 @@ export function SignInForm() {
       setProblem(null);
       setReady(answer);
     });
-  const message = needsCode ? error : problem;
+  const message = signingIn ? error : problem;
   return (
-    <form action={needsCode ? action : show} className="space-y-4">
+    <form action={signingIn ? action : show} className="space-y-4">
       {first && !ready && (
         <p className="text-sm text-muted">
           Use the password you were given. Next you’ll scan a code with an authenticator app, such as Google
@@ -62,7 +62,7 @@ export function SignInForm() {
         />
       </div>
       {ready && <Scan ready={ready} />}
-      {needsCode && (
+      {signingIn && asksCode && (
         <div>
           <label className="label" htmlFor="code">
             Authenticator code
@@ -87,19 +87,21 @@ export function SignInForm() {
         </p>
       )}
       <button className="btn btn-navy w-full" disabled={busy || asking}>
-        {busy || asking ? 'Checking…' : needsCode ? 'Sign in' : 'Show the code to scan'}
+        {busy || asking ? 'Checking…' : signingIn ? 'Sign in' : 'Show the code to scan'}
       </button>
-      <button
-        type="button"
-        className="link w-full text-center text-sm"
-        onClick={() => {
-          setFirst(!first);
-          setReady(null);
-          setProblem(null);
-        }}
-      >
-        {first ? 'Back to sign-in' : 'First time here? Set up your authenticator'}
-      </button>
+      {asksCode && (
+        <button
+          type="button"
+          className="link w-full text-center text-sm"
+          onClick={() => {
+            setFirst(!first);
+            setReady(null);
+            setProblem(null);
+          }}
+        >
+          {first ? 'Back to sign-in' : 'First time here? Set up your authenticator'}
+        </button>
+      )}
     </form>
   );
 }

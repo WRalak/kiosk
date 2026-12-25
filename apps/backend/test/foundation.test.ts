@@ -27,6 +27,7 @@ describe('settings', () => {
       expect(() => loadEnv({ ...productionEnv, [key]: value }), key).toThrow(
         key === 'ALERT_PHONES' ? 'ALERT_' : key,
       );
+    expect(() => loadEnv({ ...productionEnv, ADMIN_SKIP_CODE: 'true' })).toThrow(/ADMIN_SKIP_CODE/);
     expect(() => loadEnv({ ...productionEnv, ADMIN_SERVICE_TOKEN: productionEnv.SESSION_PEPPER })).toThrow(
       'same as SESSION_PEPPER',
     );

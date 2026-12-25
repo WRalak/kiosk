@@ -133,7 +133,7 @@ export async function adminSetUp(deps: Deps, input: Login, ip: string | undefine
 
 export async function adminSignIn(
   deps: Deps,
-  input: Login & { code: string },
+  input: Login & { code?: string | undefined },
   ip: string | undefined,
 ): Promise<{ token: string; expiresAt: Date; user: AdminUserDoc }> {
   const user = await attempt(
@@ -142,6 +142,11 @@ export async function adminSignIn(
     'Sign-in',
     'Wrong email, password or code, or the account is locked.',
     async ({ id, totpSecret, lastTotpStep }) => {
+      if (deps.env.ADMIN_SKIP_CODE && deps.env.KIOSK_ENV === 'development') {
+        await AdminUser.updateOne({ id }, { $set: { failedAttempts: 0 }, $unset: { lockedUntil: 1 } });
+        return null;
+      }
+      if (!input.code) return 'no code';
       const step = matchTotp(deps.vault.decrypt(totpSecret), input.code, lastTotpStep);
       if (step === null) return 'wrong code';
       // The filter means one code can only ever sign in once, and never with a key that was just replaced.

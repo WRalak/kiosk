@@ -2,6 +2,7 @@ import { ADMIN_SECTIONS, COUNTRY_CODES, REQUIRED_DOCUMENTS, type DocumentType } 
 import {
   adminSetUpBody,
   adminSetUpResponse,
+  adminWays,
   adminSignInBody,
   adminSignInResponse,
   adminMe,
@@ -58,6 +59,16 @@ export function adminRoutes(api: Api, deps: Deps): void {
       const { token, expiresAt, user } = await adminSignIn(deps, body, req.ip);
       return { token, expiresAt: expiresAt.toISOString(), user: toUser(user, await accessOf(user.role)) };
     },
+  });
+
+  api.route({
+    ...common,
+    method: 'get',
+    path: '/v1/admin/auth/ways',
+    summary: 'Whether signing in needs an authenticator code. It always does outside development.',
+    use: [service],
+    response: adminWays,
+    handler: () => Promise.resolve({ code: !deps.env.ADMIN_SKIP_CODE }),
   });
 
   api.route({

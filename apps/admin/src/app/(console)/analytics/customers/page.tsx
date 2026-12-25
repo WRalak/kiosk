@@ -22,9 +22,14 @@ export default async function Customers({ searchParams }: PageProps<'/analytics/
       </Head>
       <Tiles
         rows={[
-          ['Total customers', whole(b.total), '/customers'],
+          ['Total customers', whole(b.total), may('customers', '/customers')],
           ['New registrations', whole(b.joined), undefined, `${whole(b.joinedToday)} today`],
-          ['Active now', whole(b.activeNow), '/customers?view=active', 'Used the app in 30 min'],
+          [
+            'Active now',
+            whole(b.activeNow),
+            may('customers', '/customers?view=active'),
+            'Used the app in 30 min',
+          ],
           ['Placing orders', whole(b.ordering), undefined, `${whole(b.orderingToday)} today`],
           [
             'Repeat customers',

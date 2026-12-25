@@ -1,14 +1,20 @@
 'use client';
 
 import {
+  ADMIN_LIMIT_LABELS,
+  ADMIN_LIMITS,
   ADMIN_POWER_CODES,
   ADMIN_POWER_KEYS,
   ADMIN_POWER_LABELS,
   ADMIN_SECTIONS,
+  DASHBOARD,
+  DASHBOARDS,
   OWNER_ONLY,
   VIEW_ONLY_SECTIONS,
+  type AdminLimit,
   type AdminPower,
   type AdminSection,
+  type Dashboard,
 } from '@kiosk/shared-types';
 import type { AdminRoleInfo } from '@kiosk/validation';
 import { useRouter } from 'next/navigation';
@@ -22,6 +28,7 @@ interface Grant {
   sections: AdminSection[];
   manage: AdminSection[];
   powers: AdminPower[];
+  without: AdminLimit[];
 }
 const flip = <T,>(list: T[], x: T) => (list.includes(x) ? list.filter((y) => y !== x) : [...list, x]);
 const same = (a: readonly string[], b: readonly string[]) => [...a].sort().join() === [...b].sort().join();
@@ -30,7 +37,7 @@ const PAGES = MENU.map((g) => ({
   // A page that borrows another part's permission is listed where that part is.
   list: g.items
     .flatMap((item) => [item, ...(item.more ?? [])])
-    .flatMap((t) => (t.section && t.path === SECTIONS[t.section].path ? [t.section] : [])),
+    .flatMap((t) => ADMIN_SECTIONS.filter((x) => t.path === SECTIONS[x].path)),
 })).filter((g) => g.list.length);
 
 /** Every permission, as boxes: what may be opened, what may be changed there, and the actions on top. */
@@ -113,6 +120,19 @@ function Matrix({
         </table>
       </div>
       <div>
+        <p className="label">On the pages this role may change</p>
+        <ul className="mb-6 flex flex-wrap gap-x-6 gap-y-2">
+          {ADMIN_LIMITS.map((x) => (
+            <li key={x}>
+              <label className="flex min-h-9 items-center gap-2">
+                {box(!v.without.includes(x), true, ADMIN_LIMIT_LABELS[x], () =>
+                  onChange({ ...v, without: flip(v.without, x) }),
+                )}
+                {ADMIN_LIMIT_LABELS[x]}
+              </label>
+            </li>
+          ))}
+        </ul>
         <p className="label">Actions, on top of the pages</p>
         <table className="table">
           <thead>
@@ -153,14 +173,18 @@ const Problem = ({ text }: { text: string }) =>
 
 /** What one role may do. The server refuses anything a role can never have. */
 export function Access({ role: r, editable }: { role: AdminRoleInfo; editable: boolean }) {
-  const start: Grant = { sections: r.sections, manage: r.manage, powers: r.powers };
+  const start: Grant = { sections: r.sections, manage: r.manage, powers: r.powers, without: r.without };
   const [v, setV] = useState(start);
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
   const [busy, begin] = useTransition();
   const router = useRouter();
   const owner = r.role === 'super_admin';
-  const changed = !same(v.sections, r.sections) || !same(v.manage, r.manage) || !same(v.powers, r.powers);
+  const changed =
+    !same(v.sections, r.sections) ||
+    !same(v.manage, r.manage) ||
+    !same(v.powers, r.powers) ||
+    !same(v.without, r.without);
   const save = (e: FormEvent) => {
     e.preventDefault();
     begin(async () => {
@@ -179,7 +203,7 @@ export function Access({ role: r, editable }: { role: AdminRoleInfo; editable: b
       {owner && <p className="mb-3 text-muted">Always everything, so nobody can be locked out.</p>}
       <Matrix
         value={v}
-        most={{ sections: r.mostSections, manage: r.mostManage, powers: r.mostPowers }}
+        most={{ sections: r.mostSections, manage: r.mostManage, powers: r.mostPowers, without: [] }}
         locked={owner || !editable}
         onChange={setV}
       />
@@ -214,10 +238,13 @@ const MOST: Grant = {
   sections: [...ADMIN_SECTIONS],
   manage: ADMIN_SECTIONS.filter((s) => !VIEW_ONLY_SECTIONS.includes(s)),
   powers: ADMIN_POWER_KEYS.filter((p) => !OWNER_ONLY.includes(p)),
+  without: [],
 };
+const NOTHING: Grant = { sections: ['overview'], manage: [], powers: [], without: [] };
 /** Starts with only the overview, or as a copy of another role. */
 export function NewRole({ from }: { from: AdminRoleInfo[] }) {
-  const [v, setV] = useState<Grant>({ sections: ['overview'], manage: [], powers: [] });
+  const [v, setV] = useState<Grant>(NOTHING);
+  const [dashboard, setDashboard] = useState<Dashboard>('viewer');
   const [text, setText] = useState({ name: '', note: '', reason: '' });
   const [error, setError] = useState('');
   const [busy, begin] = useTransition();
@@ -225,7 +252,7 @@ export function NewRole({ from }: { from: AdminRoleInfo[] }) {
   const save = (e: FormEvent) => {
     e.preventDefault();
     begin(async () => {
-      const answer = await run('role.add', undefined, { ...v, ...text });
+      const answer = await run('role.add', undefined, { ...v, ...text, dashboard });
       if (!answer.ok)
         return setError([answer.message, ...Object.values(answer.fields ?? {}).flat()].join(' '));
       toast('Role made. Give it to someone from their page.');
@@ -269,9 +296,10 @@ export function NewRole({ from }: { from: AdminRoleInfo[] }) {
               const r = from.find((x) => x.role === e.target.value);
               setV(
                 r
-                  ? { sections: r.sections, manage: r.manage, powers: r.powers }
-                  : { sections: ['overview'], manage: [], powers: [] },
+                  ? { sections: r.sections, manage: r.manage, powers: r.powers, without: r.without }
+                  : NOTHING,
               );
+              if (r) setDashboard(r.dashboard);
             }}
           >
             <option value="">Nothing but the overview</option>
@@ -281,6 +309,26 @@ export function NewRole({ from }: { from: AdminRoleInfo[] }) {
               </option>
             ))}
           </select>
+        </div>
+        <div>
+          <label className="label" htmlFor="dashboard">
+            Dashboard
+          </label>
+          <select
+            id="dashboard"
+            className="field"
+            value={dashboard}
+            onChange={(e) => setDashboard(e.target.value as Dashboard)}
+          >
+            {DASHBOARDS.map((d) => (
+              <option key={d} value={d}>
+                {DASHBOARD[d].title}
+              </option>
+            ))}
+          </select>
+          <p className="mt-1 text-xs text-muted">
+            {DASHBOARD[dashboard].note}. It shows only what the pages below allow.
+          </p>
         </div>
         <div>
           <label className="label" htmlFor="reason">

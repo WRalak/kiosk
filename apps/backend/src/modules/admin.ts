@@ -41,7 +41,7 @@ import { Zone } from '../models/commerce';
 import { problemsLately } from '../services/now';
 import { centreOf } from '../services/zones';
 import { audit } from '../services/audit';
-import { accessOf, roleNames, type Access } from '../services/permissions';
+import { accessOf, dashboardOf, roleNames, type Access } from '../services/permissions';
 
 const toUser = async (u: AdminUserDoc, access: Access): Promise<z.input<typeof adminUser>> => ({
   id: String(u.id),
@@ -53,6 +53,8 @@ const toUser = async (u: AdminUserDoc, access: Access): Promise<z.input<typeof a
   sections: [...access.sections],
   manage: [...access.manage],
   powers: [...access.powers],
+  without: [...access.without],
+  dashboard: await dashboardOf(u.role),
   countries: u.role === 'super_admin' ? [...COUNTRY_CODES] : u.countries,
 });
 /** Links can't be guessed. This only stops one address from keeping the server busy. */

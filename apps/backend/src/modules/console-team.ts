@@ -3,7 +3,9 @@ import {
   ADMIN_STATUSES,
   COUNTRY_CODES,
   CUSTOM_ROLE,
+  DASHBOARD_OF,
   HOME_COUNTRY,
+  isBuiltIn,
   type AdminPower,
   type AdminStatus,
 } from '@kiosk/shared-types';
@@ -1015,11 +1017,18 @@ export function consoleTeamRoutes(api: Api, deps: Deps): void {
   // ---- Roles and what they may do ----
   const accessIn = (
     role: string,
-    body: { sections: Access['sections']; manage?: Access['manage'] | undefined; powers: Access['powers'] },
+    body: {
+      sections: Access['sections'];
+      manage?: Access['manage'] | undefined;
+      powers: Access['powers'];
+      without?: Access['without'] | undefined;
+    },
+    now: Access['without'] = [],
   ): Access => ({
     sections: body.sections,
     manage: body.manage ?? mostOf(role).manage.filter((s) => body.sections.includes(s)),
     powers: body.powers,
+    without: body.without ?? now,
   });
   api.route({
     ...roles,
@@ -1039,7 +1048,7 @@ export function consoleTeamRoutes(api: Api, deps: Deps): void {
       ]);
       return {
         roles: await Promise.all(
-          all.map(async ({ key: role, name, note, builtIn }) => {
+          all.map(async ({ key: role, name, note, builtIn, dashboard }) => {
             const [access, last] = await Promise.all([
               accessOf(role),
               RoleAccess.findOne({ role }).sort({ at: -1, id: -1 }),
@@ -1050,6 +1059,8 @@ export function consoleTeamRoutes(api: Api, deps: Deps): void {
               name,
               note,
               builtIn,
+              dashboard: isBuiltIn(role) ? DASHBOARD_OF[role] : dashboard,
+              without: [...access.without],
               sections: [...access.sections],
               manage: [...access.manage],
               powers: [...access.powers],
@@ -1075,7 +1086,7 @@ export function consoleTeamRoutes(api: Api, deps: Deps): void {
     async (req, { role, body }) => {
       const { name } = await liveRole(role);
       const before = await accessOf(role);
-      const after = accessIn(role, body);
+      const after = accessIn(role, body, before.without);
       await act(
         req,
         `Changed what ${name} can do`,
@@ -1096,9 +1107,9 @@ export function consoleTeamRoutes(api: Api, deps: Deps): void {
     handler: async ({ params: { role }, body }, req) => {
       await needPower(req, 'staff');
       const { name } = await liveRole(role);
-      const wants = accessIn(role, body);
-      checkAccess(role, wants);
       const now = await accessOf(role);
+      const wants = accessIn(role, body, now.without);
+      checkAccess(role, wants);
       const diff = (kind: keyof Access, label: string) => {
         const [had, next]: [readonly string[], readonly string[]] = [now[kind], wants[kind]];
         return [
@@ -1106,7 +1117,12 @@ export function consoleTeamRoutes(api: Api, deps: Deps): void {
           ...had.filter((x) => !next.includes(x)).map((x) => `− ${label}${x}`),
         ];
       };
-      const changes = [...diff('sections', 'open '), ...diff('manage', 'change '), ...diff('powers', '')];
+      const changes = [
+        ...diff('sections', 'open '),
+        ...diff('manage', 'change '),
+        ...diff('powers', ''),
+        ...diff('without', 'never '),
+      ];
       if (!changes.length) throw new ApiError(409, 'NO_CHANGE', 'That is what this role can do already.');
       return changeAccess(
         req,
@@ -1150,7 +1166,10 @@ export function consoleTeamRoutes(api: Api, deps: Deps): void {
         `Made the role ${body.name}`,
         role,
         async (session) => {
-          await AdminRoleRow.create({ key: role, name: body.name, note: body.note, by }, { session });
+          await AdminRoleRow.create(
+            { key: role, name: body.name, note: body.note, dashboard: body.dashboard, by },
+            { session },
+          );
           await setAccess(role, access, by, body.reason, session);
         },
         { subject: ['role', role], reason: body.reason, after: access },
@@ -1184,7 +1203,11 @@ export function consoleTeamRoutes(api: Api, deps: Deps): void {
         `Renamed the role ${role.name}`,
         role.key,
         (session) => AdminRoleRow.updateOne({ id: role.id }, { $set: body }, { session }),
-        { subject: ['role', role.key], before: { name: role.name, note: role.note }, after: body },
+        {
+          subject: ['role', role.key],
+          before: { name: role.name, note: role.note, dashboard: role.dashboard },
+          after: body,
+        },
       ).catch(nameTaken);
       return { ok: true as const };
     },

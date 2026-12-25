@@ -1,4 +1,11 @@
-import { ADMIN_POWER_KEYS, ADMIN_SECTIONS, ADMIN_STATUSES, COUNTRY_CODES } from '@kiosk/shared-types';
+import {
+  ADMIN_LIMITS,
+  ADMIN_POWER_KEYS,
+  ADMIN_SECTIONS,
+  ADMIN_STATUSES,
+  COUNTRY_CODES,
+  DASHBOARDS,
+} from '@kiosk/shared-types';
 import { z } from 'zod';
 import { isoDate, objectId, phoneInput } from './common';
 import { paged, pageQuery, reason } from './console';
@@ -180,18 +187,22 @@ export const accessBody = {
   /** Left out, it may change whatever it may open, as before the two were apart. */
   manage: z.array(z.enum(ADMIN_SECTIONS)).max(ADMIN_SECTIONS.length).optional(),
   powers: z.array(z.enum(ADMIN_POWER_KEYS)).max(ADMIN_POWER_KEYS.length),
+  /** What it can't do anywhere. Left out, it stays as it is. */
+  without: z.array(z.enum(ADMIN_LIMITS)).max(ADMIN_LIMITS.length).optional(),
 };
 export const roleAccessBody = z.strictObject({ ...accessBody, reason });
 const roleName = z.string().trim().min(3, 'Use at least 3 letters').max(40);
 export const newRoleBody = z.strictObject({
   name: roleName,
   note: z.string().trim().max(160).default(''),
+  dashboard: z.enum(DASHBOARDS).default('viewer'),
   ...accessBody,
   reason,
 });
 export const renameRoleBody = z.strictObject({
   name: roleName,
   note: z.string().trim().max(160).default(''),
+  dashboard: z.enum(DASHBOARDS).optional(),
 });
 /** Every role, for filters and forms. `may`: the person asking can give it to someone. */
 export const roleChoices = z.object({
@@ -206,6 +217,8 @@ export const adminPermissions = z.object({
       name: z.string(),
       note: z.string(),
       builtIn: z.boolean(),
+      dashboard: z.enum(DASHBOARDS),
+      without: z.array(z.enum(ADMIN_LIMITS)),
       sections: z.array(z.enum(ADMIN_SECTIONS)),
       manage: z.array(z.enum(ADMIN_SECTIONS)),
       powers: z.array(z.enum(ADMIN_POWER_KEYS)),

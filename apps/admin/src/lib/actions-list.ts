@@ -19,8 +19,9 @@ import {
   newLogin,
   okResponse,
   preparedResponse,
+  promotionStarted,
 } from '@kiosk/validation';
-import type { AdminSection } from '@kiosk/shared-types';
+import type { AdminLimit, AdminSection } from '@kiosk/shared-types';
 import { z } from 'zod';
 
 /**
@@ -29,6 +30,9 @@ import { z } from 'zod';
  */
 export const ACTIONS = {
   'application.decide': ['POST', '/applications/:id/decision', decisionResponse],
+  'dashboard.layout': ['PUT', '/dashboard', okResponse],
+  'job.assign': ['POST', '/dispatch/:id/assign', okResponse],
+  'refund.recommend': ['POST', '/orders/:id/recommend-refund', okResponse],
   'order.photo': ['POST', '/orders/:id/photo', linkResponse],
   'order.unassign': ['POST', '/orders/:id/unassign', okResponse],
   'order.cancel': ['POST', '/orders/:id/cancel', okResponse],
@@ -45,7 +49,7 @@ export const ACTIONS = {
   'customer.credit': ['POST', '/customers/:id/credit', doneResponse],
   'categories.set': ['PUT', '/categories', adminCategories],
   'product.act': ['POST', '/products/:id', okResponse],
-  'promotion.add': ['POST', '/promotions', adminPromotions],
+  'promotion.add': ['POST', '/promotions', promotionStarted],
   'promotion.active': ['POST', '/promotions/:id/active', adminPromotions],
   'campaign.act': ['POST', '/campaigns/:id', adminPromotions],
   'referral.decide': ['POST', '/referrals/:id', adminPromotions],
@@ -132,7 +136,9 @@ const PART: Record<string, AdminSection[]> = {
   templates: ['messaging'],
   disclosures: ['privacy'],
   contacts: ['businesses', 'riders', 'customers'],
+  dispatch: ['orders'],
   // Whoever is signed in may ask for these. The API looks at the rest.
+  dashboard: [],
   me: [],
   requests: [],
   reveal: [],
@@ -145,12 +151,25 @@ const PART: Record<string, AdminSection[]> = {
 };
 /** Parts of which someone has to be able to change one before a button for this is any use to them. */
 export function partsOf(name: ActionName): AdminSection[] {
+  if (name === 'refund.recommend') return ['support', 'disputes'];
   if (name === 'business.plan') return ['settings'];
   if (name === 'order.photo' || name === 'settings.preview') return [];
   const [, first = '', kind] = ACTIONS[name][1].split('/');
   if (first === 'documents') return [kind === 'business' ? 'approvals' : 'riders'];
   return PART[first] ?? [first as AdminSection];
 }
+
+/** A role can be stopped from adding or removing while it still changes things. The API holds to this too. */
+export const kindOf = (name: ActionName): AdminLimit | null =>
+  /^me\.|^dashboard\./.test(name)
+    ? null
+    : /\.(delete|retire|discard|revoke)$/.test(name)
+      ? 'delete'
+      : /\.(add|write|ask)$|^(case|privacy)\.open$|^refund\.recommend$/.test(name)
+        ? 'create'
+        : /\.(photo|preview)$|^document\.|^reveal$|^request\./.test(name)
+          ? null
+          : 'edit';
 
 /** Null for anything not on the list, or an id that could change the address. */
 export function resolve(

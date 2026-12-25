@@ -1,10 +1,10 @@
 'use client';
 
-import { COUNTRIES, HOME_COUNTRY, setHere, type CountryCode } from '@kiosk/shared-types';
+import { COUNTRIES, HOME_COUNTRY, setHere, type AdminPower, type CountryCode } from '@kiosk/shared-types';
 import type { AdminUser } from '@kiosk/validation';
 import { createContext, useContext, type ReactNode } from 'react';
 import { chooseCountry } from '@/lib/actions';
-import { partsOf, type ActionName } from '@/lib/actions-list';
+import { kindOf, partsOf, type ActionName } from '@/lib/actions-list';
 
 let code: CountryCode = HOME_COUNTRY;
 setHere(() => code);
@@ -18,9 +18,12 @@ const Mine = createContext<AdminUser | null>(null);
 /** Whether a button for this is any use to the person signed in. The API decides again when it is pressed. */
 export function useMay(action: ActionName) {
   const me = useContext(Mine);
+  const kind = kindOf(action);
+  if (kind && me?.without.includes(kind)) return false;
   const parts = partsOf(action);
   return !parts.length || !me || parts.some((p) => me.manage.includes(p));
 }
+export const usePower = (power: AdminPower) => useContext(Mine)?.powers.includes(power) ?? false;
 
 const MapsKey = createContext<string | undefined>(undefined);
 /** Empty when the owner hasn't set one, and maps are then a sketch. */

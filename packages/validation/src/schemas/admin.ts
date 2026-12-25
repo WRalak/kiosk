@@ -1,12 +1,14 @@
 import { z } from 'zod';
 import {
   COUNTRY_CODES,
+  ADMIN_LIMITS,
   ADMIN_POWER_KEYS,
   ADMIN_SECTIONS,
   CATEGORY_KEYS,
   DOCUMENT_TYPES,
   GRANT_STATUSES,
   VEHICLES,
+  DASHBOARDS,
 } from '@kiosk/shared-types';
 import { isoDate, objectId, estate } from './common';
 
@@ -34,6 +36,10 @@ export const adminUser = z.object({
   sections: z.array(z.enum(ADMIN_SECTIONS)),
   manage: z.array(z.enum(ADMIN_SECTIONS)),
   powers: z.array(z.enum(ADMIN_POWER_KEYS)),
+  /** What they can't do anywhere: make, edit or delete. */
+  without: z.array(z.enum(ADMIN_LIMITS)),
+  /** The dashboard their role opens, which also decides their menu. */
+  dashboard: z.enum(DASHBOARDS),
   /** The countries this person may work in. */
   countries: z.array(z.enum(COUNTRY_CODES)),
 });

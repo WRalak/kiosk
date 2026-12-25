@@ -1,8 +1,9 @@
-import { percentOf } from '@kiosk/utilities';
+import { formatMoney, percentOf } from '@kiosk/utilities';
 import { type Tx } from '../db';
 import { ApiError, notFound } from '../http/errors';
 import { Order, Rider, type OrderDoc } from '../models/marketplace';
 import { Refund } from '../models/payments';
+import { configAt } from './config';
 import { lockPayee, post, type Posting } from './ledger';
 import { rewardOrder, takeBackPoints } from './rewards';
 
@@ -139,6 +140,35 @@ export async function refundable(
   }).session(session);
   const keep = order.status === 'delivered' && !serviceFeeRefundable ? order.serviceFee : 0;
   return Math.max(0, order.total - keep) - earlier.reduce((sum, r) => sum + r.amount, 0);
+}
+
+/** Opens a request for money back on a delivered order. Nothing moves until someone with that permission agrees. */
+export async function askRefund(order: OrderDoc, amount: number, reason: string, askedBy?: string) {
+  const rules = await configAt('refunds');
+  if (order.status !== 'delivered')
+    throw new ApiError(409, 'NOT_DELIVERED', 'Money can be asked back once the order has arrived.');
+  const deliveredAt = order.deliveredAt ?? order.updatedAt;
+  if (Date.now() - deliveredAt.getTime() > rules.windowDays * 86_400_000)
+    throw new ApiError(409, 'TOO_LATE', `Refunds can be asked for within ${rules.windowDays} days.`);
+  return async (session: Tx) => {
+    // Counting on the order makes two requests at once take turns, so together they can't pass the total.
+    const paid = await Order.updateOne(
+      { id: order.id, paymentStatus: 'paid' },
+      { $inc: { refundRequests: 1 } },
+      { session },
+    );
+    if (!paid.matchedCount) throw new ApiError(409, 'NOT_PAID', 'This order hasn’t been paid.');
+    const left = await refundable(order, rules.serviceFeeRefundable, session);
+    if (amount > left)
+      throw new ApiError(
+        409,
+        'TOO_MUCH',
+        left > 0
+          ? `Up to ${formatMoney(left)} can be asked for.`
+          : 'A refund for this order is already in progress.',
+      );
+    return Refund.create({ orderId: order.id, amount, reason, ...(askedBy && { askedBy }) }, { session });
+  };
 }
 
 /**

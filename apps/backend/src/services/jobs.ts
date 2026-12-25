@@ -160,36 +160,68 @@ const orderScope = (job: JobDoc, riderId: string, orderId: string) => ({
   businessId: job.businessId,
 });
 
-export async function acceptJob(rider: RiderDoc, jobId: string, review: boolean): Promise<JobDoc> {
-  if (rider.suspended) throw new ApiError(403, 'SUSPENDED', 'Your rider account is on hold. Call KIOSK.');
-  if (rider.status === 'offline') throw new ApiError(409, 'OFFLINE', 'Go online to accept jobs.');
-  const config = await configAt('riderPay');
+export const acceptJob = (rider: RiderDoc, jobId: string, review: boolean): Promise<JobDoc> =>
+  oneJobEach(() => transaction((session) => takeJob(rider, jobId, review, session)));
+/** A rider has one open job at a time, which the database enforces. */
+export async function oneJobEach<T>(work: () => Promise<T>): Promise<T> {
   try {
-    return await transaction(async (session) => {
-      const job = await Job.findOneAndUpdate(
-        { id: jobId, status: 'offered', declinedBy: { $ne: rider.id }, review },
-        { $set: { status: 'accepted', riderId: rider.id, acceptedAt: new Date() } },
-        { session },
-      );
-      if (!job) throw new ApiError(409, 'JOB_TAKEN', 'Another rider has taken this job.');
-      if (cashOf(job) > cashRoom(config, rider))
-        throw new ApiError(409, 'CASH_LIMIT', 'Hand in the cash you’re holding first.');
-      for (const { orderId } of job.drops)
-        await moveOrder(
-          { id: orderId, businessId: job.businessId },
-          ['ready'],
-          'rider_assigned',
-          session,
-          { riderId: rider.id },
-          { deliveryMode: 'kiosk_rider' },
-        );
-      await Rider.updateOne({ id: rider.id }, { $set: { status: 'on_delivery' } }, { session });
-      return job;
-    });
+    return await work();
   } catch (err) {
     if (isDuplicate(err)) throw new ApiError(409, 'JOB_OPEN', 'Finish the job you’re on first.');
     throw err;
   }
+}
+/** Puts an offered job in a rider's hands, whether they took it or staff gave it to them. */
+export async function takeJob(rider: RiderDoc, jobId: string, review: boolean, session: Tx): Promise<JobDoc> {
+  if (rider.suspended) throw new ApiError(403, 'SUSPENDED', 'Your rider account is on hold. Call KIOSK.');
+  if (rider.status === 'offline') throw new ApiError(409, 'OFFLINE', 'Go online to accept jobs.');
+  const config = await configAt('riderPay');
+  const job = await Job.findOneAndUpdate(
+    { id: jobId, status: 'offered', declinedBy: { $ne: rider.id }, review },
+    { $set: { status: 'accepted', riderId: rider.id, acceptedAt: new Date() } },
+    { session },
+  );
+  if (!job) throw new ApiError(409, 'JOB_TAKEN', 'Another rider has taken this job.');
+  if (cashOf(job) > cashRoom(config, rider))
+    throw new ApiError(409, 'CASH_LIMIT', 'Hand in the cash you’re holding first.');
+  for (const { orderId } of job.drops)
+    await moveOrder(
+      { id: orderId, businessId: job.businessId },
+      ['ready'],
+      'rider_assigned',
+      session,
+      { riderId: rider.id },
+      { deliveryMode: 'kiosk_rider' },
+    );
+  await Rider.updateOne({ id: rider.id }, { $set: { status: 'on_delivery' } }, { session });
+  return job;
+}
+
+/** Jobs no rider has, and the free riders for each, nearest first. */
+export async function openJobs() {
+  const [config, centre, jobs, riders] = await Promise.all([
+    configAt('riderPay'),
+    centres(),
+    Job.find({ status: 'offered', review: false }).sort({ createdAt: 1 }).limit(50),
+    Rider.find({ status: 'online', suspended: false }).limit(200),
+  ]);
+  return jobs.map((job) => ({
+    job,
+    cash: cashOf(job),
+    riders: riders
+      .map((rider) => ({
+        rider,
+        km: Math.round(near(rider, job, centre) * 10) / 10,
+        fresh: Boolean(rider.lastSeenAt && Date.now() - rider.lastSeenAt.getTime() < FRESH),
+        cannot: job.declinedBy.includes(rider.id)
+          ? 'Turned this job down'
+          : cashOf(job) > cashRoom(config, rider)
+            ? 'Holds too much cash'
+            : null,
+      }))
+      .sort((a, b) => Number(Boolean(a.cannot)) - Number(Boolean(b.cannot)) || a.km - b.km)
+      .slice(0, 8),
+  }));
 }
 
 export async function declineJob(riderId: string, jobId: string): Promise<void> {

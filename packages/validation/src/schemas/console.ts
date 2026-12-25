@@ -421,6 +421,11 @@ export const adminPromotions = z.object({
     ),
   }),
 });
+/** The list, and whether the new one waits for a second person. */
+export const promotionStarted = adminPromotions.extend({
+  waiting: z.string().optional(),
+  detail: z.string().optional(),
+});
 export const newPromotionBody = z
   .strictObject({
     code: z
@@ -646,6 +651,8 @@ export const adminRefunds = paged(
     business: z.string(),
     amount: money,
     reason: z.string(),
+    /** Recommended by staff for the customer. */
+    byStaff: z.boolean(),
     kind: z.enum(['complaint', 'cancelled', 'overpayment']),
     businessView: z.enum(['agrees', 'disagrees']).nullable(),
     status: z.enum(['requested', 'approved', 'declined', 'paid']),

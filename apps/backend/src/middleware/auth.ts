@@ -3,6 +3,7 @@ import { countryOfPhone, HOME_COUNTRY } from '@kiosk/shared-types';
 import type { Request, RequestHandler } from 'express';
 import type { Deps } from '../app';
 import { ApiError, forbidden, unauthenticated } from '../http/errors';
+import { kindOf } from '../http/route';
 import { AdminUser, type AdminUserDoc } from '../models/admin';
 import { Account, Session, type AccountDoc } from '../models/identity';
 import { openRole, stopped, type StaffContext } from '../services/accounts';
@@ -132,7 +133,18 @@ export function guards({ env, vault }: Deps) {
       if (!user?.active) throw unauthenticated();
       if (user.role !== 'super_admin' && !user.countries.includes(countryNow()))
         throw forbidden('You don’t work in that country.');
-      admins.set(req, { user, sessionId: session!.id, access: await accessOf(user.role) });
+      const access = await accessOf(user.role);
+      admins.set(req, { user, sessionId: session!.id, access });
+      const kind = kindOf(req);
+      if (kind !== 'view' && kind !== 'own' && access.without.includes(kind)) {
+        await audit({
+          ...whoDid(req),
+          action: `Tried to ${kind} something`,
+          target: `${req.method} ${req.path}`,
+          outcome: 'denied',
+        });
+        throw forbidden(`Your role can’t ${kind} records.`);
+      }
       next();
     },
   ];

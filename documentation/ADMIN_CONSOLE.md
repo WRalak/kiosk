@@ -30,25 +30,68 @@ Its structure was checked against “Carma Vehicle Management Design, Admin User
 
 ## The menu and the API behind each part
 
-The first table lists the surfaces as they were planned. The owner then chose this menu, so the same pages now sit under
-ten groups. It is defined once, in `MENU` in `apps/admin/src/lib/format.ts`. Every path below starts with `/v1/admin`.
-The full contract is `apps/backend/openapi.json`.
+The first table lists the surfaces as they were planned. The super admin's menu has the twelve groups below, and every
+other role has a menu of its own. All of them are in `MENUS` in `apps/admin/src/lib/format.ts`. Whatever a role may open
+and its own menu doesn't list is added at the end under More. Every path below starts with `/v1/admin`. The full contract
+is `apps/backend/openapi.json`.
 
-| Group              | Pages                                                                                            | API                                                                                        |
-| ------------------ | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
-| Overview           | `/`, the first screen, and `/pulse` against other days                                           | `/now` `/live` `/overview` `/feed` `/me`                                                   |
-| Live operations    | `/live`, `/live/deliveries`, `/live/riders`, `/live/orders`, `/alerts`                           | `/now` `/live` `/riders/{id}/now` `/orders/{id}` `/live-ticket`                            |
-| Marketplace        | Customers, businesses and verification, riders and applications, categories, products, `/search` | `/customers` `/businesses` `/applications` `/expiring` `/riders` `/categories` `/products` |
-| Orders             | `/orders` and its views, `/orders/flow`, `/disputes`                                             | `/orders` `/flow` `/support`                                                               |
-| Finance            | `/finance/overview`, `/finance`, payments, payouts, refunds, ledger                              | `/boards/finance` `/finance` `/transactions` `/payouts` `/refunds` `/ledger`               |
-| Support and safety | Tickets, complaints, reported products, investigations, messages                                 | `/support` `/support-times` `/cases` `/links` `/products` `/messages`                      |
-| Analytics          | `/analytics/…` sales, customers, businesses, riders, places, then `/growth` and `/reports`       | `/boards/{name}` `/growth` `/reports/{key}`                                                |
-| Configuration      | Countries, zones, delivery pricing, commissions, promotions, settings                            | `/countries` `/zones` `/settings` `/drafts` `/commission` `/promotions`                    |
-| System             | Health, staff, permissions, audit logs, security, privacy requests                               | `/health` `/system` `/staff` `/permissions` `/audit` `/activity` `/security` `/privacy`    |
+| Group              | Pages                                                                                                           | API                                                                                                           |
+| ------------------ | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Overview           | `/`, the first screen, and `/pulse` against other days                                                          | `/dashboard` `/now` `/overview` `/feed` `/me`                                                                 |
+| Live operations    | `/live`, `/live/deliveries`, `/live/riders`, `/live/orders`, `/dispatch`, `/live/issues`, `/alerts`             | `/now` `/live` `/dispatch` `/riders/{id}/now` `/orders/{id}` `/live-ticket`                                   |
+| Marketplace        | Customers, businesses, verification, complaints, riders, categories, products, `/search`                        | `/customers` `/businesses` `/business-issues` `/applications` `/expiring` `/riders` `/categories` `/products` |
+| Orders             | `/orders` and its views, `/orders/flow`, `/disputes`                                                            | `/orders` `/flow` `/disputes`                                                                                 |
+| Finance            | `/finance/overview`, `/finance`, payments, `/finance/cash`, payouts, refunds, ledger, `/finance/reconciliation` | `/boards/finance` `/finance` `/finance/cash` `/transactions` `/payouts` `/refunds` `/ledger`                  |
+| Support and safety | Tickets, `/support/history`, complaints, reported products, investigations                                      | `/support` `/support-times` `/communications` `/cases` `/links` `/products`                                   |
+| Marketing          | Promotions, coupons, referrals, `/promotions/analytics`, messages, `/messages/segments`                         | `/promotions` `/growth` `/messages` `/segments`                                                               |
+| Analytics          | `/analytics/…` sales, customers, retention, businesses, riders, categories, places, `/growth`, `/reports`       | `/boards/{name}` `/growth` `/reports/{key}`                                                                   |
+| Admin management   | `/team` and its pages, `/requests`                                                                              | `/staff` `/invitations` `/permissions` `/sessions` `/sign-ins` `/requests`                                    |
+| Configuration      | Countries, zones, delivery pricing, commissions, settings                                                       | `/countries` `/zones` `/settings` `/drafts` `/commission`                                                     |
+| System             | Health                                                                                                          | `/health` `/system`                                                                                           |
+| Audit and security | Audit logs, staff activity, security, privacy requests                                                          | `/audit` `/activity` `/security` `/privacy`                                                                   |
 
-## Three dashboards, and how they stay current
+## A dashboard for each role
 
-Executive overview (`/`), Live operations (`/live`) and Financial control (`/finance/overview`) have a switch at the top.
+Everyone lands on `/` after signing in. The API decides which dashboard that is from the role in the database, so it
+can't be asked for in an address. All of them read the same records.
+
+| Role                   | Dashboard                 | Opens with | What it is about                                                         |
+| ---------------------- | ------------------------- | ---------- | ------------------------------------------------------------------------ |
+| Super Admin            | Platform overview         | Today      | The platform, live operations, money, health, what can be managed        |
+| Operations Admin       | Operations overview       | Today      | Orders by stage, deliveries, the live map, jobs to give out, late orders |
+| Finance Admin          | Finance overview          | 30 days    | What came in, what is owed to others, reconciliation                     |
+| Business Admin         | Business overview         | 30 days    | Applications, documents, businesses that sell or have a complaint        |
+| Customer Support Admin | Support overview          | 7 days     | Tickets, how long they take, disputes, refund requests                   |
+| Rider Operations Admin | Rider operations overview | 7 days     | Riders at work, papers, cash, jobs to give out                           |
+| Marketing Admin        | Marketing overview        | 30 days    | New and returning customers, campaigns, what offers cost                 |
+| Analytics Admin        | Analytics overview        | 30 days    | Growth against the period before, retention, categories, places          |
+| Read-Only Admin        | Overview                  | Today      | The parts a super admin gave it. Money and health only if they are added |
+
+- **What is on each** is written once, in `packages/shared-types/src/dashboards.ts`: every figure with the section it
+  needs, and every dashboard as a list of figures, charts and blocks. How each figure is counted is in
+  `services/widgets.ts`.
+- **A figure someone may not see isn't counted**, whatever their dashboard lists. A figure opens its records only for
+  those who may open them. Analysts get totals from parts they can't open, without names.
+- **"Nothing to compare"** and "Nothing yet" are shown instead of a zero or a percentage nobody can work out.
+- **Arrange** lets each person sort and hide their own figures. The API refuses one that isn't on their dashboard.
+- **A role someone makes** gets the dashboard chosen for it. The choice gives no permission: sections and actions do.
+- **Loading and errors.** The figures come with the page. The blocks under them load by themselves, and one that fails
+  says so and can be tried again while the rest stays.
+
+### Things to know
+
+- **Giving out a job** (`/dispatch`) is for roles with the riders section and the dispatch action. The rider has to be
+  online, free, under the cash limit, and not have turned that job down. They can still hand it back.
+- **Recommending a refund** opens the same request a customer can. Someone with the action for refunds decides, and never
+  the person who recommended it.
+- **A code KIOSK pays for** needs a second person once its budget is over `promotionOver`, KSh 5,000 to begin with. That
+  value was chosen while building, not by the owner.
+- **Downloading** is an action of its own, `reports.export`. Support, Business and Read-Only Admin can't. Roles somebody
+  had changed keep it if they could already open Reports.
+
+## The super admin's three views, and how they stay current
+
+Platform overview (`/`), Live operations (`/live`) and Financial control (`/finance/overview`) have a switch at the top.
 
 - **Every figure is counted when it is asked for**, and opens a list with the same number of records. The rule for each
   pair is written once, in `services/now.ts`. A figure someone may not see isn’t counted for them.
@@ -85,8 +128,8 @@ A shop isn’t blamed for orders the customer cancelled or never paid for.
 ## Permissions
 
 A role has three lists: sections it may open, sections it may change things in, and actions on top (`refunds.approve`,
-`admins.create` and so on). The nine starting roles are in `ADMIN_ACCESS` and `ADMIN_POWERS` in
-`packages/shared-types`. A super admin changes them, or makes a new role, under Administration, Roles and permissions.
+`admins.create` and so on). In the sections it may change, it can also be kept from adding, editing or deleting. The nine starting roles are in `ADMIN_ACCESS` and `ADMIN_POWERS` in
+`packages/shared-types`. A super admin changes them, or makes a new role, under Admin management, Roles and permissions.
 Each change is a new row in `role_access`, so the old lists stay. The API reads the current list on every request.
 
 Any request that isn’t a GET needs the right to change that section, so a role that may only look can’t write anywhere,
@@ -95,7 +138,7 @@ even on a route somebody adds later without thinking about it.
 Fixed in code, so nobody can switch them off:
 
 - Super Admin always has everything, so that KIOSK can't be locked out. Only a super admin manages roles.
-- Analytics Admin can only ever have totals and reports, and Read-Only Admin can never change anything.
+- Analytics Admin can only ever have totals, reports and downloads, and Read-Only Admin can never change anything.
 - Nobody changes their own role, status or countries, and nobody approves their own request.
 - Nobody gives someone a role that has more than their own, or manages a person who has more.
 - Only a super admin touches a super admin. The last active one can’t be suspended, changed or deleted.
@@ -132,6 +175,7 @@ That is a reason to ask the person, not proof.
 | Ledger correction, or answering a payout nobody confirmed                                                           | Always (over 0)                      | `correctionOver` |
 | Prices, commission and other rates that move money                                                                  | Yes                                  | `pricing`        |
 | Inviting a super admin, changing a person’s role, bringing someone back, deleting an administrator, changing a role | Yes                                  | `staff`          |
+| A code KIOSK pays for                                                                                               | Budget over KSh 5,000                | `promotionOver`  |
 | Message to many people                                                                                              | Over 500 people                      | `messageOver`    |
 | Giving someone’s details to an authority                                                                            | Always                               | None             |
 | Deleting an account, exporting someone’s data                                                                       | Always, and this can’t be turned off | –                |

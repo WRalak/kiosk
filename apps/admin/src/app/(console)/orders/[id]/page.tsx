@@ -6,6 +6,7 @@ import { load, whoAmI } from '@/lib/api';
 import { flagTone, ksh, minutes, ORDER, payment, tone, when, words } from '@/lib/format';
 import { Act } from '@/ui/act';
 import { Chip, Facts, Head, Section, Table } from '@/ui/parts';
+import { RecommendRefund } from '@/ui/tickets';
 import { History, OpenCase, Record, TicketLines } from '@/ui/record';
 
 export const metadata: Metadata = { title: 'Order' };
@@ -34,6 +35,7 @@ export default async function Order({ params }: PageProps<'/orders/[id]'>) {
             done="Offered to other riders"
           />
         )}
+        {o.status === 'delivered' && <RecommendRefund orderId={o.id} />}
         {o.canCancel && (
           <Act
             action="order.cancel"

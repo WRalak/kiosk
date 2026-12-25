@@ -191,7 +191,7 @@ export const ADMIN_ACCESS: Record<AdminRole, readonly AdminSection[]> = {
   ],
   finance: ['overview', 'orders', 'finance', 'payouts', 'transactions', 'refunds', 'disputes', 'reports'],
   support: ['overview', 'orders', 'customers', 'refunds', 'disputes', 'support', 'safety', 'privacy'],
-  verification: ['overview', 'businesses', 'approvals', 'compliance'],
+  verification: ['overview', 'businesses', 'approvals', 'categories', 'compliance'],
   rider_ops: ['overview', 'orders', 'riders', 'zones', 'support', 'compliance', 'reports'],
   marketing: ['overview', 'promotions', 'messaging', 'growth', 'reports'],
   /** Totals only: nothing that names a customer. */
@@ -212,7 +212,7 @@ export const ADMIN_POWERS = {
   /** Changing where a business is paid. */
   tills: ['super_admin', 'verification'],
   suspend: ['super_admin', 'operations', 'verification', 'rider_ops'],
-  /** Taking a job off a rider who isn't coming, so another can have it. */
+  /** Giving a job to a rider, or taking it off one who isn't coming. */
   dispatch: ['super_admin', 'operations', 'support', 'rider_ops'],
   /** Making roles and saying what each may do, where staff work, and the rules about two people. */
   staff: ['super_admin'],
@@ -235,6 +235,8 @@ export const ADMIN_POWERS = {
   privacy: ['super_admin', 'support'],
   /** Running safe background work again. */
   jobs: ['super_admin', 'operations'],
+  /** Downloading reports. Each download is recorded. */
+  exports: ['super_admin', 'operations', 'finance', 'rider_ops', 'marketing', 'analyst'],
 } as const satisfies Record<string, readonly AdminRole[]>;
 export type AdminPower = keyof typeof ADMIN_POWERS;
 export const ADMIN_POWER_KEYS = Object.keys(ADMIN_POWERS) as [AdminPower, ...AdminPower[]];
@@ -246,7 +248,7 @@ export const ADMIN_POWER_LABELS: Record<AdminPower, string> = {
   cash: 'Count in cash from riders',
   tills: 'Change where a business is paid',
   suspend: 'Suspend and restore businesses and riders',
-  dispatch: 'Take a job off a rider',
+  dispatch: 'Give jobs to riders and take them back',
   staff: 'Manage roles, permissions and countries',
   admins_create: 'Invite and create administrators',
   admins_update: 'Edit administrators, change roles, reset sign-ins',
@@ -259,6 +261,7 @@ export const ADMIN_POWER_LABELS: Record<AdminPower, string> = {
   safety: 'Restrict customers and decide cases',
   privacy: 'Carry out privacy requests',
   jobs: 'Run background work again',
+  exports: 'Export reports',
 };
 /** What each is called where permissions are listed. `<part>.view` and `<part>.manage` are the other two kinds. */
 export const ADMIN_POWER_CODES: Record<AdminPower, string> = {
@@ -282,6 +285,7 @@ export const ADMIN_POWER_CODES: Record<AdminPower, string> = {
   safety: 'cases.decide',
   privacy: 'privacy_requests.decide',
   jobs: 'jobs.run',
+  exports: 'reports.export',
 };
 /** Never given to anyone else, whatever the console asks for. */
 export const OWNER_ONLY: readonly AdminPower[] = ['staff'];
@@ -289,6 +293,17 @@ export const OWNER_ONLY: readonly AdminPower[] = ['staff'];
 export const ROLE_LIMITS: Partial<Record<AdminRole, readonly AdminSection[]>> = {
   analyst: ['overview', 'growth', 'reports'],
   read_only: ADMIN_SECTIONS,
+};
+/** The powers those roles can still be given, because they change nothing. */
+export const LIMITED_POWERS: Partial<Record<AdminRole, readonly AdminPower[]>> = { analyst: ['exports'] };
+
+/** What a role that may change a part can still be kept from doing anywhere. */
+export const ADMIN_LIMITS = ['create', 'edit', 'delete'] as const;
+export type AdminLimit = (typeof ADMIN_LIMITS)[number];
+export const ADMIN_LIMIT_LABELS: Record<AdminLimit, string> = {
+  create: 'Create new records',
+  edit: 'Edit and decide',
+  delete: 'Delete, retire and withdraw',
 };
 /** Parts with nothing in them to change, or whose every change has its own power. */
 export const VIEW_ONLY_SECTIONS: readonly AdminSection[] = [
@@ -393,6 +408,7 @@ export const APPROVALS = {
   payout_answer: { label: 'Answer for an unconfirmed payout', power: 'payouts' },
   config: { label: 'Prices and rates', power: 'prices' },
   commission: { label: 'Commission', power: 'prices' },
+  promotion: { label: 'Promotion KIOSK pays for', power: 'ledger' },
   staff_role: { label: 'Administrator role', power: 'staff' },
   staff_invite: { label: 'New super admin', power: 'staff' },
   staff_delete: { label: 'Deleting an administrator', power: 'staff' },

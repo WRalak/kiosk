@@ -24259,9 +24259,35 @@
                               "messages",
                               "safety",
                               "privacy",
-                              "jobs"
+                              "jobs",
+                              "exports"
                             ]
                           }
+                        },
+                        "without": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "create",
+                              "edit",
+                              "delete"
+                            ]
+                          }
+                        },
+                        "dashboard": {
+                          "type": "string",
+                          "enum": [
+                            "platform",
+                            "operations",
+                            "finance",
+                            "business",
+                            "support",
+                            "riders",
+                            "marketing",
+                            "analytics",
+                            "viewer"
+                          ]
                         },
                         "countries": {
                           "type": "array",
@@ -24288,6 +24314,8 @@
                         "sections",
                         "manage",
                         "powers",
+                        "without",
+                        "dashboard",
                         "countries"
                       ]
                     }
@@ -25422,9 +25450,35 @@
                           "messages",
                           "safety",
                           "privacy",
-                          "jobs"
+                          "jobs",
+                          "exports"
                         ]
                       }
+                    },
+                    "without": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "create",
+                          "edit",
+                          "delete"
+                        ]
+                      }
+                    },
+                    "dashboard": {
+                      "type": "string",
+                      "enum": [
+                        "platform",
+                        "operations",
+                        "finance",
+                        "business",
+                        "support",
+                        "riders",
+                        "marketing",
+                        "analytics",
+                        "viewer"
+                      ]
                     },
                     "countries": {
                       "type": "array",
@@ -25490,6 +25544,8 @@
                     "sections",
                     "manage",
                     "powers",
+                    "without",
+                    "dashboard",
                     "countries",
                     "alerts",
                     "requests",
@@ -32167,6 +32223,12 @@
                         "spent",
                         "held"
                       ]
+                    },
+                    "waiting": {
+                      "type": "string"
+                    },
+                    "detail": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -36009,6 +36071,9 @@
                           "reason": {
                             "type": "string"
                           },
+                          "byStaff": {
+                            "type": "boolean"
+                          },
                           "kind": {
                             "type": "string",
                             "enum": [
@@ -36061,6 +36126,7 @@
                           "business",
                           "amount",
                           "reason",
+                          "byStaff",
                           "kind",
                           "businessView",
                           "status",
@@ -40524,6 +40590,7 @@
                               "payout_answer",
                               "config",
                               "commission",
+                              "promotion",
                               "staff_role",
                               "staff_invite",
                               "staff_delete",
@@ -43629,7 +43696,8 @@
                           "messages",
                           "safety",
                           "privacy",
-                          "jobs"
+                          "jobs",
+                          "exports"
                         ]
                       }
                     },
@@ -46038,6 +46106,31 @@
                           "builtIn": {
                             "type": "boolean"
                           },
+                          "dashboard": {
+                            "type": "string",
+                            "enum": [
+                              "platform",
+                              "operations",
+                              "finance",
+                              "business",
+                              "support",
+                              "riders",
+                              "marketing",
+                              "analytics",
+                              "viewer"
+                            ]
+                          },
+                          "without": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "create",
+                                "edit",
+                                "delete"
+                              ]
+                            }
+                          },
                           "sections": {
                             "type": "array",
                             "items": {
@@ -46132,7 +46225,8 @@
                                 "messages",
                                 "safety",
                                 "privacy",
-                                "jobs"
+                                "jobs",
+                                "exports"
                               ]
                             }
                           },
@@ -46230,7 +46324,8 @@
                                 "messages",
                                 "safety",
                                 "privacy",
-                                "jobs"
+                                "jobs",
+                                "exports"
                               ]
                             }
                           },
@@ -46269,6 +46364,8 @@
                           "name",
                           "note",
                           "builtIn",
+                          "dashboard",
+                          "without",
                           "sections",
                           "manage",
                           "powers",
@@ -46463,10 +46560,23 @@
                         "messages",
                         "safety",
                         "privacy",
-                        "jobs"
+                        "jobs",
+                        "exports"
                       ]
                     },
-                    "maxItems": 20
+                    "maxItems": 21
+                  },
+                  "without": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "create",
+                        "edit",
+                        "delete"
+                      ]
+                    },
+                    "maxItems": 3
                   },
                   "reason": {
                     "type": "string",
@@ -46587,6 +46697,21 @@
                     "maxLength": 160,
                     "default": ""
                   },
+                  "dashboard": {
+                    "type": "string",
+                    "enum": [
+                      "platform",
+                      "operations",
+                      "finance",
+                      "business",
+                      "support",
+                      "riders",
+                      "marketing",
+                      "analytics",
+                      "viewer"
+                    ],
+                    "default": "viewer"
+                  },
                   "sections": {
                     "type": "array",
                     "items": {
@@ -46683,10 +46808,23 @@
                         "messages",
                         "safety",
                         "privacy",
-                        "jobs"
+                        "jobs",
+                        "exports"
                       ]
                     },
-                    "maxItems": 20
+                    "maxItems": 21
+                  },
+                  "without": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "create",
+                        "edit",
+                        "delete"
+                      ]
+                    },
+                    "maxItems": 3
                   },
                   "reason": {
                     "type": "string",
@@ -46819,6 +46957,20 @@
                     "type": "string",
                     "maxLength": 160,
                     "default": ""
+                  },
+                  "dashboard": {
+                    "type": "string",
+                    "enum": [
+                      "platform",
+                      "operations",
+                      "finance",
+                      "business",
+                      "support",
+                      "riders",
+                      "marketing",
+                      "analytics",
+                      "viewer"
+                    ]
                   }
                 },
                 "required": [
@@ -59266,6 +59418,1882 @@
                     "newPlaces",
                     "staff",
                     "code"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/dashboard": {
+      "get": {
+        "summary": "The dashboard of the role of whoever asks. Which one it is, and every figure on it, is decided here and can’t be asked for",
+        "tags": [
+          "Admin: dashboards"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "number"
+            },
+            "required": false,
+            "name": "days",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "days": {
+                      "type": "integer"
+                    },
+                    "dashboard": {
+                      "type": "string",
+                      "enum": [
+                        "platform",
+                        "operations",
+                        "finance",
+                        "business",
+                        "support",
+                        "riders",
+                        "marketing",
+                        "analytics",
+                        "viewer"
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "note": {
+                      "type": "string"
+                    },
+                    "groups": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "title": {
+                            "type": "string"
+                          },
+                          "widgets": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "key": {
+                                  "type": "string",
+                                  "enum": [
+                                    "orders_all",
+                                    "orders_today",
+                                    "orders_active",
+                                    "orders_pending",
+                                    "orders_preparing",
+                                    "orders_awaiting_rider",
+                                    "orders_unassigned",
+                                    "deliveries_active",
+                                    "deliveries_late",
+                                    "deliveries_failed",
+                                    "orders_completed",
+                                    "completion_rate",
+                                    "cancellation_rate",
+                                    "riders_active",
+                                    "riders_available",
+                                    "riders_delivering",
+                                    "riders_waiting",
+                                    "riders_documents",
+                                    "riders_cash",
+                                    "riders_suspended",
+                                    "riders_on_time",
+                                    "businesses_all",
+                                    "businesses_waiting",
+                                    "businesses_approved",
+                                    "businesses_rejected",
+                                    "businesses_suspended",
+                                    "businesses_active",
+                                    "businesses_online",
+                                    "businesses_ordering",
+                                    "businesses_new",
+                                    "businesses_issues",
+                                    "customers_all",
+                                    "customers_online",
+                                    "customers_new",
+                                    "customers_ordering",
+                                    "customers_repeat",
+                                    "customers_kept",
+                                    "gmv",
+                                    "collections",
+                                    "revenue",
+                                    "commissions",
+                                    "delivery_fees",
+                                    "service_fees",
+                                    "rider_pay",
+                                    "settled",
+                                    "riders_paid",
+                                    "refunded",
+                                    "merchant_balances",
+                                    "rider_liabilities",
+                                    "settlements_pending",
+                                    "payouts_pending",
+                                    "refunds_waiting",
+                                    "payments_failed",
+                                    "payments_unreconciled",
+                                    "tickets_open",
+                                    "tickets_unassigned",
+                                    "tickets_urgent",
+                                    "tickets_unanswered",
+                                    "tickets_resolved",
+                                    "tickets_minutes",
+                                    "disputes_open",
+                                    "promo_orders",
+                                    "promo_running",
+                                    "promo_ending",
+                                    "coupon_uses",
+                                    "referrals_paid",
+                                    "promo_spend",
+                                    "orders_growth",
+                                    "gmv_growth",
+                                    "revenue_growth",
+                                    "businesses_growth",
+                                    "place_top",
+                                    "category_top",
+                                    "health_bad"
+                                  ]
+                                },
+                                "label": {
+                                  "type": "string"
+                                },
+                                "note": {
+                                  "type": "string"
+                                },
+                                "kind": {
+                                  "type": "string",
+                                  "enum": [
+                                    "count",
+                                    "money",
+                                    "percent",
+                                    "change",
+                                    "minutes",
+                                    "text"
+                                  ]
+                                },
+                                "value": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number"
+                                    },
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "path": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "period": {
+                                  "type": "boolean"
+                                },
+                                "alert": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "key",
+                                "label",
+                                "note",
+                                "kind",
+                                "value",
+                                "path",
+                                "period",
+                                "alert"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "title",
+                          "widgets"
+                        ]
+                      }
+                    },
+                    "hidden": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "enum": [
+                              "orders_all",
+                              "orders_today",
+                              "orders_active",
+                              "orders_pending",
+                              "orders_preparing",
+                              "orders_awaiting_rider",
+                              "orders_unassigned",
+                              "deliveries_active",
+                              "deliveries_late",
+                              "deliveries_failed",
+                              "orders_completed",
+                              "completion_rate",
+                              "cancellation_rate",
+                              "riders_active",
+                              "riders_available",
+                              "riders_delivering",
+                              "riders_waiting",
+                              "riders_documents",
+                              "riders_cash",
+                              "riders_suspended",
+                              "riders_on_time",
+                              "businesses_all",
+                              "businesses_waiting",
+                              "businesses_approved",
+                              "businesses_rejected",
+                              "businesses_suspended",
+                              "businesses_active",
+                              "businesses_online",
+                              "businesses_ordering",
+                              "businesses_new",
+                              "businesses_issues",
+                              "customers_all",
+                              "customers_online",
+                              "customers_new",
+                              "customers_ordering",
+                              "customers_repeat",
+                              "customers_kept",
+                              "gmv",
+                              "collections",
+                              "revenue",
+                              "commissions",
+                              "delivery_fees",
+                              "service_fees",
+                              "rider_pay",
+                              "settled",
+                              "riders_paid",
+                              "refunded",
+                              "merchant_balances",
+                              "rider_liabilities",
+                              "settlements_pending",
+                              "payouts_pending",
+                              "refunds_waiting",
+                              "payments_failed",
+                              "payments_unreconciled",
+                              "tickets_open",
+                              "tickets_unassigned",
+                              "tickets_urgent",
+                              "tickets_unanswered",
+                              "tickets_resolved",
+                              "tickets_minutes",
+                              "disputes_open",
+                              "promo_orders",
+                              "promo_running",
+                              "promo_ending",
+                              "coupon_uses",
+                              "referrals_paid",
+                              "promo_spend",
+                              "orders_growth",
+                              "gmv_growth",
+                              "revenue_growth",
+                              "businesses_growth",
+                              "place_top",
+                              "category_top",
+                              "health_bad"
+                            ]
+                          },
+                          "label": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "label"
+                        ]
+                      }
+                    },
+                    "charts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string",
+                            "enum": [
+                              "sales",
+                              "money",
+                              "deliveries",
+                              "registrations",
+                              "trips",
+                              "tickets",
+                              "customers",
+                              "offers",
+                              "orders"
+                            ]
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "names": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "money": {
+                            "type": "boolean"
+                          },
+                          "points": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "day": {
+                                  "type": "string"
+                                },
+                                "values": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "number"
+                                  }
+                                }
+                              },
+                              "required": [
+                                "day",
+                                "values"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "label",
+                          "names",
+                          "money",
+                          "points"
+                        ]
+                      }
+                    },
+                    "blocks": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "live",
+                          "problems",
+                          "unassigned",
+                          "late",
+                          "feed",
+                          "health",
+                          "manage",
+                          "owed",
+                          "collected",
+                          "checks",
+                          "applications",
+                          "sellers",
+                          "riderboard",
+                          "tickets",
+                          "disputes",
+                          "offers",
+                          "categories",
+                          "places"
+                        ]
+                      }
+                    },
+                    "tasks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "support",
+                              "disputes",
+                              "case"
+                            ]
+                          },
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id",
+                          "title",
+                          "at"
+                        ]
+                      }
+                    },
+                    "approvals": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "by": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "title",
+                          "by",
+                          "at"
+                        ]
+                      }
+                    },
+                    "activity": {
+                      "type": "object",
+                      "properties": {
+                        "everyone": {
+                          "type": "boolean"
+                        },
+                        "rows": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "by": {
+                                "type": "string"
+                              },
+                              "action": {
+                                "type": "string"
+                              },
+                              "target": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "at",
+                              "by",
+                              "action",
+                              "target"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "everyone",
+                        "rows"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "at",
+                    "days",
+                    "dashboard",
+                    "title",
+                    "note",
+                    "groups",
+                    "hidden",
+                    "charts",
+                    "blocks",
+                    "tasks",
+                    "approvals",
+                    "activity"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "Sort and hide figures on your own dashboard. It can’t add one your role doesn’t have",
+        "tags": [
+          "Admin: dashboards"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "order": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "orders_all",
+                        "orders_today",
+                        "orders_active",
+                        "orders_pending",
+                        "orders_preparing",
+                        "orders_awaiting_rider",
+                        "orders_unassigned",
+                        "deliveries_active",
+                        "deliveries_late",
+                        "deliveries_failed",
+                        "orders_completed",
+                        "completion_rate",
+                        "cancellation_rate",
+                        "riders_active",
+                        "riders_available",
+                        "riders_delivering",
+                        "riders_waiting",
+                        "riders_documents",
+                        "riders_cash",
+                        "riders_suspended",
+                        "riders_on_time",
+                        "businesses_all",
+                        "businesses_waiting",
+                        "businesses_approved",
+                        "businesses_rejected",
+                        "businesses_suspended",
+                        "businesses_active",
+                        "businesses_online",
+                        "businesses_ordering",
+                        "businesses_new",
+                        "businesses_issues",
+                        "customers_all",
+                        "customers_online",
+                        "customers_new",
+                        "customers_ordering",
+                        "customers_repeat",
+                        "customers_kept",
+                        "gmv",
+                        "collections",
+                        "revenue",
+                        "commissions",
+                        "delivery_fees",
+                        "service_fees",
+                        "rider_pay",
+                        "settled",
+                        "riders_paid",
+                        "refunded",
+                        "merchant_balances",
+                        "rider_liabilities",
+                        "settlements_pending",
+                        "payouts_pending",
+                        "refunds_waiting",
+                        "payments_failed",
+                        "payments_unreconciled",
+                        "tickets_open",
+                        "tickets_unassigned",
+                        "tickets_urgent",
+                        "tickets_unanswered",
+                        "tickets_resolved",
+                        "tickets_minutes",
+                        "disputes_open",
+                        "promo_orders",
+                        "promo_running",
+                        "promo_ending",
+                        "coupon_uses",
+                        "referrals_paid",
+                        "promo_spend",
+                        "orders_growth",
+                        "gmv_growth",
+                        "revenue_growth",
+                        "businesses_growth",
+                        "place_top",
+                        "category_top",
+                        "health_bad"
+                      ]
+                    },
+                    "maxItems": 74
+                  },
+                  "hidden": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "orders_all",
+                        "orders_today",
+                        "orders_active",
+                        "orders_pending",
+                        "orders_preparing",
+                        "orders_awaiting_rider",
+                        "orders_unassigned",
+                        "deliveries_active",
+                        "deliveries_late",
+                        "deliveries_failed",
+                        "orders_completed",
+                        "completion_rate",
+                        "cancellation_rate",
+                        "riders_active",
+                        "riders_available",
+                        "riders_delivering",
+                        "riders_waiting",
+                        "riders_documents",
+                        "riders_cash",
+                        "riders_suspended",
+                        "riders_on_time",
+                        "businesses_all",
+                        "businesses_waiting",
+                        "businesses_approved",
+                        "businesses_rejected",
+                        "businesses_suspended",
+                        "businesses_active",
+                        "businesses_online",
+                        "businesses_ordering",
+                        "businesses_new",
+                        "businesses_issues",
+                        "customers_all",
+                        "customers_online",
+                        "customers_new",
+                        "customers_ordering",
+                        "customers_repeat",
+                        "customers_kept",
+                        "gmv",
+                        "collections",
+                        "revenue",
+                        "commissions",
+                        "delivery_fees",
+                        "service_fees",
+                        "rider_pay",
+                        "settled",
+                        "riders_paid",
+                        "refunded",
+                        "merchant_balances",
+                        "rider_liabilities",
+                        "settlements_pending",
+                        "payouts_pending",
+                        "refunds_waiting",
+                        "payments_failed",
+                        "payments_unreconciled",
+                        "tickets_open",
+                        "tickets_unassigned",
+                        "tickets_urgent",
+                        "tickets_unanswered",
+                        "tickets_resolved",
+                        "tickets_minutes",
+                        "disputes_open",
+                        "promo_orders",
+                        "promo_running",
+                        "promo_ending",
+                        "coupon_uses",
+                        "referrals_paid",
+                        "promo_spend",
+                        "orders_growth",
+                        "gmv_growth",
+                        "revenue_growth",
+                        "businesses_growth",
+                        "place_top",
+                        "category_top",
+                        "health_bad"
+                      ]
+                    },
+                    "maxItems": 74
+                  }
+                },
+                "required": [
+                  "order",
+                  "hidden"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/dispatch": {
+      "get": {
+        "summary": "Jobs no rider has taken, and the free riders nearest to each",
+        "tags": [
+          "Admin: dashboards"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "jobs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "business": {
+                            "type": "string"
+                          },
+                          "from": {
+                            "type": "string"
+                          },
+                          "to": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "orders": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^[0-9a-f]{24}$"
+                                },
+                                "number": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "number"
+                              ]
+                            }
+                          },
+                          "since": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "distanceKm": {
+                            "type": "number"
+                          },
+                          "pays": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "cash": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "declinedBy": {
+                            "type": "integer"
+                          },
+                          "riders": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^[0-9a-f]{24}$"
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "vehicle": {
+                                  "type": "string"
+                                },
+                                "km": {
+                                  "type": "number"
+                                },
+                                "fresh": {
+                                  "type": "boolean"
+                                },
+                                "cannot": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name",
+                                "vehicle",
+                                "km",
+                                "fresh",
+                                "cannot"
+                              ]
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "business",
+                          "from",
+                          "to",
+                          "orders",
+                          "since",
+                          "distanceKm",
+                          "pays",
+                          "cash",
+                          "declinedBy",
+                          "riders"
+                        ]
+                      }
+                    },
+                    "free": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "jobs",
+                    "free"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/dispatch/{id}/assign": {
+      "post": {
+        "summary": "Give a waiting job to a rider who is online and free. They can still hand it back",
+        "tags": [
+          "Admin: dashboards"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "riderId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{24}$"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 300
+                  }
+                },
+                "required": [
+                  "riderId",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/orders/{id}/recommend-refund": {
+      "post": {
+        "summary": "Recommend a refund for a delivered order. Someone else, who may decide refunds, decides",
+        "tags": [
+          "Admin: dashboards"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "amount": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 300
+                  }
+                },
+                "required": [
+                  "amount",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/communications": {
+      "get": {
+        "summary": "Every answer to a ticket and every call or message staff noted, newest first",
+        "tags": [
+          "Admin: dashboards"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 80,
+              "default": ""
+            },
+            "required": false,
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 30,
+              "default": "all"
+            },
+            "required": false,
+            "name": "view",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "by": {
+                            "type": "string"
+                          },
+                          "how": {
+                            "type": "string"
+                          },
+                          "who": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "customer",
+                              "business",
+                              "rider"
+                            ]
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "path": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "at",
+                          "by",
+                          "how",
+                          "who",
+                          "kind",
+                          "text",
+                          "path"
+                        ]
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "pageSize": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "rows",
+                    "total",
+                    "page",
+                    "pageSize"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/segments": {
+      "get": {
+        "summary": "How many customers are new, active, quiet or haven’t ordered, and how many agreed to offers. Never who",
+        "tags": [
+          "Admin: dashboards"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "segments": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "note": {
+                            "type": "string"
+                          },
+                          "people": {
+                            "type": "integer"
+                          },
+                          "agreed": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "label",
+                          "note",
+                          "people",
+                          "agreed"
+                        ]
+                      }
+                    },
+                    "estates": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "estate": {
+                            "type": "string"
+                          },
+                          "people": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "estate",
+                          "people"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "segments",
+                    "estates"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/finance/cash": {
+      "get": {
+        "summary": "Cash riders hold, against the ledger, and what was handed in lately",
+        "tags": [
+          "Admin: dashboards"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "held": {
+                      "type": "integer"
+                    },
+                    "books": {
+                      "type": "integer"
+                    },
+                    "collected": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "handedIn": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "riders": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "cash": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "lastHandedIn": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "overLimit": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "cash",
+                          "lastHandedIn",
+                          "overLimit"
+                        ]
+                      }
+                    },
+                    "recent": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "rider": {
+                            "type": "string"
+                          },
+                          "amount": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "by": {
+                            "type": "string"
+                          },
+                          "note": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "at",
+                          "rider",
+                          "amount",
+                          "by",
+                          "note"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "held",
+                    "books",
+                    "collected",
+                    "handedIn",
+                    "riders",
+                    "recent"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/business-issues": {
+      "get": {
+        "summary": "Businesses with an open ticket, a dispute about an order, or a case",
+        "tags": [
+          "Admin: dashboards"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 80,
+              "default": ""
+            },
+            "required": false,
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 30,
+              "default": "all"
+            },
+            "required": false,
+            "name": "view",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "tickets": {
+                            "type": "integer"
+                          },
+                          "disputes": {
+                            "type": "integer"
+                          },
+                          "cases": {
+                            "type": "integer"
+                          },
+                          "since": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "status",
+                          "tickets",
+                          "disputes",
+                          "cases",
+                          "since"
+                        ]
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "pageSize": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "rows",
+                    "total",
+                    "page",
+                    "pageSize"
                   ]
                 }
               }

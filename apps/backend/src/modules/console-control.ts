@@ -475,6 +475,7 @@ export function consoleControlRoutes(api: Api, deps: Deps): void {
     ...privacy,
     method: 'post',
     path: '/v1/admin/disclosures',
+    kind: 'create',
     summary:
       'Ask to give an authority someone’s details. It always needs a second person, and is kept for good.',
     body: disclosureBody,

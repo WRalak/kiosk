@@ -267,6 +267,8 @@ export const approvalConfig = z.strictObject({
   staff: flag(true),
   /** A message to more people than this. */
   messageOver: z.number().int().min(0).max(1_000_000).default(500),
+  /** A code KIOSK pays for, with a budget above this. */
+  promotionOver: amount(5000),
   /** A request nobody has answered after this long is dropped. */
   expireHours: z.number().int().min(1).max(168).default(24),
 });

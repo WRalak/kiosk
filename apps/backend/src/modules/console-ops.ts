@@ -37,6 +37,7 @@ import {
   lookupQuery,
   lookupResponse,
   newPromotionBody,
+  promotionStarted,
   objectId,
   okResponse,
   pageQuery,
@@ -72,6 +73,7 @@ import { closeOrder, isClosed } from '../services/orders';
 import { moveCredit, payReferral } from '../services/rewards';
 import { moveRiderCash } from '../services/settle';
 import { activeCustomer, openShops, VIEWS } from '../services/now';
+import { HAS_ISSUE, SOLD_LATELY } from '../services/widgets';
 import { TOO_OLD, trackingOf } from '../services/tracking';
 import { centres } from '../services/zones';
 import { countryNow } from '../country';
@@ -255,6 +257,9 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         today: VIEWS.today(),
         pending: VIEWS.pending(),
         progress: { status: { $nin: ['delivered', 'cancelled', 'rejected'] } },
+        kitchen: VIEWS.kitchen(),
+        unassigned: VIEWS.unassigned(),
+        late: VIEWS.late(),
         // In the app but not paid for yet, so the shop hasn't seen it.
         unpaid: {
           status: 'pending',
@@ -404,6 +409,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
     ...orders,
     method: 'post',
     path: '/v1/admin/orders/:id/photo',
+    kind: 'view',
     summary: 'A short-lived link to the delivery photo',
     params: id,
     response: linkResponse,
@@ -597,6 +603,10 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         }),
         ...((CATEGORY_KEYS as string[]).includes(query.view) && { category: query.view as Category }),
         ...(query.view === 'open' && { id: { $in: await openShops() } }),
+        ...(query.view === 'selling' && { $sql: SOLD_LATELY() }),
+        ...(query.view === 'new' && { createdAt: { $gte: dayStart(29) } }),
+        ...(query.view === 'branches' && { parentId: { $exists: true } }),
+        ...(query.view === 'issues' && { $sql: HAS_ISSUE }),
         ...(query.q && { name: like(query.q) }),
       };
       const { skip, limit } = paging(query.page);
@@ -781,6 +791,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
     ...docs,
     method: 'post',
     path: '/v1/admin/documents/:kind/:id/link',
+    kind: 'view',
     summary: 'A link to one private document that stops working after five minutes',
     body: documentLinkBody,
     response: linkResponse,
@@ -1445,20 +1456,11 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
     summary: 'KIOSK’s own codes, advertising campaigns and referrals',
     handler: promotionList,
   });
-  api.route({
-    ...promotions,
-    method: 'post',
-    path: '/v1/admin/promotions',
-    summary: 'Start a code that KIOSK pays for, with a budget it can’t pass',
-    status: 201,
-    body: newPromotionBody,
-    handler: async ({ body }, req) => {
-      const { maxDiscount, perCustomer, maxUses, startsAt, endsAt, ...rest } = body;
-      const limits = await configAt('promotions');
-      if (rest.type === 'percent' && rest.value > limits.maxPercent)
-        throw new ApiError(400, 'TOO_BIG', `Offers can be up to ${limits.maxPercent}% off.`);
-      if (Date.parse(endsAt) - Date.parse(startsAt) > limits.maxDaysLong * DAY)
-        throw new ApiError(400, 'TOO_LONG', `Offers can run for up to ${limits.maxDaysLong} days.`);
+  const startPromotion = twoPeople(
+    deps,
+    'promotion',
+    newPromotionBody,
+    async (req, { maxDiscount, perCustomer, maxUses, startsAt, endsAt, ...rest }) => {
       if (await Promotion.exists({ code: rest.code, active: true }))
         throw new ApiError(409, 'CODE_TAKEN', 'That code is already in use.');
       await act(
@@ -1467,20 +1469,45 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         rest.code,
         (session) =>
           Promotion.create(
-            [
-              {
-                ...rest,
-                startsAt: new Date(startsAt),
-                endsAt: new Date(endsAt),
-                ...(maxDiscount && { maxDiscount }),
-                ...(perCustomer && { perCustomer }),
-                ...(maxUses && { maxUses }),
-              },
-            ],
+            {
+              ...rest,
+              startsAt: new Date(startsAt),
+              endsAt: new Date(endsAt),
+              ...(maxDiscount && { maxDiscount }),
+              ...(perCustomer && { perCustomer }),
+              ...(maxUses && { maxUses }),
+            },
             { session },
           ),
+        { subject: ['promotion', rest.code], after: rest },
       );
-      return promotionList();
+    },
+  );
+  api.route({
+    ...promotions,
+    method: 'post',
+    path: '/v1/admin/promotions',
+    summary: 'Start a code that KIOSK pays for, with a budget it can’t pass',
+    status: 201,
+    body: newPromotionBody,
+    response: promotionStarted,
+    handler: async ({ body }, req) => {
+      const limits = await configAt('promotions');
+      if (body.type === 'percent' && body.value > limits.maxPercent)
+        throw new ApiError(400, 'TOO_BIG', `Offers can be up to ${limits.maxPercent}% off.`);
+      if (Date.parse(body.endsAt) - Date.parse(body.startsAt) > limits.maxDaysLong * DAY)
+        throw new ApiError(400, 'TOO_LONG', `Offers can run for up to ${limits.maxDaysLong} days.`);
+      if (await Promotion.exists({ code: body.code, active: true }))
+        throw new ApiError(409, 'CODE_TAKEN', 'That code is already in use.');
+      const { promotionOver } = await configAt('approvals');
+      const done = await startPromotion(req, body.budget > promotionOver, body, {
+        title: `Code ${body.code}: ${body.name}`,
+        detail: `KIOSK pays up to ${formatMoney(body.budget)}`,
+        amount: body.budget,
+        subject: ['promotion', body.code],
+        reason: 'A code KIOSK pays for, above the limit for one person',
+      });
+      return { ...(await promotionList()), ...done };
     },
   });
   api.route({

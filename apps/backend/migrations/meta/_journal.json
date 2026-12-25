@@ -57,6 +57,13 @@
       "when": 1798195304154,
       "tag": "0007_admin_team",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798205700760,
+      "tag": "0008_role_dashboards",
+      "breakpoints": true
     }
   ]
 }

@@ -96,6 +96,10 @@ export function consoleCareRoutes(api: Api, deps: Deps): void {
           pending: { status: 'open', stage: 'pending' },
           escalated: { status: 'open', stage: 'escalated' },
           urgent: { status: 'open', priority: { $in: ['urgent', 'high'] } },
+          unanswered: { status: 'open', firstReplyAt: { $exists: false } },
+          business: { status: 'open', role: 'business' },
+          delivery: { status: 'open', topic: 'delivery' },
+          refund: { status: 'open', topic: 'refund' },
           resolved: { status: 'resolved' },
         };
         const match = {

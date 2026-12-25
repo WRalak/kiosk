@@ -60,6 +60,7 @@ export default async function Refunds({ searchParams }: PageProps<'/refunds'>) {
             </td>
             <td className="max-w-64">
               {r.reason}
+              {r.byStaff && <span className="block text-xs text-muted">Recommended by staff</span>}
               <div className="text-xs text-muted">{`${KIND[r.kind]} · ${when(r.at)}`}</div>
             </td>
             <td>

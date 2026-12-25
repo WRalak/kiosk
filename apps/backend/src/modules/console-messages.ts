@@ -1,4 +1,4 @@
-import { LANGUAGES, READY_LANGUAGES } from '@kiosk/shared-types';
+import { LANGUAGES, MESSAGE_KINDS, READY_LANGUAGES } from '@kiosk/shared-types';
 import { formatPhone, maskPhone } from '@kiosk/utilities';
 import {
   adminMessage,
@@ -94,6 +94,9 @@ export function consoleMessageRoutes(api: Api, deps: Deps): void {
       const match = {
         ...(['draft', 'waiting', 'scheduled', 'sending', 'sent', 'cancelled'].includes(query.view) && {
           status: query.view as BroadcastDoc['status'],
+        }),
+        ...((MESSAGE_KINDS as readonly string[]).includes(query.view) && {
+          kind: query.view as BroadcastDoc['kind'],
         }),
         ...(query.q && {
           $sql: sql`${t.broadcasts.texts}::text ilike ${`%${query.q.replace(/[%_\\]/g, '\\$&')}%`}`,

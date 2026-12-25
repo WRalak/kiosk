@@ -48,6 +48,8 @@ export default async function Transactions({ searchParams }: PageProps<'/transac
         views={[
           ['all', 'All'],
           ['mpesa', 'M-Pesa'],
+          ['airtel', 'Airtel Money'],
+          ['card', 'Cards'],
           ['unmatched', 'Unmatched'],
           ['pending', 'Pending'],
           ['confirmed', 'Confirmed'],

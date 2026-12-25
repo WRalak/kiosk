@@ -3,21 +3,37 @@
 import type { AdminUser } from '@kiosk/validation';
 import {
   BellRing,
+  Bike,
   ChartColumn,
   ChevronDown,
   CircleDollarSign,
+  CreditCard,
+  Download,
+  Ellipsis,
+  Landmark,
   LayoutDashboard,
   LifeBuoy,
   LogOut,
+  MapPin,
+  Megaphone,
   Menu,
+  MessageSquareWarning,
   Radar,
   ReceiptText,
+  Scale,
   Search,
+  Send,
   Server,
   Settings,
   ShieldCheck,
   Store,
+  Tags,
+  Ticket,
+  TriangleAlert,
+  Undo2,
   UserCheck,
+  UserPlus,
+  Users,
   X,
   type LucideIcon,
 } from 'lucide-react';
@@ -30,22 +46,40 @@ import { Busy } from './busy';
 import { CountrySwitch } from './country';
 import { Logo } from './logo';
 
-const ICONS: Record<string, LucideIcon> = {
-  Overview: LayoutDashboard,
-  'Live operations': Radar,
-  Marketplace: Store,
-  Orders: ReceiptText,
-  Finance: CircleDollarSign,
-  'Support and safety': LifeBuoy,
-  Analytics: ChartColumn,
-  Configuration: Settings,
-  System: Server,
-  Administration: ShieldCheck,
-};
+/** The first word that fits. */
+const ICONS: [RegExp, LucideIcon][] = [
+  [/overview/i, LayoutDashboard],
+  [/^live/i, Radar],
+  [/issue|alert/i, TriangleAlert],
+  [/dispatch/i, Send],
+  [/export/i, Download],
+  [/report|analytics|performance/i, ChartColumn],
+  [/marketplace|business/i, Store],
+  [/^orders|transactions/i, ReceiptText],
+  [/payout|settlement/i, Landmark],
+  [/^payments/i, CreditCard],
+  [/finance|commission/i, CircleDollarSign],
+  [/refund/i, Undo2],
+  [/reconciliation|dispute/i, Scale],
+  [/application|admin/i, UserCheck],
+  [/verification|audit/i, ShieldCheck],
+  [/branch|zone/i, MapPin],
+  [/categor/i, Tags],
+  [/customer/i, Users],
+  [/rider/i, Bike],
+  [/support|tickets/i, LifeBuoy],
+  [/complaint/i, MessageSquareWarning],
+  [/marketing|campaign|announcement/i, Megaphone],
+  [/promotion|coupon/i, Ticket],
+  [/referral/i, UserPlus],
+  [/configuration/i, Settings],
+  [/system/i, Server],
+];
+const iconOf = (name: string) => ICONS.find(([fits]) => fits.test(name))?.[1] ?? Ellipsis;
 const usePlace = (me: AdminUser) => {
   const path = usePathname();
   const query = useSearchParams();
-  const menu = menuFor(me.sections);
+  const menu = menuFor(me, me.dashboard);
   return { menu, at: whereIs(menu, path, query) };
 };
 const LINE = 'flex min-h-9 w-full items-center gap-3 rounded-lg px-3 text-[13px] font-semibold';
@@ -76,9 +110,10 @@ export function Nav({ me }: { me: AdminUser }) {
         className={`${open ? '' : 'hidden'} flex-1 space-y-0.5 overflow-y-auto px-2 pb-4 lg:block`}
       >
         {menu.map((g) => {
-          const Icon = ICONS[g.name]!;
+          const Icon = iconOf(g.name);
           const inside = at?.group.name === g.name;
-          const shown = chosen[g.name] ?? (inside || g.name === 'Live operations');
+          const shown =
+            chosen[g.name] ?? (inside || g.name === 'Live operations' || (menu.length < 5 && g.key === 'e'));
           const only = g.items.length === 1 ? g.items[0]! : null;
           if (only)
             return (
@@ -148,7 +183,7 @@ export function TopBar({ me, role }: { me: AdminUser; role: string }) {
   const field = useRef<HTMLInputElement>(null);
   const help = useRef<HTMLDialogElement>(null);
   const router = useRouter();
-  const menu = menuFor(me.sections);
+  const menu = menuFor(me, me.dashboard);
   useEffect(() => {
     let after = 0;
     const press = (e: KeyboardEvent) => {

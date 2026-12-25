@@ -410,6 +410,7 @@ describe('roles', () => {
       sections: ['orders', 'zones'],
       manage: ['orders', 'zones'],
       powers: ['dispatch'],
+      without: [],
     });
     expect((await boss.get('/v1/admin/me')).body.powers).toHaveLength(ADMIN_POWER_KEYS.length);
   });

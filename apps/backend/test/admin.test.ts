@@ -33,7 +33,13 @@ describe('staff sign-in', () => {
     await admin.attempt(app, { email: 'nobody@kiosk.co.ke' }).expect(401);
     await admin.attempt(app).set('X-Service-Token', 'wrong').expect(401);
     const res = await admin.attempt(app).expect(200);
-    expect(res.body.user.sections).toEqual(['overview', 'businesses', 'approvals', 'compliance']);
+    expect(res.body.user.sections).toEqual([
+      'overview',
+      'businesses',
+      'approvals',
+      'categories',
+      'compliance',
+    ]);
     expect(await AuditLog.count({ outcome: 'failed' })).toBe(3);
   });
 

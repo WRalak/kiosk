@@ -1,5 +1,4 @@
 import { sql } from 'drizzle-orm';
-import { formatMoney } from '@kiosk/utilities';
 import { CLOSED_ORDER_STATUSES } from '@kiosk/shared-types';
 import {
   nearQuery,
@@ -31,8 +30,7 @@ import { Account } from '../models/identity';
 import { Business, Order, Rider, type OrderDoc } from '../models/marketplace';
 import { Refund, Ticket } from '../models/payments';
 import { photo, toCards } from '../services/catalog';
-import { configAt } from '../services/config';
-import { refundable } from '../services/settle';
+import { askRefund } from '../services/settle';
 import { orderArrived, orderChanged } from '../services/events';
 import { closeOrder, deliveryPin, isClosed, NOT_THE_SHOP, placeOrder, quote } from '../services/orders';
 import { zoneNamed } from '../services/zones';
@@ -408,31 +406,7 @@ export function customerRoutes(api: Api, deps: Deps): void {
         return { ok: true as const };
       }
       const amount = body.amount;
-      const rules = await configAt('refunds');
-      if (order.status !== 'delivered')
-        throw new ApiError(409, 'NOT_DELIVERED', 'You can ask for money back once the order has arrived.');
-      const deliveredAt = order.deliveredAt ?? order.updatedAt;
-      if (Date.now() - deliveredAt.getTime() > rules.windowDays * 86_400_000)
-        throw new ApiError(409, 'TOO_LATE', `Refunds can be asked for within ${rules.windowDays} days.`);
-      await transaction(async (session) => {
-        // Counting on the order makes two requests at once take turns, so together they can't pass the total.
-        const paid = await Order.updateOne(
-          { id: order.id, paymentStatus: 'paid' },
-          { $inc: { refundRequests: 1 } },
-          { session },
-        );
-        if (!paid.matchedCount) throw new ApiError(409, 'NOT_PAID', 'This order hasn’t been paid.');
-        const left = await refundable(order, rules.serviceFeeRefundable, session);
-        if (amount > left)
-          throw new ApiError(
-            409,
-            'TOO_MUCH',
-            left > 0
-              ? `You can ask for up to ${formatMoney(left)}.`
-              : 'A refund for this order is already in progress.',
-          );
-        await Refund.create([{ orderId: order.id, amount, reason: body.reason }], { session });
-      });
+      await transaction(await askRefund(order, amount, body.reason));
       return { ok: true as const };
     },
   });

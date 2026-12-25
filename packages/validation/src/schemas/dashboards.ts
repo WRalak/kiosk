@@ -1,14 +1,19 @@
 import {
   ADMIN_SECTIONS,
+  BLOCK_KEYS,
   CATEGORY_KEYS,
+  CHART_KEYS,
+  DASHBOARDS,
   INCIDENT_LEVELS,
   ORDER_STATUSES,
   PAYMENT_METHODS,
   RIDER_STATUSES,
   SUBJECTS,
+  WIDGET_KEYS,
 } from '@kiosk/shared-types';
 import { z } from 'zod';
 import { isoDate, money, objectId } from './common';
+import { paged, reason } from './console';
 import { TRACKING_STAGES } from './live';
 
 const count = z.number().int();
@@ -100,6 +105,161 @@ export const adminRiderNow = z.object({
   deliveredToday: count,
 });
 export type AdminRiderNow = z.infer<typeof adminRiderNow>;
+
+// ---- The dashboard of one person ----
+
+export const dashboardQuery = z.strictObject({
+  /** 1 is today. Left out, it is the period this dashboard opens with. */
+  days: z.coerce
+    .number()
+    .pipe(z.union([1, 7, 30, 90].map((n) => z.literal(n))))
+    .optional(),
+});
+export const adminDashboard = z.object({
+  at: isoDate,
+  days: z.number().int(),
+  dashboard: z.enum(DASHBOARDS),
+  title: z.string(),
+  note: z.string(),
+  /** Only figures this person may see, in the order they chose. The others aren't counted at all. */
+  groups: z.array(
+    z.object({
+      title: z.string(),
+      widgets: z.array(
+        z.object({
+          key: z.enum(WIDGET_KEYS),
+          label: z.string(),
+          note: z.string(),
+          kind: z.enum(['count', 'money', 'percent', 'change', 'minutes', 'text']),
+          /** Null when there is nothing to work it out from yet. */
+          value: z.union([z.number(), z.string()]).nullable(),
+          /** The records behind it, when this person may open them. */
+          path: z.string().nullable(),
+          period: z.boolean(),
+          alert: z.boolean(),
+        }),
+      ),
+    }),
+  ),
+  hidden: z.array(z.object({ key: z.enum(WIDGET_KEYS), label: z.string() })),
+  charts: z.array(
+    z.object({
+      key: z.enum(CHART_KEYS),
+      label: z.string(),
+      names: z.array(z.string()),
+      money: z.boolean(),
+      points: z.array(z.object({ day: z.string(), values: z.array(z.number()) })),
+    }),
+  ),
+  blocks: z.array(z.enum(BLOCK_KEYS)),
+  /** Tickets and cases that are this person's to finish. */
+  tasks: z.array(
+    z.object({ kind: z.enum(['support', 'disputes', 'case']), id: objectId, title: z.string(), at: isoDate }),
+  ),
+  /** What others asked for that this person could decide. */
+  approvals: z.array(z.object({ id: objectId, title: z.string(), by: z.string(), at: isoDate })),
+  /** Everyone's for those who may read the audit log, and one's own for the rest. */
+  activity: z.object({
+    everyone: z.boolean(),
+    rows: z.array(z.object({ at: isoDate, by: z.string(), action: z.string(), target: z.string() })),
+  }),
+});
+export type AdminDashboard = z.infer<typeof adminDashboard>;
+export const layoutBody = z.strictObject({
+  order: z.array(z.enum(WIDGET_KEYS)).max(WIDGET_KEYS.length),
+  hidden: z.array(z.enum(WIDGET_KEYS)).max(WIDGET_KEYS.length),
+});
+
+/** Jobs no rider has taken, and who could. */
+export const adminDispatch = z.object({
+  jobs: z.array(
+    z.object({
+      id: objectId,
+      business: z.string(),
+      from: z.string(),
+      to: z.array(z.string()),
+      orders: z.array(z.object({ id: objectId, number: z.string() })),
+      since: isoDate,
+      distanceKm: z.number(),
+      pays: money,
+      cash: money,
+      declinedBy: count,
+      /** Free riders, nearest first. The distance is from a position of the last ten minutes, or their estate. */
+      riders: z.array(
+        z.object({
+          id: objectId,
+          name: z.string(),
+          vehicle: z.string(),
+          km: z.number(),
+          fresh: z.boolean(),
+          /** Why this rider can't take it, or null. */
+          cannot: z.string().nullable(),
+        }),
+      ),
+    }),
+  ),
+  free: count,
+});
+export const assignBody = z.strictObject({ riderId: objectId, reason });
+
+/** What support asks for on a customer's behalf. Someone with the permission for refunds decides. */
+export const recommendRefundBody = z.strictObject({ amount: money.min(1), reason });
+
+/** What staff said to people, and how, newest first. */
+export const adminCommunications = paged(
+  z.object({
+    at: isoDate,
+    by: z.string(),
+    how: z.string(),
+    /** Whom: a masked name for a customer, since the record behind it has the rest. */
+    who: z.string(),
+    kind: z.enum(['customer', 'business', 'rider']),
+    text: z.string(),
+    path: z.string().nullable(),
+  }),
+);
+
+/** How many customers are in each group. Never who. */
+export const adminSegments = z.object({
+  segments: z.array(
+    z.object({ key: z.string(), label: z.string(), note: z.string(), people: count, agreed: count }),
+  ),
+  estates: z.array(z.object({ estate: z.string(), people: count })),
+});
+
+/** Cash that riders collected and KIOSK hasn't got yet. */
+export const adminCash = z.object({
+  held: signed,
+  /** The same from the ledger. The two must agree. */
+  books: signed,
+  collected: money,
+  handedIn: money,
+  riders: z.array(
+    z.object({
+      id: objectId,
+      name: z.string(),
+      cash: money,
+      lastHandedIn: isoDate.nullable(),
+      overLimit: z.boolean(),
+    }),
+  ),
+  recent: z.array(
+    z.object({ at: isoDate, rider: z.string(), amount: money, by: z.string(), note: z.string() }),
+  ),
+});
+
+/** Businesses with something nobody has settled. */
+export const adminBusinessIssues = paged(
+  z.object({
+    id: objectId,
+    name: z.string(),
+    status: z.string(),
+    tickets: count,
+    disputes: count,
+    cases: count,
+    since: isoDate,
+  }),
+);
 
 // ---- Dashboards ----
 

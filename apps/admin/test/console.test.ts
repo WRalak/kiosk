@@ -1,6 +1,14 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
-import { ADMIN_ACCESS, ADMIN_ROLES, ADMIN_SECTIONS } from '@kiosk/shared-types';
+import {
+  ADMIN_ACCESS,
+  ADMIN_POWER_KEYS,
+  ADMIN_ROLES,
+  hasPower,
+  type AdminRole,
+  ADMIN_SECTIONS,
+  DASHBOARD_OF,
+} from '@kiosk/shared-types';
 import { CONFIG } from '@kiosk/validation';
 import { describe, expect, it } from 'vitest';
 import { ACTIONS, partsOf, resolve, type ActionName } from '@/lib/actions-list';
@@ -15,6 +23,7 @@ import {
   ksh,
   listQuery,
   MENU,
+  MENUS,
   menuFor,
   mayOpen,
   recordPath,
@@ -89,12 +98,17 @@ describe('buttons', () => {
   });
 });
 
+const who = (role: AdminRole) => ({
+  sections: ADMIN_ACCESS[role],
+  powers: ADMIN_POWER_KEYS.filter((p) => hasPower(role, p)),
+});
 describe('menu', () => {
-  const items = MENU.flatMap((g) => g.items);
-  const pages = items.flatMap((i) => [i, ...(i.more ?? [])]);
-  const all = menuFor(ADMIN_SECTIONS);
+  const pagesOf = (groups: ReturnType<typeof menuFor>) =>
+    groups.flatMap((g) => g.items).flatMap((i) => [i, ...(i.more ?? [])]);
+  const pages = pagesOf(MENU);
+  const all = menuFor({ sections: ADMIN_SECTIONS, powers: ADMIN_POWER_KEYS });
   const at = (path: string, query = '') => whereIs(all, path, new URLSearchParams(query));
-  it('has the owner’s ten parts, every address once and every section', () => {
+  it('has the owner’s twelve parts, every address once and every section', () => {
     expect(MENU.map((g) => g.name)).toEqual([
       'Overview',
       'Live operations',
@@ -102,49 +116,110 @@ describe('menu', () => {
       'Orders',
       'Finance',
       'Support and safety',
+      'Marketing',
       'Analytics',
+      'Admin management',
       'Configuration',
       'System',
-      'Administration',
+      'Audit and security',
     ]);
     expect(new Set(MENU.map((g) => g.key)).size).toBe(MENU.length);
     expect(new Set(pages.map((t) => t.path)).size).toBe(pages.length);
     for (const section of ADMIN_SECTIONS)
-      expect(pages.filter((t) => t.path === SECTIONS[section].path).map((t) => t.section)).toEqual([section]);
+      expect(pages.filter((t) => t.path === SECTIONS[section].path).map((t) => t.section)).toEqual([
+        // Everyone has a dashboard, whatever is on it.
+        section === 'overview' ? null : section,
+      ]);
+  });
+  it.each([
+    [
+      'operations',
+      'Operations overview',
+      'Live deliveries',
+      'Orders',
+      'Dispatch',
+      'Riders',
+      'Delivery issues',
+    ],
+    [
+      'finance',
+      'Finance overview',
+      'Transactions',
+      'Payments',
+      'Commissions',
+      'Merchant settlements',
+      'Rider payouts',
+      'Refunds',
+      'Reconciliation',
+    ],
+    [
+      'verification',
+      'Business overview',
+      'Applications',
+      'Verification',
+      'Businesses',
+      'Branches',
+      'Categories',
+      'Business reports',
+    ],
+    ['support', 'Support overview', 'Customers', 'Tickets', 'Complaints', 'Disputes', 'Refund requests'],
+    [
+      'rider_ops',
+      'Rider overview',
+      'Live deliveries',
+      'Dispatch',
+      'Riders',
+      'Delivery issues',
+      'Delivery zones',
+    ],
+    ['marketing', 'Marketing overview', 'Campaigns', 'Promotions', 'Coupons', 'Referrals', 'Announcements'],
+    [
+      'analyst',
+      'Analytics overview',
+      'Sales reports',
+      'Customer reports',
+      'Business reports',
+      'Rider reports',
+      'Geographic reports',
+      'Export reports',
+    ],
+    ['read_only', 'Overview'],
+  ] as const)('gives %s a menu of its own', (role, ...names) => {
+    const menu = menuFor(who(role), DASHBOARD_OF[role]);
+    expect(menu.map((g) => g.name).filter((n) => !['More', 'What you can see'].includes(n))).toEqual(names);
+    expect(new Set(menu.map((g) => g.key)).size).toBe(menu.length);
   });
   it('has a page for every line', () => {
     const root = new URL('../src/app/(console)', import.meta.url).pathname;
     const own = (path: string) => (path === '/' ? '' : path.replace('/prices/delivery', '/prices/[key]'));
-    for (const { path } of pages)
+    for (const { path } of Object.values(MENUS).flatMap(pagesOf))
       expect(existsSync(`${root}${own(path.split('?')[0]!)}/page.tsx`), path).toBe(true);
   });
   it('shows an analyst only totals', () => {
-    const open = pages.filter((t) => mayOpen(t, ADMIN_ACCESS.analyst)).map((t) => t.path);
+    const open = pagesOf(menuFor(who('analyst'), 'analytics')).map((t) => t.path);
     expect(open.sort()).toEqual([
       '/',
       '/alerts',
+      '/analytics/businesses',
+      '/analytics/categories',
+      '/analytics/customers',
       '/analytics/places',
+      '/analytics/retention',
+      '/analytics/riders',
       '/analytics/sales',
       '/growth',
+      '/promotions/analytics',
       '/pulse',
       '/reports',
-      '/requests',
-      '/search',
     ]);
   });
   it('never offers a page the role can’t open, and loses none that it can', () => {
     for (const role of ADMIN_ROLES) {
-      const shown = menuFor(ADMIN_ACCESS[role])
-        .flatMap((g) => g.items)
-        .flatMap((i) => [i, ...(i.more ?? [])]);
-      expect(shown.map((t) => t.path).sort()).toEqual(
-        pages
-          .filter((t) => mayOpen(t, ADMIN_ACCESS[role]))
-          // Without anything else of the team it is only the button at the top of every page.
-          .filter((t) => t.path !== '/requests' || role === 'super_admin')
-          .map((t) => t.path)
-          .sort(),
-      );
+      const shown = pagesOf(menuFor(who(role), DASHBOARD_OF[role]));
+      for (const t of shown) expect(mayOpen(t, who(role)), `${role} ${t.path}`).toBe(true);
+      const at = shown.map((t) => t.path.split('?')[0]);
+      for (const t of pages.filter((p) => p.section && mayOpen(p, who(role))))
+        expect(at, `${role} ${t.path}`).toContain(t.path.split('?')[0]);
     }
   });
   it('knows which line an address belongs to', () => {
@@ -158,7 +233,7 @@ describe('menu', () => {
       tab: { path: '/finance' },
     });
     expect(at('/')?.group.name).toBe('Overview');
-    expect(at('/requests')?.group.name).toBe('Administration');
+    expect(at('/requests')?.group.name).toBe('Admin management');
     expect(at('/team/people/abc/edit')?.tab.label).toBe('Administrators');
     expect(at('/account')).toBeNull();
     expect(recordPath('staff', 'abc')).toBe('/team/people/abc');

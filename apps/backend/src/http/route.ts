@@ -12,6 +12,24 @@ import { validationError } from './errors';
 extendZodWithOpenApi(z);
 
 type Schema = z.ZodType | undefined;
+export type ChangeKind = 'view' | 'own' | 'create' | 'edit' | 'delete';
+/** What a request does, kept off the request object. Set by the route itself, before anyone is let in. */
+const kinds = new WeakMap<Request, ChangeKind>();
+export const kindOf = (req: Request): ChangeKind => kinds.get(req) ?? 'edit';
+const OWN = /^\/v1\/admin\/(me|auth|live-ticket|dashboard|reveal|requests)(\/|$)/;
+const DELETES = /\/(delete|retire|discard|revoke|remove)$/;
+/** Looking, someone's own account, or a change to KIOSK's records: made, taken away or edited. */
+export const changeKind = (s: { method: string; path: string; status?: number }): ChangeKind =>
+  s.method === 'get'
+    ? 'view'
+    : OWN.test(s.path)
+      ? 'own'
+      : s.method === 'delete' || DELETES.test(s.path)
+        ? 'delete'
+        : s.status === 201
+          ? 'create'
+          : 'edit';
+
 type Out<S extends Schema> = S extends z.ZodType ? z.output<S> : undefined;
 export type Security = 'public' | 'session' | 'admin';
 
@@ -29,6 +47,8 @@ interface RouteSpec<P extends Schema, Q extends Schema, B extends Schema, R exte
   body?: B;
   response: R;
   status?: number;
+  /** For staff: what kind of change it is, where the method, address and status don't say. */
+  kind?: ChangeKind;
   handler: (
     input: { params: Out<P>; query: Out<Q>; body: Out<B> },
     req: Request,
@@ -60,7 +80,12 @@ export class Api {
     R extends z.ZodType = z.ZodType,
   >(spec: RouteSpec<P, Q, B, R>): void {
     this.document(spec);
-    this.router[spec.method](spec.path, ...(spec.use ?? []), async (req, res) => {
+    const kind = spec.kind ?? changeKind(spec);
+    const mark: RequestHandler = (req, _res, next) => {
+      kinds.set(req, kind);
+      next();
+    };
+    this.router[spec.method](spec.path, mark, ...(spec.use ?? []), async (req, res) => {
       const params = parse<P>(spec.params, req.params);
       const query = parse<Q>(spec.query, req.query);
       const body = parse<B>(spec.body, req.body ?? {});

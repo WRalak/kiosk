@@ -5,7 +5,9 @@ import {
   here,
   PAYMENT_LABELS,
   type AdminRole,
+  type AdminPower,
   type AdminSection,
+  type Dashboard,
   type Category,
   type OrderStatus,
   type Priority,
@@ -174,7 +176,7 @@ export const SECTIONS: Record<AdminSection, { label: string; path: string }> = {
   growth: { label: 'Growth', path: '/growth' },
   reports: { label: 'Export reports', path: '/reports' },
   settings: { label: 'Platform settings', path: '/settings' },
-  messaging: { label: 'Messages', path: '/messages' },
+  messaging: { label: 'All messages', path: '/messages' },
   health: { label: 'System health', path: '/health' },
   audit: { label: 'Audit logs', path: '/audit' },
   privacy: { label: 'Privacy requests', path: '/privacy-requests' },
@@ -185,25 +187,41 @@ export const SECTIONS: Record<AdminSection, { label: string; path: string }> = {
 export interface Tab {
   label: string;
   path: string;
-  section: AdminSection | null;
+  /** The part it needs, any one of several, or nothing in particular. */
+  section: AdminSection | readonly AdminSection[] | null;
+  /** The action it is for, on top of that. */
+  power?: AdminPower;
 }
 /** One line of the menu, and the pages behind it, which are shown as tabs. */
 export interface Item extends Tab {
   more?: Tab[];
 }
 const tab = (section: AdminSection): Tab => ({ ...SECTIONS[section], section });
-const page = (label: string, path: string, section: AdminSection | null, more?: Tab[]): Item => ({
+const page = (label: string, path: string, section: Tab['section'], more?: Tab[]): Item => ({
   label,
   path,
   section,
   ...(more && { more }),
 });
-/** The menu, in order. `key` follows G on the keyboard. */
-export const MENU: { name: string; key: string; items: Item[] }[] = [
+interface Group {
+  name: string;
+  key: string;
+  items: Item[];
+}
+/** It names free riders, so it takes both. */
+const DISPATCH: Item = { label: 'Dispatch', path: '/dispatch', section: 'riders', power: 'dispatch' };
+const RIDER_MAP: Item = {
+  label: 'Live riders map',
+  path: '/live/riders',
+  section: 'riders',
+  power: 'locate',
+};
+/** The whole console, in order. `key` follows G on the keyboard. */
+export const MENU: Group[] = [
   {
     name: 'Overview',
     key: 'o',
-    items: [{ ...tab('overview'), more: [page('Against other days', '/pulse', 'overview')] }],
+    items: [page('Platform overview', '/', null, [page('Against other days', '/pulse', 'overview')])],
   },
   {
     name: 'Live operations',
@@ -211,8 +229,10 @@ export const MENU: { name: string; key: string; items: Item[] }[] = [
     items: [
       page('Live command centre', '/live', 'orders'),
       page('Live deliveries', '/live/deliveries', 'orders'),
-      page('Live riders map', '/live/riders', 'riders'),
+      RIDER_MAP,
       page('Active orders', '/live/orders', 'orders'),
+      DISPATCH,
+      page('Delivery issues', '/live/issues', 'orders'),
       page('Operational alerts', '/alerts', 'overview'),
     ],
   },
@@ -221,7 +241,15 @@ export const MENU: { name: string; key: string; items: Item[] }[] = [
     key: 'm',
     items: [
       { ...tab('customers'), more: [page('Find anyone', '/search', null)] },
-      { ...tab('businesses'), more: [tab('approvals'), tab('compliance')] },
+      {
+        ...tab('businesses'),
+        more: [
+          tab('approvals'),
+          page('Branches', '/businesses?view=branches', 'businesses'),
+          tab('compliance'),
+          page('Complaints', '/businesses/complaints', 'businesses'),
+        ],
+      },
       { ...tab('riders'), more: [page('Applications', '/riders/applications', 'riders')] },
       tab('categories'),
       tab('products'),
@@ -244,35 +272,83 @@ export const MENU: { name: string; key: string; items: Item[] }[] = [
     key: 'f',
     items: [
       page('Financial overview', '/finance/overview', 'finance', [tab('finance')]),
-      tab('transactions'),
-      page('M-Pesa', '/transactions?view=mpesa', 'transactions'),
+      {
+        ...tab('transactions'),
+        more: [
+          page('M-Pesa', '/transactions?view=mpesa', 'transactions'),
+          page('Airtel Money', '/transactions?view=airtel', 'transactions'),
+          page('Cards', '/transactions?view=card', 'transactions'),
+        ],
+      },
+      page('Cash', '/finance/cash', 'finance'),
       page('Commissions', '/finance/ledger?account=commission_revenue', 'finance'),
       page('Merchant settlements', '/payouts?view=business', 'payouts', [tab('payouts')]),
       page('Rider payouts', '/payouts?view=rider', 'payouts'),
       tab('refunds'),
       page('Financial ledger', '/finance/ledger', 'finance'),
+      page('Reconciliation', '/finance/reconciliation', 'finance'),
     ],
   },
   {
     name: 'Support and safety',
     key: 's',
     items: [
-      { ...tab('support'), more: [page('Response times', '/support/times', 'support')] },
+      {
+        ...tab('support'),
+        more: [
+          page('Response times', '/support/times', 'support'),
+          page('Communication history', '/support/history', 'support'),
+        ],
+      },
       page('Complaints', '/safety?view=complaints', 'safety'),
       page('Reports', '/products?view=flagged', 'products'),
       { ...tab('safety'), more: [page('Shared details', '/safety/shared', 'safety')] },
-      tab('messaging'),
+    ],
+  },
+  {
+    name: 'Marketing',
+    key: 'k',
+    items: [
+      { ...tab('promotions'), more: [page('How they did', '/promotions/analytics', 'growth')] },
+      page('Coupons', '/promotions?view=coupons', 'promotions'),
+      page('Referrals', '/promotions?view=referrals', 'promotions'),
+      {
+        ...tab('messaging'),
+        more: [
+          page('Announcements', '/messages?view=announcement', 'messaging'),
+          page('Customer segments', '/messages/segments', 'messaging'),
+        ],
+      },
     ],
   },
   {
     name: 'Analytics',
     key: 'a',
     items: [
-      page('Sales', '/analytics/sales', 'growth', [tab('growth'), tab('reports')]),
-      page('Customers', '/analytics/customers', 'customers'),
-      page('Businesses', '/analytics/businesses', 'businesses'),
-      page('Riders', '/analytics/riders', 'riders'),
+      page('Sales analytics', '/analytics/sales', 'growth', [tab('growth'), tab('reports')]),
+      page(
+        'Customer analytics',
+        '/analytics/customers',
+        ['customers', 'growth'],
+        [page('Retention', '/analytics/retention', 'growth')],
+      ),
+      page('Business analytics', '/analytics/businesses', ['businesses', 'growth']),
+      page('Rider analytics', '/analytics/riders', ['riders', 'growth']),
+      page('Category analytics', '/analytics/categories', 'growth'),
       page('Geographic performance', '/analytics/places', 'growth'),
+    ],
+  },
+  {
+    name: 'Admin management',
+    key: 'd',
+    items: [
+      page('Admin overview', '/team', 'admins'),
+      tab('admins'),
+      page('Invitations', '/team/invitations', 'admins'),
+      tab('roles'),
+      page('Active sessions', '/team/sessions', 'admins'),
+      page('Login history', '/team/sign-ins', 'admins'),
+      page('Pending approvals', '/requests', null),
     ],
   },
   {
@@ -282,46 +358,193 @@ export const MENU: { name: string; key: string; items: Item[] }[] = [
       page('Countries', '/settings/countries', 'settings'),
       tab('zones'),
       page('Delivery pricing', '/settings/prices/delivery', 'settings'),
-      page('Commissions', '/settings/commission', 'settings'),
-      tab('promotions'),
+      page('Commission rates', '/settings/commission', 'settings'),
       tab('settings'),
     ],
   },
   {
     name: 'System',
     key: 'y',
-    items: [
-      { ...tab('health'), more: [page('Database and jobs', '/health/system', 'health')] },
-      page('Security', '/security', 'audit', [tab('privacy')]),
-    ],
+    items: [{ ...tab('health'), more: [page('Database and jobs', '/health/system', 'health')] }],
   },
   {
-    name: 'Administration',
-    key: 'd',
+    name: 'Audit and security',
+    key: 'u',
     items: [
-      page('Admin overview', '/team', 'admins'),
-      tab('admins'),
-      page('Invitations', '/team/invitations', 'admins'),
-      tab('roles'),
-      page('Active sessions', '/team/sessions', 'admins'),
-      page('Login history', '/team/sign-ins', 'admins'),
       { ...tab('audit'), more: [page('Staff activity', '/audit/activity', 'audit')] },
-      page('Pending approvals', '/requests', null),
+      page('Security', '/security', 'audit'),
+      tab('privacy'),
     ],
   },
 ];
-export const mayOpen = (t: Tab, sections: readonly AdminSection[]) =>
-  !t.section || sections.includes(t.section);
-/** The menu for one person. A line whose own page is closed to them opens the first page behind it instead. */
-export const menuFor = (sections: readonly AdminSection[]) =>
-  MENU.flatMap((g) => {
+/** One line of its own in a menu. */
+const line = (name: string, key: string, items: Item[]): Group => ({ name, key, items });
+/** The menu of each kind of work. Whatever else a role may open is added at the end, so nothing is out of reach. */
+export const MENUS: Record<Dashboard, Group[]> = {
+  platform: MENU,
+  operations: [
+    line('Operations overview', 'o', [page('Operations overview', '/', null)]),
+    line('Live deliveries', 'l', [
+      page('Live operations', '/live', 'orders'),
+      page('Live delivery map', '/live/deliveries', 'orders'),
+      page('Active orders', '/live/orders', 'orders'),
+      page('Operational alerts', '/alerts', 'overview'),
+    ]),
+    line('Orders', 'r', [
+      { ...tab('orders'), more: [page('Where orders wait', '/orders/flow', 'orders')] },
+      page('Waiting for the shop', '/orders?view=pending', 'orders'),
+      page('Being prepared', '/orders?view=kitchen', 'orders'),
+    ]),
+    line('Dispatch', 'd', [DISPATCH]),
+    line('Riders', 'i', [
+      page('Rider management', '/riders', 'riders', [page('Applications', '/riders/applications', 'riders')]),
+      RIDER_MAP,
+    ]),
+    line('Delivery issues', 's', [
+      page('Delivery issues', '/live/issues', 'orders'),
+      page('Disputes', '/disputes', 'disputes'),
+    ]),
+  ],
+  finance: [
+    line('Finance overview', 'o', [
+      page('Finance overview', '/', null, [
+        page('Today, this week, this month', '/finance/overview', 'finance'),
+        page('Profit and loss', '/finance', 'finance'),
+      ]),
+    ]),
+    line('Transactions', 't', [tab('transactions')]),
+    line('Payments', 'p', [
+      page('M-Pesa', '/transactions?view=mpesa', 'transactions'),
+      page('Airtel Money', '/transactions?view=airtel', 'transactions'),
+      page('Card payments', '/transactions?view=card', 'transactions'),
+      page('Cash reconciliation', '/finance/cash', 'finance'),
+    ]),
+    line('Commissions', 'c', [page('Commissions', '/finance/ledger?account=commission_revenue', 'finance')]),
+    line('Merchant settlements', 'm', [
+      page('Merchant settlements', '/payouts?view=business', 'payouts', [tab('payouts')]),
+    ]),
+    line('Rider payouts', 'r', [page('Rider payouts', '/payouts?view=rider', 'payouts')]),
+    line('Refunds', 'f', [tab('refunds')]),
+    line('Reconciliation', 'n', [
+      page('Reconciliation reports', '/finance/reconciliation', 'finance'),
+      page('Financial ledger', '/finance/ledger', 'finance'),
+      tab('reports'),
+    ]),
+  ],
+  business: [
+    line('Business overview', 'o', [page('Business overview', '/', null)]),
+    line('Applications', 'a', [page('Business applications', '/approvals', 'approvals')]),
+    line('Verification', 'v', [page('Business documents', '/compliance', 'compliance')]),
+    line('Businesses', 'b', [
+      tab('businesses'),
+      page('Approved', '/businesses?view=active', 'businesses'),
+      page('Suspended', '/businesses?view=suspended', 'businesses'),
+      page('Complaints', '/businesses/complaints', 'businesses'),
+    ]),
+    line('Branches', 'n', [page('Branch management', '/businesses?view=branches', 'businesses')]),
+    line('Categories', 'c', [page('Business categories', '/categories', 'categories')]),
+    line('Business reports', 'r', [
+      page('Business performance', '/analytics/businesses', ['businesses', 'growth']),
+    ]),
+  ],
+  support: [
+    line('Support overview', 'o', [page('Support overview', '/', null)]),
+    line('Customers', 'c', [
+      page('Customer directory', '/customers', 'customers', [page('Find anyone', '/search', null)]),
+    ]),
+    line('Tickets', 't', [
+      { ...tab('support'), more: [page('Response times', '/support/times', 'support')] },
+      page('Business support', '/support?view=business', 'support'),
+      page('Communication history', '/support/history', 'support'),
+    ]),
+    line('Complaints', 'p', [
+      page('Delivery complaints', '/support?view=delivery', 'support'),
+      page('Complaints about people', '/safety?view=complaints', 'safety'),
+      tab('safety'),
+    ]),
+    line('Disputes', 'd', [page('Order complaints and disputes', '/disputes', 'disputes')]),
+    line('Refund requests', 'r', [page('Refund requests', '/refunds', 'refunds')]),
+  ],
+  riders: [
+    line('Rider overview', 'o', [page('Rider overview', '/', null)]),
+    line('Live deliveries', 'l', [RIDER_MAP, page('Live deliveries', '/live/deliveries', 'orders')]),
+    line('Dispatch', 'd', [DISPATCH]),
+    line('Riders', 'r', [
+      tab('riders'),
+      page('Applications', '/riders/applications', 'riders'),
+      page('Holding cash', '/riders?view=cash', 'riders'),
+      page('Rider performance', '/analytics/riders', ['riders', 'growth']),
+    ]),
+    line('Delivery issues', 's', [page('Delivery issues', '/live/issues', 'orders')]),
+    line('Delivery zones', 'z', [tab('zones')]),
+  ],
+  marketing: [
+    line('Marketing overview', 'o', [page('Marketing overview', '/', null)]),
+    line('Campaigns', 'c', [
+      page('Campaigns', '/promotions?view=campaigns', 'promotions'),
+      page('Campaign analytics', '/promotions/analytics', 'growth'),
+    ]),
+    line('Promotions', 'p', [tab('promotions')]),
+    line('Coupons', 'u', [page('Coupons', '/promotions?view=coupons', 'promotions')]),
+    line('Referrals', 'r', [page('Referrals', '/promotions?view=referrals', 'promotions')]),
+    line('Announcements', 'a', [
+      page('Announcements', '/messages?view=announcement', 'messaging'),
+      page('Notifications', '/messages', 'messaging'),
+      page('Customer segments', '/messages/segments', 'messaging'),
+    ]),
+  ],
+  analytics: [
+    line('Analytics overview', 'o', [page('Analytics overview', '/', null)]),
+    line('Sales reports', 's', [
+      page('Sales', '/analytics/sales', 'growth', [tab('growth')]),
+      page('Category reports', '/analytics/categories', 'growth'),
+    ]),
+    line('Customer reports', 'c', [
+      page('Customer analytics', '/analytics/customers', ['customers', 'growth']),
+      page('Retention and cohorts', '/analytics/retention', 'growth'),
+    ]),
+    line('Business reports', 'b', [
+      page('Business analytics', '/analytics/businesses', ['businesses', 'growth']),
+    ]),
+    line('Rider reports', 'r', [page('Rider analytics', '/analytics/riders', ['riders', 'growth'])]),
+    line('Geographic reports', 'g', [page('Geographic performance', '/analytics/places', 'growth')]),
+    line('Export reports', 'x', [tab('reports')]),
+  ],
+  viewer: [line('Overview', 'o', [page('Overview', '/', null)])],
+};
+/** What someone may open, and the actions they have. */
+export interface Who {
+  sections: readonly AdminSection[];
+  powers: readonly AdminPower[];
+}
+export const mayOpen = (t: Tab, { sections, powers }: Who) =>
+  (!t.section || [t.section].flat().some((s) => sections.includes(s))) &&
+  (!t.power || powers.includes(t.power));
+/** Whose own page is closed to them opens the first page behind it instead. */
+const openTo = (groups: Group[], who: Who) =>
+  groups.flatMap((g) => {
     const items = g.items.flatMap((item): Item[] => {
-      const [first, ...more] = [item, ...(item.more ?? [])].filter((t) => mayOpen(t, sections));
+      const [first, ...more] = [item, ...(item.more ?? [])].filter((t) => mayOpen(t, who));
       return first ? [{ label: first.label, path: first.path, section: first.section, more }] : [];
     });
     // Pending approvals alone are the button at the top of every page, and not a part of the menu.
     return items.some((i) => i.path !== '/requests') ? [{ ...g, items }] : [];
   });
+const pagesOf = (groups: Group[]) =>
+  groups.flatMap((g) => g.items.flatMap((item) => [item, ...(item.more ?? [])]));
+/** The menu for one person: their kind of work first, then anything else they may open. */
+export function menuFor(who: Who, dashboard: Dashboard = 'platform'): Group[] {
+  const own = openTo(MENUS[dashboard], who);
+  if (dashboard === 'platform') return own;
+  const listed = new Set([...pagesOf(own).map((t) => t.path), '/requests', '/']);
+  const rest = pagesOf(openTo(MENU, who)).filter((t) => t.section && !listed.has(t.path));
+  // A filtered list adds nothing when the whole list is already there.
+  const bare = (path: string) => path.split('?')[0]!;
+  const whole = new Set([...listed, ...rest.map((t) => t.path)].filter((p) => !p.includes('?')));
+  const items: Item[] = rest.filter((t) => !t.path.includes('?') || !whole.has(bare(t.path)));
+  if (!items.length) return own;
+  return [...own, { name: dashboard === 'viewer' ? 'What you can see' : 'More', key: 'e', items }];
+}
 /** The line and page an address belongs to. The closest match wins, so /finance/ledger isn't /finance. */
 export function whereIs(menu: ReturnType<typeof menuFor>, path: string, query = new URLSearchParams()) {
   const all = menu.flatMap((group) =>

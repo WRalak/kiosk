@@ -18,22 +18,26 @@ export default async function Riders({ searchParams }: PageProps<'/analytics/rid
     load(`/boards/riders?days=${days}`, adminRiderBoard),
     me.powers.includes('locate') ? mayLoad('/live', adminLive) : null,
   ]);
+  /** Whoever only studies growth gets the totals, and no names. */
+  const mine = me.sections.includes('riders');
   const payouts = me.sections.includes('payouts');
   return (
     <>
-      <Head title="Riders" note="A name opens the rider’s full record.">
+      <Head title="Riders" note={mine ? 'A name opens the rider’s full record.' : 'Totals only.'}>
         {!live && <Updates />}
         <Days path="/analytics/riders" days={days} />
       </Head>
       <Tiles
         rows={[
           ['Registered', whole(b.registered), undefined, 'Everyone who applied'],
-          ['Verified', whole(b.verified), '/riders'],
-          ['Online', whole(b.online), '/riders?view=working'],
-          ['Available', whole(b.available), '/riders?view=online'],
-          ['Delivering', whole(b.delivering), '/riders?view=on_delivery'],
-          ['Offline', whole(b.offline), '/riders?view=offline'],
-          ['With late deliveries', whole(new Set(b.late.map((x) => x.rider)).size)],
+          ['Verified', whole(b.verified), mine ? '/riders' : undefined],
+          ['Online', whole(b.online), mine ? '/riders?view=working' : undefined],
+          ['Available', whole(b.available), mine ? '/riders?view=online' : undefined],
+          ['Delivering', whole(b.delivering), mine ? '/riders?view=on_delivery' : undefined],
+          ['Offline', whole(b.offline), mine ? '/riders?view=offline' : undefined],
+          ...(mine
+            ? [['With late deliveries', whole(new Set(b.late.map((x) => x.rider)).size)] as [string, string]]
+            : []),
           ['Failed deliveries today', whole(b.failedToday), undefined, `${whole(b.failed)} in ${days} days`],
           ['Completed today', whole(b.deliveredToday)],
           ['Earned today', ksh(b.earnedToday), undefined, `${ksh(b.earned)} in ${days} days`],
@@ -49,35 +53,39 @@ export default async function Riders({ searchParams }: PageProps<'/analytics/rid
       {live && (
         <Live live={live} mayReveal={me.powers.includes('reveal')} height={360} ridersOnly lists={false} />
       )}
-      <Section title="Performance" note={`Orders placed in the last ${days} days, most delivered first`}>
-        <Table
-          cols={['Rider', 'Now', '#Delivered', '#Failed', '#Late', '#Usual trip', '#Rating', '#Earned']}
-          count={b.riders.length}
-          empty="No deliveries in this period."
-        >
-          {b.riders.map((r) => (
-            <tr key={r.id}>
-              <td>
-                <Link className="font-semibold hover:underline" href={`/riders/${r.id}`}>
-                  {r.name}
-                </Link>
-              </td>
-              <td>
-                <Chip tone={tone(r.status)}>{r.status === 'online' ? 'Available' : words(r.status)}</Chip>
-              </td>
-              <td className="num">{whole(r.delivered)}</td>
-              <td className="num">{whole(r.failed)}</td>
-              <td className="num">{whole(r.late)}</td>
-              <td className="num">{minutes(r.minutes)}</td>
-              <td className="num">{r.rating?.toFixed(1) ?? '–'}</td>
-              <td className="num font-semibold">{ksh(r.earned)}</td>
-            </tr>
-          ))}
-        </Table>
-      </Section>
-      <Section title="Late deliveries now">
-        <LateOrders rows={b.late} link={me.sections.includes('orders')} />
-      </Section>
+      {mine && (
+        <Section title="Performance" note={`Orders placed in the last ${days} days, most delivered first`}>
+          <Table
+            cols={['Rider', 'Now', '#Delivered', '#Failed', '#Late', '#Usual trip', '#Rating', '#Earned']}
+            count={b.riders.length}
+            empty="No deliveries in this period."
+          >
+            {b.riders.map((r) => (
+              <tr key={r.id}>
+                <td>
+                  <Link className="font-semibold hover:underline" href={`/riders/${r.id}`}>
+                    {r.name}
+                  </Link>
+                </td>
+                <td>
+                  <Chip tone={tone(r.status)}>{r.status === 'online' ? 'Available' : words(r.status)}</Chip>
+                </td>
+                <td className="num">{whole(r.delivered)}</td>
+                <td className="num">{whole(r.failed)}</td>
+                <td className="num">{whole(r.late)}</td>
+                <td className="num">{minutes(r.minutes)}</td>
+                <td className="num">{r.rating?.toFixed(1) ?? '–'}</td>
+                <td className="num font-semibold">{ksh(r.earned)}</td>
+              </tr>
+            ))}
+          </Table>
+        </Section>
+      )}
+      {mine && (
+        <Section title="Late deliveries now">
+          <LateOrders rows={b.late} link={me.sections.includes('orders')} />
+        </Section>
+      )}
     </>
   );
 }

@@ -16,7 +16,7 @@ import { z } from 'zod';
 import type { Deps } from '../app';
 import * as t from '../models';
 import type { Api } from '../http/route';
-import { guards } from '../middleware/auth';
+import { checkSection, guards } from '../middleware/auth';
 import { AdminSession, AdminUser, AuditLog } from '../models/admin';
 import { SignInEvent } from '../models/identity';
 import { Order } from '../models/marketplace';
@@ -37,7 +37,7 @@ const DAY = 86_400_000;
 
 /** The dashboards. Every figure is counted when it is asked for, from the same records the pages below it show. */
 export function consoleBoardRoutes(api: Api, deps: Deps): void {
-  const { requireSection } = guards(deps);
+  const { adminSignedIn, requireSection } = guards(deps);
   const common = { tag: 'Admin: dashboards', security: 'admin', method: 'get' } as const;
 
   api.route({
@@ -113,28 +113,40 @@ export function consoleBoardRoutes(api: Api, deps: Deps): void {
     ...common,
     path: '/v1/admin/boards/businesses',
     summary: 'Shops open now, late orders, the best sellers, and who cancels or gets complaints',
-    use: requireSection('businesses'),
+    use: adminSignedIn,
     query: boardQuery,
     response: adminBusinessBoard,
-    handler: ({ query }) => businessBoard(query.days),
+    handler: async ({ query }, req) => {
+      if (!can(req, 'growth')) await checkSection(req, 'businesses');
+      const board = await businessBoard(query.days);
+      return can(req, 'businesses') ? board : { ...board, late: [], cancels: [], complaints: [] };
+    },
   });
   api.route({
     ...common,
     path: '/v1/admin/boards/riders',
     summary: 'Riders at work, late and failed deliveries, pay, and how each rider is doing',
-    use: requireSection('riders'),
+    use: adminSignedIn,
     query: boardQuery,
     response: adminRiderBoard,
-    handler: ({ query }) => riderBoard(query.days),
+    handler: async ({ query }, req) => {
+      if (!can(req, 'growth')) await checkSection(req, 'riders');
+      const board = await riderBoard(query.days);
+      // Whoever studies growth gets the totals. Riders by name are for those who work with them.
+      return can(req, 'riders') ? board : { ...board, late: [], riders: [] };
+    },
   });
   api.route({
     ...common,
     path: '/v1/admin/boards/customers',
     summary: 'Who joins, orders, comes back, complains and cancels. Totals only.',
-    use: requireSection('customers'),
+    use: adminSignedIn,
     query: boardQuery,
     response: adminCustomerBoard,
-    handler: ({ query }) => customerBoard(query.days),
+    handler: async ({ query }, req) => {
+      if (!can(req, 'growth')) await checkSection(req, 'customers');
+      return customerBoard(query.days);
+    },
   });
   api.route({
     ...common,

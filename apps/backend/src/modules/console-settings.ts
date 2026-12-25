@@ -303,6 +303,7 @@ export function consoleSettingsRoutes(api: Api, deps: Deps): void {
     use: requireSection('settings', 'view'),
     method: 'post',
     path: '/v1/admin/settings/:key/preview',
+    kind: 'view',
     summary: 'What a change would do, without making it',
     params: key,
     body: previewBody,

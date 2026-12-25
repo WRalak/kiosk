@@ -78,6 +78,7 @@ export function consoleWatchRoutes(api: Api, deps: Deps): void {
     ...common,
     method: 'post',
     path: '/v1/admin/contacts',
+    kind: 'create',
     summary: 'Note that you called or wrote to someone, so nobody asks them twice',
     use: adminSignedIn,
     body: contactBody,

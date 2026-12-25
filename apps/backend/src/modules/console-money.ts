@@ -33,7 +33,7 @@ import {
 import { z } from 'zod';
 import { isDuplicate, type Tx } from '../db';
 import type { Deps } from '../app';
-import { ApiError, notFound } from '../http/errors';
+import { ApiError, forbidden, notFound } from '../http/errors';
 import type { Api } from '../http/route';
 import { adminOf, checkSection, guards } from '../middleware/auth';
 import { LEDGER_ACCOUNTS, LedgerEntry, Payout, type LedgerType } from '../models/finance';
@@ -264,6 +264,7 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
     ...finance,
     method: 'post',
     path: '/v1/admin/expenses',
+    kind: 'create',
     summary: 'Record a running cost',
     body: expenseBody,
     response: okResponse,
@@ -303,6 +304,7 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
     ...finance,
     method: 'post',
     path: '/v1/admin/transfers',
+    kind: 'create',
     summary: 'Record money moved between the M-Pesa account, the bank and the owners',
     body: transferBody,
     response: okResponse,
@@ -591,6 +593,8 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
         confirmed: { status: 'confirmed' },
         failed: { status: { $in: ['failed', 'expired'] } },
         mpesa: { method: 'mpesa' },
+        airtel: { method: 'airtel' },
+        card: { method: 'card' },
         failed_today: VIEWS.failedPayments(),
       };
       const orderIds = query.q
@@ -809,6 +813,7 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
             business: shops.find((b) => b.id === o.businessId)?.name ?? '',
             amount: r.amount,
             reason: r.reason,
+            byStaff: Boolean(r.askedBy),
             kind: r.kind,
             businessView: r.businessView ?? null,
             status: r.status,
@@ -839,6 +844,9 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
     z.object({ id: objectId, choice: refundDecisionBody.options[0] }),
     async (req, { id: refundId, choice }) => {
       const { user } = adminOf(req);
+      // The second person can't be the one who recommended it either.
+      if (await Refund.exists({ id: refundId, askedBy: user.id }))
+        throw forbidden('You recommended this refund, so someone else has to decide it.');
       const { payout, orderId, amount } = await act(
         req,
         `Approved a refund, paid for by ${choice.borneBy === 'business' ? 'the business' : 'KIOSK'}`,
@@ -876,6 +884,8 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
     handler: async ({ params, body }, req) => {
       await needPower(req, 'refunds');
       const { user } = adminOf(req);
+      if (await Refund.exists({ id: params.id, askedBy: user.id }))
+        throw forbidden('You recommended this refund, so someone else has to decide it.');
       if (body.decision === 'decline') {
         const refund = await act(
           req,
@@ -934,6 +944,7 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
     response: reportFile,
     handler: async ({ params, query }, req) => {
       await checkSection(req, REPORTS[params.key].section);
+      await needPower(req, 'exports');
       const { format, ...filters } = query;
       const { from, to } = rangeOf(filters);
       if (to.getTime() - from.getTime() > 400 * 86_400_000)

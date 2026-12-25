@@ -1,14 +1,25 @@
 import {
+  ADMIN_LIMITS,
   ADMIN_POWER_KEYS,
   ADMIN_SECTIONS,
   ADMIN_STATUSES,
   APPROVAL_KINDS,
   COUNTRY_CODES,
+  DASHBOARDS,
   HOME_COUNTRY,
   SUBJECTS,
 } from '@kiosk/shared-types';
 import { sql } from 'drizzle-orm';
-import { boolean, index, integer, pgTable, text, uniqueIndex, type AnyPgColumn } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  uniqueIndex,
+  type AnyPgColumn,
+} from 'drizzle-orm/pg-core';
 import {
   anything,
   country,
@@ -31,6 +42,8 @@ export const adminRoles = pgTable(
     key: text().notNull().unique(),
     name: text().notNull(),
     note: text().notNull().default(''),
+    /** Which dashboard opens after signing in. What is on it still depends on what the role may see. */
+    dashboard: text({ enum: DASHBOARDS }).notNull().default('viewer'),
     builtIn: boolean().notNull().default(false),
     /** Nobody can be given it any more. Kept, because history names it. */
     retiredAt: when(),
@@ -84,6 +97,8 @@ export const adminUsers = pgTable(
     lastSignInAt: when(),
     /** The figures they keep at the top of Pulse. */
     pins: words(),
+    /** How they arranged their dashboard. It only sorts and hides, and never shows anything their role can't. */
+    layout: jsonb().$type<{ order: string[]; hidden: string[] }>(),
     ...stamps,
   },
   (t) => [
@@ -207,6 +222,8 @@ export const roleAccess = pgTable(
     /** What it may change there. Empty in rows from before the two were apart, when opening allowed both. */
     manage: text({ enum: ADMIN_SECTIONS }).array(),
     powers: text({ enum: ADMIN_POWER_KEYS }).array().notNull(),
+    /** What it may not do anywhere, though it may change things: make, edit or delete. */
+    without: text({ enum: ADMIN_LIMITS }).array().notNull().default(sql.raw(`'{}'::text[]`)),
     by: text().notNull(),
     reason: text().notNull(),
     at: when()

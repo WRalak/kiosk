@@ -3,7 +3,7 @@
 Written by `npm run docs:db` from [`apps/backend/src/models`](../../apps/backend/src/models). Don’t edit it by hand.
 [DATABASE_DESIGN.md](../DATABASE_DESIGN.md) explains the rules, and [the diagrams](../diagrams/database.md) show the links.
 
-65 tables, 89 foreign keys. A `bigint` holds a whole number of the currency’s smallest unit, or a count.
+65 tables, 90 foreign keys. A `bigint` holds a whole number of the currency’s smallest unit, or a count.
 A `jsonb` column is a list that belongs to its row and is only ever read and written with it.
 
 ## People and access
@@ -180,6 +180,7 @@ KIOSK staff.
 | `status_note`     | text                     | optional                                                           |
 | `last_sign_in_at` | timestamp with time zone | optional                                                           |
 | `pins`            | text[]                   | starts as `'{}'::text[]`                                           |
+| `layout`          | jsonb                    | optional                                                           |
 | `created_at`      | timestamp with time zone |                                                                    |
 | `updated_at`      | timestamp with time zone |                                                                    |
 
@@ -221,17 +222,18 @@ Indexes:
 
 The staff roles: nine that come with KIOSK, and any the owner makes.
 
-| Column       | Type                     |                   |
-| ------------ | ------------------------ | ----------------- |
-| `id`         | text                     | the key           |
-| `key`        | text                     | can’t repeat      |
-| `name`       | text                     |                   |
-| `note`       | text                     | starts as `""`    |
-| `built_in`   | boolean                  | starts as `false` |
-| `retired_at` | timestamp with time zone | optional          |
-| `by`         | text                     |                   |
-| `created_at` | timestamp with time zone |                   |
-| `updated_at` | timestamp with time zone |                   |
+| Column       | Type                     |                                                                                                                        |
+| ------------ | ------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| `id`         | text                     | the key                                                                                                                |
+| `key`        | text                     | can’t repeat                                                                                                           |
+| `name`       | text                     |                                                                                                                        |
+| `note`       | text                     | starts as `""`                                                                                                         |
+| `dashboard`  | text                     | `platform` `operations` `finance` `business` `support` `riders` `marketing` `analytics` `viewer`, starts as `"viewer"` |
+| `built_in`   | boolean                  | starts as `false`                                                                                                      |
+| `retired_at` | timestamp with time zone | optional                                                                                                               |
+| `by`         | text                     |                                                                                                                        |
+| `created_at` | timestamp with time zone |                                                                                                                        |
+| `updated_at` | timestamp with time zone |                                                                                                                        |
 
 Must be true:
 
@@ -324,16 +326,17 @@ What each staff role may open and do, by version.
 
 **The database refuses any change or deletion.**
 
-| Column     | Type                     |                            |
-| ---------- | ------------------------ | -------------------------- |
-| `id`       | text                     | the key                    |
-| `role`     | text                     | → `admin_roles`            |
-| `sections` | text[]                   | one of 27 values           |
-| `manage`   | text[]                   | optional, one of 27 values |
-| `powers`   | text[]                   | one of 20 values           |
-| `by`       | text                     |                            |
-| `reason`   | text                     |                            |
-| `at`       | timestamp with time zone |                            |
+| Column     | Type                     |                                                    |
+| ---------- | ------------------------ | -------------------------------------------------- |
+| `id`       | text                     | the key                                            |
+| `role`     | text                     | → `admin_roles`                                    |
+| `sections` | text[]                   | one of 27 values                                   |
+| `manage`   | text[]                   | optional, one of 27 values                         |
+| `powers`   | text[]                   | one of 21 values                                   |
+| `without`  | text[]                   | `create` `edit` `delete`, starts as `'{}'::text[]` |
+| `by`       | text                     |                                                    |
+| `reason`   | text                     |                                                    |
+| `at`       | timestamp with time zone |                                                    |
 
 Indexes:
 
@@ -347,7 +350,7 @@ A large change waiting for a second member of staff.
 | -------------- | ------------------------ | ------------------------------------------------------------------------------------ |
 | `id`           | text                     | the key                                                                              |
 | `country`      | text                     | `KE` `UG` `TZ` `RW` `GH` `NG`                                                        |
-| `kind`         | text                     | one of 16 values                                                                     |
+| `kind`         | text                     | one of 17 values                                                                     |
 | `title`        | text                     |                                                                                      |
 | `detail`       | text                     | starts as `""`                                                                       |
 | `amount`       | bigint                   | optional                                                                             |
@@ -1114,6 +1117,7 @@ Money to give back, who bears it and who decided.
 | `business_view`   | text                     | optional, `agrees` `disagrees`                                    |
 | `business_part`   | bigint                   | starts as `0`                                                     |
 | `commission_back` | bigint                   | starts as `0`                                                     |
+| `asked_by`        | text                     | optional, → `admin_users`                                         |
 | `decided_by`      | text                     | optional, → `admin_users`                                         |
 | `note`            | text                     | optional                                                          |
 | `created_at`      | timestamp with time zone |                                                                   |

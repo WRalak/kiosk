@@ -75,6 +75,8 @@ export const refunds = pgTable(
     businessView: text({ enum: ['agrees', 'disagrees'] }),
     businessPart: money().notNull().default(0),
     commissionBack: money().notNull().default(0),
+    /** The member of staff who asked for the customer. They can't be the one who decides. */
+    askedBy: ref((): AnyPgColumn => adminUsers.id),
     decidedBy: ref((): AnyPgColumn => adminUsers.id),
     note: text(),
     ...stamps,

@@ -46,7 +46,7 @@ describe('access tables', () => {
       operations: 17,
       finance: 8,
       support: 8,
-      verification: 4,
+      verification: 5,
       rider_ops: 7,
       marketing: 5,
       analyst: 3,

@@ -179,8 +179,12 @@ describe('the figures of this moment', () => {
     } as const;
     for (const role of ADMIN_ROLES) {
       const who = await staff(role);
-      for (const [path, section] of Object.entries(need))
-        await who.get(`/v1/admin${path}`).expect(ADMIN_ACCESS[role].includes(section) ? 200 : 403);
+      const may = ADMIN_ACCESS[role];
+      for (const [path, section] of Object.entries(need)) {
+        // Whoever studies growth gets the totals of these three, without the names.
+        const totals = /customers|businesses|boards.riders/.test(path) && may.includes('growth');
+        await who.get(`/v1/admin${path}`).expect(may.includes(section) || totals ? 200 : 403);
+      }
     }
     expect(await AuditLog.count({ outcome: 'denied' })).toBeGreaterThan(5);
     await (await staff('super_admin')).get('/v1/admin/boards/riders?days=4000').expect(400);

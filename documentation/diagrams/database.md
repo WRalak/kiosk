@@ -306,6 +306,7 @@ erDiagram
     text order_id FK
     bigint amount
     text status
+    text asked_by FK
     text decided_by FK
   }
   orders ||--o{ refunds : "order_id"

@@ -24,11 +24,13 @@ import { Chip } from './parts';
 
 /** The three main dashboards. */
 const VIEWS: { path: string; label: string; section: AdminSection }[] = [
-  { path: '/', label: 'Executive overview', section: 'overview' },
+  { path: '/', label: 'Platform overview', section: 'overview' },
   { path: '/live', label: 'Live operations', section: 'orders' },
   { path: '/finance/overview', label: 'Financial control', section: 'finance' },
 ];
 export function Switcher({ me, at }: { me: AdminUser; at: string }) {
+  // Everyone else has one dashboard of their own, and a menu for the rest.
+  if (me.dashboard !== 'platform') return null;
   const views = VIEWS.filter((v) => me.sections.includes(v.section));
   if (views.length < 2) return null;
   return (

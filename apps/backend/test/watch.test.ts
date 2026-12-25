@@ -114,7 +114,10 @@ describe('people who never ordered', () => {
     expect(entry).toMatchObject({ subjectKind: 'customer', subjectId: zuri.me.id });
     expect(JSON.stringify(entry)).not.toContain('Friday');
 
-    const file = await support.get('/v1/admin/reports/never_ordered?format=csv').expect(200);
+    // Support works from the list on the page. Taking it away as a file is for those who may download.
+    await support.get('/v1/admin/reports/never_ordered?format=csv').expect(403);
+    const boss = await staff('super_admin');
+    const file = await boss.get('/v1/admin/reports/never_ordered?format=csv').expect(200);
     const csv = Buffer.from(file.body.base64, 'base64').toString();
     expect(csv).toContain('Zuri New');
     expect(csv).toContain('call back');

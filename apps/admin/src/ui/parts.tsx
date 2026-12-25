@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { Download, Search } from 'lucide-react';
+import { Search } from 'lucide-react';
 import Link from 'next/link';
 import { Busy } from './busy';
+export { Export } from './export';
 import { initials, search, whole, type Tone } from '@/lib/format';
 
 const TONE: Record<Tone, string> = {
@@ -226,23 +227,6 @@ export function Pager({
     </nav>
   );
 }
-/** A plain link, so the browser saves the file the server sends. */
-export const Export = ({
-  report,
-  label = 'Export CSV',
-  query = '',
-  format = 'csv',
-}: {
-  report: string;
-  label?: string;
-  query?: string;
-  format?: 'csv' | 'xlsx';
-}) => (
-  <a className="btn btn-small" href={`/export/${report}?format=${format}${query && `&${query}`}`} download>
-    <Download size={15} aria-hidden />
-    {label}
-  </a>
-);
 export const Facts = ({ rows }: { rows: [string, ReactNode][] }) => (
   <dl className="divide-y divide-line">
     {rows.map(([k, v]) => (

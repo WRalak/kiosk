@@ -1,107 +1,147 @@
-import {
-  adminHealth,
-  adminLive,
-  adminNow,
-  adminPulse,
-  adminSalesBoard,
-  type PulseMetric,
-} from '@kiosk/validation';
 import { here } from '@kiosk/shared-types';
-import { load, mayLoad, whoAmI } from '@/lib/api';
-import { change, ksh, SECTIONS, shortDay, weekday, whole } from '@/lib/format';
-import { TopCategories } from '@/ui/categories';
-import { Live } from '@/ui/live';
-import { Figures, HealthCard, Lines, Problems, Switcher } from '@/ui/now';
-import { OrderFeed } from '@/ui/order-feed';
+import { adminDashboard } from '@kiosk/validation';
+import Link from 'next/link';
+import { load, whoAmI } from '@/lib/api';
+import { ago, shortDay, weekday, when } from '@/lib/format';
+import { Arrange } from '@/ui/arrange';
+import { Blocks } from '@/ui/blocks';
+import { Compare } from '@/ui/compare';
+import { Switcher } from '@/ui/now';
 import { Head } from '@/ui/parts';
-import { Trend } from '@/ui/trend';
 import { Updates } from '@/ui/updates';
+import { Widgets } from '@/ui/widgets';
 
-const against = (m: PulseMetric) => {
-  const [now, was] = [m.week, m.weekBefore];
-  const c = now !== null && was !== null ? change(now, was) : null;
-  return (
-    <>
-      {m.money ? ksh(now ?? m.now) : whole(now ?? m.now)}
-      <span className="block text-xs font-normal text-muted">
-        {c ? `${c} on last week` : 'Nothing to compare'}
-      </span>
-    </>
-  );
-};
+const PERIODS = [1, 7, 30, 90];
+const TASK = { support: '/support/', disputes: '/disputes/', case: '/safety/' };
 
-export default async function Executive() {
-  const me = await whoAmI();
-  const map =
-    me.powers.includes('locate') && ['riders', 'orders'].some((s) => me.sections.includes(s as 'riders'));
-  const [now, pulse, live, health, sales] = await Promise.all([
-    load('/now', adminNow),
-    load('/overview', adminPulse),
-    map ? mayLoad('/live', adminLive) : null,
-    me.sections.includes('health') ? mayLoad('/health', adminHealth) : null,
-    me.sections.includes('growth') ? mayLoad('/boards/sales?days=7', adminSalesBoard) : null,
+/** The dashboard of whoever is signed in. The API decides which one that is and what is on it. */
+export default async function Dashboard({ searchParams }: PageProps<'/'>) {
+  const asked = Number((await searchParams).days);
+  const [me, d] = await Promise.all([
+    whoAmI(),
+    load(`/dashboard${PERIODS.includes(asked) ? `?days=${asked}` : ''}`, adminDashboard),
   ]);
-  const metrics = (keys: string[]) =>
-    keys.flatMap((k) => {
-      const m = pulse.metrics.find((x) => x.key === k);
-      return m ? [[m.label, against(m)] as [string, ReturnType<typeof against>]] : [];
-    });
-  const money = metrics(['gmv', 'revenue', 'margin']);
-  const growth = metrics(['orders', 'completed', 'customers', 'joined']);
+  const at = new Date(d.at);
   return (
     <>
-      <Head
-        title={`${me.roleName} dashboard`}
-        note={`${here().name} right now · ${weekday(new Date(now.at))}`}
-      >
-        {!live && <Updates />}
+      <Head title={d.title} note={`${d.note}. ${here().name}, ${weekday(at)}`}>
+        <Updates />
         <Switcher me={me} at="/" />
+        <Arrange groups={d.groups} hidden={d.hidden} />
       </Head>
-      <Figures me={me} figures={now.figures} />
-      {live ? (
-        <Live
-          live={live}
-          orders={now.orders}
-          mayReveal={me.powers.includes('reveal')}
-          lists={false}
-          aside={<Problems problems={now.problems} most={5} narrow />}
-        />
-      ) : (
-        <>
-          <Problems problems={now.problems} most={4} />
-          {now.orders && (
-            <div className="mb-5">
-              <OrderFeed orders={now.orders} />
-            </div>
-          )}
-        </>
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <nav aria-label="Period" className="flex gap-2">
+          {PERIODS.map((n) => (
+            <Link
+              key={n}
+              href={`/?days=${n}`}
+              prefetch={false}
+              aria-current={n === d.days ? 'true' : undefined}
+              className="btn btn-small aria-[current]:border-navy aria-[current]:bg-navy-tint"
+            >
+              {n === 1 ? 'Today' : `${n} days`}
+            </Link>
+          ))}
+        </nav>
+        <p className="text-xs text-muted">
+          Signed in as {me.roleName}. Updated <time dateTime={d.at}>{when(d.at)}</time>
+        </p>
+      </div>
+      <Widgets groups={d.groups} days={d.days} />
+      {!d.groups.length && (
+        <p className="card mb-5 text-muted">
+          {d.hidden.length
+            ? 'You’ve hidden every figure. Choose Arrange to bring some back.'
+            : 'Your role has no figures on this dashboard yet. A super admin can add parts to it.'}
+        </p>
       )}
-      <div className="grid items-start gap-5 md:grid-cols-2 xl:grid-cols-4">
-        {money.length > 0 && (
-          <Lines
-            title="Money this week"
-            note="Monday until now, against the same days last week"
-            rows={money}
-            open={me.sections.includes('finance') && ['/finance/overview', 'Financial control']}
-          >
-            {sales?.byDay.some((d) => d.gmv > 0) && (
-              <Trend
-                name="Delivered sales, last 7 days"
-                data={sales.byDay.map((d) => ({ label: shortDay(d.day), value: d.gmv }))}
+      <div className="grid grid-flow-row-dense items-start gap-5 xl:grid-cols-2">
+        <Blocks blocks={d.blocks} me={me} days={d.days} />
+        {d.charts.map((c) => (
+          <section key={c.key} className="card min-w-0">
+            <h2 className="text-base">{c.label}</h2>
+            <p className="mb-3 text-[13px] text-muted">Last {c.points.length} days, today included</p>
+            {c.points.some((p) => p.values.some(Boolean)) ? (
+              <Compare
+                label="Day"
+                names={c.names}
+                money={c.money}
+                data={c.points.map((p) => ({ label: shortDay(p.day), values: p.values }))}
               />
+            ) : (
+              <p className="py-8 text-center text-muted">Nothing in this period yet.</p>
             )}
-          </Lines>
-        )}
-        {growth.length > 0 && (
-          <Lines
-            title="Growth this week"
-            note="Monday until now, against the same days last week"
-            rows={growth}
-            open={['/pulse', 'Against other days']}
-          />
-        )}
-        {health && <HealthCard board={health.board} path={SECTIONS.health.path} />}
-        {sales && <TopCategories rows={sales.byCategory} />}
+          </section>
+        ))}
+        <section className="card min-w-0">
+          <h2 className="text-base">Assigned to you</h2>
+          {d.tasks.length ? (
+            <ul className="mt-1 divide-y divide-line">
+              {d.tasks.map((t) => (
+                <li key={t.id} className="flex justify-between gap-3 py-2">
+                  <Link className="link line-clamp-1" href={`${TASK[t.kind]}${t.id}`}>
+                    {t.title}
+                  </Link>
+                  <span className="shrink-0 text-xs text-muted">{ago(t.at)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-2 text-muted">No ticket or case is yours right now.</p>
+          )}
+        </section>
+        <section className="card min-w-0">
+          <div className="flex items-start justify-between gap-2">
+            <h2 className="text-base">Waiting for your approval</h2>
+            <Link className="link shrink-0 text-[13px]" href="/requests" prefetch={false}>
+              All approvals
+            </Link>
+          </div>
+          {d.approvals.length ? (
+            <ul className="mt-1 divide-y divide-line">
+              {d.approvals.map((a) => (
+                <li key={a.id} className="flex justify-between gap-3 py-2">
+                  <span>
+                    {a.title}
+                    <span className="block text-xs text-muted">Asked by {a.by}</span>
+                  </span>
+                  <span className="shrink-0 text-xs text-muted">{ago(a.at)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-2 text-muted">Nothing you could decide is waiting.</p>
+          )}
+        </section>
+        <section className="card min-w-0 xl:col-span-2">
+          <div className="flex items-start justify-between gap-2">
+            <h2 className="text-base">
+              {d.activity.everyone ? 'Latest staff activity' : 'What you did last'}
+            </h2>
+            {d.activity.everyone && (
+              <Link className="link shrink-0 text-[13px]" href="/audit" prefetch={false}>
+                Audit log
+              </Link>
+            )}
+          </div>
+          {d.activity.rows.length ? (
+            <ul className="mt-1 divide-y divide-line text-[13px]">
+              {d.activity.rows.map((a, i) => (
+                <li key={i} className="flex flex-wrap justify-between gap-x-3 py-2">
+                  <span className="min-w-0">
+                    {d.activity.everyone && <strong className="font-semibold">{a.by}: </strong>}
+                    {a.action} <span className="text-muted">{a.target}</span>
+                  </span>
+                  <time dateTime={a.at} className="text-xs text-muted">
+                    {when(a.at)}
+                  </time>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-2 text-muted">Nothing yet.</p>
+          )}
+        </section>
       </div>
     </>
   );

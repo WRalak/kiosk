@@ -3,11 +3,11 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { load } from '@/lib/api';
 import { categoryLabel, date, ksh, whole } from '@/lib/format';
+import { Cohorts, pct } from '@/ui/cohorts';
 import { Compare } from '@/ui/compare';
 import { Head, Section, Table } from '@/ui/parts';
 
 export const metadata: Metadata = { title: 'Growth' };
-const pct = (n: number | null) => (n === null ? '–' : `${Math.round(n)}%`);
 
 export default async function Growth({ searchParams }: PageProps<'/growth'>) {
   const asked = Number((await searchParams).weeks);
@@ -27,7 +27,6 @@ export default async function Growth({ searchParams }: PageProps<'/growth'>) {
     ['Businesses still selling', pct(t.businessKept), `of ${whole(t.businessKeptOf)} that sold before`],
     ['Riders active', pct(t.riderActive), `of ${whole(t.riderActiveOf)} approved`],
   ];
-  const longest = Math.max(0, ...g.cohorts.map((c) => c.kept.length));
   return (
     <>
       <Head title="Growth" note={`The last ${g.weeks} weeks. Test orders are left out.`}>
@@ -117,49 +116,7 @@ export default async function Growth({ searchParams }: PageProps<'/growth'>) {
           </Section>
         ))}
       </div>
-      <Section
-        title="Do they come back?"
-        note="People grouped by the week they joined, and the share who ordered that many weeks later."
-      >
-        <Table
-          cols={[
-            'Joined in the week from',
-            '#People',
-            '#Ever ordered',
-            ...Array.from({ length: longest }, (_, i) => `#+${i}`),
-          ]}
-          count={g.cohorts.length}
-          empty="Nobody has joined yet."
-        >
-          {g.cohorts.map((c) => (
-            <tr key={c.week}>
-              <td className="font-semibold whitespace-nowrap">{date(c.week)}</td>
-              <td className="num">{whole(c.size)}</td>
-              <td className="num">{c.size ? pct((c.activated / c.size) * 100) : '–'}</td>
-              {Array.from({ length: longest }, (_, i) => {
-                const n = c.kept[i];
-                const share = n === undefined || !c.size ? null : n / c.size;
-                return (
-                  <td
-                    key={i}
-                    className="num"
-                    title={n === undefined ? undefined : `${n} of ${c.size}`}
-                    // One hue, light to dark. The text stays readable on the darkest step.
-                    style={
-                      share ? { background: `rgb(47 75 171 / ${Math.min(0.45, share * 0.45)})` } : undefined
-                    }
-                  >
-                    {n === undefined ? '' : pct(share === null ? null : share * 100)}
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
-        </Table>
-        <p className="mt-2 text-xs text-muted">
-          A group of fewer than about 30 people jumps around by chance. Read the number of people first.
-        </p>
-      </Section>
+      <Cohorts cohorts={g.cohorts} />
       <div className="grid items-start gap-x-5 xl:grid-cols-2">
         <Section title="Categories">
           <Table

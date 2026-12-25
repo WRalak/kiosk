@@ -28,6 +28,8 @@ export default async function Messages({ searchParams }: PageProps<'/messages'>)
         searchable={false}
         views={[
           ['all', 'All'],
+          ['announcement', 'Announcements'],
+          ['promotion', 'Offers'],
           ['draft', 'Drafts'],
           ['waiting', 'Waiting for approval'],
           ['scheduled', 'Scheduled'],

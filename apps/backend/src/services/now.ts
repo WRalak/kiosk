@@ -33,6 +33,21 @@ export const OPEN: OrderStatus[] = [
 ];
 /** The shop only sees an order it can be paid for, so one waiting for its money isn't waiting for the shop. */
 const PAYABLE = { $or: [{ paymentMethod: 'cash' as const }, { paymentStatus: 'paid' as const }] };
+/** A delivery KIOSK's riders do, and none has yet. A shop that delivers itself needs none. */
+const FOR_A_RIDER = {
+  riderId: { $exists: false },
+  'address.estate': { $exists: true },
+  'economics.fee': { $exists: true },
+  $sql: sql`coalesce(${t.orders.deliveryMode}, 'kiosk_rider') = 'kiosk_rider'`,
+};
+const ON_THE_ROAD: OrderStatus[] = [
+  'accepted',
+  'preparing',
+  'ready',
+  'rider_assigned',
+  'picked_up',
+  'on_the_way',
+];
 /** An access key lasts half an hour, so an app that is being used has one from the last half hour. */
 export const activeCustomer = (now = new Date()) => ({
   deletion: { $exists: false },
@@ -50,6 +65,20 @@ export async function openShops(now = new Date()): Promise<string[]> {
 export const VIEWS = {
   today: () => ({ ...REAL_ORDER, createdAt: { $gte: dayStart() } }),
   pending: () => ({ ...REAL_ORDER, ...PAYABLE, status: 'pending' as const }),
+  kitchen: () => ({ ...REAL_ORDER, status: { $in: ['accepted' as const, 'preparing' as const] } }),
+  unassigned: () => ({
+    ...REAL_ORDER,
+    ...FOR_A_RIDER,
+    status: { $in: ['accepted' as const, 'preparing' as const, 'ready' as const] },
+  }),
+  /** Past the hour customers are promised. Collected orders have no promise. */
+  late: (now = new Date()) => ({
+    ...REAL_ORDER,
+    status: { $in: ON_THE_ROAD },
+    'address.estate': { $exists: true },
+    $sql: sql`coalesce(${t.orders.deliveryMode}, '') <> 'pickup'
+      and coalesce(${t.orders.scheduledFor}, ${t.orders.createdAt}) < ${new Date(now.getTime() - LATE_AFTER)}`,
+  }),
   failedPayments: () => ({
     ...REAL,
     status: { $in: ['failed' as const, 'expired' as const] },
@@ -120,27 +149,10 @@ const MOVES_WITHIN = 10;
 /** About 170 m. Phones that lie still wander less than this. */
 const STILL = 0.0015;
 const MOST = 20;
-const ON_THE_ROAD: OrderStatus[] = [
-  'accepted',
-  'preparing',
-  'ready',
-  'rider_assigned',
-  'picked_up',
-  'on_the_way',
-];
 
 /** Orders past the hour customers are promised, the longest first. Collected orders have no promise. */
 export async function lateOrders(now = new Date(), limit = MOST): Promise<OrderDoc[]> {
-  const promised = sql`coalesce(${t.orders.scheduledFor}, ${t.orders.createdAt})`;
-  const found = await Order.find({
-    ...REAL_ORDER,
-    status: { $in: ON_THE_ROAD },
-    'address.estate': { $exists: true },
-    $sql: sql`${promised} < ${new Date(now.getTime() - LATE_AFTER)}`,
-  })
-    .sort({ createdAt: 1 })
-    .limit(limit);
-  return found.filter((o) => o.deliveryMode !== 'pickup');
+  return Order.find(VIEWS.late(now)).sort({ createdAt: 1 }).limit(limit);
 }
 
 /** Incidents that are listed here record by record, so the total isn't repeated. */

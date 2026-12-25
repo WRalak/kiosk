@@ -38,7 +38,10 @@ export async function Tickets({
           ['open', 'Open'],
           ['mine', 'Mine'],
           ['unassigned', 'Nobody’s yet'],
+          ['unanswered', 'No reply yet'],
           ['urgent', 'Urgent and high'],
+          ['delivery', 'Delivery'],
+          ['business', 'From businesses'],
           ['pending', 'Waiting for them'],
           ['escalated', 'Escalated'],
           ['resolved', 'Resolved'],
@@ -92,6 +95,19 @@ export async function Tickets({
     </>
   );
 }
+
+/** Asks for the customer. Whoever may decide refunds does, and it is never the person who asked. */
+export const RecommendRefund = ({ orderId }: { orderId: string }) => (
+  <Act
+    action="refund.recommend"
+    id={orderId}
+    label="Recommend a refund"
+    title="Recommend a refund?"
+    note="Nothing is paid now. Someone else, who may approve refunds, decides."
+    fields={[{ name: 'amount', label: 'Amount (KSh)', type: 'number' }, REASON]}
+    done="Sent for a decision"
+  />
+);
 
 const DID: Record<string, string> = {
   reply: 'KIOSK replied',
@@ -257,6 +273,7 @@ export async function TicketPage({ section, id }: { section: Kind; id: string })
                 )}
               </>
             )}
+            {open && t.order && <RecommendRefund orderId={t.order.id} />}
             {t.caseId ? (
               <Record kind="case" id={t.caseId}>
                 See the case

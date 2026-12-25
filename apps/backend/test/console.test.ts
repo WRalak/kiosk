@@ -189,7 +189,8 @@ describe('what each role can open', () => {
   it.each(ADMIN_ROLES)('%s gets 403, and an audit entry, everywhere outside its sections', async (role) => {
     const session = await admin(role);
     for (const [section, path] of PAGES) {
-      const allowed = ADMIN_ACCESS[role].includes(section);
+      const allowed =
+        ADMIN_ACCESS[role].includes(section) && (!path.startsWith('reports/') || hasPower(role, 'exports'));
       const before = await AuditLog.count({ outcome: 'denied' });
       const { status } = await session.get(`/v1/admin/${path}`);
       expect([path, status]).toEqual([path, allowed ? (path.includes(none) ? 404 : 200) : 403]);

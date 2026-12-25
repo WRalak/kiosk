@@ -2,6 +2,8 @@ import { join } from 'node:path';
 import type { NextConfig } from 'next';
 
 export default {
+  // In development Next would otherwise print what each action was given, passwords included.
+  logging: { serverFunctions: false },
   transpilePackages: ['@kiosk/shared-types', '@kiosk/validation', '@kiosk/utilities', '@kiosk/design-tokens'],
   poweredByHeader: false,
   // A small folder with only what the server needs, for the container image.

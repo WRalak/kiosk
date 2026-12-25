@@ -32,7 +32,7 @@ import {
 import { t } from '@/i18n';
 import { api } from '@kiosk/api-client';
 import type { CatalogProduct } from '@/lib/basket';
-import { useChosenAddress } from '@/lib/data';
+import { askFrom, useChosenAddress } from '@/lib/data';
 import { useLoad } from '@kiosk/api-client/query';
 
 type Found = CatalogProduct;
@@ -71,7 +71,7 @@ function useSettled(value: string) {
 
 export default function Explore() {
   const params = useLocalSearchParams<{ category?: string; sort?: string; offers?: string }>();
-  const { from } = useChosenAddress();
+  const { spot } = useChosenAddress();
   const market = useMarket();
   const [text, setText] = useState('');
   const [view, setView] = useState<'businesses' | 'products'>('businesses');
@@ -98,7 +98,6 @@ export default function Explore() {
   }
 
   const query = [
-    from,
     `sort=${filters.sort}`,
     q && `q=${encodeURIComponent(q)}`,
     filters.category && `category=${filters.category}`,
@@ -111,22 +110,34 @@ export default function Explore() {
     .filter(Boolean)
     .join('&');
   const shops = useInfiniteQuery({
-    queryKey: ['businesses', 'search', query],
-    queryFn: ({ pageParam, signal }) =>
-      api('GET', `/v1/catalog/businesses?${query}&page=${pageParam}`, businessesResponse, undefined, {
-        signal,
-      }),
+    queryKey: ['businesses', 'search', spot, query],
+    queryFn: async ({ pageParam, signal }) =>
+      api(
+        'GET',
+        `/v1/catalog/businesses?${await askFrom()}&${query}&page=${pageParam}`,
+        businessesResponse,
+        undefined,
+        {
+          signal,
+        },
+      ),
     initialPageParam: 1,
     getNextPageParam: (last) => last.nextPage,
     enabled: view === 'businesses',
     placeholderData: keepPreviousData,
   });
   const products = useLoad(
-    ['products', q, from],
-    ({ signal }) =>
-      api('GET', `/v1/catalog/products?${from}&q=${encodeURIComponent(q)}`, productsResponse, undefined, {
-        signal,
-      }),
+    ['products', q, spot],
+    async ({ signal }) =>
+      api(
+        'GET',
+        `/v1/catalog/products?${await askFrom()}&q=${encodeURIComponent(q)}`,
+        productsResponse,
+        undefined,
+        {
+          signal,
+        },
+      ),
     { enabled: view === 'products' && q.length >= 2 },
   );
   const none = <Notice icon={Search} title={t('explore.none')} body={t('explore.noneBody')} />;

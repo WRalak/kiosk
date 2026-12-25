@@ -90,6 +90,9 @@ function AddressForm({ saved }: { saved?: Saved }) {
     onSuccess: async (a) => {
       await client.invalidateQueries({ queryKey: key });
       place.choose({ estate: a.estate, addressId: a.id });
+      // The pin may have moved, and with it what each shop charges to deliver.
+      for (const list of ['store', 'businesses', 'favourites', 'products', 'ads'])
+        void client.invalidateQueries({ queryKey: [list] });
       router.back();
     },
   });

@@ -28,6 +28,8 @@ const savedKind = ([what, which]: readonly unknown[]): boolean =>
 
 export function worthSaving({ queryKey, state }: Pick<Query, 'queryKey' | 'state'>): boolean {
   if (state.status !== 'success' || !savedKind(queryKey)) return false;
+  // A customer's pin must not reach the phone's storage as part of what something is saved under.
+  if (JSON.stringify(queryKey).includes('near=')) return false;
   if (queryKey[0] !== 'jobs') return true;
   // The list is worth it only while there is a delivery in hand; one delivery, only until it is finished.
   const data = state.data as { status?: string; active?: unknown };

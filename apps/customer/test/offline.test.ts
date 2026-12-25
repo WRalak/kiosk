@@ -13,6 +13,12 @@ describe('what is kept for opening without a connection', () => {
     for (const what of ['orders', 'addresses', 'payment', 'tracking', 'rewards', 'jobs'])
       expect(worthSaving({ queryKey: [what], state: state({}) })).toBe(false);
   });
+  it('is never saved under where the customer lives', () => {
+    expect(worthSaving({ queryKey: ['store', 's1', 'Nyali/a1'], state: state({}) })).toBe(true);
+    expect(
+      worthSaving({ queryKey: ['store', 's1', 'near=39.7165,-4.0219&to=Nyali'], state: state({}) }),
+    ).toBe(false);
+  });
   it('comes back after a restart, for a day, and goes when someone signs out', async () => {
     vi.useFakeTimers();
     const client = new QueryClient();

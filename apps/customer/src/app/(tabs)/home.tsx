@@ -14,7 +14,7 @@ import { Logo } from '@kiosk/ui/logo';
 import { useMarket } from '@kiosk/api-client/market';
 import { categoryName, CategoryDot, Dot } from '@kiosk/ui/category';
 import { api } from '@kiosk/api-client';
-import { useCategories, useChosenAddress } from '@/lib/data';
+import { askFrom, useCategories, useChosenAddress } from '@/lib/data';
 import { useLoad } from '@kiosk/api-client/query';
 import { useSession } from '@kiosk/authentication';
 
@@ -79,11 +79,11 @@ export default function Home() {
   const router = useRouter();
   const signedIn = useSession((s) => s.signedIn);
   const signIn = useSignIn();
-  const { address, estate, from } = useChosenAddress();
+  const { address, estate, spot } = useChosenAddress();
   const shops = (key: string, query: string) =>
     [
-      ['businesses', key, from],
-      () => api('GET', `/v1/catalog/businesses?${from}&${query}`, businessesResponse),
+      ['businesses', key, spot],
+      async () => api('GET', `/v1/catalog/businesses?${await askFrom()}&${query}`, businessesResponse),
     ] as const;
   const near = useLoad(...shops('near', 'sort=nearest'));
   const popular = useLoad(...shops('popular', 'sort=rating'));

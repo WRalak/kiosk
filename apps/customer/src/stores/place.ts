@@ -7,10 +7,12 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 interface PlaceState {
   estate: string;
   addressId: string | null;
+  /** The saved address last in use, chosen or not. Only its id: the address and its pin never go in this storage. */
+  seenId: string | null;
   choose(place: { estate: string; addressId?: string }): void;
   forget(): void;
 }
-const FIRST = { estate: 'Bamburi', addressId: null } as const;
+const FIRST = { estate: 'Bamburi', addressId: null, seenId: null } as const;
 export const usePlace = create<PlaceState>()(
   persist(
     (set) => ({

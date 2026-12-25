@@ -15,7 +15,7 @@ import { useSession } from '@kiosk/authentication';
 import { usePlace } from '@/stores/place';
 import { api } from '@kiosk/api-client';
 import { marketNow, zoneAt } from '@kiosk/api-client/market';
-import { usePolled, useLoad } from '@kiosk/api-client/query';
+import { queryClient, usePolled, useLoad } from '@kiosk/api-client/query';
 
 /** Where to look from, and where it would go, so only shops that can serve that place are listed. An estate this phone doesn't know yet looks from the first one it does. */
 const nearParam = (estate: string, at?: { lng: number; lat: number } | null) => {
@@ -36,32 +36,48 @@ export const addressLine = (a: {
   landmark: string;
 }) => [a.house, a.building, a.street, a.landmark].filter(Boolean).join(' · ');
 
+const addresses = {
+  queryKey: ['addresses'],
+  queryFn: () => api('GET', '/v1/customer/addresses', addressesResponse),
+};
 export function useAddresses() {
   const signedIn = useSession((s) => s.signedIn);
-  return useLoad(['addresses'], () => api('GET', '/v1/customer/addresses', addressesResponse), {
-    enabled: signedIn,
-  });
+  return useLoad(addresses.queryKey, addresses.queryFn, { enabled: signedIn });
+}
+const inUse = <T extends { id: string }>(list: readonly T[], id: string | null): T | null =>
+  list.find((a) => a.id === id) ?? list[0] ?? null;
+
+/** Where to ask the server from, with the saved pin if there is one. Waits for the addresses if they aren't here yet. */
+export async function askFrom(): Promise<string> {
+  const { addressId, estate } = usePlace.getState();
+  const list = useSession.getState().signedIn
+    ? (await queryClient.fetchQuery({ ...addresses, staleTime: 30_000 })).addresses
+    : [];
+  const address = inUse(list, addressId);
+  return nearParam(address?.estate ?? estate, address?.location);
 }
 
 /** The saved address in use. If the chosen one has gone, the first saved one takes over. */
 export function useChosenAddress() {
   const { data } = useAddresses();
-  const { addressId, estate } = usePlace();
-  const list = data?.addresses ?? [];
-  const address = list.find((a) => a.id === addressId) ?? list[0] ?? null;
+  const { addressId, seenId, estate } = usePlace();
+  const address = inUse(data?.addresses ?? [], addressId);
   const at = address?.estate ?? estate;
-  // Only the estate is remembered, so the right shops show before the address has loaded, or without a connection.
+  const id = data ? (address?.id ?? null) : (addressId ?? seenId);
+  // Only the estate and an id are remembered, so the right shops show before the address has loaded, or without a
+  // connection.
   useEffect(() => {
-    usePlace.setState({ estate: at });
-  }, [at]);
-  return { address, estate: at, from: nearParam(at, address?.location) };
+    usePlace.setState({ estate: at, seenId: id });
+  }, [at, id]);
+  // What shops are saved under on the phone. Never the pin, which would then be in plain storage.
+  return { address, estate: at, spot: `${at}/${id ?? ''}` };
 }
 
 export function useStore(id: string | undefined) {
-  const { from } = useChosenAddress();
+  const { spot } = useChosenAddress();
   return useLoad(
-    ['store', id, from],
-    () => api('GET', `/v1/catalog/businesses/${id}?${from}`, storefrontResponse),
+    ['store', id, spot],
+    async () => api('GET', `/v1/catalog/businesses/${id}?${await askFrom()}`, storefrontResponse),
     { enabled: Boolean(id) },
   );
 }
@@ -91,10 +107,10 @@ export const useOrder = (id: string, poll?: number) =>
 
 export function useFavourites() {
   const { signedIn } = useSession();
-  const { from } = useChosenAddress();
+  const { spot } = useChosenAddress();
   return useLoad(
-    ['favourites', from],
-    () => api('GET', `/v1/customer/favourites?${from}`, businessesResponse),
+    ['favourites', spot],
+    async () => api('GET', `/v1/customer/favourites?${await askFrom()}`, businessesResponse),
     { enabled: signedIn },
   );
 }

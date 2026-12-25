@@ -10,7 +10,7 @@ import { api } from '@kiosk/api-client';
 import { categoryName } from '@kiosk/ui/category';
 import { Cover } from '@kiosk/ui/product';
 import { needsClearing, type Line, type Shop } from '@/lib/basket';
-import { useChosenAddress } from '@/lib/data';
+import { askFrom, useChosenAddress } from '@/lib/data';
 import { useLoad } from '@kiosk/api-client/query';
 import { useBasket } from '@/stores/basket';
 import { Badge, colors, Confirm, Row, Text } from '@kiosk/ui';
@@ -154,11 +154,11 @@ export const SmallShop = memo(function SmallShop({ business }: { business: Busin
 
 /** Paid placements, if advertising is switched on. Nothing is shown, and no space is left, when it isn't. */
 export function Sponsored({ placement, category }: { placement: AdPlacement; category?: Category }) {
-  const { from } = useChosenAddress();
-  const ads = useLoad(['ads', placement, category, from], () =>
+  const { spot } = useChosenAddress();
+  const ads = useLoad(['ads', placement, category, spot], async () =>
     api(
       'GET',
-      `/v1/catalog/ads?placement=${placement}&${from}${category ? `&category=${category}` : ''}`,
+      `/v1/catalog/ads?placement=${placement}&${await askFrom()}${category ? `&category=${category}` : ''}`,
       adsResponse,
     ),
   );

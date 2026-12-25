@@ -24,8 +24,8 @@ let decoy: Promise<string> | undefined;
 /** No signs that end a double-click, and nothing that looks like something else. 24 of them are 120 bits. */
 const EASY = 'abcdefghijkmnpqrstuvwxyz23456789';
 /** A password for someone who has to set up their authenticator. The key made here is never shown to anyone. */
-export async function freshLogin(vault: Vault) {
-  const password = Array.from({ length: 24 }, () => EASY[randomInt(EASY.length)]).join('');
+export async function freshLogin(vault: Vault, chosen?: string) {
+  const password = chosen ?? Array.from({ length: 24 }, () => EASY[randomInt(EASY.length)]).join('');
   return {
     password,
     stored: {

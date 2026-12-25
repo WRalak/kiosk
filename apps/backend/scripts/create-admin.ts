@@ -4,26 +4,41 @@ import { ADMIN_ROLES } from '@kiosk/shared-types';
 import { z } from 'zod';
 import { connectDb, disconnectDb } from '../src/db';
 import { loadEnv } from '../src/env';
-import { AdminUser } from '../src/models/admin';
+import { AdminSession, AdminUser } from '../src/models/admin';
 import { freshLogin } from '../src/services/admin-auth';
 import { audit } from '../src/services/audit';
 import { Vault } from '../src/services/crypto';
 
 const { values } = parseArgs({
-  options: { email: { type: 'string' }, name: { type: 'string' }, role: { type: 'string' } },
+  options: {
+    email: { type: 'string' },
+    name: { type: 'string' },
+    role: { type: 'string' },
+    password: { type: 'string' },
+  },
 });
-const input = z
-  .object({ email: z.email().toLowerCase(), name: z.string().min(2), role: z.enum(ADMIN_ROLES) })
+const { password: chosen, ...input } = z
+  .object({
+    email: z.email().toLowerCase(),
+    name: z.string().min(2),
+    role: z.enum(ADMIN_ROLES),
+    password: z.string().min(12, 'Use at least 12 characters.').max(200).optional(),
+  })
   .parse(values);
 const env = loadEnv(process.env);
+// A chosen password stays in the terminal's history, so it is only for trying things on your own computer.
+if (chosen && env.KIOSK_ENV !== 'development') {
+  console.error('--password only works in development. Leave it out and a password is made for you.');
+  process.exit(1);
+}
 await connectDb(env.DATABASE_URL);
-const { stored, password } = await freshLogin(new Vault(env.SESSION_PEPPER));
+const { stored, password } = await freshLogin(new Vault(env.SESSION_PEPPER), chosen);
 const known = await AdminUser.findOne({ email: input.email });
 // Someone who never signed in can start again. Anyone else goes through a colleague, so that it is noticed.
 const renewed =
   known &&
   (await AdminUser.updateOne(
-    { id: known.id, setUpUntil: { $exists: true } },
+    { id: known.id, ...(!chosen && { setUpUntil: { $exists: true } }) },
     { $set: stored, $unset: { lockedUntil: 1 } },
   ));
 if (known && !renewed?.matchedCount) {
@@ -35,7 +50,8 @@ another email.`,
   await disconnectDb();
   process.exit(1);
 }
-if (!known) await AdminUser.create({ ...input, ...stored });
+if (known) await AdminSession.deleteMany({ adminUserId: known.id });
+else await AdminUser.create({ ...input, ...stored });
 const role = known?.role ?? input.role;
 await audit({
   actor: 'command line',
@@ -44,8 +60,12 @@ await audit({
   outcome: 'ok',
 });
 await disconnectDb();
-console.log(`${known ? 'New password for' : 'Created'} ${input.email} (${role}). It is shown once:
+console.log(`${known ? 'New password for' : 'Created'} ${input.email} (${role}). ${
+  chosen
+    ? 'It has the password you chose.'
+    : `It is shown once:
 
-  Password: ${password}
+  Password: ${password}`
+}
 
 Within 24 hours, open the console's sign-in page, choose "First time here?" and scan the code with your phone.`);

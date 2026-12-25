@@ -5,8 +5,8 @@ import { useFonts } from 'expo-font';
 import { type ErrorBoundaryProps, Stack, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useSyncExternalStore } from 'react';
-import { AppState, View } from 'react-native';
+import { useEffect, useState, useSyncExternalStore } from 'react';
+import { ActivityIndicator, AppState, Text as SystemText, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CircleAlert } from '@kiosk/ui/icons';
 import { Notice } from '@kiosk/ui/states';
@@ -93,6 +93,31 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   );
 }
 
+/** Longer than any phone takes. While developing, fonts come over Wi-Fi and may never arrive. */
+const PATIENCE = 3_000;
+
+/** Under the splash. Expo Go has no splash to cover a wait, and a blank page says nothing. In the phone's own letters. */
+function Starting({ waitingFor }: { waitingFor: string | null }) {
+  return (
+    <View
+      style={{
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 16,
+        backgroundColor: colors.cream,
+      }}
+    >
+      <ActivityIndicator size="large" color={colors.charcoal} accessibilityLabel={t('common.loading')} />
+      {waitingFor && (
+        <SystemText
+          style={{ fontSize: 16, color: colors.charcoal }}
+        >{`Waiting for ${waitingFor}`}</SystemText>
+      )}
+    </View>
+  );
+}
+
 /**
  * What each app starts with: fonts, saved data, the sign-in, notifications and the connection bar. The pages
  * themselves belong to the app. `onExpired` runs after the server has ended the sign-in.
@@ -112,7 +137,13 @@ export function AppShell({ onExpired }: { onExpired?: () => void }) {
     () => useSettings.persist.hasHydrated() && useTourSeen.persist.hasHydrated(),
     () => true,
   );
-  const go = ready && settled && (fontsReady || fontError !== null);
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setLate(true), PATIENCE);
+    return () => clearTimeout(timer);
+  }, []);
+  // The app is worth more than its letters: late fonts are left out and the phone's own are used.
+  const go = ready && settled && (fontsReady || fontError !== null || late);
   useEffect(() => {
     // Saved details first, then the token, so nothing overwrites a signed-out state.
     const start = () =>
@@ -124,11 +155,11 @@ export function AppShell({ onExpired }: { onExpired?: () => void }) {
     else return useSession.persist.onFinishHydration(start);
   }, [load]);
   useEffect(() => {
-    if (!go) return;
-    void SplashScreen.hideAsync();
-    void watchHealth();
-  }, [go]);
-  if (!go) return null;
+    if (go || late) void SplashScreen.hideAsync();
+    if (go) void watchHealth();
+  }, [go, late]);
+  if (!go)
+    return <Starting waitingFor={__DEV__ && late ? (settled ? 'the sign-in' : 'the settings') : null} />;
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>

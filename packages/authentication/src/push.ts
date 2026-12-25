@@ -1,3 +1,4 @@
+import { isRunningInExpoGo } from 'expo';
 import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
@@ -9,7 +10,8 @@ import { t } from '@kiosk/ui/i18n';
 import { useSession } from '.';
 import { pushTarget } from './push-target';
 
-export const pushSupported = Device.isDevice;
+/** Expo Go on Android can't receive them, and stops with an error when asked to. */
+export const pushSupported = Device.isDevice && !(Platform.OS === 'android' && isRunningInExpoGo());
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({

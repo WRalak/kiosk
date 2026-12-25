@@ -489,6 +489,7 @@ export async function placeOrder(deps: Deps, account: AccountDoc, input: CreateO
     // Either the same checkout arrived twice, or a first-order code was just used elsewhere.
     const twin = await already();
     if (twin) return twin;
+    if (!input.code) throw err;
     throw new ApiError(400, 'CODE_REFUSED', 'That code is for your first order only.');
   }
 }

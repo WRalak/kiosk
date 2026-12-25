@@ -13,10 +13,26 @@ const Zones = createContext<AdminUser['zones']>([]);
 /** This country's neighbourhoods, for every form and map in the console. */
 export const useZones = () => useContext(Zones);
 
+const MapsKey = createContext<string | undefined>(undefined);
+/** Empty when the owner hasn't set one, and maps are then a sketch. */
+export const useMapsKey = () => useContext(MapsKey);
+
 /** Tells the parts of the page that run in the browser which country's money and clock to use. */
-export function InCountry({ me, children }: { me: AdminUser; children: ReactNode }) {
+export function InCountry({
+  me,
+  mapsKey,
+  children,
+}: {
+  me: AdminUser;
+  mapsKey?: string;
+  children: ReactNode;
+}) {
   work(me.country);
-  return <Zones value={me.zones}>{children}</Zones>;
+  return (
+    <Zones value={me.zones}>
+      <MapsKey value={mapsKey}>{children}</MapsKey>
+    </Zones>
+  );
 }
 
 /** Shown only to staff who work in more than one country. */

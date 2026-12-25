@@ -15,6 +15,15 @@ export const envSchema = z
     ADMIN_SERVICE_TOKEN: secret,
     ADMIN_HOST: z.preprocess(blank, z.string().toLowerCase().optional()),
     TRUST_PROXY_HOPS: z.preprocess(blank, z.coerce.number().int().min(0).max(5).default(1)),
+    /** Given to the browsers of signed-in staff, as Google requires. Limit it to the console's address in Google Cloud. */
+    GOOGLE_MAPS_BROWSER_KEY: z.preprocess(
+      blank,
+      z
+        .string()
+        .trim()
+        .regex(/^[\w.-]{20,200}$/, 'Must be a Google Maps key, copied whole')
+        .optional(),
+    ),
     /** Shown on the public pages. The app has its own copy: EXPO_PUBLIC_SUPPORT_PHONE. */
     SUPPORT_PHONE: z.preprocess(
       blank,

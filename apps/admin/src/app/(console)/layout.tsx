@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { whoAmI } from '@/lib/api';
+import { env } from '@/lib/env';
 import { roleLabel } from '@/lib/format';
 import { InCountry } from '@/ui/country';
 import { Nav, Tabs, TopBar } from '@/ui/nav';
@@ -14,7 +15,7 @@ export const metadata: Metadata = {
 export default async function Console({ children }: { children: ReactNode }) {
   const me = await whoAmI();
   return (
-    <InCountry me={me}>
+    <InCountry me={me} mapsKey={env().GOOGLE_MAPS_BROWSER_KEY}>
       <div className="min-h-screen lg:flex">
         <Nav me={me} />
         <div className="min-w-0 flex-1">

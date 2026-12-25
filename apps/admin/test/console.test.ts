@@ -23,7 +23,7 @@ import {
   share,
   whereIs,
 } from '@/lib/format';
-import { fit, freshness, pan, riderState, zoom } from '@/lib/live-map';
+import { fit, freshness, googleZoom, northing, pan, riderState, zoom } from '@/lib/live-map';
 import { clientIp, seal, unseal } from '@/lib/seal';
 
 const SECRET = 's'.repeat(40);
@@ -296,11 +296,22 @@ describe('live map', () => {
     const v = fit(points, 1000, 500);
     for (const [lng, lat] of points) {
       expect(Math.abs(lng - v.lng) * v.scale).toBeLessThan(500);
-      expect(Math.abs(lat - v.lat) * v.scale).toBeLessThan(250);
+      expect(Math.abs(northing(lat) - northing(v.lat)) * v.scale).toBeLessThan(250);
     }
     expect(fit([[39.7, -4]], 1000, 500).scale).toBeLessThan(100_000);
     expect(pan(v, 100, 0).lng).toBeLessThan(v.lng);
     expect(pan(v, 0, 100).lat).toBeGreaterThan(v.lat);
     expect(zoom(zoom(v, 2), 0.5).scale).toBeCloseTo(v.scale);
+  });
+
+  it('stands markers where Google draws the same place', () => {
+    // At zoom 0 Google draws the world 256 wide, and a latitude by the usual web projection.
+    const google = (lat: number) => 128 - (256 / 360) * northing(lat);
+    expect(googleZoom(256 / 360)).toBeCloseTo(0);
+    expect(googleZoom((256 / 360) * 2 ** 12)).toBeCloseTo(12);
+    expect(google(85.05112878)).toBeCloseTo(0, 4);
+    expect(google(-85.05112878)).toBeCloseTo(256, 4);
+    const v = { lng: 39.7, lat: -4, scale: 5000 };
+    expect(pan(pan(v, 40, 90), -40, -90).lat).toBeCloseTo(-4, 9);
   });
 });

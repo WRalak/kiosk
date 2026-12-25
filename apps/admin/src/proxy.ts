@@ -8,7 +8,7 @@ const PUBLIC = ['/about', '/privacy', '/terms', '/support-kiosk', '/delete-accou
  * real check is on every page and action: the API confirms the session and the role each time.
  */
 export function proxy(request: NextRequest) {
-  const { ADMIN_HOST, KIOSK_ENV, API_URL, LIVE_URL } = env();
+  const { ADMIN_HOST, KIOSK_ENV, API_URL, LIVE_URL, GOOGLE_MAPS_BROWSER_KEY } = env();
   const { pathname } = request.nextUrl;
   const host = (request.headers.get('host') ?? '').split(':')[0]!.toLowerCase();
   const isPublic = PUBLIC.includes(pathname);
@@ -24,13 +24,17 @@ export function proxy(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
   const live = new URL(LIVE_URL ?? API_URL).origin;
   const dev = process.env.NODE_ENV === 'development';
+  // Only what Google's map needs, only on staff pages, and only with a key.
+  const maps = Boolean(GOOGLE_MAPS_BROWSER_KEY) && !open;
+  const google = maps ? ' https://*.googleapis.com https://*.gstatic.com' : '';
   const policy = [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ''}`,
-    "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data:",
-    "font-src 'self'",
-    `connect-src 'self' ${live} ${live.replace(/^http/, 'ws')}`,
+    `style-src 'self' 'unsafe-inline'${maps ? ' https://fonts.googleapis.com' : ''}`,
+    `img-src 'self' data:${google}`,
+    `font-src 'self'${maps ? ' https://fonts.gstatic.com' : ''}`,
+    `connect-src 'self' ${live} ${live.replace(/^http/, 'ws')}${google}`,
+    ...(maps ? ["worker-src 'self' blob:"] : []),
     "object-src 'none'",
     "base-uri 'none'",
     "form-action 'self'",
@@ -45,7 +49,8 @@ export function proxy(request: NextRequest) {
     : NextResponse.next({ request: { headers } });
   response.headers.set('Content-Security-Policy', policy);
   response.headers.set('X-Content-Type-Options', 'nosniff');
-  response.headers.set('Referrer-Policy', 'same-origin');
+  // With a key Google has to see which site asks, to refuse everyone else's. It is never told the page.
+  response.headers.set('Referrer-Policy', maps ? 'strict-origin-when-cross-origin' : 'same-origin');
   response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
   if (KIOSK_ENV !== 'development')
     response.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');

@@ -43,17 +43,18 @@ M-Pesa sandbox.
 
 ## What you must provide
 
-| To                               | You need                                                                             |
-| -------------------------------- | ------------------------------------------------------------------------------------ |
-| Run it on your computer          | `DATABASE_URL`, which `npm run db:up` fills in. KIOSK can make its own three secrets |
-| Send real sign-in codes          | `AT_API_KEY`, `AT_USERNAME`                                                          |
-| Take M-Pesa payments             | The six `DARAJA_` and `MPESA_` settings marked "payments" below                      |
-| Pay shops and riders, and refund | `DARAJA_INITIATOR`, `DARAJA_SECURITY_CREDENTIAL`                                     |
-| Keep photos and documents        | The four `S3_` settings                                                              |
-| Send notifications               | `EAS_PROJECT_ID`, and for Android `GOOGLE_SERVICES_JSON`                             |
-| Show Google's map on Android     | `GOOGLE_MAPS_ANDROID_API_KEY`                                                        |
-| Hear about problems              | `ALERT_WEBHOOK_URL` or `ALERT_PHONES`, and `HEARTBEAT_URL`                           |
-| Launch                           | All of these, `SUPPORT_PHONE`, `SUPPORT_EMAIL`, a domain and `BACKUP_` settings      |
+| To                                     | You need                                                                             |
+| -------------------------------------- | ------------------------------------------------------------------------------------ |
+| Run it on your computer                | `DATABASE_URL`, which `npm run db:up` fills in. KIOSK can make its own three secrets |
+| Send real sign-in codes                | `AT_API_KEY`, `AT_USERNAME`                                                          |
+| Take M-Pesa payments                   | The six `DARAJA_` and `MPESA_` settings marked "payments" below                      |
+| Pay shops and riders, and refund       | `DARAJA_INITIATOR`, `DARAJA_SECURITY_CREDENTIAL`                                     |
+| Keep photos and documents              | The four `S3_` settings                                                              |
+| Send notifications                     | `EAS_PROJECT_ID`, and for Android `GOOGLE_SERVICES_JSON`                             |
+| Show Google's map on Android           | `GOOGLE_MAPS_ANDROID_API_KEY`                                                        |
+| Show streets on the console's live map | `GOOGLE_MAPS_BROWSER_KEY`                                                            |
+| Hear about problems                    | `ALERT_WEBHOOK_URL` or `ALERT_PHONES`, and `HEARTBEAT_URL`                           |
+| Launch                                 | All of these, `SUPPORT_PHONE`, `SUPPORT_EMAIL`, a domain and `BACKUP_` settings      |
 
 ## Backend
 
@@ -115,19 +116,21 @@ M-Pesa sandbox.
 
 ## Staff console and website
 
-None of these reaches a browser, except the phone, the email and `LIVE_URL`, which are public anyway.
+None of these reaches a browser, except the phone, the email and `LIVE_URL`, which are public anyway, and
+`GOOGLE_MAPS_BROWSER_KEY`, which goes to signed-in staff only.
 
-| Name                   | Required                | Secret | What it does                                                        | Where to get it          |
-| ---------------------- | ----------------------- | ------ | ------------------------------------------------------------------- | ------------------------ |
-| `KIOSK_ENV`            | Always                  | No     | The same as the backend. Anything but production shows a banner     | –                        |
-| `API_URL`              | Always. Set on a server | No     | Where this server reaches the backend                               | –                        |
-| `LIVE_URL`             | Yes. Set on a server    | No     | The backend's public https address, for live deliveries             | Your domain              |
-| `ADMIN_SESSION_SECRET` | Always                  | Yes    | Seals the staff cookie. Changing it signs all staff out             | `openssl rand -hex 32`   |
-| `ADMIN_SERVICE_TOKEN`  | Always                  | Yes    | The same value as the backend's                                     | Copy it from the backend |
-| `ADMIN_HOST`           | Yes. Set on a server    | No     | The console's host name. Other hosts get only the public pages      | Your domain              |
-| `TRUST_PROXY_HOPS`     | No, 1                   | No     | Proxies in front of the console                                     | –                        |
-| `SUPPORT_PHONE`        | Yes                     | No     | Shown on the public pages. The placeholder is refused in production | Your support line        |
-| `SUPPORT_EMAIL`        | Recommended             | No     | Shown on the support and privacy pages. Google Play asks for one    | Your support inbox       |
+| Name                      | Required                | Secret           | What it does                                                        | Where to get it          |
+| ------------------------- | ----------------------- | ---------------- | ------------------------------------------------------------------- | ------------------------ |
+| `KIOSK_ENV`               | Always                  | No               | The same as the backend. Anything but production shows a banner     | –                        |
+| `API_URL`                 | Always. Set on a server | No               | Where this server reaches the backend                               | –                        |
+| `LIVE_URL`                | Yes. Set on a server    | No               | The backend's public https address, for live deliveries             | Your domain              |
+| `ADMIN_SESSION_SECRET`    | Always                  | Yes              | Seals the staff cookie. Changing it signs all staff out             | `openssl rand -hex 32`   |
+| `ADMIN_SERVICE_TOKEN`     | Always                  | Yes              | The same value as the backend's                                     | Copy it from the backend |
+| `ADMIN_HOST`              | Yes. Set on a server    | No               | The console's host name. Other hosts get only the public pages      | Your domain              |
+| `TRUST_PROXY_HOPS`        | No, 1                   | No               | Proxies in front of the console                                     | –                        |
+| `GOOGLE_MAPS_BROWSER_KEY` | No                      | No, but limit it | Google's streets under the live map. Without it the map is a sketch | [Maps](#maps)            |
+| `SUPPORT_PHONE`           | Yes                     | No               | Shown on the public pages. The placeholder is refused in production | Your support line        |
+| `SUPPORT_EMAIL`           | Recommended             | No               | Shown on the support and privacy pages. Google Play asks for one    | Your support inbox       |
 
 `STANDALONE` is set inside the Dockerfile only. `NODE_ENV` is set by the tools; don't set it yourself.
 
@@ -264,6 +267,21 @@ eas env:set --name GOOGLE_SERVICES_JSON --value ./google-services.json --type fi
 iPhones use Apple's map and need no key. For Android, at <https://console.cloud.google.com>, turn on **Maps SDK for
 Android** and make a key. Restrict it to that one API and to the three Android apps, `ke.kiosk.customer`, `.business` and `.rider`, with your signing
 certificate's SHA-1. The key is visible inside the app, so this restriction is what protects it. Mapbox isn't used.
+
+**The console's live map** has its own key, because a browser key and an Android key are limited in different ways:
+
+1. In the same Google Cloud project, turn on **Maps JavaScript API**. Google asks for a billing account.
+2. Under **APIs & Services → Credentials**, make an API key. Under **Application restrictions** choose **Websites** and add
+   the console's address, such as `https://admin.example.co.ke/*`. Under **API restrictions** choose only **Maps JavaScript
+   API**. For your own computer make a second key for `http://localhost:3000/*`.
+3. Put the key in `apps/admin/.env` as `GOOGLE_MAPS_BROWSER_KEY` and start the console again.
+4. Under **Maps JavaScript API → Quotas**, set a limit on map loads for each day, and under **Billing** a budget alert.
+   Google counts a load each time a page with the map is opened. Updates, moving and zooming aren't counted again. Prices
+   change, so read <https://mapsplatform.google.com/pricing/>.
+
+Every signed-in member of staff can read this key in their browser. That is how Google's map works, and the website
+restriction is what protects it. Google is sent the area on the screen and the console's address, and no rider, customer or
+order.
 
 ### Photos and documents (Cloudflare R2 or S3)
 

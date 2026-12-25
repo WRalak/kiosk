@@ -13,7 +13,7 @@ flowchart TB
   K -->|notifications| expo[Expo push] --> fcm[Google FCM and Apple APNs]
   K -->|photos and documents| s3[S3-compatible storage]
   K -->|alerts| alerts[Chat webhook, staff phones, uptime service]
-  maps[Google Maps on Android, Apple Maps on iPhone] --> K
+  maps[Google Maps on Android and the console, Apple Maps on iPhone] --> K
 ```
 
 None of these services has been reached yet with real keys. In tests, each is replaced by a stand-in.

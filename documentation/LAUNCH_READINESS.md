@@ -74,6 +74,7 @@ These stop the tests below from starting.
 | Apple Developer, Google Play and Expo accounts, to put a build on a phone                                         | Owner              |
 | Hosting, a domain, a managed PostgreSQL, S3 storage and an Africa's Talking sender name                           | Owner, engineering |
 | A Firebase project for Android notifications ([ENVIRONMENT_SETUP.md](ENVIRONMENT_SETUP.md))                       | Owner              |
+| A Google Maps key for the console's live map. Without one the map is a sketch                                     | Owner              |
 | A Google Maps key for Android. Without one the app draws a simple map                                             | Owner              |
 | Your real support number. `0800 720 000` is a placeholder: set `SUPPORT_PHONE`                                    | Owner              |
 | Your M-Pesa tariff and running costs. They are 0, so every margin looks better than it is                         | Owner, accountant  |

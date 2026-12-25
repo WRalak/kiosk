@@ -16,8 +16,19 @@ import {
 } from 'react';
 import type { z } from 'zod';
 import { ago, past, words } from '@/lib/format';
-import { fit, freshness, pan, riderState, STAGE, zoom, type RiderState, type View } from '@/lib/live-map';
-import { useZones } from './country';
+import {
+  fit,
+  freshness,
+  northing,
+  pan,
+  riderState,
+  STAGE,
+  zoom,
+  type RiderState,
+  type View,
+} from '@/lib/live-map';
+import { useMapsKey, useZones } from './country';
+import { GoogleStreets, type Streets } from './google-map';
 import { LiveCard, type Pick } from './live-card';
 import { useLive, type FreeRider } from './live-link';
 import { OrderFeed } from './order-feed';
@@ -106,6 +117,16 @@ const SAYS: Record<RiderState, string> = {
   delayed: 'late',
 };
 
+/** What is under the markers, when it isn't streets. */
+const SKETCH = 'A sketch with neighbourhoods, not streets. ';
+const GROUND: Record<Streets, string> = {
+  off: SKETCH,
+  loading: SKETCH,
+  on: '',
+  refused: `${SKETCH}Google refused the map key, so check it in Google Cloud. `,
+  unreachable: `${SKETCH}Google Maps can’t be reached right now. `,
+};
+
 interface Marker {
   key: string;
   kind: Kind;
@@ -142,6 +163,8 @@ export function Live({
   const [roaming, setRoaming] = useState<Record<string, FreeRider & { at: string }>>({});
   const [pick, setPick] = useState<Pick | null>(null);
   const [off, setOff] = useState<Kind[]>([]);
+  const mapsKey = useMapsKey();
+  const [streets, setStreets] = useState<Streets>(mapsKey ? 'loading' : 'off');
   const [now, setNow] = useState(() => Date.now());
   const [of, setOf] = useState(live);
   // The server's own answer is newer than any message that came before it.
@@ -250,6 +273,9 @@ export function Live({
             markers={markers.filter((m) => !off.includes(m.kind))}
             routes={ridersOnly ? [] : deliveries.map((d) => d.tracking)}
             chosen={pick}
+            mapsKey={mapsKey}
+            streets={streets}
+            onStreets={setStreets}
             onPick={setPick}
             layers={
               <fieldset className="mt-2 flex flex-wrap gap-1.5">
@@ -279,8 +305,8 @@ export function Live({
             }
           />
           <p className="mt-2 text-xs text-muted">
-            A sketch with neighbourhoods, not streets. A faded marker is a position over a minute old. Riders
-            are located only while they are online, and looking at this map is recorded.
+            {GROUND[streets]}A faded marker is a position over a minute old. Riders are located only while
+            they are online, and looking at this map is recorded.
           </p>
           {lost.length > 0 && (
             <p className="mt-2 text-[13px]">
@@ -395,6 +421,9 @@ function Map({
   chosen,
   onPick,
   layers,
+  mapsKey,
+  streets,
+  onStreets,
 }: {
   height: number;
   markers: Marker[];
@@ -402,6 +431,9 @@ function Map({
   chosen: Pick | null;
   onPick: (pick: Pick) => void;
   layers: ReactNode;
+  mapsKey?: string;
+  streets: Streets;
+  onStreets: (streets: Streets) => void;
 }) {
   const zones = useZones();
   // Drawn at the width it is shown at, so that markers and names stay as large on a phone.
@@ -444,8 +476,9 @@ function Map({
   }, []);
 
   const x = (lng: number) => W / 2 + (lng - view.lng) * view.scale;
-  const y = (lat: number) => H / 2 - (lat - view.lat) * view.scale;
+  const y = (lat: number) => H / 2 - (northing(lat) - northing(view.lat)) * view.scale;
   const inside = (px: number, py: number) => px > -20 && px < W + 20 && py > -20 && py < H + 20;
+  const onGoogle = streets === 'on';
   // A name that would cover another is left out until there is room.
   const names: { estate: string; px: number; py: number }[] = [];
   for (const { estate, lng, lat } of zones) {
@@ -479,11 +512,16 @@ function Map({
   };
   return (
     <>
-      <div className="relative">
+      <div className="relative overflow-hidden rounded-xl">
+        {mapsKey && (streets === 'loading' || onGoogle) && (
+          <GoogleStreets apiKey={mapsKey} view={view} size={`${W} ${H}`} onState={onStreets} />
+        )}
         <svg
           ref={svg}
           viewBox={`0 0 ${W} ${H}`}
-          className="w-full cursor-grab touch-pan-y rounded-xl select-none active:cursor-grabbing"
+          className="relative w-full cursor-grab touch-pan-y rounded-xl select-none active:cursor-grabbing"
+          // Google's name and terms are along the bottom, and have to stay visible and open when clicked.
+          style={onGoogle ? { clipPath: 'inset(0 0 24px 0)' } : undefined}
           role="group"
           tabIndex={0}
           aria-label="Map. Arrow keys move it, plus and minus zoom, and Tab goes through the markers."
@@ -498,8 +536,8 @@ function Map({
           onPointerLeave={() => drag.current?.far || (drag.current = null)}
           onDoubleClick={() => setView((v) => zoom(v, 1.6))}
         >
-          <rect width={W} height={H} fill="#ede7d9" />
-          {here().code === 'KE' && (
+          <rect width={W} height={H} fill={onGoogle ? 'transparent' : '#ede7d9'} />
+          {!onGoogle && here().code === 'KE' && (
             <polygon
               fill="#bfddec"
               points={[
@@ -509,7 +547,7 @@ function Map({
               ].join(' ')}
             />
           )}
-          {names.map((n) => (
+          {(onGoogle ? [] : names).map((n) => (
             <text
               key={n.estate}
               x={n.px}

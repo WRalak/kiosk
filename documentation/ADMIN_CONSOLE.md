@@ -59,8 +59,9 @@ Executive overview (`/`), Live operations (`/live`) and Financial control (`/fin
 - **Positions are never made up.** The map draws what a phone sent, and nothing in between. After a minute a marker is
   faded and dated. After five the rider leaves the map and is named under it. Phones send a position only while the rider
   is online, and looking at the map is written to the audit log.
-- **The map is a sketch**: the coast and the names of neighbourhoods, with no streets. Streets need a map provider,
-  which hasn’t been chosen.
+- **Streets are Google's**, once the owner sets `GOOGLE_MAPS_BROWSER_KEY`. KIOSK draws its own markers over them, so Google
+  gets the area on the screen and no rider, customer or order. Without a key, or when Google refuses it or can't be reached,
+  the map is a sketch of the coast and the neighbourhoods and says so. Everything else on it works the same.
 - **Customers online** means customers whose app asked for something in the last half hour. KIOSK doesn’t know who is
   looking at their phone.
 

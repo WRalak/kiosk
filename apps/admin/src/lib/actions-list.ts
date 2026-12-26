@@ -1,5 +1,7 @@
 import {
   adminCategories,
+  countedResponse,
+  trailResponse,
   adminCountries,
   adminPromotions,
   adminSettings,
@@ -75,6 +77,12 @@ export const ACTIONS = {
   'payment.return': ['POST', '/transactions/:id/return', doneResponse],
   'refund.decide': ['POST', '/refunds/:id/decision', doneResponse],
   'ticket.support': ['POST', '/support/:id', okResponse],
+  'dispute.ask': ['POST', '/disputes/:id/ask', madeResponse],
+  'dispute.decide': ['POST', '/disputes/:id/decide', okResponse],
+  'dispute.trail': ['POST', '/disputes/:id/trail', trailResponse],
+  'document.dispute': ['POST', '/disputes/:id/files/:file', linkResponse],
+  'assessment.review': ['POST', '/assessments/:id', okResponse],
+  'risk.count': ['POST', '/assessments/check', countedResponse],
   'ticket.disputes': ['POST', '/disputes/:id', okResponse],
   'expiring.remind': ['POST', '/expiring/remind', okResponse],
   'settings.set': ['PUT', '/settings/:id', adminSettings],
@@ -143,6 +151,7 @@ const PART: Record<string, AdminSection[]> = {
   drafts: ['settings'],
   cases: ['safety'],
   risks: ['safety'],
+  assessments: ['safety'],
   messages: ['messaging'],
   templates: ['messaging'],
   disclosures: ['privacy'],
@@ -178,10 +187,11 @@ export const kindOf = (name: ActionName): AdminLimit | null =>
       ? 'delete'
       : /\.(add|write|ask)$|^(case|privacy)\.open$|^refund\.recommend$/.test(name)
         ? 'create'
-        : /\.(photo|preview)$|^licence\.open$|^document\.|^reveal$|^request\./.test(name)
+        : /\.(photo|preview|trail)$|^licence\.open$|^document\.|^reveal$|^request\./.test(name)
           ? null
           : 'edit';
 
+const ID = /^\w{1,60}$/;
 /** Null for anything not on the list, or an id that could change the address. */
 export function resolve(
   name: string,
@@ -190,5 +200,8 @@ export function resolve(
   if (!Object.hasOwn(ACTIONS, name)) return null;
   const [method, path, schema] = ACTIONS[name as ActionName];
   if (!path.includes(':id')) return { method, path, schema };
-  return id && /^[\w]{1,60}$/.test(id) ? { method, path: path.replace(':id', id), schema } : null;
+  // A file in a dispute has two: "dispute:file".
+  const [one = '', two = ''] = (id ?? '').split(':');
+  if (!ID.test(one) || path.includes(':file') !== ID.test(two)) return null;
+  return { method, path: path.replace(':id', one).replace(':file', two), schema };
 }

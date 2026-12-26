@@ -207,6 +207,9 @@ erDiagram
     integer low_stock_at
   }
   businesses ||--o{ products : "business_id"
+  price_changes {
+    text id PK
+  }
   stock_moves {
     text id PK
     text business_id FK
@@ -302,6 +305,11 @@ erDiagram
     text order_id FK
   }
   orders ||--o{ order_changes : "order_id"
+  order_events {
+    text id PK
+    text order_id FK
+  }
+  orders ||--o{ order_events : "order_id"
   recipient_notices {
     text id PK
     text order_id FK
@@ -513,9 +521,22 @@ erDiagram
     text order_id FK
     text status
     text owner_id FK
+    text reference UK
+    text side_of FK
+    text appeal_of FK
+    text made_by FK
+    text decided_by FK
   }
   accounts ||--o{ tickets : "account_id"
   orders |o--o{ tickets : "order_id"
+  tickets |o--o{ tickets : "side_of"
+  tickets |o--o{ tickets : "appeal_of"
+  ticket_files {
+    text id PK
+    text ticket_id FK
+    text file_key UK
+  }
+  tickets ||--o{ ticket_files : "ticket_id"
   contacts {
     text id PK
     text account_id FK
@@ -526,6 +547,12 @@ erDiagram
     text ticket_id FK
   }
   tickets ||--o{ ticket_events : "ticket_id"
+  risk_assessments {
+    text id PK
+    text case_id FK
+    text reviewed_by FK
+  }
+  cases |o--o{ risk_assessments : "case_id"
   cases {
     text id PK
     text number UK

@@ -2,7 +2,7 @@ import { formatMoney, formatPhone } from '@kiosk/utilities';
 import { okResponse, riderJob, type RiderJob } from '@kiosk/validation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Check, Gift, MapPin, Navigation, Phone, Shield, Store } from '@kiosk/ui/icons';
+import { Check, ClipboardCheck, Gift, MapPin, Navigation, Phone, Shield, Store } from '@kiosk/ui/icons';
 import { useState } from 'react';
 import { Linking, Platform, View } from 'react-native';
 import { Bone, Loaded, message } from '@kiosk/ui/states';
@@ -165,6 +165,13 @@ function Job({ job }: { job: RiderJob }) {
         icon={Shield}
         label={t('safety.title')}
         onPress={() => router.push('/safety')}
+      />
+      <Button
+        small
+        kind="quiet"
+        icon={ClipboardCheck}
+        label={t('problem.report')}
+        onPress={() => router.push({ pathname: '/report', params: { order: drop.orderId } })}
       />
       {map}
       <Card>

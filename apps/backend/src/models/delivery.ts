@@ -84,7 +84,12 @@ export const locationPings = pgTable(
   },
   (t) => [index().on(t.jobId, t.at), index().on(t.at)],
 );
-export const LocationPing = model(locationPings, { expires: ['at', 30 * 86_400] });
+export const LocationPing = model(locationPings, {
+  expires: ['at', 30 * 86_400],
+  // Where the rider went is evidence for as long as people disagree about that trip.
+  unless: sql`exists (select 1 from jobs j join tickets d on d.kind in ('dispute', 'appeal') and d.status = 'open'
+    and j.drops @> jsonb_build_array(jsonb_build_object('orderId', d.order_id)) where j.id = location_pings.job_id)`,
+});
 
 /** Every file someone was allowed to send. Only its owner can attach it to anything. */
 export const uploads = pgTable(
@@ -93,7 +98,7 @@ export const uploads = pgTable(
     id: recordId(),
     key: text().notNull().unique(),
     accountId: ref((): AnyPgColumn => accounts.id).notNull(),
-    purpose: text({ enum: ['document', 'product', 'proof'] }).notNull(),
+    purpose: text({ enum: ['document', 'product', 'proof', 'evidence'] }).notNull(),
     contentType: text().notNull(),
     size: integer().notNull(),
     attached: boolean().notNull().default(false),

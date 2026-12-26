@@ -139,7 +139,8 @@ export function createStorage(env: Env, vault: Vault): Storage {
   return new DiskStorage(env.UPLOAD_DIR, env.PUBLIC_API_URL ?? `http://localhost:${env.PORT}`, vault);
 }
 
-export const FILE_KEY = /^(document|product|proof)\/[0-9a-f]{24}\/[0-9a-f-]{36}\.(jpg|png|webp|pdf)$/;
+export const FILE_KEY =
+  /^(document|product|proof|evidence)\/[0-9a-f]{24}\/[0-9a-f-]{36}\.(jpg|png|webp|pdf)$/;
 
 /** The label on an upload is only what the sender claims. These are the marks each kind of file starts with. */
 const LOOKS_LIKE: Record<string, (b: Buffer) => boolean> = {
@@ -153,7 +154,7 @@ const LOOKS_LIKE: Record<string, (b: Buffer) => boolean> = {
 export async function attachFile(
   storage: Storage,
   key: string,
-  purpose: 'document' | 'product' | 'proof',
+  purpose: 'document' | 'product' | 'proof' | 'evidence',
   accountId: string,
   session?: Tx,
 ): Promise<string> {

@@ -1,4 +1,5 @@
 import pg from 'pg';
+import { actorNow } from '../country';
 
 // Totals come back as big numbers. Every amount KIOSK stores fits a JavaScript number exactly.
 for (const type of [pg.types.builtins.INT8, pg.types.builtins.NUMERIC])
@@ -110,6 +111,9 @@ export async function transaction<T>(work: (session: Tx) => Promise<T>): Promise
     let broken = false;
     try {
       await run('begin isolation level repeatable read', [], session);
+      // For the triggers that write down who changed an order. It ends with the transaction.
+      const actor = actorNow();
+      if (actor) await run("select set_config('kiosk.actor', $1, true)", [actor], session);
       const result = await work(session);
       await run('commit', [], session);
       return result;

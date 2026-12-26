@@ -61,6 +61,11 @@ export class Vault {
   }
 }
 
+/** Without letters and digits that are easily confused when read out. */
+const LETTERS = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
+/** Something short to quote on the phone, such as KB-7K2M9QXA. */
+export const newReference = (prefix: string) =>
+  `${prefix}-${Array.from({ length: 8 }, () => LETTERS[randomInt(LETTERS.length)]).join('')}`;
 export const newToken = () => randomBytes(32).toString('base64url');
 export const newOtp = () => randomInt(0, 1_000_000).toString().padStart(6, '0');
 

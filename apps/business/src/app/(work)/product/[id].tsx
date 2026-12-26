@@ -243,6 +243,14 @@ function Editor({ product: p }: { product?: BusinessProduct | undefined }) {
         <View style={{ flex: 1 }}>{field('price', digits)}</View>
         <View style={{ flex: 1 }}>{field('wasPrice', { ...digits, placeholder: t('common.optional') })}</View>
       </Row>
+      {p && (
+        <Button
+          small
+          kind="quiet"
+          label={t('prices.title')}
+          onPress={() => router.push({ pathname: '/prices/[id]', params: { id: p.id } })}
+        />
+      )}
       <Sizes
         list={variants}
         onChange={setVariants}

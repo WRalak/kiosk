@@ -596,6 +596,13 @@ describe('running the marketplace', () => {
     expect(body.rows).toMatchObject([{ message: 'My order arrived cold', reply: 'So sorry, looking now' }]);
     await support
       .post(`/v1/admin/disputes/${ticket.id}`, { action: 'resolve', text: 'Refunded in part' })
+      .expect(409);
+    await support
+      .post(`/v1/admin/disputes/${ticket.id}/decide`, {
+        decision: 'partly',
+        atFault: 'rider',
+        text: 'It took too long to reach you, so part of it goes back.',
+      })
       .expect(200);
     await support.post(`/v1/admin/disputes/${ticket.id}`, { action: 'take' }).expect(409);
   });

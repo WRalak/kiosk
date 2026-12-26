@@ -10,7 +10,7 @@ import type { Role } from '@kiosk/shared-types';
 import type { RequestHandler } from 'express';
 import { z } from 'zod';
 import type { Deps } from '../app';
-import { ApiError, forbidden } from '../http/errors';
+import { ApiError, forbidden, notFound } from '../http/errors';
 import type { Api } from '../http/route';
 import { auth, guards } from '../middleware/auth';
 import { Account, Session } from '../models/identity';
@@ -32,6 +32,7 @@ import { apply, approveInTest, dropChange, saveDraft, submit } from '../services
 import { registrationsOf } from '../services/registration-view';
 import { Notice } from '../models/registration';
 import { audit } from '../services/audit';
+import { disputable, openDispute } from '../services/disputes';
 import { isReviewer } from '../services/orders';
 import { closeAccount } from '../services/privacy';
 
@@ -141,13 +142,18 @@ export function meRoutes(api: Api, deps: Deps): void {
     handler: async ({ body }, req) => {
       const { account, activeRole } = auth(req);
       await consume(`support:${account.id}`, 10, 3600);
-      await Ticket.create({
-        accountId: account.id,
-        message: body.message,
-        role: activeRole,
-        kind: body.dispute ? 'dispute' : 'support',
-        ...(body.orderId && { orderId: body.orderId }),
-      });
+      if (body.orderId && !(await disputable(account, activeRole, body.orderId)).orders.length)
+        throw notFound('Order not found.');
+      // Apps from before disputes had a page of their own still send them here.
+      if (body.dispute)
+        await openDispute(deps, account, activeRole, { ...body, category: 'other', files: [] });
+      else
+        await Ticket.create({
+          accountId: account.id,
+          message: body.message,
+          role: activeRole,
+          ...(body.orderId && { orderId: body.orderId }),
+        });
       return { ok: true as const };
     },
   });

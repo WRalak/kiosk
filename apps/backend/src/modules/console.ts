@@ -138,14 +138,37 @@ export function twoPeople<S extends z.ZodType>(
   };
 }
 
-/** Why this person can't be the second one, or null when they can. */
-export function whyNot(req: Request, a: ApprovalDoc): string | null {
+/** Money that leaves KIOSK, or is given away. */
+const LIMITED: readonly ApprovalKind[] = ['refund', 'return_payment', 'credit'];
+/** The largest refund this person may agree to, whether first or second. A super admin has no limit. */
+export async function refundLimit(req: Request): Promise<number> {
+  const { role } = adminOf(req).user;
+  if (role === 'super_admin') return Infinity;
+  const { refundLimits } = await configAt('approvals');
+  return role === 'finance' || role === 'operations' ? refundLimits[role] : refundLimits.others;
+}
+const overLimit = (limit: number) =>
+  `You can agree to refunds of up to ${formatMoney(limit)}. Ask someone with a higher limit.`;
+/** Refuses an amount above what this person may agree to, and writes down that it was tried. */
+export async function withinRefundLimit(req: Request, amount: number): Promise<void> {
+  const limit = await refundLimit(req);
+  if (amount <= limit) return;
+  await audit({
+    ...entry(req, `Tried to agree to ${formatMoney(amount)}, above their limit`, req.path),
+    outcome: 'denied',
+  });
+  throw forbidden(overLimit(limit));
+}
+
+/** Why this person can't be the second one, or null when they can. `limit` is their refund limit. */
+export function whyNot(req: Request, a: ApprovalDoc, limit: number): string | null {
   const { user } = adminOf(req);
   if (a.askedBy === user.id) return 'You asked for this, so someone else has to approve it.';
   if (user.madeBy === a.askedBy)
     return 'The person who asked also set up your sign-in, so someone else has to approve it.';
   if (!may(req, 'approve') || !may(req, APPROVALS[a.kind].power))
     return 'Your role can’t approve this kind of request.';
+  if (LIMITED.includes(a.kind) && (a.amount ?? 0) > limit) return overLimit(limit);
   return null;
 }
 
@@ -158,7 +181,7 @@ export async function decideApproval(
   const { user } = adminOf(req);
   const asked = await Approval.findById(id);
   if (!asked) throw notFound('Request not found.');
-  const reason = whyNot(req, asked);
+  const reason = whyNot(req, asked, await refundLimit(req));
   if (reason) {
     await audit({
       ...entry(req, `Tried to decide a request: ${asked.title}`, id, { approvalId: id }),

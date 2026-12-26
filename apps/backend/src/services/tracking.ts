@@ -14,6 +14,7 @@ import { openRole } from './accounts';
 import { safeEqual } from './crypto';
 import { activeJob, dropOf, pickupOf } from './jobs';
 import { isClosed } from './orders';
+import { jumped, noteJump, noteOrder } from './order-record';
 import { accountRoom, sessionRoom } from './rooms';
 import { centres } from './zones';
 import { acrossCountries, countryNow, inCountry } from '../country';
@@ -150,13 +151,28 @@ export async function moveRider(
     simulated,
   });
   if (!job) return;
+  const before = await LocationPing.findOne({ jobId: job.id }).sort({ at: -1 });
   await LocationPing.create({ riderId, jobId: job.id, location, at: now, simulated });
+  const jump = before && !simulated && !before.simulated && jumped(before, { at: now, location });
+  if (jump)
+    await noteJump(
+      rider.accountId,
+      `${jump.km} km in ${jump.seconds} seconds`,
+      job.drops.find((d) => d.status === 'waiting')?.orderId,
+    );
   if (
     job.status === 'accepted' &&
     !job.arrivedAt &&
     distanceKm(location.coordinates, job.pickup.coordinates) <= NEAR_KM
-  )
-    await Job.updateOne({ id: job.id, arrivedAt: { $exists: false } }, { $set: { arrivedAt: now } });
+  ) {
+    const first = await Job.updateOne(
+      { id: job.id, arrivedAt: { $exists: false } },
+      { $set: { arrivedAt: now } },
+    );
+    if (first.matchedCount)
+      for (const d of job.drops)
+        if (d.status === 'waiting') await noteOrder(d.orderId, 'arrived', { by: `rider:${rider.accountId}` });
+  }
   await broadcastJob(deps, job);
 }
 

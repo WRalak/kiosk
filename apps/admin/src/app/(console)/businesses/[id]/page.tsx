@@ -1,4 +1,4 @@
-import { adminBusiness, adminBusinessRecord, PLANS } from '@kiosk/validation';
+import { adminBusiness, adminBusinessRecord, PLANS, priceHistory } from '@kiosk/validation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { load, whoAmI } from '@/lib/api';
@@ -39,9 +39,10 @@ export const metadata: Metadata = { title: 'Business' };
 
 export default async function Business({ params }: PageProps<'/businesses/[id]'>) {
   const { id } = await params;
-  const [b, more, me] = await Promise.all([
+  const [b, more, prices, me] = await Promise.all([
     load(`/businesses/${id}`, adminBusiness),
     load(`/businesses/${id}/record`, adminBusinessRecord),
+    load(`/businesses/${id}/prices`, priceHistory),
     whoAmI(),
   ]);
   return (
@@ -332,6 +333,26 @@ export default async function Business({ params }: PageProps<'/businesses/[id]'>
         <Rules rules={b.rules} empty="No rate of its own. It pays its category’s rate." />
       </Section>
       <div className="grid items-start gap-x-5 lg:grid-cols-2">
+        <Section title="Price changes" note="Kept for good. Nobody can edit or remove a line.">
+          <Table
+            cols={['When', 'Product', 'What', '#Before', '#After', 'By']}
+            count={prices.changes.length}
+            empty="No price has changed yet."
+          >
+            {prices.changes.map((c) => (
+              <tr key={c.id}>
+                <td className="whitespace-nowrap">{when(c.at)}</td>
+                <td className="font-semibold">{c.product}</td>
+                <td>{c.what}</td>
+                <td className="num">{c.before === null ? '–' : ksh(c.before)}</td>
+                <td className="num">
+                  {c.after === null ? '–' : ksh(c.after)} {c.jump && <Chip tone="orange">Big change</Chip>}
+                </td>
+                <td>{c.by}</td>
+              </tr>
+            ))}
+          </Table>
+        </Section>
         <Section title="Latest orders">
           <Table
             cols={['Order', 'Placed', '#Total', 'Status']}

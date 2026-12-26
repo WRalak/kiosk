@@ -30,7 +30,22 @@ export const ticketEvents = pgTable(
     id: recordId(),
     ticketId: ref(() => tickets.id).notNull(),
     kind: text({
-      enum: ['reply', 'note', 'assigned', 'priority', 'topic', 'stage', 'dispute', 'resolved', 'reopened'],
+      enum: [
+        'reply',
+        'note',
+        'assigned',
+        'priority',
+        'topic',
+        'stage',
+        'dispute',
+        'resolved',
+        'reopened',
+        // From the person themself.
+        'message',
+        'evidence',
+        // KIOSK asked somebody else for their side.
+        'asked',
+      ],
     }).notNull(),
     text: text().notNull(),
     by: text().notNull(),

@@ -1,3 +1,4 @@
+import { GPS_RISKS } from '@kiosk/shared-types';
 import { sql } from 'drizzle-orm';
 import * as t from '../models';
 import { Account } from '../models/identity';
@@ -28,8 +29,8 @@ export async function recipientWatch(view: 'open' | 'all', now = new Date()) {
       recent,
     ),
     OrderChange.count({ at: since }),
-    RiskEvent.count({ outcome: { $exists: false } }),
-    RiskEvent.find(view === 'open' ? { outcome: { $exists: false } } : {})
+    RiskEvent.count({ kind: { $nin: GPS_RISKS }, outcome: { $exists: false } }),
+    RiskEvent.find({ kind: { $nin: GPS_RISKS }, ...(view === 'open' && { outcome: { $exists: false } }) })
       .sort({ at: -1 })
       .limit(100),
     Order.totals<{ id: string; people: number; n: number }>(

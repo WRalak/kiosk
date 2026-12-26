@@ -50,7 +50,7 @@ export default function Payout() {
             <Button
               kind="quiet"
               label={t('payout.dispute')}
-              onPress={() => router.push({ pathname: '/support', params: { dispute: '1' } })}
+              onPress={() => router.push({ pathname: '/report', params: { category: 'payout' } })}
             />
           </>
         )}

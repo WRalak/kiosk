@@ -1,9 +1,16 @@
-import { LIMIT_LABELS, PRIORITIES, TICKET_TOPICS } from '@kiosk/shared-types';
-import { adminTicket, adminTickets } from '@kiosk/validation';
+import {
+  DISPUTE_CATEGORIES,
+  DISPUTE_DECISIONS,
+  LIMIT_LABELS,
+  PRIORITIES,
+  TICKET_TOPICS,
+} from '@kiosk/shared-types';
+import { adminTicket, adminTickets, disputeEvidence } from '@kiosk/validation';
 import Link from 'next/link';
 import { load, whoAmI } from '@/lib/api';
 import { ago, ksh, listQuery, minutes, ORDER, PRIORITY, search, when, whole, words } from '@/lib/format';
 import { Act } from './act';
+import { DisputeActions, Earlier, Evidence } from './evidence';
 import { Chip, Facts, Filters, Head, Pager, Section, Stat, Stats, Table } from './parts';
 import { History, OpenCase, options, REASON, Record, Reveal } from './record';
 
@@ -42,6 +49,13 @@ export async function Tickets({
           ['urgent', 'Urgent and high'],
           ['delivery', 'Delivery'],
           ['business', 'From businesses'],
+          ...(section === 'disputes'
+            ? ([
+                ['rider', 'From riders'],
+                ['customer', 'From customers'],
+                ['appeals', 'Appeals'],
+              ] as [string, string][])
+            : []),
           ['pending', 'Waiting for them'],
           ['escalated', 'Escalated'],
           ['resolved', 'Resolved'],
@@ -63,7 +77,16 @@ export async function Tickets({
             </td>
             <td className="max-w-md">
               <span className="line-clamp-2">{t.message}</span>
-              {t.topic && <span className="text-xs text-muted">{words(t.topic)}</span>}
+              <span className="text-xs text-muted">
+                {[
+                  t.reference,
+                  t.side ? 'Their side of a dispute' : t.kind === 'appeal' && 'Appeal',
+                  t.category && DISPUTE_CATEGORIES[t.category].label,
+                  t.topic && words(t.topic),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
             </td>
             <td>
               {t.orderId ? (
@@ -82,7 +105,9 @@ export async function Tickets({
             <td>
               <Chip tone={t.status === 'resolved' ? 'green' : STAGE[t.stage]}>
                 {t.status === 'resolved'
-                  ? 'Resolved'
+                  ? t.decision
+                    ? DISPUTE_DECISIONS[t.decision]
+                    : 'Resolved'
                   : t.stage === 'pending'
                     ? 'Waiting for them'
                     : words(t.stage)}
@@ -113,19 +138,28 @@ const DID: Record<string, string> = {
   reply: 'KIOSK replied',
   note: 'Staff note',
   message: 'They wrote',
+  evidence: 'They added photos',
+  asked: 'Another side was asked',
 };
 const text = (label: string, note?: string, max = 300) =>
   ({ name: 'text', label, type: 'textarea', max, ...(note && { note }) }) as const;
 
 export async function TicketPage({ section, id }: { section: Kind; id: string }) {
-  const [t, me] = await Promise.all([load(`/${section}/${id}`, adminTicket), whoAmI()]);
+  const [t, me, d] = await Promise.all([
+    load(`/${section}/${id}`, adminTicket),
+    whoAmI(),
+    section === 'disputes' ? load(`/disputes/${id}/evidence`, disputeEvidence) : null,
+  ]);
   const action = `ticket.${section}` as const;
   const may = (s: (typeof me.sections)[number]) => me.sections.includes(s);
   const open = t.status === 'open';
   const waited = (at: string) => (Date.parse(at) - Date.parse(t.at)) / 60_000;
   return (
     <>
-      <Head title={`${t.person.name}: ${words(t.kind)}`} note={`Opened ${when(t.at)} · ID ${t.id}`}>
+      <Head
+        title={`${t.person.name}: ${words(t.kind)}`}
+        note={`${d?.reference ? `${d.reference} · ` : ''}Opened ${when(t.at)} · ID ${t.id}`}
+      >
         {open && !t.owner && <Act action={action} id={t.id} label="Take it" fixed={{ action: 'take' }} />}
         {open && (
           <>
@@ -139,25 +173,30 @@ export async function TicketPage({ section, id }: { section: Kind; id: string })
               fields={[text('Message', 'Sent to their phone.', 400)]}
               done="Sent"
             />
-            <Act
-              action={action}
-              id={t.id}
-              label="Resolve"
-              kind="green"
-              fixed={{ action: 'resolve' }}
-              title="How was this resolved?"
-              fields={[text('Outcome', 'They get this too.')]}
-              done="Resolved"
-            />
+            {d ? (
+              <DisputeActions id={t.id} name={t.person.name} of={d} me={me} />
+            ) : (
+              <Act
+                action={action}
+                id={t.id}
+                label="Resolve"
+                kind="green"
+                fixed={{ action: 'resolve' }}
+                title="How was this resolved?"
+                fields={[text('Outcome', 'They get this too.')]}
+                done="Resolved"
+              />
+            )}
           </>
         )}
-        {!open && (
+        {!open && !d?.sideOf && (
           <Act
             action={action}
             id={t.id}
             label="Open it again"
             fixed={{ action: 'reopen' }}
-            title="Open this ticket again?"
+            title={d ? 'Open this again?' : 'Open this ticket again?'}
+            note={d ? 'The decision is taken off, and stays in the record with your reason.' : undefined}
             fields={[text('Why')]}
           />
         )}
@@ -173,7 +212,8 @@ export async function TicketPage({ section, id }: { section: Kind; id: string })
       </div>
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div>
-          <Section title="Conversation">
+          {d && <Evidence id={t.id} of={d} />}
+          <Section title={d ? 'Conversation and staff notes' : 'Conversation'}>
             <ol className="space-y-2">
               <li className="card">
                 <p className="text-xs text-muted">{`${t.person.name} · ${when(t.at)}`}</p>
@@ -395,6 +435,7 @@ export async function TicketPage({ section, id }: { section: Kind; id: string })
               </div>
             </Section>
           )}
+          {d && <Earlier of={d} />}
           <Section title="Times">
             <div className="card">
               <Facts

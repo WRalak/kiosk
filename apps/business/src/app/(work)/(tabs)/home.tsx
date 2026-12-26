@@ -1,3 +1,4 @@
+import { AskWhy } from '@kiosk/authentication/problems';
 import { formatMoney } from '@kiosk/utilities';
 import { businessHome, businessResponse } from '@kiosk/validation';
 import { useQueryClient } from '@tanstack/react-query';
@@ -107,6 +108,7 @@ export default function BusinessHome() {
                       <Text color={colors.charcoal}>
                         {suspended ? t('shop.suspendedBody') : openingText(s.hours)}
                       </Text>
+                      {suspended && s.staffRole === 'owner' && <AskWhy />}
                       {!suspended && s.permissions.includes('profile') && (
                         <Row style={{ alignItems: 'stretch' }}>
                           {s.hours.pause && (

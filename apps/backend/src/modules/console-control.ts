@@ -114,7 +114,7 @@ export function consoleControlRoutes(api: Api, deps: Deps): void {
             a.status === 'approved' && !a.doneAt && Date.now() - (a.decidedAt?.getTime() ?? 0) > 5 * 60_000,
           expiresAt: a.expiresAt.toISOString(),
           mine: a.askedBy === user.id,
-          whyNot: whyNot(req, a),
+          whyNot: whyNot(req, a, limit),
         })),
         total,
         page: query.page,

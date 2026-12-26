@@ -18,7 +18,6 @@ import {
   type RiderRegistration,
   type saveRegistrationBody,
 } from '@kiosk/validation';
-import { randomInt } from 'node:crypto';
 import type { z } from 'zod';
 import type { Deps } from '../app';
 import { DatabaseError, isDuplicate, transaction, type Tx } from '../db';
@@ -28,6 +27,7 @@ import { Business, Order, Rider, Staff, type BusinessDoc, type RiderDoc } from '
 import { Application, ApplicationEvent, type ApplicationDoc, type SentFile } from '../models/registration';
 import { checkCategories } from './categories';
 import { configAt } from './config';
+import { newReference } from './crypto';
 import { activeJob } from './jobs';
 import { remember } from './notify';
 import { consume } from './rate-limit';
@@ -59,10 +59,7 @@ export function gapsOf(
 
 // ---- Its history ----
 
-/** Without letters and digits that are easily confused when read out. */
-const LETTERS = '23456789ABCDEFGHJKMNPQRSTVWXYZ';
-const newReference = (role: Applicant) =>
-  `${role === 'business' ? 'KB' : 'KR'}-${Array.from({ length: 8 }, () => LETTERS[randomInt(LETTERS.length)]).join('')}`;
+const referenceFor = (role: Applicant) => newReference(role === 'business' ? 'KB' : 'KR');
 
 // ---- Filling it in ----
 
@@ -132,7 +129,7 @@ export async function saveDraft(
     }),
   };
   if (!old)
-    await Application.create({ ...values, accountId, role, kind, reference: newReference(role) }).catch(
+    await Application.create({ ...values, accountId, role, kind, reference: referenceFor(role) }).catch(
       (err: unknown) => {
         // The same page saved twice at once: the other one is there.
         if (!isDuplicate(err)) throw err;
@@ -459,7 +456,7 @@ export async function apply(
           )
         : (
             await Application.create(
-              [{ accountId: account.id, role, form, documents: files, reference: newReference(role) }],
+              [{ accountId: account.id, role, form, documents: files, reference: referenceFor(role) }],
               { session },
             )
           )[0];

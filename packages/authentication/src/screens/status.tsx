@@ -13,6 +13,7 @@ import { View } from 'react-native';
 import { useSession } from '..';
 import { AccountRest, AccountTop } from '../account';
 import { canSend, refreshRegistration, STATUS_TONE, useRegistration } from '../registration';
+import { AskWhy } from '../problems';
 import { grantOf } from '../work';
 
 const STAGES = [
@@ -169,6 +170,7 @@ export default function ApplicationStatus() {
           )}
         </>
       )}
+      {(known === 'suspended' || known === 'deactivated') && <AskWhy />}
       {failed && <ErrorText>{message(failed)}</ErrorText>}
       {reg && reg.events.length > 0 && <Timeline of={reg} />}
       <AccountRest />

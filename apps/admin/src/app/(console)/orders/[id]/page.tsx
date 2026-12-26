@@ -6,6 +6,7 @@ import { load, whoAmI } from '@/lib/api';
 import { flagTone, ksh, minutes, ORDER, payment, tone, when, words } from '@/lib/format';
 import { Act } from '@/ui/act';
 import { Chip, Facts, Head, Section, Table } from '@/ui/parts';
+import { Steps } from '@/ui/evidence';
 import { RecommendRefund } from '@/ui/tickets';
 import { History, OpenCase, REASON, Record, Reveal, TicketLines } from '@/ui/record';
 
@@ -311,19 +312,11 @@ export default async function Order({ params }: PageProps<'/orders/[id]'>) {
               ))}
             </Table>
           </Section>
-          <Section title="What happened">
-            <ol className="card space-y-2">
-              {o.history.map((h, n) => (
-                <li key={n} className="flex justify-between gap-3">
-                  <span className="font-medium">
-                    {h.status === 'pending' ? 'Placed' : ORDER[h.status][0]}
-                  </span>
-                  <time dateTime={h.at} className="text-muted">
-                    {when(h.at)}
-                  </time>
-                </li>
-              ))}
-            </ol>
+          <Section
+            title="Every step"
+            note="Written by the database as it happened. Nobody can change or remove a line."
+          >
+            <Steps events={o.record} />
           </Section>
           <Section title="Refunds">
             <Table

@@ -161,6 +161,13 @@ export const words = {
   'track.callRider': 'Call {name}',
   'track.carrier': '{name} from {shop} is bringing it',
   'track.id': 'Have your ID ready. It’s only handed to someone aged {age} or older.',
+  'receipt.title': 'Receipt',
+  'receipt.placed': 'Ordered',
+  'receipt.finished': 'Finished',
+  'receipt.paid': 'Paid',
+  'receipt.refunded': 'Refunded',
+  'receipt.not_paid': 'Not paid',
+  'receipt.refund': 'Refund',
   'track.help': 'Get help',
   'track.cancel': 'Cancel order',
   'track.cancelTitle': 'Cancel this order?',
@@ -267,6 +274,9 @@ export const words = {
   'common.unreachableBar': 'Can’t reach KIOSK. Prices and stock shown may be out of date.',
   'crash.body': 'Your orders and basket are safe. We’ve been told about the problem.',
   'privacy.locationBody': 'Only when you tap to pin a delivery address. You can type the address instead.',
+  'privacy.camera': 'Photos',
+  'privacy.cameraBody':
+    'Only the photos you choose when you report a problem. The app never opens the camera.',
   'privacy.phoneBody': 'Your login, and how the shop or rider reaches you about an order.',
   'account.permissionsNote': 'Location, notifications',
   // Addresses the way people give them

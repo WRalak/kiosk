@@ -27,7 +27,8 @@ Tablet screenshots aren't needed: the iOS apps are for iPhone only.
 
 ## Apple: App Privacy
 
-The list is for all three. Only the business and rider apps take photos, and only the customer and rider apps ask for precise
+The list is for all three. Only the business and rider apps use the camera. In the customer app people can choose a photo
+to show what went wrong with an order. Only the customer and rider apps ask for precise
 location while in use; the business app asks once, for the shop's place. Leave out what an app doesn't have.
 
 No tracking. All of these are linked to the person and used only for **App Functionality**, matching the privacy
@@ -49,6 +50,7 @@ Email is collected only if someone types it in their profile. Add **Email addres
 | Precise location                       | Yes       | A rider's position, with that order's customer and shop | No                   | App functionality |
 | Purchase history, other financial info | Yes       | No                                                      | Yes                  | App functionality |
 | Photos, files (ID and permits)         | Yes       | No                                                      | Only to sell or ride | Checking people   |
+| Photos sent as evidence in a dispute   | Yes       | No                                                      | No                   | App functionality |
 | Messages to support, reviews           | Yes       | Reviews are public                                      | No                   | App functionality |
 | Device ids                             | Yes       | No                                                      | No                   | Notifications     |
 | Crash logs and diagnostics, unlinked   | Yes       | No                                                      | Yes                  | App functionality |

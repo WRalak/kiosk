@@ -6,6 +6,7 @@ import { useRouter } from 'expo-router';
 import {
   Bell,
   BookOpen,
+  ClipboardCheck,
   FileText,
   Globe,
   LogOut,
@@ -145,6 +146,14 @@ export function AccountRest() {
           note={t('tour.againNote')}
           onPress={() => router.push('/onboarding?again=1')}
         />
+        {signedIn && (
+          <MenuRow
+            icon={ClipboardCheck}
+            label={t('problem.title')}
+            note={t('problem.menu')}
+            onPress={() => router.push('/problems')}
+          />
+        )}
         <MenuRow
           last
           icon={MessageCircle}

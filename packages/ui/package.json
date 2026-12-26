@@ -25,6 +25,8 @@
     "./logo": "./src/logo.tsx",
     "./tour": "./src/tour.tsx",
     "./files": "./src/files.ts",
+    "./papers": "./src/papers.ts",
+    "./evidence": "./src/evidence.tsx",
     "./i18n": "./src/i18n.ts",
     "./icons": "./src/icons.ts",
     "./stage": "./src/stage.ts",

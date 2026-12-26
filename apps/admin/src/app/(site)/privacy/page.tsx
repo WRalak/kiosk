@@ -37,7 +37,9 @@ export default function Privacy() {
           to set your shop’s location, or while you’re online as a rider. Never in the background.
         </li>
         <li>
-          <strong>Photos.</strong> Only ones you add: product photos, documents, and riders’ delivery photos.
+          <strong>Photos.</strong> Only ones you add: product photos, documents, riders’ delivery photos, and
+          photos you send to show what went wrong with an order. Only KIOSK staff who handle the problem can
+          open those.
         </li>
         <li>
           <strong>From shops and riders who apply:</strong> national ID, business permit or driving licence

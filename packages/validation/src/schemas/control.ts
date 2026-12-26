@@ -300,7 +300,7 @@ export type AdminGrowth = z.infer<typeof adminGrowth>;
 
 export const adminTicket = z.object({
   id: objectId,
-  kind: z.enum(['support', 'dispute', 'safety']),
+  kind: z.enum(['support', 'dispute', 'safety', 'appeal']),
   message: z.string(),
   status: z.enum(['open', 'resolved']),
   stage: z.enum(['open', 'pending', 'escalated']),

@@ -76,6 +76,7 @@ import { OrderChange, RecipientNotice, RiskEvent } from '../models/recipients';
 import { flagOf } from '../services/recipients';
 import { MARGIN_FLAGS, marginNow } from '../services/margin';
 import { orderChanged } from '../services/events';
+import { recordOf } from '../services/evidence';
 import { dayStart, REAL, sumOf } from '../services/finance';
 import { decideCampaign, stopCampaign } from '../services/growth';
 import { dropCancelled, dropOf, dueAt, takeBackJob } from '../services/jobs';
@@ -106,6 +107,7 @@ import {
   record,
   ticketsOf,
   twoPeople,
+  withinRefundLimit,
 } from './console';
 import { toRule } from './console-settings';
 
@@ -395,6 +397,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
           status: r.status,
           at: r.createdAt.toISOString(),
         })),
+        record: await recordOf(o.id),
         tickets: tickets.map((x) => ({
           id: x.id,
           kind: x.kind,
@@ -1372,6 +1375,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
       await needPower(req, 'refunds');
       const person = await Account.findOne({ id: params.id, deletion: { $exists: false } });
       if (!person) throw notFound('Customer not found.');
+      await withinRefundLimit(req, body.amount);
       return giveCredit(
         req,
         body.amount > (await configAt('approvals')).refundOver,

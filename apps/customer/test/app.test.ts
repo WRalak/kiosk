@@ -16,10 +16,14 @@ checkApp(`${import.meta.dirname}/..`, 'customer', {
     '/change/[id]',
     '/account',
     '/support',
+    '/problems',
+    '/problems/[id]',
+    '/report',
+    '/appeal',
   ]),
   hasNot: ['/apply', '/jobs', '/inventory', '/sales', '/staff', '/earnings'],
-  plugins: ['expo-location'],
-  notPlugins: ['expo-image-picker', 'expo-document-picker'],
+  plugins: ['expo-location', 'expo-image-picker'],
+  notPlugins: ['expo-document-picker'],
 });
 
 it('has words for every value the server can send', () => {

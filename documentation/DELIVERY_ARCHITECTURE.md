@@ -98,5 +98,5 @@ Cash the rider takes is booked as `rider_cash` at once. Over the limit (5,000 at
 - Asked for only while they are online, and never in the background: neither app asks for that permission.
 - About every 5 seconds on a trip, every 30 while waiting.
 - A customer sees it only for their own order, from collection to delivery. Before accepting, a rider sees a customer's place only to about 1 km.
-- Going offline removes the last place. The route of a trip deletes itself after 30 days.
-- **A phone that fakes its GPS isn't noticed** (P2). The PIN and the photo flags limit what that can gain.
+- Going offline removes the last place. The route of a trip deletes itself after 30 days, unless a dispute about it is open.
+- Impossible jumps and hand-overs far from the address are noted, see [FRAUD_AND_DISPUTES.md](FRAUD_AND_DISPUTES.md). **A phone that fakes a slow, believable route isn't noticed** (P2). The PIN limits what that can gain.

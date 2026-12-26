@@ -2,6 +2,7 @@ import type { Deps } from '../app';
 import { ApiError } from '../http/errors';
 import { Order } from '../models/marketplace';
 import { safeEqual } from './crypto';
+import { noteOrder } from './order-record';
 import { consume } from './rate-limit';
 import { attachFile } from './storage';
 
@@ -19,7 +20,9 @@ export async function checkProof(
   // Five tries, then only a photo will do.
   await consume(`pin:${orderId}`, 5, 86_400, 'Too many wrong PINs. Use photo proof instead.');
   const { deliveryPinHash, recipient } = await Order.findById(orderId).select('+deliveryPinHash').orFail();
-  if (!safeEqual(deps.vault.hash('delivery-pin', `${orderId}:${proof.pin}`), deliveryPinHash ?? ''))
+  if (!safeEqual(deps.vault.hash('delivery-pin', `${orderId}:${proof.pin}`), deliveryPinHash ?? '')) {
+    // The number that was tried is never written down.
+    await noteOrder(orderId, 'pin_wrong');
     throw new ApiError(
       400,
       'WRONG_PIN',
@@ -27,4 +30,5 @@ export async function checkProof(
         ? 'That PIN isn’t right. Ask them to check the SMS from KIOSK, or the link in it.'
         : 'That PIN isn’t right. Ask the customer to check their app.',
     );
+  }
 }

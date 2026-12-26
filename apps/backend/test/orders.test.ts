@@ -12,7 +12,7 @@ import { seed } from '../src/seed';
 import { completeOrder } from '../src/services/orders';
 import { purgeDeletedAccounts } from '../src/services/purge';
 import { setupReviewers, setupZones } from '../src/setup';
-import { productionEnv, sendProof, settled, signIn, testDeps, type Client } from './helpers';
+import { payFor, productionEnv, sendProof, settled, signIn, testDeps, type Client } from './helpers';
 
 let deps = testDeps();
 let app = createApp(deps);
@@ -377,13 +377,13 @@ describe('the life of an order', () => {
     const { id } = (await place({ paymentMethod: 'mpesa' })).body;
     expect((await hassan.call('get', '/v1/business/orders')).body.orders).toEqual([]);
     await move(id, { status: 'accepted' }).expect(404);
-    await Order.updateOne({ id: id }, { $set: { paymentStatus: 'paid' } });
+    await payFor(id);
     await move(id, { status: 'accepted' }).expect(200);
   });
 
   it('returns stock and the code when an order is rejected, and opens a refund if it was paid', async () => {
     const { id } = (await place({ code: 'KARIBU', paymentMethod: 'mpesa' })).body;
-    await Order.updateOne({ id: id }, { $set: { paymentStatus: 'paid' } });
+    await payFor(id);
     await move(id, { status: 'rejected' }).expect(400);
     await move(id, { status: 'rejected', reason: 'Kitchen closed early' }).expect(200);
     expect((await Product.findById(ids['Beef Samosa ×3']!))!.stock).toBe(60);

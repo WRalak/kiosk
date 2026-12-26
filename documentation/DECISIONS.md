@@ -239,3 +239,22 @@ measurements, and an old business app can't finish an order that the shop hands 
 | Closing an account for good is refused while orders, trips or held cash are open              | Somebody is waiting for these                                                   |
 | Drafts go after 90 days without a change                                                      | We keep no ID papers of people who never applied                                |
 | Older apps can still send the short form. It is filed as incomplete                           | They can't show the new pages, and staff can ask for the rest                   |
+
+## Fraud and disputes
+
+| Decision                                                                                             | Why                                                         |
+| ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| A score only asks a person to look. No rule stops, charges or closes anything                        | One weak signal must not punish anyone                      |
+| One kind of sign can't reach "High", however often it happened                                       | The same reason, in the arithmetic and not only on paper    |
+| Each sign is shown with an innocent explanation                                                      | Whoever reads it should think of both                       |
+| A dispute is a kind of ticket, not a new system                                                      | Support already had the queue, the owner and the history    |
+| An order's steps are written by the database itself, by a trigger                                    | A program that forgets, or is changed, can't leave a gap    |
+| The database refuses a new total, a reopened order and a payment nobody confirmed                    | The rule holds even if the program is wrong                 |
+| Whoever decided can't decide the appeal. The database checks too                                     | An appeal to the same person isn't one                      |
+| An appeal about limits or a pause can be agreed only once it is lifted                               | Nobody should read "you were right" and still be locked out |
+| Money back in a dispute is a recommendation. Someone else approves it                                | Two people for money, as everywhere else                    |
+| Refund limits by role: operations KSh 5,000, finance KSh 50,000, others KSh 1,000, super admins none | A starting point. Change them under Second approvals        |
+| 30 days to dispute, 14 to appeal, from 40 points a look, from 70 high                                | Starting points as well, all in Settings                    |
+| Somebody stopped altogether can still sign in to read why and to appeal                              | A right to appeal that can't be reached is none             |
+| A rider's trail is kept while a dispute about that trip is open                                      | Deleting it on schedule would delete the evidence           |
+| The customer app chooses photos, and never opens the camera                                          | One permission less                                         |

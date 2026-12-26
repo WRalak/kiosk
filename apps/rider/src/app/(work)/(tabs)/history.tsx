@@ -1,9 +1,10 @@
 import { formatMoney } from '@kiosk/utilities';
 import { riderHistoryResponse } from '@kiosk/validation';
 import { History as HistoryIcon } from '@kiosk/ui/icons';
+import { useRouter } from 'expo-router';
 import { Fragment } from 'react';
 import { Bones, NoRows, Notice, rowsOf } from '@kiosk/ui/states';
-import { Badge, Card, colors, ListScreen, Row, Text } from '@kiosk/ui';
+import { Badge, Button, Card, colors, ListScreen, Row, Text } from '@kiosk/ui';
 import { TabHead } from '@kiosk/ui/tabs';
 import { t, type Key } from '@/i18n';
 import { api } from '@kiosk/api-client';
@@ -11,6 +12,7 @@ import { useLoad } from '@kiosk/api-client/query';
 import { clock, dayName } from '@kiosk/utilities/time';
 
 export default function History() {
+  const router = useRouter();
   const history = useLoad(['history'], () => api('GET', '/v1/rider/history', riderHistoryResponse));
   return (
     <ListScreen
@@ -45,6 +47,14 @@ export default function History() {
                     .filter(Boolean)
                     .join(' · ')}
                 </Text>
+                {drop.status !== 'waiting' && (
+                  <Button
+                    small
+                    kind="quiet"
+                    label={t('problem.report')}
+                    onPress={() => router.push({ pathname: '/report', params: { order: drop.orderId } })}
+                  />
+                )}
               </Fragment>
             ))}
             <Text v="name" color={colors.greenDark} style={{ textAlign: 'right' }}>

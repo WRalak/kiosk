@@ -37,7 +37,7 @@ import { notify } from '../services/notify';
 import { askRefund } from '../services/settle';
 import { dashboardOf } from '../services/permissions';
 import { figuresFor, HAS_ISSUE } from '../services/widgets';
-import { act, can, like, needPower, PAGE, paging, ticketsOf, whyNot } from './console';
+import { act, can, like, needPower, PAGE, paging, refundLimit, ticketsOf, whyNot } from './console';
 
 const DAY = 86_400_000;
 
@@ -86,7 +86,8 @@ export function consoleDashboardRoutes(api: Api, deps: Deps): void {
           .sort({ at: -1 })
           .limit(8),
       ]);
-      const mine = waiting.filter((a) => !whyNot(req, a)).slice(0, 8);
+      const limit = await refundLimit(req);
+      const mine = waiting.filter((a) => !whyNot(req, a, limit)).slice(0, 8);
       const askers = await AdminUser.find({ id: { $in: mine.map((a) => a.askedBy) } }).select('name');
       return {
         at: now.toISOString(),

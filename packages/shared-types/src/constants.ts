@@ -656,6 +656,19 @@ export const RISK_KINDS = {
     label: 'Delivery details changed after the shop accepted',
     innocent: 'A mistake that somebody noticed late.',
   },
+  // The three below are about a rider's position.
+  gps_jump: {
+    label: 'The rider’s position jumped impossibly far',
+    innocent: 'Phones lose GPS between tall buildings and indoors.',
+  },
+  far_pickup: {
+    label: 'Collected far from the shop',
+    innocent: 'The shop’s pin is in the wrong place, or they met on the road.',
+  },
+  far_finish: {
+    label: 'Finished far from the address',
+    innocent: 'The customer met them on the road, or the address pin was wrong.',
+  },
 } as const;
 export type RiskKind = keyof typeof RISK_KINDS;
 export const RISK_KIND_KEYS = Object.keys(RISK_KINDS) as [RiskKind, ...RiskKind[]];

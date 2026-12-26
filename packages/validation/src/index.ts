@@ -15,3 +15,4 @@ export * from './schemas/control';
 export * from './schemas/team';
 export * from './schemas/market';
 export * from './schemas/dashboards';
+export * from './schemas/trust';

@@ -1,3 +1,4 @@
+import { AskWhy } from '@kiosk/authentication/problems';
 import { riderResponse } from '@kiosk/validation';
 import * as Location from 'expo-location';
 import { MapPin } from '@kiosk/ui/icons';
@@ -58,6 +59,7 @@ export function OnlineCard({ name }: { name?: string }) {
           <Text v="small" color={colors.charcoal}>
             {t('ride.suspendedBody')}
           </Text>
+          <AskWhy />
         </Card>
       </Box>
     );

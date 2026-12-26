@@ -59,7 +59,18 @@ import {
 import { buckets, payeeNames, profitabilityOf, rangeOf, reportFileOf } from '../services/reports';
 import { VIEWS } from '../services/now';
 import { approveRefund } from '../services/settle';
-import { act, like, may, needPower, PAGE, paging, phoneLike, record, twoPeople } from './console';
+import {
+  act,
+  like,
+  may,
+  needPower,
+  PAGE,
+  paging,
+  phoneLike,
+  record,
+  twoPeople,
+  withinRefundLimit,
+} from './console';
 
 /** One figure for each group, for the cards at the top of a page. */
 const tally = async <T extends PgTable>(model: Model<T>, match: Filter<T>, field: 'amount' | 'net') => {
@@ -757,6 +768,7 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
     handler: async ({ params, body }, req) => {
       await needPower(req, 'refunds');
       const { amount } = await loose(params.id);
+      await withinRefundLimit(req, amount);
       return giveBack(
         req,
         await large(amount),
@@ -916,6 +928,7 @@ export function consoleMoneyRoutes(api: Api, deps: Deps): void {
       if (refund.status !== 'requested') throw new ApiError(409, 'ALREADY_DECIDED', 'Already decided.');
       const amount = body.amount ?? refund.amount;
       if (amount > refund.amount) throw new ApiError(400, 'TOO_MUCH', 'That is more than was asked for.');
+      await withinRefundLimit(req, amount);
       const order = await Order.findById(refund.orderId).orFail();
       return refundIt(
         req,

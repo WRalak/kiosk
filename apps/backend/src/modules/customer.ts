@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { CLOSED_ORDER_STATUSES, OTP_RESEND_SECONDS } from '@kiosk/shared-types';
 import {
+  receiptResponse,
   nearQuery,
   addressBody,
   addressesResponse,
@@ -45,6 +46,7 @@ import { canChangeRecipient, changeRecipient, saidBy } from '../services/recipie
 import { checkRecipientRules, linkOf, sendConfirmCode } from '../services/recipients';
 import { restrictedNow, shopsShown } from '../services/restricted';
 import { photo, toCards } from '../services/catalog';
+import { receiptOf } from '../services/receipt';
 import { askRefund } from '../services/settle';
 import { orderArrived, orderChanged } from '../services/events';
 import { closeOrder, deliveryPin, isClosed, NOT_THE_SHOP, placeOrder, quote } from '../services/orders';
@@ -598,6 +600,16 @@ export function customerRoutes(api: Api, deps: Deps): void {
       await transaction(await askRefund(order, amount, body.reason));
       return { ok: true as const };
     },
+  });
+
+  api.route({
+    ...common,
+    method: 'get',
+    path: '/v1/customer/orders/:id/receipt',
+    summary: 'What was bought and what was paid, once the server has confirmed it',
+    params: z.object({ id: objectId }),
+    response: receiptResponse,
+    handler: async ({ params }, req) => receiptOf(await own(params.id, auth(req).account.id)),
   });
 
   api.route({

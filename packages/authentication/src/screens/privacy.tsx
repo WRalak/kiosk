@@ -7,7 +7,7 @@ import { message } from '@kiosk/ui/states';
 import { Button, Card, colors, Confirm, Screen, Text } from '@kiosk/ui';
 import { t } from '@kiosk/ui/i18n';
 import { api } from '@kiosk/api-client';
-import { APP, PHOTO_CREDITS_URL, PRIVACY_URL } from '@kiosk/api-client/config';
+import { PHOTO_CREDITS_URL, PRIVACY_URL } from '@kiosk/api-client/config';
 import { useSession } from '..';
 
 /** Someone who lost a phone, or lent one, can end every other sign-in from here. */
@@ -41,10 +41,7 @@ function OtherPhones() {
   );
 }
 
-/** The customer app never asks for the camera. */
-const TOPICS = (['location', 'camera', 'notifications', 'phone', 'payments'] as const).filter(
-  (topic) => topic !== 'camera' || APP !== 'customer',
-);
+const TOPICS = ['location', 'camera', 'notifications', 'phone', 'payments'] as const;
 
 export default function Privacy() {
   const router = useRouter();

@@ -38,6 +38,7 @@ import { configAt } from '../services/config';
 import { hoursForShop, pauseShop, reopenShop, setHours } from '../services/hours';
 import { orderChanged } from '../services/events';
 import { dispatch } from '../services/jobs';
+import { noteOrder } from '../services/order-record';
 import { checkProof } from '../services/proof';
 import { checkHandover } from '../services/restricted';
 import { closeOrder, completeOrder, isClosed, moveOrder } from '../services/orders';
@@ -307,6 +308,7 @@ export function businessRoutes(api: Api, deps: Deps): void {
             );
           case 'delivered': {
             // KIOSK riders finish their own deliveries.
+            await noteOrder(params.id, body.pin ? 'pin_right' : 'photo', {}, session);
             const done = await completeOrder(scope, from, by, session, { $and: [BY_THE_SHOP] });
             if (!body.pin && body.photo)
               await Order.updateOne(

@@ -31,7 +31,7 @@ import { adminOf, guards } from '../middleware/auth';
 import * as t from '../models';
 import { AdminUser } from '../models/admin';
 import { Case, CaseEvent, Consent, TicketEvent, type CaseDoc } from '../models/care';
-import { Address, Counter } from '../models/commerce';
+import { Address } from '../models/commerce';
 import { CreditMove, LedgerEntry, Payout, Referral } from '../models/finance';
 import { Account, RoleGrant, Session } from '../models/identity';
 import { Job } from '../models/delivery';
@@ -39,6 +39,9 @@ import { RiderShift } from '../models/ops';
 import { Business, Order, Product, Rider, Staff } from '../models/marketplace';
 import { Payment, Refund, Ticket, type TicketDoc } from '../models/payments';
 import { endSessions } from '../services/accounts';
+import { nextCaseNumber, openCase } from '../services/cases';
+import { newReference } from '../services/crypto';
+import { tellThem } from '../services/disputes';
 import { dayStart } from '../services/finance';
 import { signalsNow } from '../services/insights';
 import { notify } from '../services/notify';
@@ -59,7 +62,7 @@ export function consoleCareRoutes(api: Api, deps: Deps): void {
 
   // ---- Support and disputes: the same tickets, split by kind ----
   for (const section of ['support', 'disputes'] as const) {
-    const kinds: TicketDoc['kind'][] = section === 'support' ? ['support', 'safety'] : ['dispute'];
+    const kinds: TicketDoc['kind'][] = section === 'support' ? ['support', 'safety'] : ['dispute', 'appeal'];
     const mine = (req: Request) => ({ kind: { $in: kinds }, ...ticketsOf(req) });
     const tickets = { ...common, use: requireSection(section) } as const;
     api.route({
@@ -86,6 +89,9 @@ export function consoleCareRoutes(api: Api, deps: Deps): void {
           urgent: { status: 'open', priority: { $in: ['urgent', 'high'] } },
           unanswered: { status: 'open', firstReplyAt: { $exists: false } },
           business: { status: 'open', role: 'business' },
+          rider: { status: 'open', role: 'rider' },
+          customer: { status: 'open', role: 'customer' },
+          appeals: { status: 'open', kind: 'appeal' },
           delivery: { status: 'open', topic: 'delivery' },
           refund: { status: 'open', topic: 'refund' },
           resolved: { status: 'resolved' },
@@ -93,7 +99,9 @@ export function consoleCareRoutes(api: Api, deps: Deps): void {
         const match = {
           ...all,
           ...views[query.view],
-          ...(query.q && { $or: [{ message: like(query.q) }, { accountId: { $in: people } }] }),
+          ...(query.q && {
+            $or: [{ message: like(query.q) }, { reference: like(query.q) }, { accountId: { $in: people } }],
+          }),
         };
         const { skip, limit } = paging(query.page);
         const [found, total, open, resolvedToday] = await Promise.all([
@@ -119,6 +127,11 @@ export function consoleCareRoutes(api: Api, deps: Deps): void {
               phone: from && !from.deletion ? maskPhone(from.phone) : '',
               role: x.role,
               message: x.message,
+              kind: x.kind,
+              reference: x.reference ?? null,
+              category: x.category ?? null,
+              decision: x.decision ?? null,
+              side: Boolean(x.sideOf),
               order: orders.find((o) => x.orderId === o.id)?.number ?? null,
               orderId: x.orderId ?? null,
               owner: x.owner ?? null,
@@ -227,6 +240,12 @@ export function consoleCareRoutes(api: Api, deps: Deps): void {
         const now = new Date();
         const before = await Ticket.findOne({ id: params.id, ...mine(req) });
         if (!before) throw notFound('Ticket not found.');
+        if (body.action === 'resolve' && ['dispute', 'appeal'].includes(before.kind))
+          throw new ApiError(409, 'DECIDE_IT', 'A dispute ends with a decision. Use Decide.');
+        if (body.action === 'dispute' && before.kind !== 'support')
+          throw new ApiError(409, 'ALREADY_ONE', 'This can’t be made a dispute.');
+        if (body.action === 'reopen' && before.sideOf)
+          throw new ApiError(409, 'A_SIDE', 'Reopen the dispute this belongs to.');
         const reopening = body.action === 'reopen';
         if (body.action !== 'note' && (before.status === 'open') === reopening)
           throw new ApiError(
@@ -282,7 +301,11 @@ export function consoleCareRoutes(api: Api, deps: Deps): void {
                 'Opened a dispute from a ticket',
                 'dispute',
                 'Now a dispute',
-                { kind: 'dispute' },
+                {
+                  kind: 'dispute',
+                  reference: before.reference ?? newReference('KD'),
+                  category: before.category ?? 'other',
+                },
               ] as const;
             case 'resolve':
               return [
@@ -303,7 +326,13 @@ export function consoleCareRoutes(api: Api, deps: Deps): void {
             if (Object.keys(set).length || reopening) {
               const done = await Ticket.updateOne(
                 { id: before.id, status: before.status },
-                { $set: { ...set }, ...(reopening && { $inc: { reopened: 1 }, $unset: { resolvedAt: 1 } }) },
+                {
+                  $set: { ...set },
+                  ...(reopening && {
+                    $inc: { reopened: 1 },
+                    $unset: { resolvedAt: 1, decision: 1, atFault: 1, decidedBy: 1 },
+                  }),
+                },
                 { session },
               );
               if (!done.matchedCount)
@@ -316,7 +345,9 @@ export function consoleCareRoutes(api: Api, deps: Deps): void {
             ...(['escalate', 'resolve', 'reopen'].includes(body.action) && { reason: text }),
           },
         );
-        if (body.action === 'reply' || body.action === 'resolve')
+        if (body.action === 'reply' && ['dispute', 'appeal'].includes(before.kind))
+          deps.background(tellThem(deps, before, 'KIOSK answered your report', body.text), 'Dispute reply');
+        else if (body.action === 'reply' || body.action === 'resolve')
           deps.background(
             notify(
               deps,
@@ -399,7 +430,8 @@ export function consoleCareRoutes(api: Api, deps: Deps): void {
   const label = async (subjects: { subjectKind: Subject; subjectId: string }[]) => {
     const ids = (kind: Subject) => subjects.filter((s) => s.subjectKind === kind).map((s) => s.subjectId);
     const riders = await Rider.find({ id: { $in: ids('rider') } });
-    const [people, shops, orders, products, payments] = await Promise.all([
+    const [staff, people, shops, orders, products, payments] = await Promise.all([
+      AdminUser.find({ id: { $in: ids('staff') } }),
       Account.find({ id: { $in: [...ids('customer'), ...riders.map((r) => r.accountId)] } }),
       Business.find({ id: { $in: ids('business') } }).select('name'),
       Order.find({ id: { $in: ids('order') } }).select('number'),
@@ -409,6 +441,7 @@ export function consoleCareRoutes(api: Api, deps: Deps): void {
     const person = (accountId: string | undefined) =>
       people.find((p) => p.id === accountId)?.name || 'No name';
     return (kind: Subject, subjectId: string): string => {
+      if (kind === 'staff') return staff.find((s) => s.id === subjectId)?.name ?? 'Someone who left';
       if (kind === 'customer') return person(subjectId);
       if (kind === 'rider') return person(riders.find((r) => r.id === subjectId)?.accountId);
       if (kind === 'business') return shops.find((b) => b.id === subjectId)?.name ?? 'A business';
@@ -499,27 +532,12 @@ export function consoleCareRoutes(api: Api, deps: Deps): void {
       const ticket = body.ticketId ? await Ticket.findById(body.ticketId) : null;
       if (body.ticketId && !ticket) throw notFound('Ticket not found.');
       const orderId = (await subjectExists(body.subjectKind, body.subjectId)) ?? ticket?.orderId;
-      const next = await Counter.findOneAndUpdate(
-        { id: 'case-number' },
-        { $inc: { value: 1 } },
-        { upsert: true },
-      ).orFail();
-      const number = `CASE-${String(next.value).padStart(4, '0')}`;
+      const number = await nextCaseNumber();
       const made = await act(
         req,
         `Opened a case: ${body.title}`,
         number,
-        async (session) => {
-          const created = await Case.create(
-            { ...body, ...(orderId && { orderId }), number, openedBy: user.email },
-            { session },
-          );
-          await CaseEvent.create(
-            { caseId: created.id, kind: 'opened', text: body.summary, by: user.name },
-            { session },
-          );
-          return created;
-        },
+        (session) => openCase(number, { ...body, orderId }, user, session),
         { subject: [body.subjectKind, body.subjectId], reason: body.summary },
       );
       return { ok: true as const, id: made.id };

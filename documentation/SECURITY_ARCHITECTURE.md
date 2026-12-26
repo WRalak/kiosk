@@ -43,17 +43,17 @@ How long each thing is kept: [DATABASE_DESIGN.md](DATABASE_DESIGN.md#deleting-an
 
 ## Findings of this review
 
-| Level  | Finding                                                                                                        | State                                                                                    |
-| ------ | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| HIGH   | Airtel, MTN and Paystack: if their answer was lost, a real payment had no record (`services/payments.ts`)      | Fixed, tested                                                                            |
-| HIGH   | Ledger and audit log were protected by the application only. Anyone with its database password could edit them | A role exists and was tried (`npm run db:role`). **Closed only once production uses it** |
-| MEDIUM | An order could stay with a rider who vanished, holding a customer's money (`services/jobs.ts`)                 | Fixed, tested                                                                            |
-| MEDIUM | A paid order's news could be lost for ever if the server stopped at that moment (`services/events.ts`)         | Fixed, tested. If it stops while sending, that message can still be lost                 |
-| MEDIUM | The old MongoDB test database's password was sent in a chat                                                    | **Open.** Nothing uses that database now: delete it                                      |
-| LOW    | Finance staff can cancel orders, as the access table allows (`modules/console-ops.ts`)                         | **Open.** The owner decides                                                              |
-| LOW    | Provider messages are kept whole in `payments.raw_callback`, with phone numbers                                | **Open.** Never shown or logged. P2                                                      |
-| LOW    | A phone that fakes its GPS isn't noticed (`services/tracking.ts`)                                              | **Open.** P2                                                                             |
-| LOW    | Reports against Expo's build tools in `npm audit`                                                              | **Open.** Not in the finished apps                                                       |
+| Level  | Finding                                                                                                                            | State                                                                                    |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| HIGH   | Airtel, MTN and Paystack: if their answer was lost, a real payment had no record (`services/payments.ts`)                          | Fixed, tested                                                                            |
+| HIGH   | Ledger and audit log were protected by the application only. Anyone with its database password could edit them                     | A role exists and was tried (`npm run db:role`). **Closed only once production uses it** |
+| MEDIUM | An order could stay with a rider who vanished, holding a customer's money (`services/jobs.ts`)                                     | Fixed, tested                                                                            |
+| MEDIUM | A paid order's news could be lost for ever if the server stopped at that moment (`services/events.ts`)                             | Fixed, tested. If it stops while sending, that message can still be lost                 |
+| MEDIUM | The old MongoDB test database's password was sent in a chat                                                                        | **Open.** Nothing uses that database now: delete it                                      |
+| LOW    | Finance staff can cancel orders, as the access table allows (`modules/console-ops.ts`)                                             | **Open.** The owner decides                                                              |
+| LOW    | Provider messages are kept whole in `payments.raw_callback`, with phone numbers                                                    | **Open.** Never shown or logged. P2                                                      |
+| LOW    | A phone that fakes a slow, believable route isn't noticed. Impossible jumps and far-away hand-overs are, see FRAUD_AND_DISPUTES.md | **Partly fixed.** P2                                                                     |
+| LOW    | Reports against Expo's build tools in `npm audit`                                                                                  | **Open.** Not in the finished apps                                                       |
 
 No outside penetration test has been done.
 

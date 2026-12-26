@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { availability, HOUR_CHANGES, shopHoursResponse } from './hours';
 import {
+  ACTORS,
+  DISPUTE_CATEGORY_KEYS,
+  DISPUTE_DECISION_KEYS,
+  ORDER_EVENT_KEYS,
   ADMIN_SECTIONS,
   BUSINESS_STATUSES,
   DELIVERY_MODES,
@@ -143,7 +147,7 @@ export const adminOrder = adminOrderRow.extend({
   tickets: z.array(
     z.object({
       id: objectId,
-      kind: z.enum(['support', 'dispute', 'safety']),
+      kind: z.enum(['support', 'dispute', 'safety', 'appeal']),
       message: z.string(),
       status: z.string(),
       at: isoDate,
@@ -171,6 +175,17 @@ export const adminOrder = adminOrderRow.extend({
   closeReason: z.string().nullable(),
   failReason: z.string().nullable(),
   history: z.array(z.object({ status: z.enum(ORDER_STATUSES), at: isoDate })),
+  /** Every step, payment and PIN try, with who did it. */
+  record: z.array(
+    z.object({
+      kind: z.enum(ORDER_EVENT_KEYS),
+      value: z.string().nullable(),
+      byKind: z.enum(ACTORS),
+      by: z.string(),
+      metres: z.number().int().nullable(),
+      at: isoDate,
+    }),
+  ),
   /** When it should have arrived, and how long the rider needs from here. Null once it is over. */
   eta: z.object({ dueAt: isoDate, late: z.boolean(), minutes: z.number().int().nullable() }).nullable(),
   payments: z.array(
@@ -763,6 +778,12 @@ export const adminTickets = paged(
     phone: z.string(),
     role: z.string(),
     message: z.string(),
+    kind: z.enum(['support', 'dispute', 'safety', 'appeal']),
+    reference: z.string().nullable(),
+    category: z.enum(DISPUTE_CATEGORY_KEYS).nullable(),
+    decision: z.enum(DISPUTE_DECISION_KEYS).nullable(),
+    /** KIOSK asked this person for their side of another dispute. */
+    side: z.boolean(),
     order: z.string().nullable(),
     orderId: objectId.nullable(),
     owner: z.string().nullable(),

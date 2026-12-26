@@ -170,6 +170,14 @@
         }
       ],
       [
+        "expo-image-picker",
+        {
+          "cameraPermission": false,
+          "photosPermission": "KIOSK opens your photos when you choose one to show what went wrong with an order.",
+          "microphonePermission": false
+        }
+      ],
+      [
         "expo-notifications",
         {
           "icon": "./assets/icons/notification.png",

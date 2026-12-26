@@ -10,6 +10,7 @@ import { configAt } from '../src/services/config';
 import { AdminUser } from '../src/models/admin';
 import { OtpCode, RoleGrant } from '../src/models/identity';
 import { Order, Staff } from '../src/models/marketplace';
+import { Payment } from '../src/models/payments';
 import { hashPassword } from '../src/services/admin-auth';
 import { newTotpSecret, totpAt, totpStep } from '../src/services/crypto';
 
@@ -289,4 +290,20 @@ export async function sendPhoto(app: Express, who: Client, purpose: string): Pro
     .send(data)
     .expect(200);
   return body.key;
+}
+
+/** Pays for an order the way the server does: a payment the provider confirmed, and then the order. */
+export async function payFor(orderId: string, set: object = {}) {
+  const order = await Order.findById(orderId).orFail();
+  const payment = await Payment.create({
+    orderId,
+    amount: order.total,
+    phone: '+254712345678',
+    status: 'confirmed',
+    verifiedAt: new Date(),
+    checkoutRequestId: `ws_${orderId}`,
+    ...set,
+  } as never);
+  await Order.updateOne({ id: orderId }, { $set: { paymentMethod: 'mpesa', paymentStatus: 'paid' } });
+  return payment;
 }

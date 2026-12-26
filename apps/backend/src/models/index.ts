@@ -11,3 +11,4 @@ export * from './payments';
 export * from './recipients';
 export * from './registration';
 export * from './restricted';
+export * from './trust';

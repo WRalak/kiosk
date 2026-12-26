@@ -97,6 +97,8 @@ export interface Options {
   hidden?: string[];
   /** Deleted this many seconds after the time in this column. */
   expires?: [column: string, seconds: number];
+  /** Kept past that time while this is true. */
+  unless?: SQL;
   /** History: rows can be added, and nothing else. The database refuses too. */
   appendOnly?: string;
 }
@@ -589,7 +591,7 @@ export async function sweepExpired(now = new Date()): Promise<number> {
     const [key, seconds] = options.expires;
     const before = new Date(now.getTime() - seconds * 1000);
     const found = await send(
-      sql`delete from ${table} where ${columns[key]} < ${sql.param(before, columns[key])}`,
+      sql`delete from ${table} where ${columns[key]} < ${sql.param(before, columns[key])}${options.unless ? sql` and not (${options.unless})` : sql``}`,
     );
     gone += found.rowCount ?? 0;
   }

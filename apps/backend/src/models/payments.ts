@@ -1,4 +1,13 @@
-import { PAYMENT_METHODS, PAYMENT_PROVIDERS, PRIORITIES, TICKET_TOPICS } from '@kiosk/shared-types';
+import {
+  APPEALS,
+  AT_FAULT,
+  DISPUTE_CATEGORY_KEYS,
+  DISPUTE_DECISION_KEYS,
+  PAYMENT_METHODS,
+  PAYMENT_PROVIDERS,
+  PRIORITIES,
+  TICKET_TOPICS,
+} from '@kiosk/shared-types';
 import { sql } from 'drizzle-orm';
 import { boolean, index, integer, pgTable, text, uniqueIndex, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { anything, country, currency, money, recordId, ref, rules, stamps, when } from '../database/columns';
@@ -95,7 +104,7 @@ export const tickets = pgTable(
     accountId: ref((): AnyPgColumn => accounts.id).notNull(),
     orderId: ref((): AnyPgColumn => orders.id),
     message: text().notNull(),
-    kind: text({ enum: ['support', 'dispute', 'safety'] })
+    kind: text({ enum: ['support', 'dispute', 'safety', 'appeal'] })
       .notNull()
       .default('support'),
     role: text({ enum: ['customer', 'business', 'rider'] })
@@ -118,10 +127,38 @@ export const tickets = pgTable(
     firstReplyAt: when(),
     resolvedAt: when(),
     reopened: integer().notNull().default(0),
+    /** What they quote when they call. Disputes and appeals have one. */
+    reference: text().unique(),
+    category: text({ enum: DISPUTE_CATEGORY_KEYS }),
+    /** KIOSK asked this person for their side of somebody else's dispute. */
+    sideOf: ref((): AnyPgColumn => tickets.id),
+    /** What an appeal is about, and the dispute it is about when it is one. */
+    appealAbout: text({ enum: APPEALS }),
+    appealOf: ref((): AnyPgColumn => tickets.id),
+    /** Who made the decision that is appealed. They can't be the one who looks at it again. */
+    madeBy: ref((): AnyPgColumn => adminUsers.id),
+    decision: text({ enum: DISPUTE_DECISION_KEYS }),
+    atFault: text({ enum: AT_FAULT }),
+    decidedBy: ref((): AnyPgColumn => adminUsers.id),
     ...stamps,
   },
   (t) => [
-    ...rules('tickets', t),
+    ...rules('tickets', t, {
+      decided: sql`kind not in ('dispute', 'appeal') or status = 'open' or decision is not null`,
+      appeal: sql`(kind = 'appeal') = (appeal_about is not null)`,
+      appeal_of: sql`(appeal_about is not distinct from 'dispute') = (appeal_of is not null)`,
+      second_look: sql`kind <> 'appeal' or made_by is null or decided_by is null or made_by <> decided_by`,
+    }),
+    // The same complaint about the same order is one dispute, however many times it is sent.
+    uniqueIndex('tickets_one_dispute')
+      .on(t.accountId, t.orderId, t.category)
+      .where(sql`${t.kind} = 'dispute' and ${t.status} = 'open' and ${t.sideOf} is null`),
+    // A decision is looked at again once.
+    uniqueIndex('tickets_one_appeal').on(t.appealOf),
+    uniqueIndex('tickets_one_appeal_open')
+      .on(t.accountId, t.role, t.appealAbout)
+      .where(sql`${t.kind} = 'appeal' and ${t.status} = 'open' and ${t.appealOf} is null`),
+    index().on(t.sideOf),
     index().on(t.accountId),
     index().on(t.orderId),
     index().on(t.status, t.createdAt.desc()),
@@ -130,3 +167,20 @@ export const tickets = pgTable(
 );
 export const Ticket = model(tickets);
 export type TicketDoc = Doc<typeof tickets>;
+
+/** Photos and papers sent with a dispute. The files are private, and what was sent can't be taken back or swapped. */
+export const ticketFiles = pgTable(
+  'ticket_files',
+  {
+    id: recordId(),
+    country: country(),
+    ticketId: ref(() => tickets.id).notNull(),
+    fileKey: text().notNull().unique(),
+    contentType: text().notNull(),
+    at: when()
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => [...rules('ticket_files', t), index().on(t.ticketId, t.at)],
+);
+export const TicketFile = model(ticketFiles, { appendOnly: 'Evidence in a dispute' });

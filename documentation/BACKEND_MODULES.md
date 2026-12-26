@@ -373,17 +373,17 @@ Find a rider.
 
 See the rider coming.
 
-|                    |                                                                                                                                        |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Does               | Positions by socket or request, only while online; shared only with the order's own people, only until it ends. `services/tracking.ts` |
-| Depends on         | Dispatch, Identity                                                                                                                     |
-| Tables             | `riders` `location_pings`                                                                                                              |
-| API                | `/v1/rider/location` `/v1/tracking/{orderId}`                                                                                          |
-| Who may            | The rider sends; that order's customer and shop, and staff with a live ticket, see                                                     |
-| Events produced    | Position                                                                                                                               |
-| Events consumed    | Order changed; session ended                                                                                                           |
-| When it goes wrong | Without a socket the app asks instead. **A phone that fakes its GPS isn't detected**: what guards the delivery is the PIN              |
-| Tests              | `delivery.test.ts`, `privacy.test.ts`                                                                                                  |
+|                    |                                                                                                                                                     |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Does               | Positions by socket or request, only while online; shared only with the order's own people, only until it ends. `services/tracking.ts`              |
+| Depends on         | Dispatch, Identity                                                                                                                                  |
+| Tables             | `riders` `location_pings`                                                                                                                           |
+| API                | `/v1/rider/location` `/v1/tracking/{orderId}`                                                                                                       |
+| Who may            | The rider sends; that order's customer and shop, and staff with a live ticket, see                                                                  |
+| Events produced    | Position                                                                                                                                            |
+| Events consumed    | Order changed; session ended                                                                                                                        |
+| When it goes wrong | Without a socket the app asks instead. Impossible jumps are noted. **A believable faked route isn't detected**: what guards the delivery is the PIN |
+| Tests              | `delivery.test.ts`, `privacy.test.ts`                                                                                                               |
 
 ## Money
 
@@ -450,6 +450,28 @@ Put things right.
 | Events consumed    | Order closed after payment; money for a closed order                                                      |
 | When it goes wrong | Never more than was paid, counting earlier refunds                                                        |
 | Tests              | `finance.test.ts`, `payments.test.ts`                                                                     |
+
+### Disputes and appeals
+
+|            |                                                                                                                                                                      |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Does       | Opens a dispute about somebody's own order, hears the other side, keeps what was sent, decides, and takes appeals. `services/disputes.ts`, `evidence.ts`, `cases.ts` |
+| Depends on | Orders, Files, Refunds, Audit                                                                                                                                        |
+| Tables     | `tickets` `ticket_events` `ticket_files` `order_events`                                                                                                              |
+| API        | `/v1/me/standing` `/v1/me/appeals` `/v1/me/disputes` `/v1/admin/disputes/{id}/evidence` `/v1/admin/disputes/{id}/decide`                                             |
+| Who may    | The customer, shop or rider of the order; staff with the section Disputes. Nobody decides an appeal against themselves                                               |
+| Tests      | `trust.test.ts`, `console.test.ts`                                                                                                                                   |
+
+### Warning signs
+
+|            |                                                                                                                                                                        |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Does       | Counts what really happened every hour, scores it, says why, and asks a person to look. Changes nothing for anyone. `services/risk.ts`, `order-record.ts`, `prices.ts` |
+| Depends on | Orders, Payments, Refunds, Disputes, Tracking, Audit                                                                                                                   |
+| Tables     | `risk_assessments` `risk_events` `price_changes` `order_events`                                                                                                        |
+| API        | `/v1/admin/assessments` `/v1/admin/assessments/{id}`                                                                                                                   |
+| Who may    | Staff with the section Safety read, and those with the power `safety` write what they found. Signs about staff need the power `staff`                                  |
+| Tests      | `trust.test.ts`                                                                                                                                                        |
 
 ## Growth
 

@@ -14,7 +14,7 @@ import type { z } from 'zod';
 import { useRouter } from 'next/navigation';
 import { useId, useState, useTransition, type FormEvent } from 'react';
 import { run } from '@/lib/actions';
-import { BY_ESTATE, changes, DAYS, EMPTY_OK, FIELD, NEW_ROW } from '@/lib/config';
+import { BY_ESTATE, changes, DAYS, EMPTY_OK, FIELD, fieldName, NEW_ROW } from '@/lib/config';
 import { inMoney, words } from '@/lib/format';
 import { outcome } from '@/lib/outcome';
 import { useMay, usePower, useZones } from './country';
@@ -312,7 +312,7 @@ function Field({
 }) {
   const id = useId();
   const zones = useZones();
-  const label = inMoney(FIELD[name] ?? words(name));
+  const label = inMoney(fieldName(path, name) ?? words(name));
   const picks = MANY[path]?.(zones);
   if (typeof value === 'boolean')
     return (

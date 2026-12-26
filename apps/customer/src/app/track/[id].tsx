@@ -2,7 +2,16 @@ import { formatMoney } from '@kiosk/utilities';
 import { customerOrder, okResponse, type CustomerOrder } from '@kiosk/validation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Check, MessageCircle, Phone, Shield, Star, IdCard } from '@kiosk/ui/icons';
+import {
+  Check,
+  ClipboardCheck,
+  IdCard,
+  MessageCircle,
+  Phone,
+  ReceiptText,
+  Shield,
+  Star,
+} from '@kiosk/ui/icons';
 import { shareOnWhatsApp } from '@kiosk/ui/share';
 import { useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
@@ -261,6 +270,18 @@ function OrderDetail({ order }: { order: CustomerOrder }) {
           onPress={() => router.push({ pathname: '/refund', params: { number: order.number } })}
         />
       </Row>
+      <Button
+        kind="outline"
+        icon={ClipboardCheck}
+        label={t('problem.report')}
+        onPress={() => router.push({ pathname: '/report', params: { order: order.id } })}
+      />
+      <Button
+        kind="quiet"
+        icon={ReceiptText}
+        label={t('receipt.title')}
+        onPress={() => router.push({ pathname: '/receipt/[id]', params: { id: order.id } })}
+      />
       <Button
         kind="quiet"
         icon={MessageCircle}

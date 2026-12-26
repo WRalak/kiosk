@@ -603,7 +603,7 @@ function Details({ order: o }: { order: Order }) {
       <Button
         kind="quiet"
         label={t('shopOrder.problem')}
-        onPress={() => router.push({ pathname: '/support', params: { order: o.id, number: o.number } })}
+        onPress={() => router.push({ pathname: '/report', params: { order: o.id } })}
       />
     </>
   );

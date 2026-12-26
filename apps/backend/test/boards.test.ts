@@ -17,7 +17,7 @@ import { seed } from '../src/seed';
 import { calendar, financeNow } from '../src/services/boards';
 import { post } from '../src/services/ledger';
 import { completeOrder } from '../src/services/orders';
-import { createAdmin, signIn, testDeps, type Client, type TestDeps } from './helpers';
+import { createOrder, createAdmin, signIn, testDeps, type Client, type TestDeps } from './helpers';
 
 const MINUTE = 60_000;
 type Role = Parameters<typeof createAdmin>[1];
@@ -391,7 +391,10 @@ describe('dashboards', () => {
     expect(customers.byDay).toHaveLength(7);
     expect(customers.byDay.at(-1)).toMatchObject({ ordering: 1 });
     await backdate('orders', failed.id, ago(8 * 24 * 60));
-    await Order.updateOne({ id: failed.id }, { $set: { status: 'delivered' }, $unset: { failReason: 1 } });
+    await createOrder(shop.id, failed.customerId, {
+      status: 'delivered',
+      createdAt: ago(8 * 24 * 60),
+    });
     expect(await board('customers')).toMatchObject({ before: 1, kept: 1 });
     const sales = await board('sales');
     expect(sales.byDay.at(-1)).toMatchObject({ orders: 1, delivered: 1, gmv: order.subtotal });

@@ -31,7 +31,7 @@ const newSignIn = (app?: Role) => ({
 });
 
 export function authRoutes(api: Api, deps: Deps): void {
-  const { signedIn } = guards(deps);
+  const { signedIn, evenHeld } = guards(deps);
 
   api.route({
     method: 'post',
@@ -87,7 +87,8 @@ export function authRoutes(api: Api, deps: Deps): void {
     summary: 'End this session',
     tag: 'Auth',
     security: 'session',
-    use: [signedIn],
+    // Whoever KIOSK has stopped can still sign out.
+    use: [evenHeld],
     response: okResponse,
     handler: async (_input, req) => {
       await endSessions(deps, { id: auth(req).sessionId });

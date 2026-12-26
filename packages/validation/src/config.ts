@@ -1,5 +1,12 @@
 import { z } from 'zod';
-import { PAYMENT_METHODS, PAYMENT_PROVIDERS, READY_LANGUAGES } from '@kiosk/shared-types';
+import {
+  PAYMENT_METHODS,
+  PAYMENT_PROVIDERS,
+  READY_LANGUAGES,
+  RISK_RULES,
+  RISK_RULE_KEYS,
+  type RiskRuleKey,
+} from '@kiosk/shared-types';
 import { categoryKey, estate, money, timeOfDay } from './schemas/common';
 
 /**
@@ -153,6 +160,10 @@ export const refundConfig = z.strictObject({
   windowDays: z.number().int().min(1).max(365).default(7),
   /** Whether a refund after delivery can include the service fee. */
   serviceFeeRefundable: flag(false),
+  /** Days to dispute an order, counted from when it ended. */
+  disputeDays: z.number().int().min(1).max(365).default(30),
+  /** Days to ask for a decision to be looked at again. */
+  appealDays: z.number().int().min(1).max(365).default(14),
 });
 
 export const settlementConfig = z.strictObject({
@@ -314,6 +325,18 @@ export const languageConfig = z.strictObject({
 export const approvalConfig = z.strictObject({
   /** A refund, returned payment, credit or matched payment above this needs a second person. */
   refundOver: amount(5000),
+  /**
+   * The largest refund, returned payment or credit each role may agree to, whether first or second. Someone with a
+   * higher limit decides above it. A super admin has none.
+   */
+  refundLimits: z
+    .strictObject({
+      operations: amount(5000),
+      finance: amount(50_000),
+      /** Roles made in the console. */
+      others: amount(1000),
+    })
+    .prefault({}),
   /** The same for ledger corrections and answers about unconfirmed payouts. 0 means every one. */
   correctionOver: amount(0),
   /** Publishing prices, commission and other rates that move money. */
@@ -380,6 +403,33 @@ export const openingConfig = z.strictObject({
   missedOrders: z.number().int().min(1).max(50).default(3),
 });
 
+const riskRule = (key: RiskRuleKey) =>
+  z
+    .strictObject({
+      on: flag(true),
+      from: z.number().int().min(1).max(1000).default(RISK_RULES[key].from),
+      points: z.number().int().min(1).max(100).default(RISK_RULES[key].points),
+    })
+    .prefault({});
+/** What makes the program ask a person to look. It never does anything to anyone by itself. */
+export const riskConfig = z
+  .strictObject({
+    on: flag(true),
+    /** Staff are asked to look from this score, out of 100. */
+    look: z.number().int().min(10).max(100).default(40),
+    /** Shown first from this score. It always takes two different signs to get here. */
+    high: z.number().int().min(20).max(100).default(70),
+    rules: z
+      .strictObject(
+        Object.fromEntries(RISK_RULE_KEYS.map((k) => [k, riskRule(k)])) as Record<
+          RiskRuleKey,
+          ReturnType<typeof riskRule>
+        >,
+      )
+      .prefault({}),
+  })
+  .refine((c) => c.high > c.look, { path: ['high'], message: 'High has to be above the score to look from' });
+
 export const CONFIG = {
   delivery: deliveryConfig,
   serviceFee: serviceFeeConfig,
@@ -402,6 +452,7 @@ export const CONFIG = {
   messaging: messagingConfig,
   recipients: recipientsConfig,
   opening: openingConfig,
+  risk: riskConfig,
 } as const;
 export type ConfigKey = keyof typeof CONFIG;
 export type ConfigOf<K extends ConfigKey> = z.output<(typeof CONFIG)[K]>;
@@ -428,6 +479,7 @@ export const CONFIG_LABELS: Record<ConfigKey, string> = {
   messaging: 'Message limits',
   recipients: 'Ordering for someone else',
   opening: 'Opening hours',
+  risk: 'Warning signs',
 };
 /** These move money, so publishing them needs a second person while `approvals.pricing` is on. */
 export const FINANCIAL_KEYS: readonly ConfigKey[] = [

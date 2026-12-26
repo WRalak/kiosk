@@ -1,3 +1,4 @@
+import { RISK_RULE_KEYS, RISK_RULES } from '@kiosk/shared-types';
 import type { ConfigKey } from '@kiosk/validation';
 
 /** Plain names for the fields of a rate or rule. Anything missing falls back to its key. */
@@ -123,7 +124,26 @@ export const FIELD: Record<string, string> = {
   checkedBy: 'Checked by (name and qualification)',
   checkedOn: 'Checked on',
   reviewBy: 'Check again by. Sales stop after this day',
+  disputeDays: 'Days to dispute an order after it ends',
+  appealDays: 'Days to appeal a decision',
+  refundLimits: 'Most one person may approve, by role (KSh). Super admins have no limit',
+  operations: 'Operations manager',
+  finance: 'Finance',
+  others: 'Every other role',
+  look: 'Ask staff to look from this score (out of 100)',
+  high: 'Call it high from this score. It always takes two kinds of sign',
+  rules: 'Signs',
+  points: 'Points it adds. Twice as many count double, and never more',
+  ...Object.fromEntries(
+    RISK_RULE_KEYS.map((k) => [
+      k,
+      `${RISK_RULES[k].label} (${RISK_RULES[k].counts} in ${RISK_RULES[k].days === 1 ? 'a day' : `${RISK_RULES[k].days} days`})`,
+    ]),
+  ),
 };
+/** Where the same word means something else. */
+export const fieldName = (path: string, name: string): string | undefined =>
+  name === 'from' && path.startsWith('risk.') ? 'Noticed from this many' : FIELD[name];
 export const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 export const ABOUT: Partial<Record<ConfigKey, string>> = {
   delivery: 'What customers pay for delivery. Riders’ pay is set separately.',
@@ -149,6 +169,7 @@ export const ABOUT: Partial<Record<ConfigKey, string>> = {
     'Rules for every shop here. Each shop sets its own hours, and orders outside them are refused by the server.',
   restricted:
     'Off until somebody qualified has checked the law here. Then only licensed shops can sell, in these places and hours, to people who show ID.',
+  risk: 'What the program counts to help staff find trouble. A score only ever asks a person to look: it never stops, charges or closes anything.',
   subscriptions: 'Keep this off until the benefits listed in each plan are ready.',
 };
 /** The empty row for each list, so a new one has the right shape. */

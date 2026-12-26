@@ -9,7 +9,7 @@ import { words } from '@/words';
 
 checkApp(`${import.meta.dirname}/..`, 'rider', {
   has: ['/apply', '/status', '/home', '/jobs', '/job/[id]', '/proof/[id]', '/failed/[id]', '/history'].concat(
-    ['/earnings', '/cash', '/account', '/support'],
+    ['/earnings', '/cash', '/account', '/support', '/problems', '/problems/[id]', '/report', '/appeal'],
   ),
   hasNot: ['/basket', '/checkout', '/store/[id]', '/products', '/inventory', '/sales', '/staff', '/orders'],
   plugins: ['expo-location', 'expo-image-picker'],

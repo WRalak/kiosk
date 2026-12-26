@@ -4,27 +4,21 @@ import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { CircleCheck } from '@kiosk/ui/icons';
 import { useState } from 'react';
 import { message, Notice } from '@kiosk/ui/states';
-import { Button, Choice, ErrorText, Field, Screen, Text } from '@kiosk/ui';
+import { Button, ErrorText, Field, Screen, Text } from '@kiosk/ui';
 import { t } from '@kiosk/ui/i18n';
 import { api } from '@kiosk/api-client';
 import { useSession } from '..';
 
-/** Writes to KIOSK. `?order=` ties the message to an order; `&dispute=1` opens a dispute about it. */
+/** Writes to KIOSK. `?order=` ties the message to an order. A dispute has a page of its own. */
 export default function Support() {
   const router = useRouter();
-  const { order, number, dispute } = useLocalSearchParams<{
-    order?: string;
-    number?: string;
-    dispute?: string;
-  }>();
+  const { order, number } = useLocalSearchParams<{ order?: string; number?: string }>();
   const signedIn = useSession((s) => s.signedIn);
   const [text, setText] = useState('');
-  const [disputed, setDisputed] = useState(dispute === '1');
   const send = useMutation({
     mutationFn: () =>
       api('POST', '/v1/me/support', okResponse, {
         message: text.trim(),
-        dispute: disputed,
         ...(order && { orderId: order }),
       }),
   });
@@ -64,12 +58,11 @@ export default function Support() {
         maxLength={1000}
         style={{ minHeight: 140, paddingVertical: 14, textAlignVertical: 'top' }}
       />
-      <Choice
-        many
-        label={t('support.dispute')}
-        note={t('support.disputeNote')}
-        on={disputed}
-        onPress={() => setDisputed(!disputed)}
+      <Text v="small">{t('support.dispute')}</Text>
+      <Button
+        kind="outline"
+        label={t('problem.report')}
+        onPress={() => router.push({ pathname: '/report', params: order ? { order } : {} })}
       />
     </Screen>
   );

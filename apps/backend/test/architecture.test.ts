@@ -90,12 +90,15 @@ describe('the backend’s shape', () => {
       'disclosures',
       'ledger_entries',
       'order_changes',
+      'order_events',
       'point_moves',
+      'price_changes',
       'restricted_events',
       'role_access',
       'shop_hour_changes',
       'stock_moves',
       'ticket_events',
+      'ticket_files',
     ]);
     for (const model of history) {
       await expect(model.updateOne({}, { $set: { id: newId() } })).rejects.toThrow(/can’t be/);

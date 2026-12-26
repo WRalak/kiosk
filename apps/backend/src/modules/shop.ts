@@ -2,6 +2,7 @@ import { addUp } from '../database/model';
 import * as t from '../models';
 import { STAFF_ACCESS } from '@kiosk/shared-types';
 import {
+  priceHistory,
   activeBody,
   addStaffBody,
   availableBody,
@@ -46,6 +47,7 @@ import { isRestrictedShop, RESTRICTED, restrictedAmong } from '../services/restr
 import { setHours } from '../services/hours';
 import { countsEach, openStock, recount, totalOf } from '../services/stock';
 import { zoneNamed } from '../services/zones';
+import { notePrices, pricesOf } from '../services/prices';
 import { attachFile } from '../services/storage';
 import { toBusiness, VISIBLE } from './business';
 
@@ -300,6 +302,12 @@ export function shopRoutes(api: Api, deps: Deps): void {
         const now = await Product.findOne(mine).session(session).forUpdate().orFail();
         const variants = variantsOf(body, now.variants);
         const stock = await recount(now, variants, by, session);
+        await notePrices(
+          now,
+          { price: body.price, wasPrice: body.wasPrice, variants, addons: body.addons },
+          by,
+          session,
+        );
         return Product.findOneAndUpdate(
           mine,
           { $set: { ...$set, variants, stock }, $unset },
@@ -351,6 +359,17 @@ export function shopRoutes(api: Api, deps: Deps): void {
       await Product.deleteOne({ id: params.id, businessId: staffOf(req).businessId });
       return { ok: true as const };
     },
+  });
+
+  api.route({
+    ...common,
+    method: 'get',
+    path: '/v1/business/products/:id/prices',
+    summary: 'Every change of this product’s prices, newest first, and who made it',
+    use: requireStaff('products'),
+    params: id,
+    response: priceHistory,
+    handler: ({ params }, req) => pricesOf({ businessId: staffOf(req).businessId, productId: params.id }),
   });
 
   // ---- Promotions ----

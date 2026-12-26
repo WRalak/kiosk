@@ -9,6 +9,7 @@ import { markStuck, prepareBatch } from './payouts';
 import { expirePoints } from './rewards';
 import { expireLicences } from './restricted';
 import { beat } from './monitor';
+import { assess } from './risk';
 
 const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 
@@ -45,6 +46,7 @@ export async function runMoneyJobs(deps: Deps, now = new Date()): Promise<void> 
       );
   }
   await expireLicences(deps, claim, now);
+  if (await claim(`risk:${now.toISOString().slice(0, 13)}`)) await assess(deps, now);
   await markStuck();
   await expirePoints(now);
   await settleCampaigns(now);

@@ -2,3 +2,4 @@
 export * from './constants';
 export * from './countries';
 export * from './dashboards';
+export * from './trust';

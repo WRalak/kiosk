@@ -4,7 +4,8 @@ import { z } from 'zod';
 import type { Deps } from '../app';
 import { ApiError, notFound } from '../http/errors';
 import type { Api } from '../http/route';
-import { auth, guards } from '../middleware/auth';
+import { auth, guards, held } from '../middleware/auth';
+import { stopped } from '../services/accounts';
 import { Upload } from '../models/delivery';
 import { photoFor, photoSize } from '../services/photos';
 import { consume } from '../services/rate-limit';
@@ -18,7 +19,7 @@ const EXTENSION = {
 } as const;
 
 export function fileRoutes(api: Api, deps: Deps): void {
-  const { signedIn } = guards(deps);
+  const { evenHeld } = guards(deps);
 
   api.route({
     method: 'post',
@@ -26,14 +27,15 @@ export function fileRoutes(api: Api, deps: Deps): void {
     summary: 'Get a one-time link to send a photo or document straight to storage',
     tag: 'Files',
     security: 'session',
-    use: [signedIn],
+    use: [evenHeld],
     status: 201,
     body: uploadBody,
     response: uploadResponse,
     handler: async ({ body }, req) => {
       const { account, activeRole, app } = auth(req);
-      if (body.contentType === 'application/pdf' && body.purpose !== 'document')
+      if (body.contentType === 'application/pdf' && !['document', 'evidence'].includes(body.purpose))
         throw new ApiError(400, 'NOT_A_PHOTO', 'Choose a photo.');
+      if (body.purpose !== 'evidence' && stopped(account, 'everything')) throw held();
       if (body.purpose === 'proof' && activeRole !== 'rider' && activeRole !== 'business') throw notFound();
       if (body.purpose === 'product' && activeRole !== 'business') throw notFound();
       if (body.purpose === 'document' && app === 'customer') throw notFound();

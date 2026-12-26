@@ -7,7 +7,7 @@ import { Business, Order, Product } from '../src/models/marketplace';
 import { Refund } from '../src/models/payments';
 import { seed } from '../src/seed';
 import { closeUnanswered, tellMissed } from '../src/services/order-sweep';
-import { settled, signIn, testDeps, type Client, type TestDeps } from './helpers';
+import { payFor, settled, signIn, testDeps, type Client, type TestDeps } from './helpers';
 
 let deps: TestDeps;
 let app: ReturnType<typeof createApp>;
@@ -99,7 +99,8 @@ describe('an order the shop never answers', () => {
     const id = await place();
     const later = await place({ scheduledFor: new Date(Date.now() + 3 * 3_600_000).toISOString() });
     await allow(20);
-    await age(id, 19, { paymentMethod: 'mpesa', paymentStatus: 'paid' });
+    await payFor(id);
+    await age(id, 19);
     await age(later, 60);
     expect(await closeUnanswered(deps)).toBe(0);
     await age(id, 21);

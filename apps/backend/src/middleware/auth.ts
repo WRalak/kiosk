@@ -7,7 +7,7 @@ import { kindOf } from '../http/route';
 import { AdminUser, type AdminUserDoc } from '../models/admin';
 import { Account, Session, type AccountDoc } from '../models/identity';
 import { openRole, stopped, type StaffContext } from '../services/accounts';
-import { acrossCountries, countryNow, enterCountry } from '../country';
+import { acrossCountries, actAs, countryNow, enterCountry } from '../country';
 import { notOpen, openCountries } from '../services/countries';
 import { adminSession } from '../services/admin-auth';
 import { audit } from '../services/audit';
@@ -56,37 +56,45 @@ export function adminOf(req: Request) {
   return admin;
 }
 
+export const held = () =>
+  new ApiError(
+    403,
+    'ACCOUNT_RESTRICTED',
+    'KIOSK has restricted this account. If you think that’s a mistake, ask us to look at it again.',
+  );
+
 export function guards({ env, vault }: Deps) {
-  const signedIn: RequestHandler = async (req, _res, next) => {
-    const session = await Session.findOne({
-      tokenHash: vault.hash('session', bearer(req)),
-      accessExpiresAt: { $gt: new Date() },
-      expiresAt: { $gt: new Date() },
-    });
-    const account = session && (await acrossCountries(() => Account.findById(session.accountId).exec()));
-    if (!account || account.deletion) throw unauthenticated();
-    if (stopped(account, 'everything'))
-      throw new ApiError(
-        403,
-        'ACCOUNT_RESTRICTED',
-        'KIOSK has restricted this account. Call support if you think that’s a mistake.',
-      );
-    // An account belongs to the country of its number, whatever the app says.
-    const country = countryOfPhone(account.phone) ?? HOME_COUNTRY;
-    if (!(await openCountries()).includes(country)) throw notOpen(country);
-    enterCountry(country);
-    // The phone has its new keys, so the ones before them are finished.
-    if (!session.used) await Session.updateOne({ id: session.id }, { $set: { used: true } });
-    const { id: sessionId, activeRole, app, pushToken } = session;
-    contexts.set(req, {
-      account,
-      sessionId,
-      activeRole,
-      ...(app && { app }),
-      ...(pushToken && { pushToken }),
-    });
-    next();
-  };
+  /** `evenIfHeld` lets in somebody KIOSK has stopped, only so that they can ask why. */
+  const sessionOf =
+    (evenIfHeld: boolean): RequestHandler =>
+    async (req, _res, next) => {
+      const session = await Session.findOne({
+        tokenHash: vault.hash('session', bearer(req)),
+        accessExpiresAt: { $gt: new Date() },
+        expiresAt: { $gt: new Date() },
+      });
+      const account = session && (await acrossCountries(() => Account.findById(session.accountId).exec()));
+      if (!account || account.deletion) throw unauthenticated();
+      if (!evenIfHeld && stopped(account, 'everything')) throw held();
+      // An account belongs to the country of its number, whatever the app says.
+      const country = countryOfPhone(account.phone) ?? HOME_COUNTRY;
+      if (!(await openCountries()).includes(country)) throw notOpen(country);
+      enterCountry(country);
+      actAs(session.activeRole, account.id);
+      // The phone has its new keys, so the ones before them are finished.
+      if (!session.used) await Session.updateOne({ id: session.id }, { $set: { used: true } });
+      const { id: sessionId, activeRole, app, pushToken } = session;
+      contexts.set(req, {
+        account,
+        sessionId,
+        activeRole,
+        ...(app && { app }),
+        ...(pushToken && { pushToken }),
+      });
+      next();
+    };
+  const signedIn = sessionOf(false);
+  const evenHeld = sessionOf(true);
 
   /** For public routes that differ slightly when signed in. A bad token is treated as a guest. */
   const optionalSession: RequestHandler = async (req, res, next) => {
@@ -135,6 +143,7 @@ export function guards({ env, vault }: Deps) {
         throw forbidden('You don’t work in that country.');
       const access = await accessOf(user.role);
       admins.set(req, { user, sessionId: session!.id, access });
+      actAs('staff', user.id);
       const kind = kindOf(req);
       if (kind !== 'view' && kind !== 'own' && access.without.includes(kind)) {
         await audit({
@@ -158,7 +167,16 @@ export function guards({ env, vault }: Deps) {
     },
   ];
 
-  return { signedIn, optionalSession, requireRole, requireStaff, service, adminSignedIn, requireSection };
+  return {
+    signedIn,
+    evenHeld,
+    optionalSession,
+    requireRole,
+    requireStaff,
+    service,
+    adminSignedIn,
+    requireSection,
+  };
 }
 
 type Need = 'view' | 'manage';

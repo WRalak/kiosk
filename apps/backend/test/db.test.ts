@@ -84,7 +84,8 @@ describe('the database itself', () => {
       deliveryModes: ['kiosk_rider'],
     });
     const order = await createOrder(shop.id, customer.id);
-    await no(Order.updateOne({ id: order.id }, { $set: { total: 1 } }), /adds_up/);
+    await no(Order.updateOne({ id: order.id }, { $set: { total: 1 } }), /can't be changed/);
+    await no(createOrder(shop.id, customer.id, { total: 1 }), /adds_up/);
     await no(createOrder(newId(), customer.id), /foreign key/);
   });
 
@@ -108,7 +109,7 @@ describe('the database itself', () => {
     const [history] = await rows<{ n: number }>(
       sql`select count(*) as n from pg_trigger where tgname like '%\\_final'`,
     );
-    expect(history!.n).toBe(17);
+    expect(history!.n).toBe(20);
     expect(await StockMove.count()).toBe(0);
   });
 

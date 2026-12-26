@@ -438,16 +438,18 @@ export async function startPayment(
   await clearPending(deps, orderId, false);
 
   // Taking the order first means two taps can't send two prompts.
-  const order = await Order.findOneAndUpdate(
-    {
-      id: orderId,
-      customerId: account.id,
-      status: { $nin: CLOSED_ORDER_STATUSES },
-      paymentStatus: { $in: ['unpaid', 'failed'] },
-      paymentMethod: { $ne: 'cash' },
-    },
-    { $set: { paymentStatus: 'processing', paymentStartedAt: new Date(), paymentMethod: method } },
-    {},
+  const order = await transaction(async (session) =>
+    Order.findOneAndUpdate(
+      {
+        id: orderId,
+        customerId: account.id,
+        status: { $nin: CLOSED_ORDER_STATUSES },
+        paymentStatus: { $in: ['unpaid', 'failed'] },
+        paymentMethod: { $ne: 'cash' },
+      },
+      { $set: { paymentStatus: 'processing', paymentStartedAt: new Date(), paymentMethod: method } },
+      { session },
+    ),
   );
   if (!order)
     throw new ApiError(409, 'CANT_PAY', `This order can’t be paid by ${PAYMENT_LABELS[method]} right now.`);

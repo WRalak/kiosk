@@ -6779,6 +6779,1548 @@
         }
       }
     },
+    "/v1/me/standing": {
+      "get": {
+        "summary": "What KIOSK has limited or paused for you, why, and whether you can appeal",
+        "tags": [
+          "Disputes"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "limits": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "what": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "everything",
+                              "ordering",
+                              "cash",
+                              "promotions"
+                            ]
+                          }
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "until": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "what",
+                        "reason",
+                        "until"
+                      ]
+                    },
+                    "suspension": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "closed": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "reason",
+                        "closed"
+                      ]
+                    },
+                    "canAppeal": {
+                      "type": "object",
+                      "properties": {
+                        "limits": {
+                          "type": "boolean"
+                        },
+                        "suspension": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "limits",
+                        "suspension"
+                      ]
+                    },
+                    "problems": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "reference": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "dispute",
+                              "appeal",
+                              "asked"
+                            ]
+                          },
+                          "category": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "not_received",
+                              "missing_items",
+                              "wrong_items",
+                              "damaged",
+                              "overcharged",
+                              "refund_problem",
+                              "false_claim",
+                              "not_collected",
+                              "returned_goods",
+                              "payout",
+                              "shop_problem",
+                              "customer_absent",
+                              "rider_conduct",
+                              "shop_conduct",
+                              "customer_conduct",
+                              "other",
+                              null
+                            ]
+                          },
+                          "about": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "dispute",
+                              "limits",
+                              "suspension",
+                              null
+                            ]
+                          },
+                          "order": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "pattern": "^[0-9a-f]{24}$"
+                              },
+                              "number": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "number"
+                            ]
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "sent",
+                              "looking",
+                              "waiting",
+                              "decided"
+                            ]
+                          },
+                          "decision": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "upheld",
+                              "partly",
+                              "not_upheld",
+                              "withdrawn",
+                              "no_finding",
+                              "not_recorded",
+                              null
+                            ]
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "reference",
+                          "kind",
+                          "category",
+                          "about",
+                          "order",
+                          "message",
+                          "status",
+                          "decision",
+                          "at",
+                          "updatedAt"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "limits",
+                    "suspension",
+                    "canAppeal",
+                    "problems"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/appeals": {
+      "post": {
+        "summary": "Ask for limits on your account, or your shop or riding being paused, to be looked at again",
+        "tags": [
+          "Disputes"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "about": {
+                    "type": "string",
+                    "enum": [
+                      "limits",
+                      "suspension"
+                    ]
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "about",
+                  "message"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{24}$"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "id"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/disputes": {
+      "get": {
+        "summary": "Your disputes and appeals, and what KIOSK asked you about",
+        "tags": [
+          "Disputes"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "problems": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "reference": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "dispute",
+                              "appeal",
+                              "asked"
+                            ]
+                          },
+                          "category": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "not_received",
+                              "missing_items",
+                              "wrong_items",
+                              "damaged",
+                              "overcharged",
+                              "refund_problem",
+                              "false_claim",
+                              "not_collected",
+                              "returned_goods",
+                              "payout",
+                              "shop_problem",
+                              "customer_absent",
+                              "rider_conduct",
+                              "shop_conduct",
+                              "customer_conduct",
+                              "other",
+                              null
+                            ]
+                          },
+                          "about": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "dispute",
+                              "limits",
+                              "suspension",
+                              null
+                            ]
+                          },
+                          "order": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "pattern": "^[0-9a-f]{24}$"
+                              },
+                              "number": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "number"
+                            ]
+                          },
+                          "message": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "sent",
+                              "looking",
+                              "waiting",
+                              "decided"
+                            ]
+                          },
+                          "decision": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "upheld",
+                              "partly",
+                              "not_upheld",
+                              "withdrawn",
+                              "no_finding",
+                              "not_recorded",
+                              null
+                            ]
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "reference",
+                          "kind",
+                          "category",
+                          "about",
+                          "order",
+                          "message",
+                          "status",
+                          "decision",
+                          "at",
+                          "updatedAt"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "problems"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Open a dispute. The order has to be yours in the role you are using.",
+        "tags": [
+          "Disputes"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "not_received",
+                      "missing_items",
+                      "wrong_items",
+                      "damaged",
+                      "overcharged",
+                      "refund_problem",
+                      "false_claim",
+                      "not_collected",
+                      "returned_goods",
+                      "payout",
+                      "shop_problem",
+                      "customer_absent",
+                      "rider_conduct",
+                      "shop_conduct",
+                      "customer_conduct",
+                      "other"
+                    ]
+                  },
+                  "orderId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{24}$"
+                  },
+                  "message": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 1000
+                  },
+                  "files": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 120
+                    },
+                    "maxItems": 5,
+                    "default": []
+                  }
+                },
+                "required": [
+                  "category",
+                  "message"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{24}$"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "id"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/disputes/orders": {
+      "get": {
+        "summary": "What you can dispute: your orders in this role, and the reasons to choose from",
+        "tags": [
+          "Disputes"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "required": false,
+            "name": "order",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "categories": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "not_received",
+                          "missing_items",
+                          "wrong_items",
+                          "damaged",
+                          "overcharged",
+                          "refund_problem",
+                          "false_claim",
+                          "not_collected",
+                          "returned_goods",
+                          "payout",
+                          "shop_problem",
+                          "customer_absent",
+                          "rider_conduct",
+                          "shop_conduct",
+                          "customer_conduct",
+                          "other"
+                        ]
+                      }
+                    },
+                    "days": {
+                      "type": "integer"
+                    },
+                    "orders": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "number": {
+                            "type": "string"
+                          },
+                          "with": {
+                            "type": "string"
+                          },
+                          "total": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "number",
+                          "with",
+                          "total",
+                          "at"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "categories",
+                    "days",
+                    "orders"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/disputes/{id}": {
+      "get": {
+        "summary": "One dispute or appeal: where it stands, what was said, and how it ended",
+        "tags": [
+          "Disputes"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{24}$"
+                    },
+                    "reference": {
+                      "type": "string"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "dispute",
+                        "appeal",
+                        "asked"
+                      ]
+                    },
+                    "category": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "not_received",
+                        "missing_items",
+                        "wrong_items",
+                        "damaged",
+                        "overcharged",
+                        "refund_problem",
+                        "false_claim",
+                        "not_collected",
+                        "returned_goods",
+                        "payout",
+                        "shop_problem",
+                        "customer_absent",
+                        "rider_conduct",
+                        "shop_conduct",
+                        "customer_conduct",
+                        "other",
+                        null
+                      ]
+                    },
+                    "about": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "dispute",
+                        "limits",
+                        "suspension",
+                        null
+                      ]
+                    },
+                    "order": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{24}$"
+                        },
+                        "number": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "number"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "sent",
+                        "looking",
+                        "waiting",
+                        "decided"
+                      ]
+                    },
+                    "decision": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "upheld",
+                        "partly",
+                        "not_upheld",
+                        "withdrawn",
+                        "no_finding",
+                        "not_recorded",
+                        null
+                      ]
+                    },
+                    "at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "outcome": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "decidedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "thread": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "from": {
+                            "type": "string",
+                            "enum": [
+                              "you",
+                              "kiosk"
+                            ]
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "from",
+                          "text",
+                          "at"
+                        ]
+                      }
+                    },
+                    "files": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "url": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "pdf": {
+                            "type": "boolean"
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "url",
+                          "pdf",
+                          "at"
+                        ]
+                      }
+                    },
+                    "refunds": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "amount": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "amount",
+                          "status",
+                          "at"
+                        ]
+                      }
+                    },
+                    "canWrite": {
+                      "type": "boolean"
+                    },
+                    "canWithdraw": {
+                      "type": "boolean"
+                    },
+                    "appealUntil": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "appealId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "pattern": "^[0-9a-f]{24}$"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "reference",
+                    "kind",
+                    "category",
+                    "about",
+                    "order",
+                    "message",
+                    "status",
+                    "decision",
+                    "at",
+                    "updatedAt",
+                    "outcome",
+                    "decidedAt",
+                    "thread",
+                    "files",
+                    "refunds",
+                    "canWrite",
+                    "canWithdraw",
+                    "appealUntil",
+                    "appealId"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/disputes/{id}/messages": {
+      "post": {
+        "summary": "Add words, photos or papers. What was sent can’t be taken back.",
+        "tags": [
+          "Disputes"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "message": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "default": ""
+                  },
+                  "files": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 120
+                    },
+                    "maxItems": 5,
+                    "default": []
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/disputes/{id}/withdraw": {
+      "post": {
+        "summary": "Take a dispute back",
+        "tags": [
+          "Disputes"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/disputes/{id}/appeal": {
+      "post": {
+        "summary": "Ask for a decision to be looked at again, once, by somebody who didn’t make it",
+        "tags": [
+          "Disputes"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "message": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 1000
+                  }
+                },
+                "required": [
+                  "message"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{24}$"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "id"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/catalog/businesses": {
       "get": {
         "summary": "Search and filter businesses",
@@ -16342,6 +17884,256 @@
         }
       }
     },
+    "/v1/customer/orders/{id}/receipt": {
+      "get": {
+        "summary": "What was bought and what was paid, once the server has confirmed it",
+        "tags": [
+          "Customer"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "number": {
+                      "type": "string"
+                    },
+                    "placedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "finishedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "business": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "estate": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "estate"
+                      ]
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "qty": {
+                            "type": "integer"
+                          },
+                          "unitPrice": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "total": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "qty",
+                          "unitPrice",
+                          "total"
+                        ]
+                      }
+                    },
+                    "subtotal": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "deliveryFee": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "serviceFee": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "discount": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "credit": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "paid": {
+                      "type": "object",
+                      "properties": {
+                        "method": {
+                          "type": "string",
+                          "enum": [
+                            "mpesa",
+                            "cash",
+                            "airtel",
+                            "mtn",
+                            "telecel",
+                            "tigo",
+                            "card",
+                            "bank",
+                            "ussd"
+                          ]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "paid",
+                            "refunded",
+                            "not_paid"
+                          ]
+                        },
+                        "receipt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "method",
+                        "status",
+                        "receipt",
+                        "at"
+                      ]
+                    },
+                    "refunds": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "amount": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "amount",
+                          "status",
+                          "at"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "number",
+                    "placedAt",
+                    "finishedAt",
+                    "business",
+                    "items",
+                    "subtotal",
+                    "deliveryFee",
+                    "serviceFee",
+                    "discount",
+                    "credit",
+                    "total",
+                    "paid",
+                    "refunds"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/recipient/order": {
       "post": {
         "summary": "The order behind a recipient’s private link",
@@ -24847,6 +26639,145 @@
                     "measurements",
                     "makeDays",
                     "finalSale"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/business/products/{id}/prices": {
+      "get": {
+        "summary": "Every change of this product’s prices, newest first, and who made it",
+        "tags": [
+          "Business"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "changes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "product": {
+                            "type": "string"
+                          },
+                          "what": {
+                            "type": "string"
+                          },
+                          "before": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 0
+                          },
+                          "after": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 0
+                          },
+                          "jump": {
+                            "type": "boolean"
+                          },
+                          "by": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "product",
+                          "what",
+                          "before",
+                          "after",
+                          "jump",
+                          "by",
+                          "at"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "changes"
                   ]
                 }
               }
@@ -34736,7 +36667,8 @@
                     "enum": [
                       "document",
                       "product",
-                      "proof"
+                      "proof",
+                      "evidence"
                     ]
                   },
                   "contentType": {
@@ -39274,7 +41206,8 @@
                             "enum": [
                               "support",
                               "dispute",
-                              "safety"
+                              "safety",
+                              "appeal"
                             ]
                           },
                           "message": {
@@ -39512,6 +41445,65 @@
                         ]
                       }
                     },
+                    "record": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "status",
+                              "payment",
+                              "arrived",
+                              "collected",
+                              "pin_right",
+                              "pin_wrong",
+                              "photo",
+                              "handed_over",
+                              "not_delivered"
+                            ]
+                          },
+                          "value": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "byKind": {
+                            "type": "string",
+                            "enum": [
+                              "customer",
+                              "business",
+                              "rider",
+                              "staff",
+                              "system"
+                            ]
+                          },
+                          "by": {
+                            "type": "string"
+                          },
+                          "metres": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "value",
+                          "byKind",
+                          "by",
+                          "metres",
+                          "at"
+                        ]
+                      }
+                    },
                     "eta": {
                       "type": [
                         "object",
@@ -39702,7 +41694,10 @@
                                   "not_expected",
                                   "wrong_address",
                                   "cant_receive",
-                                  "late_change"
+                                  "late_change",
+                                  "gps_jump",
+                                  "far_pickup",
+                                  "far_finish"
                                 ]
                               },
                               "at": {
@@ -39776,6 +41771,7 @@
                     "closeReason",
                     "failReason",
                     "history",
+                    "record",
                     "eta",
                     "payments",
                     "proofPhoto",
@@ -51482,7 +53478,8 @@
                               "features",
                               "messaging",
                               "recipients",
-                              "opening"
+                              "opening",
+                              "risk"
                             ]
                           },
                           "value": {},
@@ -51542,7 +53539,8 @@
                               "features",
                               "messaging",
                               "recipients",
-                              "opening"
+                              "opening",
+                              "risk"
                             ]
                           },
                           "label": {
@@ -51905,7 +53903,8 @@
                 "features",
                 "messaging",
                 "recipients",
-                "opening"
+                "opening",
+                "risk"
               ]
             },
             "required": true,
@@ -51989,7 +53988,8 @@
                               "features",
                               "messaging",
                               "recipients",
-                              "opening"
+                              "opening",
+                              "risk"
                             ]
                           },
                           "value": {},
@@ -52049,7 +54049,8 @@
                               "features",
                               "messaging",
                               "recipients",
-                              "opening"
+                              "opening",
+                              "risk"
                             ]
                           },
                           "label": {
@@ -52412,7 +54413,8 @@
                 "features",
                 "messaging",
                 "recipients",
-                "opening"
+                "opening",
+                "risk"
               ]
             },
             "required": true,
@@ -52577,7 +54579,8 @@
                 "features",
                 "messaging",
                 "recipients",
-                "opening"
+                "opening",
+                "risk"
               ]
             },
             "required": true,
@@ -52657,7 +54660,8 @@
                               "features",
                               "messaging",
                               "recipients",
-                              "opening"
+                              "opening",
+                              "risk"
                             ]
                           },
                           "value": {},
@@ -52717,7 +54721,8 @@
                               "features",
                               "messaging",
                               "recipients",
-                              "opening"
+                              "opening",
+                              "risk"
                             ]
                           },
                           "label": {
@@ -53084,7 +55089,8 @@
                       "features",
                       "messaging",
                       "recipients",
-                      "opening"
+                      "opening",
+                      "risk"
                     ]
                   },
                   "value": {
@@ -53154,7 +55160,8 @@
                               "features",
                               "messaging",
                               "recipients",
-                              "opening"
+                              "opening",
+                              "risk"
                             ]
                           },
                           "value": {},
@@ -53214,7 +55221,8 @@
                               "features",
                               "messaging",
                               "recipients",
-                              "opening"
+                              "opening",
+                              "risk"
                             ]
                           },
                           "label": {
@@ -53608,7 +55616,8 @@
                               "features",
                               "messaging",
                               "recipients",
-                              "opening"
+                              "opening",
+                              "risk"
                             ]
                           },
                           "value": {},
@@ -53668,7 +55677,8 @@
                               "features",
                               "messaging",
                               "recipients",
-                              "opening"
+                              "opening",
+                              "risk"
                             ]
                           },
                           "label": {
@@ -54101,7 +56111,8 @@
                               "features",
                               "messaging",
                               "recipients",
-                              "opening"
+                              "opening",
+                              "risk"
                             ]
                           },
                           "value": {},
@@ -54161,7 +56172,8 @@
                               "features",
                               "messaging",
                               "recipients",
-                              "opening"
+                              "opening",
+                              "risk"
                             ]
                           },
                           "label": {
@@ -61664,6 +63676,64 @@
                           "message": {
                             "type": "string"
                           },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "support",
+                              "dispute",
+                              "safety",
+                              "appeal"
+                            ]
+                          },
+                          "reference": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "category": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "not_received",
+                              "missing_items",
+                              "wrong_items",
+                              "damaged",
+                              "overcharged",
+                              "refund_problem",
+                              "false_claim",
+                              "not_collected",
+                              "returned_goods",
+                              "payout",
+                              "shop_problem",
+                              "customer_absent",
+                              "rider_conduct",
+                              "shop_conduct",
+                              "customer_conduct",
+                              "other",
+                              null
+                            ]
+                          },
+                          "decision": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "upheld",
+                              "partly",
+                              "not_upheld",
+                              "withdrawn",
+                              "no_finding",
+                              "not_recorded",
+                              null
+                            ]
+                          },
+                          "side": {
+                            "type": "boolean"
+                          },
                           "order": {
                             "type": [
                               "string",
@@ -61748,6 +63818,11 @@
                           "phone",
                           "role",
                           "message",
+                          "kind",
+                          "reference",
+                          "category",
+                          "decision",
+                          "side",
                           "order",
                           "orderId",
                           "owner",
@@ -61878,7 +63953,8 @@
                       "enum": [
                         "support",
                         "dispute",
-                        "safety"
+                        "safety",
+                        "appeal"
                       ]
                     },
                     "message": {
@@ -62678,6 +64754,64 @@
                           "message": {
                             "type": "string"
                           },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "support",
+                              "dispute",
+                              "safety",
+                              "appeal"
+                            ]
+                          },
+                          "reference": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "category": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "not_received",
+                              "missing_items",
+                              "wrong_items",
+                              "damaged",
+                              "overcharged",
+                              "refund_problem",
+                              "false_claim",
+                              "not_collected",
+                              "returned_goods",
+                              "payout",
+                              "shop_problem",
+                              "customer_absent",
+                              "rider_conduct",
+                              "shop_conduct",
+                              "customer_conduct",
+                              "other",
+                              null
+                            ]
+                          },
+                          "decision": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "upheld",
+                              "partly",
+                              "not_upheld",
+                              "withdrawn",
+                              "no_finding",
+                              "not_recorded",
+                              null
+                            ]
+                          },
+                          "side": {
+                            "type": "boolean"
+                          },
                           "order": {
                             "type": [
                               "string",
@@ -62762,6 +64896,11 @@
                           "phone",
                           "role",
                           "message",
+                          "kind",
+                          "reference",
+                          "category",
+                          "decision",
+                          "side",
                           "order",
                           "orderId",
                           "owner",
@@ -62892,7 +65031,8 @@
                       "enum": [
                         "support",
                         "dispute",
-                        "safety"
+                        "safety",
+                        "appeal"
                       ]
                     },
                     "message": {
@@ -70725,6 +72865,2075 @@
         }
       }
     },
+    "/v1/admin/disputes/{id}/evidence": {
+      "get": {
+        "summary": "What KIOSK has on record: every step of the order and who made it, confirmed payments, refunds, files, both sides and everything said",
+        "tags": [
+          "Admin: people"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "reference": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "category": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "not_received",
+                        "missing_items",
+                        "wrong_items",
+                        "damaged",
+                        "overcharged",
+                        "refund_problem",
+                        "false_claim",
+                        "not_collected",
+                        "returned_goods",
+                        "payout",
+                        "shop_problem",
+                        "customer_absent",
+                        "rider_conduct",
+                        "shop_conduct",
+                        "customer_conduct",
+                        "other",
+                        null
+                      ]
+                    },
+                    "decision": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "upheld",
+                        "partly",
+                        "not_upheld",
+                        "withdrawn",
+                        "no_finding",
+                        "not_recorded",
+                        null
+                      ]
+                    },
+                    "atFault": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "customer",
+                        "business",
+                        "rider",
+                        "kiosk",
+                        "nobody",
+                        null
+                      ]
+                    },
+                    "decidedBy": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "appeal": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "about": {
+                          "type": "string",
+                          "enum": [
+                            "dispute",
+                            "limits",
+                            "suspension"
+                          ]
+                        },
+                        "of": {
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[0-9a-f]{24}$"
+                            },
+                            "reference": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "reference"
+                          ]
+                        },
+                        "madeBy": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "whyNot": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "still": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "about",
+                        "of",
+                        "madeBy",
+                        "whyNot",
+                        "still"
+                      ]
+                    },
+                    "appealedIn": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{24}$"
+                        },
+                        "reference": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "reference",
+                        "status"
+                      ]
+                    },
+                    "files": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "pdf": {
+                            "type": "boolean"
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "from": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "pdf",
+                          "at",
+                          "from"
+                        ]
+                      }
+                    },
+                    "sides": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "reference": {
+                            "type": "string"
+                          },
+                          "role": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "answered": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "reference",
+                          "role",
+                          "name",
+                          "answered"
+                        ]
+                      }
+                    },
+                    "sideOf": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{24}$"
+                        },
+                        "reference": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "reference"
+                      ]
+                    },
+                    "facts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "text": {
+                            "type": "string"
+                          },
+                          "supports": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "customer",
+                              "business",
+                              "rider",
+                              "kiosk",
+                              "nobody",
+                              null
+                            ]
+                          }
+                        },
+                        "required": [
+                          "text",
+                          "supports"
+                        ]
+                      }
+                    },
+                    "earlier": {
+                      "type": "object",
+                      "properties": {
+                        "made": {
+                          "type": "integer"
+                        },
+                        "agreed": {
+                          "type": "integer"
+                        },
+                        "notAgreed": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "made",
+                        "agreed",
+                        "notAgreed"
+                      ]
+                    },
+                    "order": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{24}$"
+                        },
+                        "number": {
+                          "type": "string"
+                        },
+                        "total": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "refundable": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "cash": {
+                          "type": "boolean"
+                        },
+                        "events": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "status",
+                                  "payment",
+                                  "arrived",
+                                  "collected",
+                                  "pin_right",
+                                  "pin_wrong",
+                                  "photo",
+                                  "handed_over",
+                                  "not_delivered"
+                                ]
+                              },
+                              "value": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "byKind": {
+                                "type": "string",
+                                "enum": [
+                                  "customer",
+                                  "business",
+                                  "rider",
+                                  "staff",
+                                  "system"
+                                ]
+                              },
+                              "by": {
+                                "type": "string"
+                              },
+                              "metres": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ]
+                              },
+                              "at": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "value",
+                              "byKind",
+                              "by",
+                              "metres",
+                              "at"
+                            ]
+                          }
+                        },
+                        "payments": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "pattern": "^[0-9a-f]{24}$"
+                              },
+                              "amount": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "status": {
+                                "type": "string"
+                              },
+                              "receipt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "verifiedAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              },
+                              "simulated": {
+                                "type": "boolean"
+                              },
+                              "at": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "amount",
+                              "status",
+                              "receipt",
+                              "verifiedAt",
+                              "simulated",
+                              "at"
+                            ]
+                          }
+                        },
+                        "refunds": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "pattern": "^[0-9a-f]{24}$"
+                              },
+                              "amount": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "status": {
+                                "type": "string"
+                              },
+                              "reason": {
+                                "type": "string"
+                              },
+                              "at": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "amount",
+                              "status",
+                              "reason",
+                              "at"
+                            ]
+                          }
+                        },
+                        "photo": {
+                          "type": "boolean"
+                        },
+                        "trail": {
+                          "type": "string",
+                          "enum": [
+                            "none",
+                            "hidden",
+                            "open"
+                          ]
+                        },
+                        "messages": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "from": {
+                                "type": "string"
+                              },
+                              "to": {
+                                "type": "string"
+                              },
+                              "how": {
+                                "type": "string"
+                              },
+                              "text": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "at",
+                              "from",
+                              "to",
+                              "how",
+                              "text"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "number",
+                        "total",
+                        "refundable",
+                        "cash",
+                        "events",
+                        "payments",
+                        "refunds",
+                        "photo",
+                        "trail",
+                        "messages"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "reference",
+                    "category",
+                    "decision",
+                    "atFault",
+                    "decidedBy",
+                    "appeal",
+                    "appealedIn",
+                    "files",
+                    "sides",
+                    "sideOf",
+                    "facts",
+                    "earlier",
+                    "order"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/disputes/{id}/trail": {
+      "post": {
+        "summary": "Where the rider’s phone was during this delivery. Opening it is written down.",
+        "tags": [
+          "Admin: people"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "shop": {
+                      "type": "object",
+                      "properties": {
+                        "lng": {
+                          "type": "number"
+                        },
+                        "lat": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "lng",
+                        "lat"
+                      ]
+                    },
+                    "door": {
+                      "type": "object",
+                      "properties": {
+                        "lng": {
+                          "type": "number"
+                        },
+                        "lat": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "lng",
+                        "lat"
+                      ]
+                    },
+                    "points": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "lng": {
+                            "type": "number"
+                          },
+                          "lat": {
+                            "type": "number"
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "lng",
+                          "lat",
+                          "at"
+                        ]
+                      }
+                    },
+                    "gap": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "shop",
+                    "door",
+                    "points",
+                    "gap"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/disputes/{id}/files/{file}": {
+      "post": {
+        "summary": "A short-lived link to a photo or paper that was sent as evidence",
+        "tags": [
+          "Admin: people"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "required": true,
+            "name": "file",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "url"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/disputes/{id}/ask": {
+      "post": {
+        "summary": "Ask somebody else in the order for their side. They answer in their own app, with photos.",
+        "tags": [
+          "Admin: people"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "who": {
+                    "type": "string",
+                    "enum": [
+                      "customer",
+                      "business",
+                      "rider"
+                    ]
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 600
+                  }
+                },
+                "required": [
+                  "who",
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{24}$"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "id"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/disputes/{id}/decide": {
+      "post": {
+        "summary": "Decide a dispute or an appeal, with the explanation they will read. Money back is only recommended here: someone else decides it.",
+        "tags": [
+          "Admin: people"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "upheld",
+                      "partly",
+                      "not_upheld",
+                      "withdrawn",
+                      "no_finding"
+                    ]
+                  },
+                  "atFault": {
+                    "type": "string",
+                    "enum": [
+                      "customer",
+                      "business",
+                      "rider",
+                      "kiosk",
+                      "nobody"
+                    ]
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 10,
+                    "maxLength": 600
+                  },
+                  "refund": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "decision",
+                  "atFault",
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/assessments": {
+      "get": {
+        "summary": "Who the warning signs point at, with a score and why. A question for a person, never a verdict.",
+        "tags": [
+          "Admin: insight"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 80,
+              "default": ""
+            },
+            "required": false,
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1
+            },
+            "required": false,
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 30,
+              "default": "all"
+            },
+            "required": false,
+            "name": "view",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "subject": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "customer",
+                                  "business",
+                                  "rider",
+                                  "staff"
+                                ]
+                              },
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "id",
+                              "name"
+                            ]
+                          },
+                          "score": {
+                            "type": "integer"
+                          },
+                          "level": {
+                            "type": "string",
+                            "enum": [
+                              "look",
+                              "high",
+                              "low"
+                            ]
+                          },
+                          "signs": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "rule": {
+                                  "type": "string",
+                                  "enum": [
+                                    "many_orders",
+                                    "cancels",
+                                    "refund_asks",
+                                    "refused_cash",
+                                    "failed_payments",
+                                    "disputes_lost",
+                                    "shared_phone",
+                                    "same_door",
+                                    "own_shop",
+                                    "turned_away",
+                                    "price_jumps",
+                                    "complaints",
+                                    "shop_at_fault",
+                                    "failed_drops",
+                                    "gps_jumps",
+                                    "far_finishes",
+                                    "no_pin",
+                                    "said_missing",
+                                    "same_three",
+                                    "refused_actions",
+                                    "refunds_to_one",
+                                    "same_two",
+                                    "private_details"
+                                  ]
+                                },
+                                "label": {
+                                  "type": "string"
+                                },
+                                "counts": {
+                                  "type": "string"
+                                },
+                                "innocent": {
+                                  "type": "string"
+                                },
+                                "count": {
+                                  "type": "integer"
+                                },
+                                "from": {
+                                  "type": "integer"
+                                },
+                                "days": {
+                                  "type": "integer"
+                                },
+                                "points": {
+                                  "type": "integer"
+                                }
+                              },
+                              "required": [
+                                "rule",
+                                "label",
+                                "counts",
+                                "innocent",
+                                "count",
+                                "from",
+                                "days",
+                                "points"
+                              ]
+                            }
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "seenAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "outcome": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "innocent",
+                              "watching",
+                              "case_opened",
+                              null
+                            ]
+                          },
+                          "note": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "reviewedBy": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "reviewedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "caseId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "pattern": "^[0-9a-f]{24}$"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "subject",
+                          "score",
+                          "level",
+                          "signs",
+                          "at",
+                          "seenAt",
+                          "outcome",
+                          "note",
+                          "reviewedBy",
+                          "reviewedAt",
+                          "caseId"
+                        ]
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "pageSize": {
+                      "type": "integer"
+                    },
+                    "open": {
+                      "type": "integer"
+                    },
+                    "on": {
+                      "type": "boolean"
+                    },
+                    "look": {
+                      "type": "integer"
+                    },
+                    "high": {
+                      "type": "integer"
+                    },
+                    "lastRun": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "rows",
+                    "total",
+                    "page",
+                    "pageSize",
+                    "open",
+                    "on",
+                    "look",
+                    "high",
+                    "lastRun"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/assessments/{id}": {
+      "get": {
+        "summary": "One of them: every sign, what else could explain it, and what was made of them before",
+        "tags": [
+          "Admin: insight"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{24}$"
+                    },
+                    "subject": {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "customer",
+                            "business",
+                            "rider",
+                            "staff"
+                          ]
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "id",
+                        "name"
+                      ]
+                    },
+                    "score": {
+                      "type": "integer"
+                    },
+                    "level": {
+                      "type": "string",
+                      "enum": [
+                        "look",
+                        "high",
+                        "low"
+                      ]
+                    },
+                    "signs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "rule": {
+                            "type": "string",
+                            "enum": [
+                              "many_orders",
+                              "cancels",
+                              "refund_asks",
+                              "refused_cash",
+                              "failed_payments",
+                              "disputes_lost",
+                              "shared_phone",
+                              "same_door",
+                              "own_shop",
+                              "turned_away",
+                              "price_jumps",
+                              "complaints",
+                              "shop_at_fault",
+                              "failed_drops",
+                              "gps_jumps",
+                              "far_finishes",
+                              "no_pin",
+                              "said_missing",
+                              "same_three",
+                              "refused_actions",
+                              "refunds_to_one",
+                              "same_two",
+                              "private_details"
+                            ]
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "counts": {
+                            "type": "string"
+                          },
+                          "innocent": {
+                            "type": "string"
+                          },
+                          "count": {
+                            "type": "integer"
+                          },
+                          "from": {
+                            "type": "integer"
+                          },
+                          "days": {
+                            "type": "integer"
+                          },
+                          "points": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "rule",
+                          "label",
+                          "counts",
+                          "innocent",
+                          "count",
+                          "from",
+                          "days",
+                          "points"
+                        ]
+                      }
+                    },
+                    "at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "seenAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "outcome": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "innocent",
+                        "watching",
+                        "case_opened",
+                        null
+                      ]
+                    },
+                    "note": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "reviewedBy": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "reviewedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "caseId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "pattern": "^[0-9a-f]{24}$"
+                    },
+                    "earlier": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "score": {
+                            "type": "integer"
+                          },
+                          "outcome": {
+                            "type": "string"
+                          },
+                          "note": {
+                            "type": "string"
+                          },
+                          "by": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "score",
+                          "outcome",
+                          "note",
+                          "by",
+                          "at"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "subject",
+                    "score",
+                    "level",
+                    "signs",
+                    "at",
+                    "seenAt",
+                    "outcome",
+                    "note",
+                    "reviewedBy",
+                    "reviewedAt",
+                    "caseId",
+                    "earlier"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Write down what you made of it. It changes nothing for them; opening a case starts an investigation.",
+        "tags": [
+          "Admin: insight"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "outcome": {
+                    "type": "string",
+                    "enum": [
+                      "innocent",
+                      "watching",
+                      "case_opened"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 300
+                  }
+                },
+                "required": [
+                  "outcome",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/assessments/check": {
+      "post": {
+        "summary": "Count the signs now, instead of waiting for the next hour",
+        "tags": [
+          "Admin: insight"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "found": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "found"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/businesses/{id}/prices": {
+      "get": {
+        "summary": "Every change this shop made to a price, newest first, and who made it",
+        "tags": [
+          "Admin: businesses"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "changes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "product": {
+                            "type": "string"
+                          },
+                          "what": {
+                            "type": "string"
+                          },
+                          "before": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 0
+                          },
+                          "after": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 0
+                          },
+                          "jump": {
+                            "type": "boolean"
+                          },
+                          "by": {
+                            "type": "string"
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "product",
+                          "what",
+                          "before",
+                          "after",
+                          "jump",
+                          "by",
+                          "at"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "changes"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/admin/flow": {
       "get": {
         "summary": "Where unfinished orders are and for how long, why orders ended early, and who is far from the middle",
@@ -71283,7 +75492,10 @@
                               "not_expected",
                               "wrong_address",
                               "cant_receive",
-                              "late_change"
+                              "late_change",
+                              "gps_jump",
+                              "far_pickup",
+                              "far_finish"
                             ]
                           },
                           "at": {

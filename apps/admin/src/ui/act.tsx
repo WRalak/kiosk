@@ -1,6 +1,6 @@
 'use client';
 
-import type { linkMade, newLogin } from '@kiosk/validation';
+import type { linkMade, newLogin, trailResponse } from '@kiosk/validation';
 import { X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState, useTransition, type FormEvent, type ReactNode } from 'react';
@@ -13,7 +13,13 @@ import { inMoney, ksh, when } from '@/lib/format';
 import { outcome } from '@/lib/outcome';
 import { useMay, useZones } from './country';
 import { toast } from './toast';
+import { Trail } from './trail';
 
+/** Answers that are something to read, not something done. */
+const SHOWN: Partial<Record<ActionName, string>> = {
+  reveal: 'Private details',
+  'dispute.trail': 'Where the rider went',
+};
 type Kind = 'plain' | 'navy' | 'green' | 'red' | 'yellow';
 interface Props {
   action: ActionName;
@@ -141,7 +147,7 @@ function Ask({
         Object.assign(document.createElement('a'), { href: url, download: file.filename }).click();
         setTimeout(() => URL.revokeObjectURL(url), 10_000);
       }
-      if (['staff.reset', 'invite.resend', 'payouts.approve', 'reveal'].includes(action))
+      if (['staff.reset', 'invite.resend', 'payouts.approve', 'reveal', 'dispute.trail'].includes(action))
         setResult(answer.data);
       else {
         toast(outcome(answer.data, done));
@@ -160,9 +166,7 @@ function Ask({
       className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-2xl p-0 backdrop:bg-ink/50"
     >
       <div className="flex items-start justify-between gap-3 px-6 pt-5">
-        <h2 className="text-lg">
-          {result ? (action === 'reveal' ? 'Private details' : 'That’s done') : title}
-        </h2>
+        <h2 className="text-lg">{result ? (SHOWN[action] ?? 'That’s done') : title}</h2>
         <button type="button" className="p-1" aria-label="Close" onClick={onClose}>
           <X size={20} />
         </button>
@@ -381,6 +385,8 @@ export function Result({ data }: { data: unknown }) {
       </>
     );
   }
+  if (data && typeof data === 'object' && 'points' in data)
+    return <Trail of={data as z.output<typeof trailResponse>} />;
   if (data && typeof data === 'object' && 'fields' in data) {
     const { fields } = data as { fields: { label: string; value: string }[] };
     return (

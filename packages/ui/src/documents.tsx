@@ -3,7 +3,8 @@ import { useMutation } from '@tanstack/react-query';
 import { Camera, Check, FileText } from './icons';
 import { Image, View } from 'react-native';
 import { t } from './i18n';
-import { chooseFile, takePhoto, upload, type Picked } from './files';
+import { takePhoto, upload, type Picked } from './files';
+import { chooseFile } from './papers';
 import { message } from './states';
 import { Badge, Button, Card, colors, ErrorText, Row, Text } from '.';
 

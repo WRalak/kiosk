@@ -9,7 +9,7 @@ const signed = z.number().int();
 // ---- Files ----
 
 export const uploadBody = z.strictObject({
-  purpose: z.enum(['document', 'product', 'proof']),
+  purpose: z.enum(['document', 'product', 'proof', 'evidence']),
   contentType: z.enum(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']),
   size: z
     .number()

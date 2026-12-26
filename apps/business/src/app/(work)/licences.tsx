@@ -15,7 +15,8 @@ import {
   Text,
   type Tone,
 } from '@kiosk/ui';
-import { chooseFile, takePhoto, upload, type Picked } from '@kiosk/ui/files';
+import { takePhoto, upload, type Picked } from '@kiosk/ui/files';
+import { chooseFile } from '@kiosk/ui/papers';
 import { Pick } from '@kiosk/ui/form';
 import { Camera, IdCard } from '@kiosk/ui/icons';
 import { Bones, Loaded, message, Notice } from '@kiosk/ui/states';

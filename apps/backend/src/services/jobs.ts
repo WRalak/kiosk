@@ -14,6 +14,8 @@ import { Business, Order, Rider, type OrderDoc } from '../models/marketplace';
 import { configAt } from './config';
 import { lockPayee, post } from './ledger';
 import { bookSubsidies } from './margin';
+import { FAR_METRES, metresTo, noteOrder } from './order-record';
+import { noteRisk } from './recipients';
 import { closeOrder, completeOrder, moveOrder } from './orders';
 import { checkHandover, noted } from './restricted';
 import { checkProof, type Proof } from './proof';
@@ -24,8 +26,6 @@ const MAX_DROPS = 3;
 const SAME_WAY_KM = 3;
 const OFFER_WITHIN_KM = 8;
 const FRESH = 10 * 60_000;
-/** Further than this from the address when finishing is worth a look. */
-const FAR_KM = 0.5;
 export const LATE_AFTER = 60 * 60_000;
 /** When it should be at the customer's door. Riders' on-time share is counted against the same moment. */
 export const dueAt = (o: Pick<OrderDoc, 'scheduledFor' | 'createdAt'>): Date =>
@@ -297,6 +297,15 @@ export async function collectJob(riderId: string, jobId: string): Promise<JobDoc
       await moveOrder(orderScope(job, riderId, d.orderId), ['rider_assigned'], 'picked_up', session);
     if (waiting[0])
       await moveOrder(orderScope(job, riderId, waiting[0].orderId), ['picked_up'], 'on_the_way', session);
+    const rider = await Rider.findById(riderId).session(session).orFail();
+    const metres = metresTo(rider.lastLocation?.coordinates, job.pickup.coordinates);
+    for (const d of waiting) await noteOrder(d.orderId, 'collected', { metres }, session);
+    if (metres !== undefined && metres > FAR_METRES && waiting[0])
+      await noteRisk(
+        'far_pickup',
+        { accountId: rider.accountId, orderId: waiting[0].orderId, detail: `${metres} m from the shop` },
+        session,
+      );
     return job;
   });
 }
@@ -339,14 +348,13 @@ export async function finishDrop(
   if (finish.how !== 'fail') await checkProof(deps, orderId, finish, rider.accountId);
 
   const drop = live.drops.find((d) => String(d.orderId) === orderId)!;
-  const at = rider.lastLocation?.coordinates;
+  const metres = metresTo(rider.lastLocation?.coordinates, drop.location.coordinates);
+  const far = metres !== undefined && metres > FAR_METRES;
   const flags = [
     ...(finish.how === 'photo' ? ['photo_proof'] : []),
     ...(finish.how === 'photo' && drop.collectCash ? ['cash_without_pin'] : []),
-    ...(finish.how !== 'pin' && at && distanceKm(at, drop.location.coordinates) > FAR_KM
-      ? ['far_from_address']
-      : []),
-    ...(finish.how !== 'pin' && !at ? ['no_location'] : []),
+    ...(finish.how !== 'pin' && far ? ['far_from_address'] : []),
+    ...(finish.how !== 'pin' && metres === undefined ? ['no_location'] : []),
   ];
 
   return transaction(async (session) => {
@@ -366,6 +374,12 @@ export async function finishDrop(
     };
     if (finish.how === 'photo' || flags.length)
       await Order.updateOne(scope, { $set: extra, $addToSet: { flags: { $each: flags } } }, { session });
+    if (finish.how === 'fail')
+      await noteOrder(orderId, 'not_delivered', { value: finish.reason, metres }, session);
+    else {
+      await noteOrder(orderId, finish.how === 'pin' ? 'pin_right' : 'photo', {}, session);
+      await noteOrder(orderId, 'handed_over', { metres }, session);
+    }
     const order =
       finish.how === 'fail'
         ? await closeOrder(
@@ -382,6 +396,16 @@ export async function finishDrop(
       await noted(
         'not_handed_over',
         { businessId: order.businessId, orderId: order.id, by: rider.accountId, detail: finish.reason },
+        session,
+      );
+    if (far && finish.how !== 'fail')
+      await noteRisk(
+        'far_finish',
+        {
+          accountId: rider.accountId,
+          orderId,
+          detail: `${metres} m from the address, with ${finish.how === 'pin' ? 'the customer’s PIN' : 'a photo'}`,
+        },
         session,
       );
     const late = now > dueAt(order);

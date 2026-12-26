@@ -1,12 +1,11 @@
 import { uploadResponse } from '@kiosk/validation';
-import * as DocumentPicker from 'expo-document-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import { t } from './i18n';
 import { api, ApiError, OfflineError } from '@kiosk/api-client';
 import { reachable } from '@kiosk/api-client/config';
 
-type Kind = 'document' | 'product' | 'proof';
+type Kind = 'document' | 'product' | 'proof' | 'evidence';
 export interface Picked {
   uri: string;
   type: string;
@@ -14,8 +13,8 @@ export interface Picked {
   height?: number;
 }
 /** The longest side worth sending, in pixels. Small print on a permit has to stay readable. */
-const LONGEST: Record<Kind, number> = { product: 1600, proof: 1280, document: 2200 };
-const ALLOWED = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+const LONGEST: Record<Kind, number> = { product: 1600, proof: 1280, document: 2200, evidence: 1600 };
+export const ALLOWED = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 
 /** The phone asks for camera access here, the first time someone taps "Take photo", and never earlier. */
 export async function takePhoto(): Promise<Picked | null> {
@@ -48,11 +47,6 @@ async function prepare(purpose: Kind, file: Picked): Promise<Picked> {
   const image = await context.renderAsync();
   const { uri } = await image.saveAsync({ compress: 0.75, format: SaveFormat.JPEG });
   return { uri, type: 'image/jpeg' };
-}
-export async function chooseFile(): Promise<Picked | null> {
-  const r = await DocumentPicker.getDocumentAsync({ type: ALLOWED, copyToCacheDirectory: true });
-  const file = r.assets?.[0];
-  return file ? { uri: file.uri, type: file.mimeType ?? '' } : null;
 }
 
 /** Straight to storage through a one-time link. Returns the key to send with the form. */

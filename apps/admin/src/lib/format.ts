@@ -348,6 +348,7 @@ export const MENU: Group[] = [
       {
         ...tab('safety'),
         more: [
+          page('Warning signs', '/safety/signs', 'safety'),
           page('Orders for others', '/safety/recipients', 'safety'),
           page('Shared details', '/safety/shared', 'safety'),
         ],
@@ -511,7 +512,13 @@ export const MENUS: Record<Dashboard, Group[]> = {
     line('Complaints', 'p', [
       page('Delivery complaints', '/support?view=delivery', 'support'),
       page('Complaints about people', '/safety?view=complaints', 'safety'),
-      { ...tab('safety'), more: [page('Orders for others', '/safety/recipients', 'safety')] },
+      {
+        ...tab('safety'),
+        more: [
+          page('Warning signs', '/safety/signs', 'safety'),
+          page('Orders for others', '/safety/recipients', 'safety'),
+        ],
+      },
     ]),
     line('Disputes', 'd', [page('Order complaints and disputes', '/disputes', 'disputes')]),
     line('Refund requests', 'r', [page('Refund requests', '/refunds', 'refunds')]),

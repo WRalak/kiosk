@@ -3,7 +3,8 @@ import { CircleAlert, WifiOff, type LucideIcon } from './icons';
 import { useEffect, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Animated, View, type DimensionValue } from 'react-native';
 import { t } from './i18n';
-import { OfflineError, SlowError } from '@kiosk/api-client';
+import { ApiError, OfflineError, SlowError } from '@kiosk/api-client';
+import { router } from 'expo-router';
 import { Button, colors, Text } from '.';
 
 /** Reads the message out of any error, in words for the person using the app. */
@@ -159,6 +160,15 @@ export function Loaded<T>({
       />
     );
   if (error && fetchStatus === 'idle')
-    return <Notice icon={CircleAlert} title={t('common.error')} body={message(error)} action={retry} />;
+    return error instanceof ApiError && error.code === 'ACCOUNT_RESTRICTED' ? (
+      <Notice
+        icon={CircleAlert}
+        title={t('held.limits')}
+        body={message(error)}
+        action={{ label: t('held.why'), go: () => router.push('/problems') }}
+      />
+    ) : (
+      <Notice icon={CircleAlert} title={t('common.error')} body={message(error)} action={retry} />
+    );
   return <>{bones}</>;
 }

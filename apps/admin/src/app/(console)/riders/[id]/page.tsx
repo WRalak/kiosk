@@ -1,5 +1,6 @@
 import { adminRider, adminRiderRecord } from '@kiosk/validation';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { load, whoAmI } from '@/lib/api';
 import { ksh, tone, when, whole, words } from '@/lib/format';
 import { Act } from '@/ui/act';
@@ -33,6 +34,9 @@ export default async function Rider({ params }: PageProps<'/riders/[id]'>) {
         title={r.name}
         note={[words(r.vehicle), r.plate, r.estate, `ID ${r.id}`].filter(Boolean).join(' · ')}
       >
+        <Link className="btn btn-small" href={`/riders/applications?view=every&q=${r.id}`}>
+          Application
+        </Link>
         <Reveal me={me} kind="rider" id={r.id} name={r.name} />
         <NoteContact kind="rider" id={r.id} name={r.name} />
         <OpenCase me={me} kind="rider" id={r.id} name={r.name} />

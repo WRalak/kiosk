@@ -1,8 +1,8 @@
 import { COAST, ESTATE_CENTRES, here } from '@kiosk/shared-types';
-import { useState } from 'react';
-import { View } from 'react-native';
+import { useRef, useState } from 'react';
+import { View, type GestureResponderEvent } from 'react-native';
 import Svg, { Circle, G, Path, Text as SvgText } from 'react-native-svg';
-import { colors } from '.';
+import { colors, font } from '.';
 
 export interface Point {
   lng: number;
@@ -119,6 +119,79 @@ export function SketchMap({ pickup, drop, rider, collected, height }: MapProps) 
               {pin(rider, colors.green, BIKE, colors.white, 14)}
             </>
           )}
+        </Svg>
+      )}
+    </View>
+  );
+}
+
+export interface PlaceProps {
+  /** The middle of the map. */
+  at: Point;
+  onMove: (to: Point) => void;
+  names: readonly { estate: string; lng: number; lat: number }[];
+  height: number;
+  /** How close: units on the screen for each degree. The street map has its own. */
+  scale: number;
+}
+/** A drawn map to move under a pin: the coast and the estates KIOSK serves, where they really are. */
+export function SketchPlace({ at, onMove, names, height, scale }: PlaceProps) {
+  const [width, setWidth] = useState(0);
+  const [drag, setDrag] = useState({ x: 0, y: 0 });
+  const from = useRef({ x: 0, y: 0 });
+  const go = (dx: number, dy: number) => {
+    setDrag({ x: 0, y: 0 });
+    onMove({ lng: at.lng - dx / scale, lat: at.lat + dy / scale });
+  };
+  const moved = ({ nativeEvent: e }: GestureResponderEvent) => ({
+    x: e.pageX - from.current.x,
+    y: e.pageY - from.current.y,
+  });
+  const x = (lng: number) => width / 2 + (lng - at.lng) * scale + drag.x;
+  const y = (lat: number) => height / 2 - (lat - at.lat) * scale + drag.y;
+  return (
+    <View
+      onStartShouldSetResponder={() => true}
+      onMoveShouldSetResponder={() => true}
+      // The page behind it would scroll away under the finger.
+      onResponderTerminationRequest={() => false}
+      onResponderGrant={({ nativeEvent: e }) => {
+        from.current = { x: e.pageX, y: e.pageY };
+      }}
+      onResponderMove={(e) => setDrag(moved(e))}
+      onResponderRelease={(e) => {
+        const by = moved(e);
+        if (Math.hypot(by.x, by.y) > 6) return go(by.x, by.y);
+        // A tap: that spot comes to the middle.
+        go(width / 2 - e.nativeEvent.locationX, height / 2 - e.nativeEvent.locationY);
+      }}
+      onResponderTerminate={() => setDrag({ x: 0, y: 0 })}
+      onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+      style={{ height, backgroundColor: '#EDE7D9', overflow: 'hidden' }}
+    >
+      {width > 0 && (
+        <Svg width={width} height={height} pointerEvents="none">
+          {here().code === 'KE' && (
+            <Path
+              d={`${COAST.map(([lng, lat], i) => `${i ? 'L' : 'M'}${x(lng).toFixed(1)} ${y(lat).toFixed(1)}`).join(' ')} L${width + scale} ${height + scale} L${width + scale} ${-scale} Z`}
+              fill="#BFDDEC"
+            />
+          )}
+          {names.map((n) => (
+            <G key={n.estate}>
+              <Circle cx={x(n.lng)} cy={y(n.lat)} r={3.5} fill={colors.muted} />
+              <SvgText
+                x={x(n.lng)}
+                y={y(n.lat) - 9}
+                fontSize={12}
+                fontFamily={font.medium}
+                fill={colors.muted}
+                textAnchor="middle"
+              >
+                {n.estate}
+              </SvgText>
+            </G>
+          ))}
         </Svg>
       )}
     </View>

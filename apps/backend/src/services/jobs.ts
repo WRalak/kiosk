@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import type { Filter } from '../database/model';
 import { jobs, type Drop } from '../models/delivery';
-import type { FAIL_REASONS } from '@kiosk/shared-types';
+import { WALK_KM, type FAIL_REASONS } from '@kiosk/shared-types';
 import { distanceKm, riderPay, localTime, fromLocal } from '@kiosk/utilities';
 import type { ConfigOf } from '@kiosk/validation';
 import type { DocOf } from '../database/model';
@@ -120,6 +120,11 @@ const near = (rider: RiderDoc, job: JobDoc, centre: Centres) => {
   return distanceKm(from, job.pickup.coordinates);
 };
 
+/** Where a rider chose to work. Riders from before that was asked get trips from anywhere near. */
+const inArea = (rider: RiderDoc, job: JobDoc) => !rider.areas.length || rider.areas.includes(job.estate);
+/** Nobody carries shopping across town on foot. */
+const canGo = (rider: RiderDoc, job: JobDoc) => rider.vehicle !== 'on_foot' || job.distanceKm <= WALK_KM;
+
 export async function offersFor(rider: RiderDoc, review: boolean): Promise<JobDoc[]> {
   if (rider.status !== 'online' || rider.suspended) return [];
   const config = await configAt('riderPay');
@@ -131,7 +136,9 @@ export async function offersFor(rider: RiderDoc, review: boolean): Promise<JobDo
     jobs
       // A store reviewer's phone is usually on another continent.
       .filter(
-        (j) => (review || near(rider, j, centre) <= OFFER_WITHIN_KM) && cashOf(j) <= cashRoom(config, rider),
+        (j) =>
+          (review || (near(rider, j, centre) <= OFFER_WITHIN_KM && inArea(rider, j) && canGo(rider, j))) &&
+          cashOf(j) <= cashRoom(config, rider),
       )
       .sort((a, b) => near(rider, a, centre) - near(rider, b, centre))
       .slice(0, 10)
@@ -144,7 +151,7 @@ export async function ridersNear(job: JobDoc): Promise<string[]> {
   const centre = await centres();
   const riders = await Rider.find({ status: 'online', suspended: false }).limit(500);
   return riders
-    .filter((r) => near(r, job, centre) <= OFFER_WITHIN_KM)
+    .filter((r) => near(r, job, centre) <= OFFER_WITHIN_KM && inArea(r, job) && canGo(r, job))
     .sort((a, b) => near(a, job, centre) - near(b, job, centre))
     .slice(0, 10)
     .map((r) => r.accountId);
@@ -216,7 +223,9 @@ export async function openJobs() {
           ? 'Turned this job down'
           : cashOf(job) > cashRoom(config, rider)
             ? 'Holds too much cash'
-            : null,
+            : !canGo(rider, job)
+              ? 'Too far on foot'
+              : null,
       }))
       .sort((a, b) => Number(Boolean(a.cannot)) - Number(Boolean(b.cannot)) || a.km - b.km)
       .slice(0, 8),

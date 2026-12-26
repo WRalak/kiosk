@@ -16,17 +16,22 @@ export function EstatePick({
   error,
 }: {
   label?: string;
-  value: string | undefined;
+  /** One, or several where more than one can be chosen. */
+  value: string | readonly string[] | undefined;
   onPick: (estate: string) => void;
   accent?: 'dark' | 'orange' | 'green';
   error?: string | undefined;
 }) {
   const { zones } = useMarket();
   const [search, setSearch] = useState('');
+  const on = [value ?? []].flat();
   const words = search.trim().toLowerCase();
   const found = zones.filter((z) => `${z.estate} ${z.city}`.toLowerCase().includes(words));
   // The chosen one stays in view, so it is never a surprise what will be saved.
-  const shown = [...found.filter((z) => z.estate === value), ...found.filter((z) => z.estate !== value)];
+  const shown = [
+    ...found.filter((z) => on.includes(z.estate)),
+    ...found.filter((z) => !on.includes(z.estate)),
+  ];
   const cities = [...new Set(shown.slice(0, MOST).map((z) => z.city))];
   const several = new Set(zones.map((z) => z.city)).size > 1;
   return (
@@ -50,7 +55,7 @@ export function EstatePick({
                 key={z.estate}
                 accent={accent}
                 label={z.estate}
-                on={z.estate === value}
+                on={on.includes(z.estate)}
                 onPress={() => onPick(z.estate)}
               />
             ))}

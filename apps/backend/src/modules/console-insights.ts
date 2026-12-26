@@ -14,6 +14,8 @@ import {
 } from '@kiosk/validation';
 import type { z } from 'zod';
 import type { Deps } from '../app';
+import { Application } from '../models/registration';
+import { SENT, WAITING } from '../services/registration-view';
 import { countryNow } from '../country';
 import type { Api } from '../http/route';
 import { adminOf, guards } from '../middleware/auth';
@@ -70,7 +72,7 @@ export function consoleInsightRoutes(api: Api, deps: Deps): void {
         Payout.count({ status: { $in: ['failed', 'unknown'] } }),
         Ticket.count({ status: 'open' }),
         marginNow(),
-        RoleGrant.count({ status: 'pending', role: { $in: ['business', 'rider'] }, updatedAt: late }),
+        Application.count({ ...WAITING, submittedAt: late }),
         SignInEvent.count({ kind: 'refused', at: { $gte: late.$lt } }),
         AuditLog.count({ action: NEW_PLACE, at: { $gte: late.$lt } }),
       ]);
@@ -239,9 +241,18 @@ export function consoleInsightRoutes(api: Api, deps: Deps): void {
             .sort({ updatedAt: -1 })
             .limit(20),
         ),
-        see(can(req, 'approvals'), () =>
-          RoleGrant.find({ role: { $in: ['business', 'rider'] }, status: 'pending', createdAt: since })
-            .sort(recent)
+        see(can(req, 'approvals') || can(req, 'riders'), () =>
+          Application.find({
+            ...SENT,
+            role: {
+              $in: [
+                ...(can(req, 'approvals') ? (['business'] as const) : []),
+                ...(can(req, 'riders') ? (['rider'] as const) : []),
+              ],
+            },
+            submittedAt: since,
+          })
+            .sort({ submittedAt: -1 })
             .limit(10),
         ),
         see(can(req, 'support'), () =>
@@ -300,11 +311,11 @@ export function consoleInsightRoutes(api: Api, deps: Deps): void {
           ),
           ...grants.map((g) =>
             line(
-              g.createdAt,
+              g.submittedAt ?? g.createdAt,
               g.role === 'business' ? 'business' : 'rider',
               g.businessId ?? g.riderId ?? g.id,
               g.role === 'business' ? `${shop(g.businessId)} applied` : 'A rider applied',
-              'Waiting for approval',
+              'Waiting for a check',
             ),
           ),
           ...tickets.map((x) =>

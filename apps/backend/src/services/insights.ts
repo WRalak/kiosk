@@ -11,6 +11,8 @@ import { Promotion } from '../models/commerce';
 import { Job } from '../models/delivery';
 import { CreditMove, LedgerEntry, Referral } from '../models/finance';
 import { Account, RoleGrant } from '../models/identity';
+import { Application } from '../models/registration';
+import { WAITING } from './registration-view';
 import { Business, Order, Product } from '../models/marketplace';
 import { Payment, Refund, Ticket } from '../models/payments';
 import { dayStart, REAL } from './finance';
@@ -107,7 +109,7 @@ export const REVENUE = sql`${net('commission_revenue')} + ${net('service_fee_rev
 
 export async function pulseMetrics(now = new Date()): Promise<PulseMetric[]> {
   const n = sql`count(*)`;
-  const waiting = (role: 'business' | 'rider') => RoleGrant.count({ status: 'pending', role });
+  const waiting = (role: 'business' | 'rider') => Application.count({ ...WAITING, role });
   const [placed, delivered, trips, people, grants, payments, money, open, shops, riders, tickets] =
     await Promise.all([
       sameTime<

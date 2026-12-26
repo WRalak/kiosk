@@ -1,248 +1,340 @@
-import { DELIVERY_MODES, type Category, type Estate } from '@kiosk/shared-types';
-import { formatPhone } from '@kiosk/utilities';
-import { businessApplication, meResponse } from '@kiosk/validation';
-import { useMutation } from '@tanstack/react-query';
-import { Redirect, useRouter } from 'expo-router';
-import { IdCard, Navigation } from '@kiosk/ui/icons';
-import { useState } from 'react';
-import { View } from 'react-native';
-import { DocumentCard, documentList, missing, type Sent } from '@kiosk/ui/documents';
-import { categoryName } from '@kiosk/ui/category';
-import { Pick, toggle } from '@kiosk/ui/form';
-import { EstatePick } from '@kiosk/ui/place';
-import { useMarket } from '@kiosk/api-client/market';
-import { problems } from '@kiosk/api-client/check';
-import { message } from '@kiosk/ui/states';
-import { useUnsaved } from '@/components/unsaved';
-import { Button, colors, ErrorText, Field, Row, Screen, Steps, Text, Tip } from '@kiosk/ui';
-import { t } from '@/i18n';
-import { api } from '@kiosk/api-client';
-import { whereAmI } from '@kiosk/utilities/location';
+import { zoneAt, useMarket } from '@kiosk/api-client/market';
 import { useSession } from '@kiosk/authentication';
+import { RegistrationForms, type Filling, type Page } from '@kiosk/authentication/registration';
+import { DELIVERY_MODES } from '@kiosk/shared-types';
+import { colors, Field, Row, Text, Tip } from '@kiosk/ui';
+import { categoryName } from '@kiosk/ui/category';
+import { DocumentCard } from '@kiosk/ui/documents';
+import { Pick, toggle } from '@kiosk/ui/form';
+import { IdCard } from '@kiosk/ui/icons';
+import { PinPick } from '@kiosk/ui/pin-pick';
+import { EstatePick } from '@kiosk/ui/place';
+import { formatPhone } from '@kiosk/utilities';
+import { neededDocuments } from '@kiosk/validation';
+import { useLocalSearchParams } from 'expo-router';
+import { View } from 'react-native';
+import { t } from '@/i18n';
 
-type Mode = (typeof DELIVERY_MODES)[number];
-const PAGES = [
-  ['name', 'category', 'phone'],
-  ['estate', 'landmark', 'opensAt', 'closesAt', 'deliveryModes'],
-  ['till', 'kraPin'],
-  ['documents'],
-] as const;
+type Of = { f: Filling };
 
-export default function ApplyBusiness() {
-  const router = useRouter();
-  const { signedIn, me, setMe } = useSession();
-  const { categories, categoryList } = useMarket();
-  const [page, setPage] = useState(0);
-  const [tried, setTried] = useState(false);
-  const [form, setForm] = useState({
-    name: '',
-    category: null as Category | null,
-    subcategories: [] as Category[],
-    phone: me ? formatPhone(me.phone) : '',
-    estate: null as Estate | null,
-    landmark: '',
-    location: undefined as { lng: number; lat: number } | undefined,
-    opensAt: '07:00',
-    closesAt: '21:00',
-    deliveryModes: ['kiosk_rider'] as Mode[],
-    till: '',
-    tillKind: 'till' as 'till' | 'paybill',
-    kraPin: '',
-  });
-  const [sent, setSent] = useState<Sent>({});
-  const put = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
-
-  const [start] = useState(form);
-  const { dialog, leave } = useUnsaved(JSON.stringify(form) !== JSON.stringify(start));
-  const body = {
-    ...form,
-    role: 'business' as const,
-    till: form.till.replace(/\s/g, ''),
-    documents: documentList(sent),
-  };
-  const bad = problems(businessApplication, body);
-  const here = PAGES[page]!;
-  const kinds = categoryList.filter((c) => c.parent && c.parent === form.category);
-  const stuck = here.some((f) => bad[f]) || (page === 3 && missing('business', sent));
-  const error = (field: string) =>
-    tried ? bad[field] && t(`apply.bad.${field}` as 'apply.bad.name') : undefined;
-
-  const pin = useMutation({
-    mutationFn: async () => {
-      const found = await whereAmI();
-      if ('problem' in found)
-        throw new Error(t(found.problem === 'denied' ? 'address.pinDenied' : 'address.pinFar'));
-      put({ location: found.at });
-    },
-  });
-  const send = useMutation({
-    mutationFn: () => api('POST', '/v1/me/applications', meResponse, body),
-    onSuccess: (next) => {
-      setMe(next);
-      leave(() => router.replace('/status'));
-    },
-  });
-  if (!signedIn) return <Redirect href="/" />;
-  const next = () => {
-    if (stuck) return setTried(true);
-    setTried(false);
-    if (page < 3) setPage(page + 1);
-    else send.mutate();
-  };
+function Owner({ f }: Of) {
   return (
-    <Screen
-      title={t('apply.business')}
-      onBack={() =>
-        page ? setPage(page - 1) : router.canGoBack() ? router.back() : router.replace('/status')
-      }
-      footer={
+    <>
+      <Field
+        label={t('reg.ownerName')}
+        note={t('reg.asOnId')}
+        value={f.form.ownerName ?? ''}
+        onChangeText={(ownerName) => f.put({ ownerName })}
+        error={f.error('ownerName')}
+        autoComplete="name"
+        maxLength={80}
+      />
+      <Field
+        label={t('reg.idNumber')}
+        note={f.idEnds ? t('reg.idKept', { ends: f.idEnds }) : t('reg.idNote')}
+        value={f.idNumber}
+        onChangeText={f.setId}
+        error={f.error('idNumber')}
+        keyboardType="number-pad"
+        maxLength={20}
+      />
+      <Field
+        label={t('reg.mpesaPhone')}
+        note={t('reg.mpesaNote')}
+        value={f.form.mpesaPhone ?? ''}
+        onChangeText={(mpesaPhone) => f.put({ mpesaPhone })}
+        error={f.error('mpesaPhone')}
+        keyboardType="phone-pad"
+        maxLength={17}
+      />
+      <Field
+        label={t('reg.emailOptional')}
+        value={f.form.email ?? ''}
+        onChangeText={(email) => f.put({ email: email.trim() })}
+        error={f.error('email')}
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoCorrect={false}
+        maxLength={254}
+      />
+      <Text v="h3">{t('reg.altTitle')}</Text>
+      <Text>{t('reg.altNote')}</Text>
+      <Field
+        label={t('reg.altName')}
+        value={f.form.altName ?? ''}
+        onChangeText={(altName) => f.put({ altName })}
+        error={f.error('altName')}
+        maxLength={80}
+      />
+      <Field
+        label={t('reg.altPhone')}
+        value={f.form.altPhone ?? ''}
+        onChangeText={(altPhone) => f.put({ altPhone })}
+        error={f.error('altPhone')}
+        keyboardType="phone-pad"
+        maxLength={17}
+      />
+    </>
+  );
+}
+
+function Shop({ f }: Of) {
+  const { categories, categoryList } = useMarket();
+  const { category } = f.form;
+  const kinds = categoryList.filter((c) => c.parent && c.parent === category);
+  return (
+    <>
+      <Field
+        label={t('apply.name')}
+        value={f.form.name ?? ''}
+        onChangeText={(name) => f.put({ name })}
+        error={f.error('name')}
+        maxLength={80}
+      />
+      {/* What an approved shop sells decides its commission and licence, so that goes through support. */}
+      {f.change ? (
+        <Tip>{t('reg.categoryFixed', { category: categoryName(category ?? '') })}</Tip>
+      ) : (
         <>
-          {send.error && <ErrorText>{message(send.error)}</ErrorText>}
-          <Button
-            kind={page === 3 ? 'yellow' : 'dark'}
-            label={t(page === 3 ? 'apply.submit' : 'common.continue')}
-            busy={send.isPending}
-            onPress={next}
-          />
-        </>
-      }
-    >
-      {dialog}
-      <Steps of={4} at={page + 1} color={colors.yellow} />
-      <Text v="h1">{t(`apply.page${page}` as 'apply.page0')}</Text>
-      {page === 0 && (
-        <>
-          <Field
-            label={t('apply.name')}
-            value={form.name}
-            onChangeText={(name) => put({ name })}
-            error={error('name')}
-            maxLength={80}
-          />
           <Pick
             label={t('apply.sell')}
-            options={categories.map((key) => ({
-              key,
-              label: categoryName(key),
-            }))}
-            on={form.category ? [form.category] : []}
-            onPick={(category) => put({ category, subcategories: [] })}
-            error={error('category')}
+            options={categories.map((key) => ({ key, label: categoryName(key) }))}
+            on={category ? [category] : []}
+            onPick={(key) => f.put({ category: key, subcategories: [] })}
+            error={f.error('category')}
           />
           {kinds.length > 0 && (
             <Pick
               label={t('apply.kinds')}
               options={kinds.map(({ key }) => ({ key, label: categoryName(key) }))}
-              on={form.subcategories}
-              onPick={(key) => put({ subcategories: toggle(form.subcategories, key) })}
+              on={f.form.subcategories ?? []}
+              onPick={(key) => f.put({ subcategories: toggle(f.form.subcategories ?? [], key) })}
             />
           )}
-          {categoryList.some((c) => c.key === form.category && c.restricted) && (
+          {categoryList.some((c) => c.key === category && c.restricted) && (
             <Tip icon={IdCard}>{t('apply.licence')}</Tip>
           )}
-          <Field
-            label={t('apply.phone')}
-            note={t('apply.phoneNote')}
-            value={form.phone}
-            onChangeText={(phone) => put({ phone })}
-            keyboardType="phone-pad"
-            maxLength={17}
-            error={error('phone')}
-          />
         </>
       )}
-      {page === 1 && (
-        <>
-          <EstatePick
-            accent="dark"
-            label={t('address.estate')}
-            value={form.estate ?? undefined}
-            onPick={(estate) => put({ estate })}
-            error={error('estate')}
-          />
-          <Field
-            label={t('address.landmark')}
-            placeholder={t('apply.landmarkHint')}
-            value={form.landmark}
-            onChangeText={(landmark) => put({ landmark })}
-            error={error('landmark')}
-            maxLength={160}
-          />
-          <Button
-            small
-            kind="outline"
-            icon={Navigation}
-            label={t(form.location ? 'apply.pinned' : 'apply.pin')}
-            busy={pin.isPending}
-            onPress={() => pin.mutate()}
-          />
-          <Text v="tiny">{pin.error ? message(pin.error) : t('apply.pinNote')}</Text>
-          <Row style={{ alignItems: 'flex-start' }}>
-            {(['opensAt', 'closesAt'] as const).map((key) => (
-              <View key={key} style={{ flex: 1 }}>
-                <Field
-                  label={t(`apply.${key}`)}
-                  value={form[key]}
-                  onChangeText={(v) => put({ [key]: v })}
-                  placeholder="07:00"
-                  maxLength={5}
-                  error={error(key)}
-                />
-              </View>
-            ))}
-          </Row>
-          <Pick
-            label={t('apply.modes')}
-            options={DELIVERY_MODES.map((key) => ({ key, label: t(`mode.${key}`) }))}
-            on={form.deliveryModes}
-            onPick={(key) => put({ deliveryModes: toggle(form.deliveryModes, key) })}
-            error={error('deliveryModes')}
-          />
-        </>
-      )}
-      {page === 2 && (
-        <>
-          <Pick
-            label={t('apply.paidTo')}
-            options={(['till', 'paybill'] as const).map((key) => ({ key, label: t(`till.${key}`) }))}
-            on={[form.tillKind]}
-            onPick={(tillKind) => put({ tillKind })}
-          />
-          <Field
-            label={t(`till.${form.tillKind}Number`)}
-            note={t('apply.tillNote')}
-            value={form.till}
-            onChangeText={(till) => put({ till })}
-            keyboardType="number-pad"
-            maxLength={9}
-            error={error('till')}
-          />
-          <Field
-            label={t('apply.kra')}
-            placeholder="A123456789B"
-            value={form.kraPin}
-            onChangeText={(kraPin) => put({ kraPin })}
-            autoCapitalize="characters"
-            autoCorrect={false}
-            maxLength={11}
-            error={error('kraPin')}
-          />
-        </>
-      )}
-      {page === 3 && (
-        <>
-          <Text>{t('apply.docsIntro')}</Text>
-          {(['national_id', 'business_permit', 'shop_front'] as const).map((type) => (
-            <DocumentCard
-              key={type}
-              type={type}
-              sent={sent}
-              onSent={(key) => setSent((s) => ({ ...s, [type]: key }))}
+      <Field
+        label={t('apply.phone')}
+        note={t('apply.phoneNote')}
+        value={f.form.phone ?? ''}
+        onChangeText={(phone) => f.put({ phone })}
+        error={f.error('phone')}
+        keyboardType="phone-pad"
+        maxLength={17}
+      />
+    </>
+  );
+}
+
+function Place({ f }: Of) {
+  return (
+    <>
+      <EstatePick
+        accent="dark"
+        label={t('address.estate')}
+        value={f.form.estate}
+        onPick={(estate) => {
+          const zone = zoneAt(estate);
+          f.put({ estate, ...(zone && { town: zone.city, county: zone.region }) });
+        }}
+        error={f.error('estate')}
+      />
+      <Row style={{ alignItems: 'flex-start' }}>
+        {(['town', 'county'] as const).map((key) => (
+          <View key={key} style={{ flex: 1 }}>
+            <Field
+              label={t(`reg.${key}`)}
+              value={f.form[key] ?? ''}
+              onChangeText={(v) => f.put({ [key]: v })}
+              error={f.error(key)}
+              maxLength={60}
             />
-          ))}
-          {tried && missing('business', sent) && <ErrorText>{t('apply.docsMissing')}</ErrorText>}
-        </>
+          </View>
+        ))}
+      </Row>
+      <Field
+        label={t('address.landmark')}
+        placeholder={t('apply.landmarkHint')}
+        value={f.form.landmark ?? ''}
+        onChangeText={(landmark) => f.put({ landmark })}
+        error={f.error('landmark')}
+        maxLength={160}
+      />
+      <PinPick
+        value={f.form.pin}
+        estate={f.form.estate}
+        onPick={(pin) => f.put({ pin })}
+        error={f.error('pin')}
+      />
+    </>
+  );
+}
+
+function Hours({ f }: Of) {
+  return (
+    <>
+      <Row style={{ alignItems: 'flex-start' }}>
+        {(['opensAt', 'closesAt'] as const).map((key) => (
+          <View key={key} style={{ flex: 1 }}>
+            <Field
+              label={t(`apply.${key}`)}
+              value={f.form[key] ?? ''}
+              onChangeText={(v) => f.put({ [key]: v })}
+              placeholder="07:00"
+              maxLength={5}
+              error={f.error(key)}
+            />
+          </View>
+        ))}
+      </Row>
+      <Text v="tiny">{t('reg.hoursNote')}</Text>
+      <Pick
+        label={t('apply.modes')}
+        options={DELIVERY_MODES.map((key) => ({ key, label: t(`reg.mode.${key}`) }))}
+        on={f.form.deliveryModes ?? []}
+        onPick={(key) => f.put({ deliveryModes: toggle(f.form.deliveryModes ?? [], key) })}
+        error={f.error('deliveryModes')}
+      />
+    </>
+  );
+}
+
+function Payment({ f }: Of) {
+  const kind = f.form.tillKind ?? 'till';
+  return (
+    <>
+      <Pick
+        label={t('apply.paidTo')}
+        options={(['till', 'paybill'] as const).map((key) => ({ key, label: t(`till.${key}`) }))}
+        on={[kind]}
+        onPick={(tillKind) => f.put({ tillKind })}
+      />
+      <Field
+        label={t(`till.${kind}Number`)}
+        note={t('apply.tillNote')}
+        value={f.form.till ?? ''}
+        onChangeText={(till) => f.put({ till: till.replace(/\s/g, '') })}
+        keyboardType="number-pad"
+        maxLength={9}
+        error={f.error('till')}
+      />
+      <Field
+        label={t('apply.kra')}
+        placeholder="A123456789B"
+        value={f.form.kraPin ?? ''}
+        onChangeText={(kraPin) => f.put({ kraPin })}
+        autoCapitalize="characters"
+        autoCorrect={false}
+        maxLength={11}
+        error={f.error('kraPin')}
+      />
+    </>
+  );
+}
+
+function Papers({ f }: Of) {
+  return (
+    <>
+      <Pick
+        label={t('reg.permit')}
+        options={(['yes', 'no'] as const).map((key) => ({
+          key,
+          label: t(key === 'yes' ? 'reg.permitYes' : 'reg.permitNo'),
+        }))}
+        on={f.form.permit ? [f.form.permit] : []}
+        onPick={(permit) => f.put({ permit })}
+        error={f.error('permit')}
+      />
+      {f.form.permit === 'no' && (
+        <Field
+          label={t('reg.noPermitWhy')}
+          note={t('reg.noPermitNote')}
+          value={f.form.noPermitWhy ?? ''}
+          onChangeText={(noPermitWhy) => f.put({ noPermitWhy })}
+          error={f.error('noPermitWhy')}
+          multiline
+          maxLength={300}
+        />
       )}
-    </Screen>
+      {neededDocuments('business', f.form).map((type) => (
+        <DocumentCard
+          key={type}
+          type={type}
+          sent={f.sent[type]}
+          onFile={f.onFile(type)}
+          error={f.error(type)}
+          onSent={(file) => f.setSent(type, file)}
+        />
+      ))}
+    </>
+  );
+}
+
+const PAGES: (Page & { once?: boolean })[] = [
+  {
+    title: t('reg.page.owner'),
+    needs: () => ['ownerName', 'idNumber', 'mpesaPhone', 'email', 'altName', 'altPhone'],
+    body: (f) => <Owner f={f} />,
+  },
+  {
+    title: t('apply.page0'),
+    needs: () => ['name', 'category', 'subcategories', 'phone'],
+    body: (f) => <Shop f={f} />,
+  },
+  {
+    title: t('reg.page.place'),
+    needs: () => ['estate', 'town', 'county', 'landmark', 'pin'],
+    body: (f) => <Place f={f} />,
+  },
+  {
+    // Changed later on the shop's own pages, without a check.
+    once: true,
+    title: t('reg.page.hours'),
+    needs: () => ['opensAt', 'closesAt', 'deliveryModes'],
+    body: (f) => <Hours f={f} />,
+  },
+  {
+    title: t('apply.page2'),
+    needs: () => ['tillKind', 'till', 'kraPin'],
+    body: (f) => <Payment f={f} />,
+  },
+  {
+    title: t('apply.page3'),
+    intro: t('apply.docsIntro'),
+    needs: (f) => [
+      'permit',
+      ...(f.form.permit === 'no' ? (['noPermitWhy'] as const) : []),
+      ...neededDocuments('business', f.form),
+    ],
+    body: (f) => <Papers f={f} />,
+  },
+];
+
+/** Registering a business, and later changing what KIOSK checked about it. */
+export default function ApplyBusiness() {
+  const me = useSession((s) => s.me);
+  const change = useLocalSearchParams<{ kind?: string }>().kind === 'change';
+  const phone = me ? formatPhone(me.phone) : '';
+  return (
+    <RegistrationForms
+      kind={change ? 'change' : 'registration'}
+      title={t(change ? 'reg.changeDetails' : 'apply.business')}
+      accent={{ bar: colors.yellow, button: 'yellow' }}
+      pages={change ? PAGES.filter((p) => !p.once) : PAGES}
+      defaults={{
+        ownerName: me?.name ?? '',
+        mpesaPhone: phone,
+        phone,
+        email: me?.email ?? '',
+        opensAt: '07:00',
+        closesAt: '21:00',
+        deliveryModes: ['kiosk_rider'],
+        subcategories: [],
+        tillKind: 'till',
+      }}
+    />
   );
 }

@@ -3,7 +3,7 @@
 Written by `npm run docs:db` from [`apps/backend/src/models`](../../apps/backend/src/models). Don’t edit it by hand.
 [DATABASE_DESIGN.md](../DATABASE_DESIGN.md) explains the rules, and [the diagrams](../diagrams/database.md) show the links.
 
-74 tables, 108 foreign keys. A `bigint` holds a whole number of the currency’s smallest unit, or a count.
+77 tables, 115 foreign keys. A `bigint` holds a whole number of the currency’s smallest unit, or a count.
 A `jsonb` column is a list that belongs to its row and is only ever read and written with it.
 
 ## People and access
@@ -359,7 +359,7 @@ What each staff role may open and do, by version.
 | `role`     | text                     | → `admin_roles`                                    |
 | `sections` | text[]                   | one of 27 values                                   |
 | `manage`   | text[]                   | optional, one of 27 values                         |
-| `powers`   | text[]                   | one of 23 values                                   |
+| `powers`   | text[]                   | one of 25 values                                   |
 | `without`  | text[]                   | `create` `edit` `delete`, starts as `'{}'::text[]` |
 | `by`       | text                     |                                                    |
 | `reason`   | text                     |                                                    |
@@ -653,6 +653,67 @@ Who works in a business, and as what.
 Indexes:
 
 - `account_id`
+
+### applications
+
+A registration of a business or rider, or new details for one, and where it stands.
+
+| Column              | Type                     |                                                                                                                                                |
+| ------------------- | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                | text                     | the key                                                                                                                                        |
+| `country`           | text                     | `KE` `UG` `TZ` `RW` `GH` `NG`                                                                                                                  |
+| `reference`         | text                     | can’t repeat                                                                                                                                   |
+| `account_id`        | text                     | → `accounts`                                                                                                                                   |
+| `role`              | text                     | `business` `rider`                                                                                                                             |
+| `kind`              | text                     | `registration` `change`, starts as `"registration"`                                                                                            |
+| `status`            | text                     | `draft` `submitted` `pending_review` `under_verification` `info_required` `approved` `rejected` `suspended` `deactivated`, starts as `"draft"` |
+| `step`              | integer                  | starts as `0`                                                                                                                                  |
+| `form`              | jsonb                    | starts as `'{}'::jsonb`                                                                                                                        |
+| `documents`         | jsonb                    | starts as `'[]'::jsonb`                                                                                                                        |
+| `id_sealed`         | text                     | optional                                                                                                                                       |
+| `id_hash`           | text                     | optional                                                                                                                                       |
+| `asked`             | text[]                   | starts as `'{}'::text[]`                                                                                                                       |
+| `note`              | text                     | optional                                                                                                                                       |
+| `submitted_at`      | timestamp with time zone | optional                                                                                                                                       |
+| `reviewer_id`       | text                     | optional, → `admin_users`                                                                                                                      |
+| `review_started_at` | timestamp with time zone | optional                                                                                                                                       |
+| `decided_by`        | text                     | optional, → `admin_users`                                                                                                                      |
+| `decided_at`        | timestamp with time zone | optional                                                                                                                                       |
+| `business_id`       | text                     | optional, → `businesses`                                                                                                                       |
+| `rider_id`          | text                     | optional, → `riders`                                                                                                                           |
+| `created_at`        | timestamp with time zone |                                                                                                                                                |
+| `updated_at`        | timestamp with time zone |                                                                                                                                                |
+
+Indexes:
+
+- `country, role, id_hash` · **can’t repeat** · only where `kind = 'registration' and status not in ('draft', 'rejected')`
+- `role, status, submitted_at`
+- `id_hash`
+- `business_id`
+- `rider_id`
+
+### application_events
+
+Every change of a registration, who made it and what they were told.
+
+**The database refuses any change or deletion.**
+
+| Column           | Type                     |                                                                                                                                     |
+| ---------------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `id`             | text                     | the key                                                                                                                             |
+| `country`        | text                     | `KE` `UG` `TZ` `RW` `GH` `NG`                                                                                                       |
+| `application_id` | text                     | → `applications`                                                                                                                    |
+| `from`           | text                     | optional, `draft` `submitted` `pending_review` `under_verification` `info_required` `approved` `rejected` `suspended` `deactivated` |
+| `to`             | text                     | `draft` `submitted` `pending_review` `under_verification` `info_required` `approved` `rejected` `suspended` `deactivated`           |
+| `by_kind`        | text                     | `applicant` `staff` `system`                                                                                                        |
+| `by`             | text                     | optional                                                                                                                            |
+| `note`           | text                     | optional                                                                                                                            |
+| `detail`         | text                     | optional                                                                                                                            |
+| `at`             | timestamp with time zone |                                                                                                                                     |
+
+Indexes:
+
+- `application_id, at`
 
 ### categories
 
@@ -1182,7 +1243,7 @@ A rider: vehicle, status, last place and the cash they hold.
 | `id`              | text                     | the key                                                 |
 | `country`         | text                     | `KE` `UG` `TZ` `RW` `GH` `NG`                           |
 | `account_id`      | text                     | can’t repeat, → `accounts`                              |
-| `vehicle`         | text                     | `motorbike` `bicycle` `tuktuk` `car` `van`              |
+| `vehicle`         | text                     | `motorbike` `bicycle` `on_foot` `tuktuk` `car` `van`    |
 | `plate`           | text                     | optional                                                |
 | `estate`          | text                     |                                                         |
 | `status`          | text                     | `offline` `online` `on_delivery`, starts as `"offline"` |
@@ -1197,6 +1258,8 @@ A rider: vehicle, status, last place and the cash they hold.
 | `documents`       | jsonb                    | starts as `'[]'::jsonb`                                 |
 | `emergency_name`  | text                     | optional                                                |
 | `emergency_phone` | text                     | optional                                                |
+| `areas`           | text[]                   | starts as `'{}'::text[]`                                |
+| `pay_phone`       | text                     | optional                                                |
 | `payout_hold`     | boolean                  | starts as `false`                                       |
 | `created_at`      | timestamp with time zone |                                                         |
 | `updated_at`      | timestamp with time zone |                                                         |
@@ -1737,6 +1800,29 @@ Order numbers, scheduled runs and the subsidy budget used.
 | ------- | ------ | ------- |
 | `id`    | text   | the key |
 | `value` | bigint |         |
+
+### notices
+
+A message to one person, kept to read in the app.
+
+Rows are deleted 180 days after `created_at`.
+
+| Column       | Type                     |                               |
+| ------------ | ------------------------ | ----------------------------- |
+| `id`         | text                     | the key                       |
+| `country`    | text                     | `KE` `UG` `TZ` `RW` `GH` `NG` |
+| `account_id` | text                     | → `accounts`                  |
+| `app`        | text                     | `customer` `business` `rider` |
+| `title`      | text                     |                               |
+| `body`       | text                     |                               |
+| `path`       | text                     | optional                      |
+| `read_at`    | timestamp with time zone | optional                      |
+| `created_at` | timestamp with time zone |                               |
+
+Indexes:
+
+- `account_id, app, created_at ↓`
+- `created_at`
 
 ### tickets
 

@@ -1,4 +1,4 @@
-import { BLOCKS, type AdminSection, type Block } from '@kiosk/shared-types';
+import { APPLICATION_STATUS_LABELS, BLOCKS, type AdminSection, type Block } from '@kiosk/shared-types';
 import {
   adminBusinessBoard,
   adminDispatch,
@@ -226,19 +226,21 @@ const DRAW: Record<Block, (asked: Asked) => Promise<ReactNode> | ReactNode> = {
     );
   },
   applications: async () => {
-    const { applications } = await get('/applications?role=business&status=pending', applicationsResponse);
+    const { rows, total } = await get('/applications?role=business', applicationsResponse);
     return (
       <Card block="applications" open={['/approvals', 'All applications']}>
-        <Table
-          cols={['Business', 'Category', 'Waiting']}
-          count={applications.length}
-          empty="Nobody is waiting."
-        >
-          {applications.slice(0, 6).map((a) => (
+        <Table cols={['Business', 'Status', 'Waiting']} count={total} empty="Nobody is waiting.">
+          {rows.slice(0, 6).map((a) => (
             <tr key={a.id}>
-              <td className="font-semibold">{a.business?.name ?? a.applicant.name}</td>
-              <td>{a.business ? categoryLabel(a.business.category) : '–'}</td>
-              <td className="whitespace-nowrap">{ago(a.submittedAt)}</td>
+              <td>
+                <Link className="link font-semibold" href={`/approvals/${a.id}`}>
+                  {a.title}
+                </Link>
+              </td>
+              <td>
+                <Chip tone={tone(a.status)}>{APPLICATION_STATUS_LABELS[a.status]}</Chip>
+              </td>
+              <td className="whitespace-nowrap">{a.submittedAt ? ago(a.submittedAt) : '–'}</td>
             </tr>
           ))}
         </Table>

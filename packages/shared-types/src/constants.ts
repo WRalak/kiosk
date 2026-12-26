@@ -141,8 +141,13 @@ export const FIRST_CATEGORIES: readonly FirstCategory[] = [
 ];
 
 export const DELIVERY_MODES = ['kiosk_rider', 'own_staff', 'pickup'] as const;
-export const VEHICLES = ['motorbike', 'bicycle', 'tuktuk', 'car', 'van'] as const;
+export const VEHICLES = ['motorbike', 'bicycle', 'on_foot', 'tuktuk', 'car', 'van'] as const;
 export type Vehicle = (typeof VEHICLES)[number];
+/** No plate, driving licence or motor insurance. */
+export const WITHOUT_MOTOR: readonly Vehicle[] = ['bicycle', 'on_foot'];
+export const hasMotor = (vehicle: Vehicle) => !WITHOUT_MOTOR.includes(vehicle);
+/** The longest trip offered to someone who walks. */
+export const WALK_KM = 3;
 export const BUSINESS_STATUSES = ['pending', 'active', 'suspended'] as const;
 export const RIDER_STATUSES = ['offline', 'online', 'on_delivery'] as const;
 
@@ -282,6 +287,9 @@ export const ADMIN_POWERS = {
   cash: ['super_admin', 'finance', 'rider_ops'],
   /** Changing where a business is paid. */
   tills: ['super_admin', 'verification'],
+  /** Reviewing, approving and rejecting registrations. Opening the page isn't enough. */
+  verify_businesses: ['super_admin', 'verification'],
+  verify_riders: ['super_admin', 'operations', 'rider_ops'],
   suspend: ['super_admin', 'operations', 'verification', 'rider_ops'],
   /** Giving a job to a rider, or taking it off one who isn't coming. */
   dispatch: ['super_admin', 'operations', 'support', 'rider_ops'],
@@ -322,7 +330,9 @@ export const ADMIN_POWER_LABELS: Record<AdminPower, string> = {
   ledger: 'Record and correct ledger entries',
   cash: 'Count in cash from riders',
   tills: 'Change where a business is paid',
-  suspend: 'Suspend and restore businesses and riders',
+  verify_businesses: 'Review, approve and reject businesses',
+  verify_riders: 'Review, approve and reject riders',
+  suspend: 'Suspend, restore and close businesses and riders',
   dispatch: 'Give jobs to riders and take them back',
   staff: 'Manage roles, permissions and countries',
   restricted: 'Set the rules for alcohol and other age-restricted goods',
@@ -348,6 +358,8 @@ export const ADMIN_POWER_CODES: Record<AdminPower, string> = {
   ledger: 'finance.adjust',
   cash: 'rider_cash.record',
   tills: 'business_tills.update',
+  verify_businesses: 'business_applications.decide',
+  verify_riders: 'rider_applications.decide',
   suspend: 'accounts.suspend',
   dispatch: 'deliveries.manage',
   staff: 'permissions.manage',
@@ -670,15 +682,78 @@ export type RecipientNoticeKind = (typeof RECIPIENT_NOTICES)[number];
 
 export const DOCUMENT_TYPES = [
   'national_id',
+  'national_id_back',
+  'profile_photo',
   'business_permit',
   'shop_front',
   'driving_licence',
   'insurance',
+  'logbook',
 ] as const;
 export type DocumentType = (typeof DOCUMENT_TYPES)[number];
-/** What an applicant must send before staff can approve them. */
+/** What an applicant must send before staff can approve them. A shop may say why it has no permit instead. */
 export const REQUIRED_DOCUMENTS = {
-  business: ['national_id', 'business_permit'],
-  rider: ['national_id', 'driving_licence', 'insurance'],
-  bicycle: ['national_id'],
+  business: ['national_id', 'shop_front', 'business_permit'],
+  rider: ['national_id', 'national_id_back', 'profile_photo', 'driving_licence', 'insurance'],
+  noMotor: ['national_id', 'national_id_back', 'profile_photo'],
 } as const satisfies Record<string, readonly DocumentType[]>;
+export const riderDocuments = (vehicle: Vehicle): readonly DocumentType[] =>
+  REQUIRED_DOCUMENTS[hasMotor(vehicle) ? 'rider' : 'noMotor'];
+
+// ---- Registration ----
+
+export const APPLICANTS = ['business', 'rider'] as const;
+export type Applicant = (typeof APPLICANTS)[number];
+/** `registration` is the first one. `change` is new details from someone already approved, checked again. */
+export const APPLICATION_KINDS = ['registration', 'change'] as const;
+export type ApplicationKind = (typeof APPLICATION_KINDS)[number];
+export const APPLICATION_STATUSES = [
+  'draft',
+  'submitted',
+  'pending_review',
+  'under_verification',
+  'info_required',
+  'approved',
+  'rejected',
+  'suspended',
+  'deactivated',
+] as const;
+export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
+export const APPLICATION_STATUS_LABELS: Record<ApplicationStatus, string> = {
+  draft: 'Draft',
+  submitted: 'Submitted',
+  pending_review: 'Pending review',
+  under_verification: 'Under verification',
+  info_required: 'Additional information required',
+  approved: 'Approved',
+  rejected: 'Rejected',
+  suspended: 'Suspended',
+  deactivated: 'Deactivated',
+};
+/** The applicant may fill it in and send it. */
+export const EDITABLE_APPLICATION = [
+  'draft',
+  'info_required',
+  'rejected',
+] as const satisfies ApplicationStatus[];
+/** It waits for KIOSK. */
+export const WAITING_APPLICATION = [
+  'submitted',
+  'pending_review',
+  'under_verification',
+] as const satisfies ApplicationStatus[];
+/** What a member of staff says they checked before they approve. All of them, or it isn't approved. */
+export const APPLICATION_CHECKS = {
+  business: {
+    identity: 'The ID number and name match the ID photo',
+    shop: 'The shop photo, the place on the map and the address agree',
+    permit: 'The permit is in date and for this shop, or none is needed and the reason is good',
+    payment: 'The M-Pesa number and the Till or Paybill belong to this business',
+  },
+  rider: {
+    identity: 'The ID number and name match both sides of the ID, and the photo is the same person',
+    transport: 'The licence, insurance and registration are in date and match, or none is needed',
+    areas: 'The areas they want to work in suit how they travel',
+    payment: 'The number they are paid on is theirs',
+  },
+} as const satisfies Record<Applicant, Record<string, string>>;

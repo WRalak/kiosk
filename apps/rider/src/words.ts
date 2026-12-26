@@ -12,17 +12,10 @@ export const words = {
   'tab.earnings': 'Earnings',
   'apply.rider': 'Deliver with KIOSK',
   'apply.docs': 'Documents',
-  'apply.ride0': 'Your ride',
   'apply.ride1': 'Your documents',
-  'apply.ride2': 'Check and send',
-  'apply.vehicle': 'Vehicle',
   'apply.plate': 'Number plate',
-  'apply.where': 'Where will you ride?',
   'apply.riderPay':
     'You earn by distance, with more for each extra drop on a trip. You see the amount before you accept. It’s paid daily to M-Pesa, and every deduction is shown in Earnings.',
-  'apply.riderRules':
-    'Every delivery ends with the customer’s 4-digit PIN. Cash you collect belongs to KIOSK until you send it in.',
-  'apply.riderStatus': 'Rider application',
   'ride.on': 'Online',
   'ride.off': 'Offline',
   'ride.stuck': 'Your location isn’t getting through. Customers can’t see you until the signal is back.',
@@ -177,11 +170,6 @@ export const words = {
   'account.notificationsOff': 'Off: only important changes come by SMS',
   'push.channel': 'Jobs',
   'delete.point2': 'Your profile, photos and documents are removed within 30 days.',
-  'apply.noneBody':
-    'Tell us about your vehicle and send your ID and licence. We check them before your first job.',
-  'apply.pendingBody':
-    'Our team checks your ID, licence and insurance, usually within one working day. We’ll SMS you when it’s done.',
-  'apply.approvedBody': 'Go online when you’re ready for your first job.',
   'apply.open': 'Start riding',
   // Safety
   'safety.title': 'Safety',

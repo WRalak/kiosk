@@ -2,18 +2,24 @@ import type { Metadata } from 'next';
 import { listQuery } from '@/lib/format';
 import { Applications } from '@/ui/applications';
 import { Head } from '@/ui/parts';
+import { Updates } from '@/ui/updates';
 
 export const metadata: Metadata = { title: 'Rider applications' };
 
 export default async function RiderApplications({ searchParams }: PageProps<'/riders/applications'>) {
-  const { view } = listQuery(await searchParams, 'pending');
   return (
     <>
       <Head
         title="Rider applications"
-        note="Check documents before anyone rides. Every decision is written to the audit log."
+        note="Check who they are, how they travel and their papers before anyone rides. Every decision is recorded."
+      >
+        <Updates />
+      </Head>
+      <Applications
+        role="rider"
+        path="/riders/applications"
+        query={listQuery(await searchParams, 'waiting')}
       />
-      <Applications role="rider" path="/riders/applications" view={view} />
     </>
   );
 }

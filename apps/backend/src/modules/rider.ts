@@ -472,7 +472,8 @@ export function riderRoutes(api: Api, deps: Deps): void {
     response: riderEarnings,
     handler: async (_input, req) => {
       const { account, riderId } = auth(req);
-      await requestPayout(riderId!, account.phone);
+      const rider = await Rider.findById(riderId!).orFail();
+      await requestPayout(riderId!, rider.payPhone ?? account.phone);
       return earnings(req);
     },
   });

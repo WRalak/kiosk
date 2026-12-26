@@ -7,6 +7,7 @@ import { Account, RoleGrant, Session } from '../models/identity';
 import { Business, Order, Rider } from '../models/marketplace';
 import { Payment, Refund, Ticket } from '../models/payments';
 import { Recipient } from '../models/recipients';
+import { Application, Notice } from '../models/registration';
 import { deleteAccount } from './accounts';
 import { accountRoom } from './rooms';
 import { forget } from './sign-in-guard';
@@ -59,11 +60,13 @@ export async function dataOf(accountId: string) {
     Contact.find({ accountId }).sort({ at: -1 }),
     Recipient.find({ accountId }),
   ]);
-  const [payments, refunds, rider, shops] = await Promise.all([
+  const [payments, refunds, rider, shops, registrations, notices] = await Promise.all([
     Payment.find({ orderId: { $in: orders.map((o) => o.id) } }),
     Refund.find({ orderId: { $in: orders.map((o) => o.id) } }),
     Rider.findOne({ accountId }),
     Business.find({ id: { $in: roles.flatMap((r) => r.businessId ?? []) } }),
+    Application.find({ accountId }),
+    Notice.find({ accountId }).sort({ createdAt: -1 }),
   ]);
   return {
     madeAt: new Date().toISOString(),
@@ -125,6 +128,17 @@ export async function dataOf(accountId: string) {
     savedProducts: savedProducts.length,
     consents: consents.map((c) => ({ kind: c.kind, given: c.given, source: c.source, at: c.at })),
     contacts: contacts.map((c) => ({ at: c.at, how: c.channel, outcome: c.outcome, note: c.note })),
+    registrations: registrations.map((a) => ({
+      reference: a.reference,
+      role: a.role,
+      kind: a.kind,
+      status: a.status,
+      sent: a.submittedAt,
+      details: a.form,
+      nationalId: a.idSealed ? 'Held, encrypted' : undefined,
+      documents: a.documents.map((d) => ({ type: d.type, sent: d.at })),
+    })),
+    messages: notices.map((n) => ({ at: n.createdAt, title: n.title, body: n.body })),
     phones: phones.map((s) => ({ device: s.device, app: s.app, since: s.createdAt })),
     ...(rider && {
       rider: {
@@ -134,6 +148,8 @@ export async function dataOf(accountId: string) {
         deliveries: rider.drops,
         rating: rider.rating,
         emergencyContact: rider.emergency,
+        areas: rider.areas,
+        paidOn: rider.payPhone,
       },
     }),
     ...(shops.length && {

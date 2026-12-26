@@ -5,12 +5,9 @@ import {
   ADMIN_LIMITS,
   ADMIN_POWER_KEYS,
   ADMIN_SECTIONS,
-  DOCUMENT_TYPES,
-  GRANT_STATUSES,
-  VEHICLES,
   DASHBOARDS,
 } from '@kiosk/shared-types';
-import { categoryKey, isoDate, objectId, estate } from './common';
+import { isoDate, objectId } from './common';
 
 export const adminSignInBody = z.strictObject({
   email: z.email().max(254).toLowerCase(),
@@ -50,46 +47,10 @@ export const adminMe = adminUser.extend({
   requests: z.number().int(),
   country: z.enum(COUNTRY_CODES),
   zones: z.array(z.object({ estate: z.string(), region: z.string(), lng: z.number(), lat: z.number() })),
+  /** Registrations that wait for this person's kind of staff. */
+  applications: z.object({ business: z.number().int(), rider: z.number().int() }),
   /** Every kind of shop, so the console can call each by its name. */
   categories: z.array(categoryInfo),
 });
 export type AdminUser = z.infer<typeof adminMe>;
 export const adminSignInResponse = z.object({ token: z.string(), expiresAt: isoDate, user: adminUser });
-
-export const applicationsQuery = z.strictObject({
-  role: z.enum(['business', 'rider']),
-  status: z.enum(GRANT_STATUSES).default('pending'),
-});
-export const adminApplication = z.object({
-  id: objectId,
-  role: z.enum(['business', 'rider']),
-  status: z.enum(GRANT_STATUSES),
-  submittedAt: isoDate,
-  applicant: z.object({ name: z.string(), phone: z.string() }),
-  /** The business or rider the documents belong to. */
-  subjectId: objectId,
-  documents: z.array(z.enum(DOCUMENT_TYPES)),
-  missing: z.array(z.enum(DOCUMENT_TYPES)),
-  note: z.string().nullable(),
-  business: z
-    .object({
-      name: z.string(),
-      category: categoryKey,
-      estate,
-      landmark: z.string(),
-      till: z.string(),
-      kraPin: z.string(),
-    })
-    .nullable(),
-  rider: z.object({ vehicle: z.enum(VEHICLES), plate: z.string().nullable(), estate }).nullable(),
-});
-export const applicationsResponse = z.object({ applications: z.array(adminApplication) });
-
-export const decisionBody = z.discriminatedUnion('decision', [
-  z.strictObject({ decision: z.literal('approve') }),
-  z.strictObject({
-    decision: z.literal('reject'),
-    note: z.string().trim().min(5, 'Say what to fix; the applicant sees this').max(300),
-  }),
-]);
-export const decisionResponse = z.object({ id: objectId, status: z.enum(GRANT_STATUSES) });

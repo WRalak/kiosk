@@ -10,6 +10,7 @@ export { default as Check } from 'lucide-react-native/icons/check';
 export { default as ChevronLeft } from 'lucide-react-native/icons/chevron-left';
 export { default as ChevronRight } from 'lucide-react-native/icons/chevron-right';
 export { default as CircleAlert } from 'lucide-react-native/icons/circle-alert';
+export { default as ClipboardCheck } from 'lucide-react-native/icons/clipboard-check';
 export { default as CircleCheck } from 'lucide-react-native/icons/circle-check';
 export { default as Clock } from 'lucide-react-native/icons/clock';
 export { default as Download } from 'lucide-react-native/icons/download';

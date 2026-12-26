@@ -56,8 +56,8 @@ export const decideRequestBody = z.strictObject({ approve: z.boolean(), note: re
 // ---- Private details ----
 
 export const revealBody = z.strictObject({
-  /** `recipient` takes the order's id. */
-  kind: z.enum(['customer', 'business', 'rider', 'recipient']),
+  /** `recipient` takes the order's id, `application` its own. */
+  kind: z.enum(['customer', 'business', 'rider', 'recipient', 'application']),
   id: objectId,
   reason,
 });

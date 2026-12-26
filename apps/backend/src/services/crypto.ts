@@ -23,7 +23,8 @@ type HashPurpose =
   | 'ad-viewer'
   | 'recipient-phone'
   | 'recipient-token'
-  | 'recipient-link';
+  | 'recipient-link'
+  | 'national-id';
 
 /** Every keyed operation in the API, each with its own key derived from SESSION_PEPPER. */
 export class Vault {
@@ -45,16 +46,16 @@ export class Vault {
       .readUInt32BE(0);
   }
 
-  encrypt(plain: string): string {
+  encrypt(plain: string, purpose: 'totp-secret' | 'national-id' = 'totp-secret'): string {
     const iv = randomBytes(12);
-    const cipher = createCipheriv('aes-256-gcm', this.key('totp-secret'), iv);
+    const cipher = createCipheriv('aes-256-gcm', this.key(purpose), iv);
     const body = Buffer.concat([cipher.update(plain, 'utf8'), cipher.final()]);
     return Buffer.concat([iv, cipher.getAuthTag(), body]).toString('base64');
   }
 
-  decrypt(sealed: string): string {
+  decrypt(sealed: string, purpose: 'totp-secret' | 'national-id' = 'totp-secret'): string {
     const data = Buffer.from(sealed, 'base64');
-    const decipher = createDecipheriv('aes-256-gcm', this.key('totp-secret'), data.subarray(0, 12));
+    const decipher = createDecipheriv('aes-256-gcm', this.key(purpose), data.subarray(0, 12));
     decipher.setAuthTag(data.subarray(12, 28));
     return Buffer.concat([decipher.update(data.subarray(28)), decipher.final()]).toString('utf8');
   }

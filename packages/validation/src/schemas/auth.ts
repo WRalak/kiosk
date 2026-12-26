@@ -3,6 +3,7 @@ import {
   BUSINESS_STATUSES,
   DELIVERY_MODES,
   DOCUMENT_TYPES,
+  hasMotor,
   GRANT_STATUSES,
   ROLES,
   STAFF_PERMISSIONS,
@@ -94,7 +95,7 @@ export const switchRoleBody = z.strictObject({ role: z.enum(ROLES) });
 export const deleteAccountBody = z.strictObject({ confirmPhone: phoneInput });
 export const deleteAccountResponse = z.object({ ok: z.literal(true), purgeAfter: isoDate });
 
-const documents = z
+export const sentDocuments = z
   .array(z.strictObject({ type: z.enum(DOCUMENT_TYPES), key: z.string().max(120) }))
   .max(8)
   .refine((d) => new Set(d.map((x) => x.type)).size === d.length, 'Send each document once')
@@ -107,6 +108,37 @@ export const pushTokenBody = z.strictObject({
 });
 
 const inKenya = () => here().code === 'KE';
+export const tillNumber = z
+  .string()
+  .trim()
+  .refine((v) => (inKenya() ? /^\d{5,7}$/ : /^[\w +-]{4,30}$/).test(v), 'Enter a Till or Paybill number');
+export const taxNumber = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .refine(
+    (v) => (inKenya() ? /^[AP]\d{9}[A-Z]$/ : /^[A-Z0-9-]{6,20}$/).test(v),
+    'A KRA PIN looks like A123456789B',
+  );
+export const plateNumber = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .refine(
+    (v) => (inKenya() ? /^[A-Z]{3,4} ?\d{3}[A-Z]$/ : /^[A-Z0-9 -]{4,12}$/).test(v),
+    'Enter a plate like KMFA 123B',
+  );
+/** Kenya's ID and Maisha cards have 6 to 9 digits. */
+export const nationalId = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .transform((v) => v.replace(/[\s-]/g, ''))
+  .refine((v) => (inKenya() ? /^\d{6,9}$/ : /^[A-Z0-9]{5,20}$/).test(v), 'Enter the number on the ID');
+export const pinPoint = z.strictObject({
+  lng: z.number().min(-26).max(58),
+  lat: z.number().min(-35).max(38),
+});
 
 /** Strict objects: a client that sends status, businessId or commission is refused, not ignored. */
 export const businessApplication = z
@@ -117,29 +149,17 @@ export const businessApplication = z
     subcategories: z.array(categoryKey).max(12).default([]),
     estate,
     landmark: z.string().trim().min(3).max(160),
-    location: z
-      .strictObject({ lng: z.number().min(-26).max(58), lat: z.number().min(-35).max(38) })
-      .optional(),
+    location: pinPoint.optional(),
     opensAt: timeOfDay,
     closesAt: timeOfDay,
     deliveryModes: z.array(z.enum(DELIVERY_MODES)).min(1).max(DELIVERY_MODES.length),
     /** For customers with an order; it can be a shop line. */
     phone: phoneInput,
     /** Where the shop is paid: a Till or Paybill in Kenya, a wallet or bank account number elsewhere. */
-    till: z
-      .string()
-      .trim()
-      .refine((v) => (inKenya() ? /^\d{5,7}$/ : /^[\w +-]{4,30}$/).test(v), 'Enter a Till or Paybill number'),
+    till: tillNumber,
     tillKind: z.enum(['till', 'paybill']).default('till'),
-    kraPin: z
-      .string()
-      .trim()
-      .toUpperCase()
-      .refine(
-        (v) => (inKenya() ? /^[AP]\d{9}[A-Z]$/ : /^[A-Z0-9-]{6,20}$/).test(v),
-        'A KRA PIN looks like A123456789B',
-      ),
-    documents,
+    kraPin: taxNumber,
+    documents: sentDocuments,
   })
   .refine((b) => b.opensAt !== b.closesAt, { path: ['closesAt'], message: 'Choose different times' });
 
@@ -147,21 +167,13 @@ export const riderApplication = z
   .strictObject({
     role: z.literal('rider'),
     vehicle: z.enum(VEHICLES),
-    plate: z
-      .string()
-      .trim()
-      .toUpperCase()
-      .refine(
-        (v) => (inKenya() ? /^[A-Z]{3,4} ?\d{3}[A-Z]$/ : /^[A-Z0-9 -]{4,12}$/).test(v),
-        'Enter a plate like KMFA 123B',
-      )
-      .optional(),
+    plate: plateNumber.optional(),
     estate,
-    documents,
+    documents: sentDocuments,
   })
-  .refine((r) => (r.vehicle === 'bicycle') === !r.plate, {
+  .refine((r) => hasMotor(r.vehicle) === Boolean(r.plate), {
     path: ['plate'],
-    message: 'Everything but a bicycle needs a plate',
+    message: 'A vehicle with a motor needs a plate',
   });
 
 export const applicationBody = z.discriminatedUnion('role', [businessApplication, riderApplication]);

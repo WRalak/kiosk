@@ -2524,9 +2524,3586 @@
         }
       }
     },
+    "/v1/me/registration/{role}": {
+      "get": {
+        "summary": "Your own registration: what you filled in, where it stands and its history",
+        "tags": [
+          "Account"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "business",
+                "rider"
+              ]
+            },
+            "required": true,
+            "name": "role",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "registration": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "reference": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "business",
+                            "rider"
+                          ]
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "registration",
+                            "change"
+                          ]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "draft",
+                            "submitted",
+                            "pending_review",
+                            "under_verification",
+                            "info_required",
+                            "approved",
+                            "rejected",
+                            "suspended",
+                            "deactivated"
+                          ]
+                        },
+                        "step": {
+                          "type": "integer"
+                        },
+                        "form": {
+                          "type": "object",
+                          "properties": {
+                            "ownerName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "mpesaPhone": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "email": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "name": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "category": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "subcategories": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "maxLength": 40
+                              },
+                              "maxItems": 12
+                            },
+                            "phone": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "altName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "altPhone": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "estate": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "town": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "county": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "landmark": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "pin": {
+                              "type": "object",
+                              "properties": {
+                                "lng": {
+                                  "type": "number",
+                                  "minimum": -26,
+                                  "maximum": 58
+                                },
+                                "lat": {
+                                  "type": "number",
+                                  "minimum": -35,
+                                  "maximum": 38
+                                }
+                              },
+                              "required": [
+                                "lng",
+                                "lat"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "opensAt": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "closesAt": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "deliveryModes": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "kiosk_rider",
+                                  "own_staff",
+                                  "pickup"
+                                ]
+                              },
+                              "maxItems": 3
+                            },
+                            "tillKind": {
+                              "type": "string",
+                              "enum": [
+                                "till",
+                                "paybill"
+                              ]
+                            },
+                            "till": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "kraPin": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "permit": {
+                              "type": "string",
+                              "enum": [
+                                "yes",
+                                "no"
+                              ]
+                            },
+                            "noPermitWhy": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "legalName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "home": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "areas": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "maxLength": 60
+                              },
+                              "maxItems": 40
+                            },
+                            "vehicle": {
+                              "type": "string",
+                              "enum": [
+                                "motorbike",
+                                "bicycle",
+                                "on_foot",
+                                "tuktuk",
+                                "car",
+                                "van"
+                              ]
+                            },
+                            "plate": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "model": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "emergencyName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "emergencyPhone": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "kinName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "kinPhone": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "kinRelation": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "payName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "payPhone": {
+                              "type": "string",
+                              "maxLength": 300
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        "idEnds": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "documents": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "national_id",
+                              "national_id_back",
+                              "profile_photo",
+                              "business_permit",
+                              "shop_front",
+                              "driving_licence",
+                              "insurance",
+                              "logbook"
+                            ]
+                          }
+                        },
+                        "asked": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "submittedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "decidedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "savedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "events": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "draft",
+                                  "submitted",
+                                  "pending_review",
+                                  "under_verification",
+                                  "info_required",
+                                  "approved",
+                                  "rejected",
+                                  "suspended",
+                                  "deactivated"
+                                ]
+                              },
+                              "note": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "at",
+                              "status",
+                              "note"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "reference",
+                        "role",
+                        "kind",
+                        "status",
+                        "step",
+                        "form",
+                        "idEnds",
+                        "documents",
+                        "asked",
+                        "note",
+                        "submittedAt",
+                        "decidedAt",
+                        "savedAt",
+                        "events"
+                      ]
+                    },
+                    "change": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "reference": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "business",
+                            "rider"
+                          ]
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "registration",
+                            "change"
+                          ]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "draft",
+                            "submitted",
+                            "pending_review",
+                            "under_verification",
+                            "info_required",
+                            "approved",
+                            "rejected",
+                            "suspended",
+                            "deactivated"
+                          ]
+                        },
+                        "step": {
+                          "type": "integer"
+                        },
+                        "form": {
+                          "type": "object",
+                          "properties": {
+                            "ownerName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "mpesaPhone": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "email": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "name": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "category": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "subcategories": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "maxLength": 40
+                              },
+                              "maxItems": 12
+                            },
+                            "phone": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "altName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "altPhone": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "estate": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "town": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "county": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "landmark": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "pin": {
+                              "type": "object",
+                              "properties": {
+                                "lng": {
+                                  "type": "number",
+                                  "minimum": -26,
+                                  "maximum": 58
+                                },
+                                "lat": {
+                                  "type": "number",
+                                  "minimum": -35,
+                                  "maximum": 38
+                                }
+                              },
+                              "required": [
+                                "lng",
+                                "lat"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "opensAt": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "closesAt": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "deliveryModes": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "kiosk_rider",
+                                  "own_staff",
+                                  "pickup"
+                                ]
+                              },
+                              "maxItems": 3
+                            },
+                            "tillKind": {
+                              "type": "string",
+                              "enum": [
+                                "till",
+                                "paybill"
+                              ]
+                            },
+                            "till": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "kraPin": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "permit": {
+                              "type": "string",
+                              "enum": [
+                                "yes",
+                                "no"
+                              ]
+                            },
+                            "noPermitWhy": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "legalName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "home": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "areas": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "maxLength": 60
+                              },
+                              "maxItems": 40
+                            },
+                            "vehicle": {
+                              "type": "string",
+                              "enum": [
+                                "motorbike",
+                                "bicycle",
+                                "on_foot",
+                                "tuktuk",
+                                "car",
+                                "van"
+                              ]
+                            },
+                            "plate": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "model": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "emergencyName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "emergencyPhone": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "kinName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "kinPhone": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "kinRelation": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "payName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "payPhone": {
+                              "type": "string",
+                              "maxLength": 300
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        "idEnds": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "documents": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "national_id",
+                              "national_id_back",
+                              "profile_photo",
+                              "business_permit",
+                              "shop_front",
+                              "driving_licence",
+                              "insurance",
+                              "logbook"
+                            ]
+                          }
+                        },
+                        "asked": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "submittedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "decidedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "savedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "events": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "draft",
+                                  "submitted",
+                                  "pending_review",
+                                  "under_verification",
+                                  "info_required",
+                                  "approved",
+                                  "rejected",
+                                  "suspended",
+                                  "deactivated"
+                                ]
+                              },
+                              "note": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "at",
+                              "status",
+                              "note"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "reference",
+                        "role",
+                        "kind",
+                        "status",
+                        "step",
+                        "form",
+                        "idEnds",
+                        "documents",
+                        "asked",
+                        "note",
+                        "submittedAt",
+                        "decidedAt",
+                        "savedAt",
+                        "events"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "registration",
+                    "change"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/registration/{role}/{kind}": {
+      "put": {
+        "summary": "Save the form as it is now, to go on with later on any phone. It isn’t sent to anyone.",
+        "tags": [
+          "Account"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "business",
+                "rider"
+              ]
+            },
+            "required": true,
+            "name": "role",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "registration",
+                "change"
+              ]
+            },
+            "required": true,
+            "name": "kind",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "step": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 12
+                  },
+                  "form": {
+                    "type": "object",
+                    "properties": {
+                      "ownerName": {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      "mpesaPhone": {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      "email": {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      "name": {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      "category": {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      "subcategories": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 40
+                        },
+                        "maxItems": 12
+                      },
+                      "phone": {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      "altName": {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      "altPhone": {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      "estate": {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      "town": {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      "county": {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      "landmark": {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      "pin": {
+                        "type": "object",
+                        "properties": {
+                          "lng": {
+                            "type": "number",
+                            "minimum": -26,
+                            "maximum": 58
+                          },
+                          "lat": {
+                            "type": "number",
+                            "minimum": -35,
+                            "maximum": 38
+                          }
+                        },
+                        "required": [
+                          "lng",
+                          "lat"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "opensAt": {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      "closesAt": {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      "deliveryModes": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "kiosk_rider",
+                            "own_staff",
+                            "pickup"
+                          ]
+                        },
+                        "maxItems": 3
+                      },
+                      "tillKind": {
+                        "type": "string",
+                        "enum": [
+                          "till",
+                          "paybill"
+                        ]
+                      },
+                      "till": {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      "kraPin": {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      "permit": {
+                        "type": "string",
+                        "enum": [
+                          "yes",
+                          "no"
+                        ]
+                      },
+                      "noPermitWhy": {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      "legalName": {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      "home": {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      "areas": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 60
+                        },
+                        "maxItems": 40
+                      },
+                      "vehicle": {
+                        "type": "string",
+                        "enum": [
+                          "motorbike",
+                          "bicycle",
+                          "on_foot",
+                          "tuktuk",
+                          "car",
+                          "van"
+                        ]
+                      },
+                      "plate": {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      "model": {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      "emergencyName": {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      "emergencyPhone": {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      "kinName": {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      "kinPhone": {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      "kinRelation": {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      "payName": {
+                        "type": "string",
+                        "maxLength": 300
+                      },
+                      "payPhone": {
+                        "type": "string",
+                        "maxLength": 300
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "idNumber": {
+                    "type": "string"
+                  },
+                  "documents": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "national_id",
+                            "national_id_back",
+                            "profile_photo",
+                            "business_permit",
+                            "shop_front",
+                            "driving_licence",
+                            "insurance",
+                            "logbook"
+                          ]
+                        },
+                        "key": {
+                          "type": "string",
+                          "maxLength": 120
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "key"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "maxItems": 8,
+                    "default": []
+                  }
+                },
+                "required": [
+                  "step",
+                  "form"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "registration": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "reference": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "business",
+                            "rider"
+                          ]
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "registration",
+                            "change"
+                          ]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "draft",
+                            "submitted",
+                            "pending_review",
+                            "under_verification",
+                            "info_required",
+                            "approved",
+                            "rejected",
+                            "suspended",
+                            "deactivated"
+                          ]
+                        },
+                        "step": {
+                          "type": "integer"
+                        },
+                        "form": {
+                          "type": "object",
+                          "properties": {
+                            "ownerName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "mpesaPhone": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "email": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "name": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "category": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "subcategories": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "maxLength": 40
+                              },
+                              "maxItems": 12
+                            },
+                            "phone": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "altName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "altPhone": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "estate": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "town": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "county": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "landmark": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "pin": {
+                              "type": "object",
+                              "properties": {
+                                "lng": {
+                                  "type": "number",
+                                  "minimum": -26,
+                                  "maximum": 58
+                                },
+                                "lat": {
+                                  "type": "number",
+                                  "minimum": -35,
+                                  "maximum": 38
+                                }
+                              },
+                              "required": [
+                                "lng",
+                                "lat"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "opensAt": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "closesAt": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "deliveryModes": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "kiosk_rider",
+                                  "own_staff",
+                                  "pickup"
+                                ]
+                              },
+                              "maxItems": 3
+                            },
+                            "tillKind": {
+                              "type": "string",
+                              "enum": [
+                                "till",
+                                "paybill"
+                              ]
+                            },
+                            "till": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "kraPin": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "permit": {
+                              "type": "string",
+                              "enum": [
+                                "yes",
+                                "no"
+                              ]
+                            },
+                            "noPermitWhy": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "legalName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "home": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "areas": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "maxLength": 60
+                              },
+                              "maxItems": 40
+                            },
+                            "vehicle": {
+                              "type": "string",
+                              "enum": [
+                                "motorbike",
+                                "bicycle",
+                                "on_foot",
+                                "tuktuk",
+                                "car",
+                                "van"
+                              ]
+                            },
+                            "plate": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "model": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "emergencyName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "emergencyPhone": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "kinName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "kinPhone": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "kinRelation": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "payName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "payPhone": {
+                              "type": "string",
+                              "maxLength": 300
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        "idEnds": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "documents": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "national_id",
+                              "national_id_back",
+                              "profile_photo",
+                              "business_permit",
+                              "shop_front",
+                              "driving_licence",
+                              "insurance",
+                              "logbook"
+                            ]
+                          }
+                        },
+                        "asked": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "submittedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "decidedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "savedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "events": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "draft",
+                                  "submitted",
+                                  "pending_review",
+                                  "under_verification",
+                                  "info_required",
+                                  "approved",
+                                  "rejected",
+                                  "suspended",
+                                  "deactivated"
+                                ]
+                              },
+                              "note": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "at",
+                              "status",
+                              "note"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "reference",
+                        "role",
+                        "kind",
+                        "status",
+                        "step",
+                        "form",
+                        "idEnds",
+                        "documents",
+                        "asked",
+                        "note",
+                        "submittedAt",
+                        "decidedAt",
+                        "savedAt",
+                        "events"
+                      ]
+                    },
+                    "change": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "reference": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "business",
+                            "rider"
+                          ]
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "registration",
+                            "change"
+                          ]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "draft",
+                            "submitted",
+                            "pending_review",
+                            "under_verification",
+                            "info_required",
+                            "approved",
+                            "rejected",
+                            "suspended",
+                            "deactivated"
+                          ]
+                        },
+                        "step": {
+                          "type": "integer"
+                        },
+                        "form": {
+                          "type": "object",
+                          "properties": {
+                            "ownerName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "mpesaPhone": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "email": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "name": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "category": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "subcategories": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "maxLength": 40
+                              },
+                              "maxItems": 12
+                            },
+                            "phone": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "altName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "altPhone": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "estate": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "town": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "county": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "landmark": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "pin": {
+                              "type": "object",
+                              "properties": {
+                                "lng": {
+                                  "type": "number",
+                                  "minimum": -26,
+                                  "maximum": 58
+                                },
+                                "lat": {
+                                  "type": "number",
+                                  "minimum": -35,
+                                  "maximum": 38
+                                }
+                              },
+                              "required": [
+                                "lng",
+                                "lat"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "opensAt": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "closesAt": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "deliveryModes": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "kiosk_rider",
+                                  "own_staff",
+                                  "pickup"
+                                ]
+                              },
+                              "maxItems": 3
+                            },
+                            "tillKind": {
+                              "type": "string",
+                              "enum": [
+                                "till",
+                                "paybill"
+                              ]
+                            },
+                            "till": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "kraPin": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "permit": {
+                              "type": "string",
+                              "enum": [
+                                "yes",
+                                "no"
+                              ]
+                            },
+                            "noPermitWhy": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "legalName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "home": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "areas": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "maxLength": 60
+                              },
+                              "maxItems": 40
+                            },
+                            "vehicle": {
+                              "type": "string",
+                              "enum": [
+                                "motorbike",
+                                "bicycle",
+                                "on_foot",
+                                "tuktuk",
+                                "car",
+                                "van"
+                              ]
+                            },
+                            "plate": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "model": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "emergencyName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "emergencyPhone": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "kinName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "kinPhone": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "kinRelation": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "payName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "payPhone": {
+                              "type": "string",
+                              "maxLength": 300
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        "idEnds": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "documents": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "national_id",
+                              "national_id_back",
+                              "profile_photo",
+                              "business_permit",
+                              "shop_front",
+                              "driving_licence",
+                              "insurance",
+                              "logbook"
+                            ]
+                          }
+                        },
+                        "asked": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "submittedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "decidedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "savedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "events": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "draft",
+                                  "submitted",
+                                  "pending_review",
+                                  "under_verification",
+                                  "info_required",
+                                  "approved",
+                                  "rejected",
+                                  "suspended",
+                                  "deactivated"
+                                ]
+                              },
+                              "note": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "at",
+                              "status",
+                              "note"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "reference",
+                        "role",
+                        "kind",
+                        "status",
+                        "step",
+                        "form",
+                        "idEnds",
+                        "documents",
+                        "asked",
+                        "note",
+                        "submittedAt",
+                        "decidedAt",
+                        "savedAt",
+                        "events"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "registration",
+                    "change"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/registration/{role}/{kind}/submit": {
+      "post": {
+        "summary": "Send the saved form to KIOSK. The role stays shut until staff approve it.",
+        "tags": [
+          "Account"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "business",
+                "rider"
+              ]
+            },
+            "required": true,
+            "name": "role",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "registration",
+                "change"
+              ]
+            },
+            "required": true,
+            "name": "kind",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "registration": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "reference": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "business",
+                            "rider"
+                          ]
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "registration",
+                            "change"
+                          ]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "draft",
+                            "submitted",
+                            "pending_review",
+                            "under_verification",
+                            "info_required",
+                            "approved",
+                            "rejected",
+                            "suspended",
+                            "deactivated"
+                          ]
+                        },
+                        "step": {
+                          "type": "integer"
+                        },
+                        "form": {
+                          "type": "object",
+                          "properties": {
+                            "ownerName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "mpesaPhone": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "email": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "name": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "category": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "subcategories": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "maxLength": 40
+                              },
+                              "maxItems": 12
+                            },
+                            "phone": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "altName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "altPhone": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "estate": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "town": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "county": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "landmark": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "pin": {
+                              "type": "object",
+                              "properties": {
+                                "lng": {
+                                  "type": "number",
+                                  "minimum": -26,
+                                  "maximum": 58
+                                },
+                                "lat": {
+                                  "type": "number",
+                                  "minimum": -35,
+                                  "maximum": 38
+                                }
+                              },
+                              "required": [
+                                "lng",
+                                "lat"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "opensAt": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "closesAt": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "deliveryModes": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "kiosk_rider",
+                                  "own_staff",
+                                  "pickup"
+                                ]
+                              },
+                              "maxItems": 3
+                            },
+                            "tillKind": {
+                              "type": "string",
+                              "enum": [
+                                "till",
+                                "paybill"
+                              ]
+                            },
+                            "till": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "kraPin": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "permit": {
+                              "type": "string",
+                              "enum": [
+                                "yes",
+                                "no"
+                              ]
+                            },
+                            "noPermitWhy": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "legalName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "home": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "areas": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "maxLength": 60
+                              },
+                              "maxItems": 40
+                            },
+                            "vehicle": {
+                              "type": "string",
+                              "enum": [
+                                "motorbike",
+                                "bicycle",
+                                "on_foot",
+                                "tuktuk",
+                                "car",
+                                "van"
+                              ]
+                            },
+                            "plate": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "model": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "emergencyName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "emergencyPhone": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "kinName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "kinPhone": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "kinRelation": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "payName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "payPhone": {
+                              "type": "string",
+                              "maxLength": 300
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        "idEnds": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "documents": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "national_id",
+                              "national_id_back",
+                              "profile_photo",
+                              "business_permit",
+                              "shop_front",
+                              "driving_licence",
+                              "insurance",
+                              "logbook"
+                            ]
+                          }
+                        },
+                        "asked": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "submittedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "decidedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "savedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "events": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "draft",
+                                  "submitted",
+                                  "pending_review",
+                                  "under_verification",
+                                  "info_required",
+                                  "approved",
+                                  "rejected",
+                                  "suspended",
+                                  "deactivated"
+                                ]
+                              },
+                              "note": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "at",
+                              "status",
+                              "note"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "reference",
+                        "role",
+                        "kind",
+                        "status",
+                        "step",
+                        "form",
+                        "idEnds",
+                        "documents",
+                        "asked",
+                        "note",
+                        "submittedAt",
+                        "decidedAt",
+                        "savedAt",
+                        "events"
+                      ]
+                    },
+                    "change": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "reference": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "business",
+                            "rider"
+                          ]
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "registration",
+                            "change"
+                          ]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "draft",
+                            "submitted",
+                            "pending_review",
+                            "under_verification",
+                            "info_required",
+                            "approved",
+                            "rejected",
+                            "suspended",
+                            "deactivated"
+                          ]
+                        },
+                        "step": {
+                          "type": "integer"
+                        },
+                        "form": {
+                          "type": "object",
+                          "properties": {
+                            "ownerName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "mpesaPhone": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "email": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "name": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "category": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "subcategories": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "maxLength": 40
+                              },
+                              "maxItems": 12
+                            },
+                            "phone": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "altName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "altPhone": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "estate": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "town": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "county": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "landmark": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "pin": {
+                              "type": "object",
+                              "properties": {
+                                "lng": {
+                                  "type": "number",
+                                  "minimum": -26,
+                                  "maximum": 58
+                                },
+                                "lat": {
+                                  "type": "number",
+                                  "minimum": -35,
+                                  "maximum": 38
+                                }
+                              },
+                              "required": [
+                                "lng",
+                                "lat"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "opensAt": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "closesAt": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "deliveryModes": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "kiosk_rider",
+                                  "own_staff",
+                                  "pickup"
+                                ]
+                              },
+                              "maxItems": 3
+                            },
+                            "tillKind": {
+                              "type": "string",
+                              "enum": [
+                                "till",
+                                "paybill"
+                              ]
+                            },
+                            "till": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "kraPin": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "permit": {
+                              "type": "string",
+                              "enum": [
+                                "yes",
+                                "no"
+                              ]
+                            },
+                            "noPermitWhy": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "legalName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "home": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "areas": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "maxLength": 60
+                              },
+                              "maxItems": 40
+                            },
+                            "vehicle": {
+                              "type": "string",
+                              "enum": [
+                                "motorbike",
+                                "bicycle",
+                                "on_foot",
+                                "tuktuk",
+                                "car",
+                                "van"
+                              ]
+                            },
+                            "plate": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "model": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "emergencyName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "emergencyPhone": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "kinName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "kinPhone": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "kinRelation": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "payName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "payPhone": {
+                              "type": "string",
+                              "maxLength": 300
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        "idEnds": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "documents": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "national_id",
+                              "national_id_back",
+                              "profile_photo",
+                              "business_permit",
+                              "shop_front",
+                              "driving_licence",
+                              "insurance",
+                              "logbook"
+                            ]
+                          }
+                        },
+                        "asked": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "submittedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "decidedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "savedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "events": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "draft",
+                                  "submitted",
+                                  "pending_review",
+                                  "under_verification",
+                                  "info_required",
+                                  "approved",
+                                  "rejected",
+                                  "suspended",
+                                  "deactivated"
+                                ]
+                              },
+                              "note": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "at",
+                              "status",
+                              "note"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "reference",
+                        "role",
+                        "kind",
+                        "status",
+                        "step",
+                        "form",
+                        "idEnds",
+                        "documents",
+                        "asked",
+                        "note",
+                        "submittedAt",
+                        "decidedAt",
+                        "savedAt",
+                        "events"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "registration",
+                    "change"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/registration/{role}/change": {
+      "delete": {
+        "summary": "Drop new details that aren’t being checked. The approved ones stay as they are.",
+        "tags": [
+          "Account"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "business",
+                "rider"
+              ]
+            },
+            "required": true,
+            "name": "role",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "registration": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "reference": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "business",
+                            "rider"
+                          ]
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "registration",
+                            "change"
+                          ]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "draft",
+                            "submitted",
+                            "pending_review",
+                            "under_verification",
+                            "info_required",
+                            "approved",
+                            "rejected",
+                            "suspended",
+                            "deactivated"
+                          ]
+                        },
+                        "step": {
+                          "type": "integer"
+                        },
+                        "form": {
+                          "type": "object",
+                          "properties": {
+                            "ownerName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "mpesaPhone": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "email": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "name": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "category": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "subcategories": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "maxLength": 40
+                              },
+                              "maxItems": 12
+                            },
+                            "phone": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "altName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "altPhone": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "estate": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "town": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "county": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "landmark": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "pin": {
+                              "type": "object",
+                              "properties": {
+                                "lng": {
+                                  "type": "number",
+                                  "minimum": -26,
+                                  "maximum": 58
+                                },
+                                "lat": {
+                                  "type": "number",
+                                  "minimum": -35,
+                                  "maximum": 38
+                                }
+                              },
+                              "required": [
+                                "lng",
+                                "lat"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "opensAt": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "closesAt": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "deliveryModes": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "kiosk_rider",
+                                  "own_staff",
+                                  "pickup"
+                                ]
+                              },
+                              "maxItems": 3
+                            },
+                            "tillKind": {
+                              "type": "string",
+                              "enum": [
+                                "till",
+                                "paybill"
+                              ]
+                            },
+                            "till": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "kraPin": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "permit": {
+                              "type": "string",
+                              "enum": [
+                                "yes",
+                                "no"
+                              ]
+                            },
+                            "noPermitWhy": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "legalName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "home": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "areas": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "maxLength": 60
+                              },
+                              "maxItems": 40
+                            },
+                            "vehicle": {
+                              "type": "string",
+                              "enum": [
+                                "motorbike",
+                                "bicycle",
+                                "on_foot",
+                                "tuktuk",
+                                "car",
+                                "van"
+                              ]
+                            },
+                            "plate": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "model": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "emergencyName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "emergencyPhone": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "kinName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "kinPhone": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "kinRelation": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "payName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "payPhone": {
+                              "type": "string",
+                              "maxLength": 300
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        "idEnds": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "documents": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "national_id",
+                              "national_id_back",
+                              "profile_photo",
+                              "business_permit",
+                              "shop_front",
+                              "driving_licence",
+                              "insurance",
+                              "logbook"
+                            ]
+                          }
+                        },
+                        "asked": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "submittedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "decidedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "savedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "events": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "draft",
+                                  "submitted",
+                                  "pending_review",
+                                  "under_verification",
+                                  "info_required",
+                                  "approved",
+                                  "rejected",
+                                  "suspended",
+                                  "deactivated"
+                                ]
+                              },
+                              "note": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "at",
+                              "status",
+                              "note"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "reference",
+                        "role",
+                        "kind",
+                        "status",
+                        "step",
+                        "form",
+                        "idEnds",
+                        "documents",
+                        "asked",
+                        "note",
+                        "submittedAt",
+                        "decidedAt",
+                        "savedAt",
+                        "events"
+                      ]
+                    },
+                    "change": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "reference": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "type": "string",
+                          "enum": [
+                            "business",
+                            "rider"
+                          ]
+                        },
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "registration",
+                            "change"
+                          ]
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "draft",
+                            "submitted",
+                            "pending_review",
+                            "under_verification",
+                            "info_required",
+                            "approved",
+                            "rejected",
+                            "suspended",
+                            "deactivated"
+                          ]
+                        },
+                        "step": {
+                          "type": "integer"
+                        },
+                        "form": {
+                          "type": "object",
+                          "properties": {
+                            "ownerName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "mpesaPhone": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "email": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "name": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "category": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "subcategories": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "maxLength": 40
+                              },
+                              "maxItems": 12
+                            },
+                            "phone": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "altName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "altPhone": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "estate": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "town": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "county": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "landmark": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "pin": {
+                              "type": "object",
+                              "properties": {
+                                "lng": {
+                                  "type": "number",
+                                  "minimum": -26,
+                                  "maximum": 58
+                                },
+                                "lat": {
+                                  "type": "number",
+                                  "minimum": -35,
+                                  "maximum": 38
+                                }
+                              },
+                              "required": [
+                                "lng",
+                                "lat"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "opensAt": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "closesAt": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "deliveryModes": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "enum": [
+                                  "kiosk_rider",
+                                  "own_staff",
+                                  "pickup"
+                                ]
+                              },
+                              "maxItems": 3
+                            },
+                            "tillKind": {
+                              "type": "string",
+                              "enum": [
+                                "till",
+                                "paybill"
+                              ]
+                            },
+                            "till": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "kraPin": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "permit": {
+                              "type": "string",
+                              "enum": [
+                                "yes",
+                                "no"
+                              ]
+                            },
+                            "noPermitWhy": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "legalName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "home": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "areas": {
+                              "type": "array",
+                              "items": {
+                                "type": "string",
+                                "maxLength": 60
+                              },
+                              "maxItems": 40
+                            },
+                            "vehicle": {
+                              "type": "string",
+                              "enum": [
+                                "motorbike",
+                                "bicycle",
+                                "on_foot",
+                                "tuktuk",
+                                "car",
+                                "van"
+                              ]
+                            },
+                            "plate": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "model": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "emergencyName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "emergencyPhone": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "kinName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "kinPhone": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "kinRelation": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "payName": {
+                              "type": "string",
+                              "maxLength": 300
+                            },
+                            "payPhone": {
+                              "type": "string",
+                              "maxLength": 300
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        "idEnds": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "documents": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "national_id",
+                              "national_id_back",
+                              "profile_photo",
+                              "business_permit",
+                              "shop_front",
+                              "driving_licence",
+                              "insurance",
+                              "logbook"
+                            ]
+                          }
+                        },
+                        "asked": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "submittedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "decidedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "savedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "events": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "status": {
+                                "type": "string",
+                                "enum": [
+                                  "draft",
+                                  "submitted",
+                                  "pending_review",
+                                  "under_verification",
+                                  "info_required",
+                                  "approved",
+                                  "rejected",
+                                  "suspended",
+                                  "deactivated"
+                                ]
+                              },
+                              "note": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "at",
+                              "status",
+                              "note"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "reference",
+                        "role",
+                        "kind",
+                        "status",
+                        "step",
+                        "form",
+                        "idEnds",
+                        "documents",
+                        "asked",
+                        "note",
+                        "submittedAt",
+                        "decidedAt",
+                        "savedAt",
+                        "events"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "registration",
+                    "change"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/notices": {
+      "get": {
+        "summary": "Messages from KIOSK kept in this app, newest first",
+        "tags": [
+          "Account"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "notices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "body": {
+                            "type": "string"
+                          },
+                          "path": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "read": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "at",
+                          "title",
+                          "body",
+                          "path",
+                          "read"
+                        ]
+                      }
+                    },
+                    "unread": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "notices",
+                    "unread"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/me/notices/read": {
+      "post": {
+        "summary": "Mark every message in this app as read",
+        "tags": [
+          "Account"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "notices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "body": {
+                            "type": "string"
+                          },
+                          "path": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "read": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "at",
+                          "title",
+                          "body",
+                          "path",
+                          "read"
+                        ]
+                      }
+                    },
+                    "unread": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "notices",
+                    "unread"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/me/applications": {
       "post": {
-        "summary": "Apply for the business or rider role",
+        "summary": "Apply with the short form of older apps. Newer ones use /v1/me/registration.",
         "tags": [
           "Account"
         ],
@@ -2645,10 +6222,13 @@
                               "type": "string",
                               "enum": [
                                 "national_id",
+                                "national_id_back",
+                                "profile_photo",
                                 "business_permit",
                                 "shop_front",
                                 "driving_licence",
-                                "insurance"
+                                "insurance",
+                                "logbook"
                               ]
                             },
                             "key": {
@@ -2695,6 +6275,7 @@
                         "enum": [
                           "motorbike",
                           "bicycle",
+                          "on_foot",
                           "tuktuk",
                           "car",
                           "van"
@@ -2717,10 +6298,13 @@
                               "type": "string",
                               "enum": [
                                 "national_id",
+                                "national_id_back",
+                                "profile_photo",
                                 "business_permit",
                                 "shop_front",
                                 "driving_licence",
-                                "insurance"
+                                "insurance",
+                                "logbook"
                               ]
                             },
                             "key": {
@@ -5931,6 +9515,7 @@
                         "enum": [
                           "motorbike",
                           "bicycle",
+                          "on_foot",
                           "tuktuk",
                           "car",
                           "van"
@@ -7809,6 +11394,7 @@
                           "enum": [
                             "motorbike",
                             "bicycle",
+                            "on_foot",
                             "tuktuk",
                             "car",
                             "van"
@@ -8626,6 +12212,7 @@
                           "enum": [
                             "motorbike",
                             "bicycle",
+                            "on_foot",
                             "tuktuk",
                             "car",
                             "van"
@@ -9254,6 +12841,7 @@
                           "enum": [
                             "motorbike",
                             "bicycle",
+                            "on_foot",
                             "tuktuk",
                             "car",
                             "van"
@@ -11811,6 +15399,7 @@
                           "enum": [
                             "motorbike",
                             "bicycle",
+                            "on_foot",
                             "tuktuk",
                             "car",
                             "van"
@@ -26355,6 +29944,7 @@
                       "enum": [
                         "motorbike",
                         "bicycle",
+                        "on_foot",
                         "tuktuk",
                         "car",
                         "van"
@@ -26587,6 +30177,7 @@
                       "enum": [
                         "motorbike",
                         "bicycle",
+                        "on_foot",
                         "tuktuk",
                         "car",
                         "van"
@@ -26916,6 +30507,7 @@
                       "enum": [
                         "motorbike",
                         "bicycle",
+                        "on_foot",
                         "tuktuk",
                         "car",
                         "van"
@@ -32238,6 +35830,8 @@
                               "ledger",
                               "cash",
                               "tills",
+                              "verify_businesses",
+                              "verify_riders",
                               "suspend",
                               "dispatch",
                               "staff",
@@ -33431,6 +37025,8 @@
                           "ledger",
                           "cash",
                           "tills",
+                          "verify_businesses",
+                          "verify_riders",
                           "suspend",
                           "dispatch",
                           "staff",
@@ -33533,6 +37129,21 @@
                         ]
                       }
                     },
+                    "applications": {
+                      "type": "object",
+                      "properties": {
+                        "business": {
+                          "type": "integer"
+                        },
+                        "rider": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "business",
+                        "rider"
+                      ]
+                    },
                     "categories": {
                       "type": "array",
                       "items": {
@@ -33613,6 +37224,7 @@
                     "requests",
                     "country",
                     "zones",
+                    "applications",
                     "categories"
                   ]
                 }
@@ -33792,9 +37404,9 @@
     },
     "/v1/admin/applications": {
       "get": {
-        "summary": "Business or rider applications, oldest first",
+        "summary": "Business or rider registrations: the ones that wait, all of them, or one status",
         "tags": [
-          "Admin"
+          "Admin: applications"
         ],
         "security": [
           {
@@ -33818,15 +37430,32 @@
           {
             "schema": {
               "type": "string",
-              "enum": [
-                "pending",
-                "approved",
-                "rejected"
-              ],
-              "default": "pending"
+              "maxLength": 30,
+              "default": "waiting"
             },
             "required": false,
-            "name": "status",
+            "name": "view",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 80,
+              "default": ""
+            },
+            "required": false,
+            "name": "q",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1
+            },
+            "required": false,
+            "name": "page",
             "in": "query"
           }
         ],
@@ -33838,7 +37467,7 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "applications": {
+                    "rows": {
                       "type": "array",
                       "items": {
                         "type": "object",
@@ -33847,6 +37476,9 @@
                             "type": "string",
                             "pattern": "^[0-9a-f]{24}$"
                           },
+                          "reference": {
+                            "type": "string"
+                          },
                           "role": {
                             "type": "string",
                             "enum": [
@@ -33854,159 +37486,99 @@
                               "rider"
                             ]
                           },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "registration",
+                              "change"
+                            ]
+                          },
                           "status": {
                             "type": "string",
                             "enum": [
-                              "pending",
+                              "draft",
+                              "submitted",
+                              "pending_review",
+                              "under_verification",
+                              "info_required",
                               "approved",
-                              "rejected"
+                              "rejected",
+                              "suspended",
+                              "deactivated"
                             ]
                           },
+                          "title": {
+                            "type": "string"
+                          },
+                          "applicant": {
+                            "type": "string"
+                          },
+                          "phone": {
+                            "type": "string"
+                          },
+                          "about": {
+                            "type": "string"
+                          },
                           "submittedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "updatedAt": {
                             "type": "string",
                             "format": "date-time"
                           },
-                          "applicant": {
-                            "type": "object",
-                            "properties": {
-                              "name": {
-                                "type": "string"
-                              },
-                              "phone": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "name",
-                              "phone"
-                            ]
-                          },
-                          "subjectId": {
-                            "type": "string",
-                            "pattern": "^[0-9a-f]{24}$"
-                          },
-                          "documents": {
-                            "type": "array",
-                            "items": {
-                              "type": "string",
-                              "enum": [
-                                "national_id",
-                                "business_permit",
-                                "shop_front",
-                                "driving_licence",
-                                "insurance"
-                              ]
-                            }
-                          },
-                          "missing": {
-                            "type": "array",
-                            "items": {
-                              "type": "string",
-                              "enum": [
-                                "national_id",
-                                "business_permit",
-                                "shop_front",
-                                "driving_licence",
-                                "insurance"
-                              ]
-                            }
-                          },
-                          "note": {
+                          "reviewer": {
                             "type": [
                               "string",
                               "null"
                             ]
                           },
-                          "business": {
-                            "type": [
-                              "object",
-                              "null"
-                            ],
-                            "properties": {
-                              "name": {
-                                "type": "string"
-                              },
-                              "category": {
-                                "type": "string",
-                                "pattern": "^[a-z][a-z0-9_]{1,39}$"
-                              },
-                              "estate": {
-                                "type": "string",
-                                "minLength": 2,
-                                "maxLength": 60
-                              },
-                              "landmark": {
-                                "type": "string"
-                              },
-                              "till": {
-                                "type": "string"
-                              },
-                              "kraPin": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "name",
-                              "category",
-                              "estate",
-                              "landmark",
-                              "till",
-                              "kraPin"
-                            ]
-                          },
-                          "rider": {
-                            "type": [
-                              "object",
-                              "null"
-                            ],
-                            "properties": {
-                              "vehicle": {
-                                "type": "string",
-                                "enum": [
-                                  "motorbike",
-                                  "bicycle",
-                                  "tuktuk",
-                                  "car",
-                                  "van"
-                                ]
-                              },
-                              "plate": {
-                                "type": [
-                                  "string",
-                                  "null"
-                                ]
-                              },
-                              "estate": {
-                                "type": "string",
-                                "minLength": 2,
-                                "maxLength": 60
-                              }
-                            },
-                            "required": [
-                              "vehicle",
-                              "plate",
-                              "estate"
-                            ]
+                          "missing": {
+                            "type": "integer"
                           }
                         },
                         "required": [
                           "id",
+                          "reference",
                           "role",
+                          "kind",
                           "status",
-                          "submittedAt",
+                          "title",
                           "applicant",
-                          "subjectId",
-                          "documents",
-                          "missing",
-                          "note",
-                          "business",
-                          "rider"
+                          "phone",
+                          "about",
+                          "submittedAt",
+                          "updatedAt",
+                          "reviewer",
+                          "missing"
                         ]
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "page": {
+                      "type": "integer"
+                    },
+                    "pageSize": {
+                      "type": "integer"
+                    },
+                    "counts": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer"
                       }
                     }
                   },
                   "required": [
-                    "applications"
+                    "rows",
+                    "total",
+                    "page",
+                    "pageSize",
+                    "counts"
                   ]
                 }
               }
@@ -34061,11 +37633,429 @@
         }
       }
     },
-    "/v1/admin/applications/{id}/decision": {
-      "post": {
-        "summary": "Approve or reject an application",
+    "/v1/admin/applications/{id}": {
+      "get": {
+        "summary": "One registration: its details with the private ones hidden, what to look at, and its whole history",
         "tags": [
-          "Admin"
+          "Admin: applications"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{24}$"
+                    },
+                    "reference": {
+                      "type": "string"
+                    },
+                    "role": {
+                      "type": "string",
+                      "enum": [
+                        "business",
+                        "rider"
+                      ]
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "registration",
+                        "change"
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "draft",
+                        "submitted",
+                        "pending_review",
+                        "under_verification",
+                        "info_required",
+                        "approved",
+                        "rejected",
+                        "suspended",
+                        "deactivated"
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "applicant": {
+                      "type": "string"
+                    },
+                    "phone": {
+                      "type": "string"
+                    },
+                    "about": {
+                      "type": "string"
+                    },
+                    "submittedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "updatedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "reviewer": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "missing": {
+                      "type": "integer"
+                    },
+                    "accountId": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{24}$"
+                    },
+                    "subjectId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "pattern": "^[0-9a-f]{24}$"
+                    },
+                    "facts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "string"
+                          },
+                          "before": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "label",
+                          "value",
+                          "before"
+                        ]
+                      }
+                    },
+                    "pin": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "lng": {
+                          "type": "number"
+                        },
+                        "lat": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "lng",
+                        "lat"
+                      ]
+                    },
+                    "documents": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "national_id",
+                              "national_id_back",
+                              "profile_photo",
+                              "business_permit",
+                              "shop_front",
+                              "driving_licence",
+                              "insurance",
+                              "logbook"
+                            ]
+                          },
+                          "at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "isNew": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "type",
+                          "at",
+                          "isNew"
+                        ]
+                      }
+                    },
+                    "gaps": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "key": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "key",
+                          "label"
+                        ]
+                      }
+                    },
+                    "flags": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "title": {
+                            "type": "string"
+                          },
+                          "detail": {
+                            "type": "string"
+                          },
+                          "innocent": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "title",
+                          "detail",
+                          "innocent"
+                        ]
+                      }
+                    },
+                    "asked": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "note": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "draft",
+                              "submitted",
+                              "pending_review",
+                              "under_verification",
+                              "info_required",
+                              "approved",
+                              "rejected",
+                              "suspended",
+                              "deactivated"
+                            ]
+                          },
+                          "note": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "from": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "draft",
+                              "submitted",
+                              "pending_review",
+                              "under_verification",
+                              "info_required",
+                              "approved",
+                              "rejected",
+                              "suspended",
+                              "deactivated",
+                              null
+                            ]
+                          },
+                          "by": {
+                            "type": "string"
+                          },
+                          "detail": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "at",
+                          "status",
+                          "note",
+                          "from",
+                          "by",
+                          "detail"
+                        ]
+                      }
+                    },
+                    "decidedBy": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "decidedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "grant": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "pending",
+                        "approved",
+                        "rejected",
+                        null
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "reference",
+                    "role",
+                    "kind",
+                    "status",
+                    "title",
+                    "applicant",
+                    "phone",
+                    "about",
+                    "submittedAt",
+                    "updatedAt",
+                    "reviewer",
+                    "missing",
+                    "accountId",
+                    "subjectId",
+                    "facts",
+                    "pin",
+                    "documents",
+                    "gaps",
+                    "flags",
+                    "asked",
+                    "note",
+                    "events",
+                    "decidedBy",
+                    "decidedAt",
+                    "grant"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/applications/{id}/act": {
+      "post": {
+        "summary": "Start a review, ask for more, approve or reject; later suspend, reactivate or deactivate",
+        "tags": [
+          "Admin: applications"
         ],
         "security": [
           {
@@ -34092,22 +38082,121 @@
                   {
                     "type": "object",
                     "properties": {
-                      "decision": {
+                      "do": {
                         "type": "string",
                         "enum": [
-                          "approve"
+                          "start"
                         ]
                       }
                     },
                     "required": [
-                      "decision"
+                      "do"
                     ],
                     "additionalProperties": false
                   },
                   {
                     "type": "object",
                     "properties": {
-                      "decision": {
+                      "do": {
+                        "type": "string",
+                        "enum": [
+                          "ask"
+                        ]
+                      },
+                      "note": {
+                        "type": "string",
+                        "minLength": 5,
+                        "maxLength": 300
+                      },
+                      "asked": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "ownerName",
+                            "mpesaPhone",
+                            "email",
+                            "name",
+                            "category",
+                            "subcategories",
+                            "phone",
+                            "altName",
+                            "altPhone",
+                            "estate",
+                            "town",
+                            "county",
+                            "landmark",
+                            "pin",
+                            "opensAt",
+                            "closesAt",
+                            "deliveryModes",
+                            "tillKind",
+                            "till",
+                            "kraPin",
+                            "permit",
+                            "noPermitWhy",
+                            "legalName",
+                            "home",
+                            "areas",
+                            "vehicle",
+                            "plate",
+                            "model",
+                            "emergencyName",
+                            "emergencyPhone",
+                            "kinName",
+                            "kinPhone",
+                            "kinRelation",
+                            "payName",
+                            "payPhone",
+                            "idNumber",
+                            "national_id",
+                            "national_id_back",
+                            "profile_photo",
+                            "business_permit",
+                            "shop_front",
+                            "driving_licence",
+                            "insurance",
+                            "logbook"
+                          ]
+                        },
+                        "maxItems": 20,
+                        "default": []
+                      }
+                    },
+                    "required": [
+                      "do",
+                      "note"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "do": {
+                        "type": "string",
+                        "enum": [
+                          "approve"
+                        ]
+                      },
+                      "checked": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 20
+                        },
+                        "maxItems": 10
+                      }
+                    },
+                    "required": [
+                      "do",
+                      "checked"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "do": {
                         "type": "string",
                         "enum": [
                           "reject"
@@ -34120,7 +38209,70 @@
                       }
                     },
                     "required": [
-                      "decision",
+                      "do",
+                      "note"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "do": {
+                        "type": "string",
+                        "enum": [
+                          "suspend"
+                        ]
+                      },
+                      "note": {
+                        "type": "string",
+                        "minLength": 5,
+                        "maxLength": 300
+                      }
+                    },
+                    "required": [
+                      "do",
+                      "note"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "do": {
+                        "type": "string",
+                        "enum": [
+                          "reactivate"
+                        ]
+                      },
+                      "note": {
+                        "type": "string",
+                        "minLength": 5,
+                        "maxLength": 300
+                      }
+                    },
+                    "required": [
+                      "do",
+                      "note"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "do": {
+                        "type": "string",
+                        "enum": [
+                          "deactivate"
+                        ]
+                      },
+                      "note": {
+                        "type": "string",
+                        "minLength": 5,
+                        "maxLength": 300
+                      }
+                    },
+                    "required": [
+                      "do",
                       "note"
                     ],
                     "additionalProperties": false
@@ -34145,15 +38297,140 @@
                     "status": {
                       "type": "string",
                       "enum": [
-                        "pending",
+                        "draft",
+                        "submitted",
+                        "pending_review",
+                        "under_verification",
+                        "info_required",
                         "approved",
-                        "rejected"
+                        "rejected",
+                        "suspended",
+                        "deactivated"
                       ]
                     }
                   },
                   "required": [
                     "id",
                     "status"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/applications/{id}/document": {
+      "post": {
+        "summary": "A link to one of its documents that stops working after five minutes",
+        "tags": [
+          "Admin: applications"
+        ],
+        "security": [
+          {
+            "session": [],
+            "service": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "national_id",
+                      "national_id_back",
+                      "profile_photo",
+                      "business_permit",
+                      "shop_front",
+                      "driving_licence",
+                      "insurance",
+                      "logbook"
+                    ]
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "url": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "url"
                   ]
                 }
               }
@@ -38101,10 +42378,13 @@
                             "type": "string",
                             "enum": [
                               "national_id",
+                              "national_id_back",
+                              "profile_photo",
                               "business_permit",
                               "shop_front",
                               "driving_licence",
-                              "insurance"
+                              "insurance",
+                              "logbook"
                             ]
                           },
                           "verified": {
@@ -38699,10 +42979,13 @@
                     "type": "string",
                     "enum": [
                       "national_id",
+                      "national_id_back",
+                      "profile_photo",
                       "business_permit",
                       "shop_front",
                       "driving_licence",
-                      "insurance"
+                      "insurance",
+                      "logbook"
                     ]
                   }
                 },
@@ -38827,10 +43110,13 @@
                     "type": "string",
                     "enum": [
                       "national_id",
+                      "national_id_back",
+                      "profile_photo",
                       "business_permit",
                       "shop_front",
                       "driving_licence",
-                      "insurance"
+                      "insurance",
+                      "logbook"
                     ]
                   },
                   "expiresOn": {
@@ -38991,6 +43277,7 @@
                             "enum": [
                               "motorbike",
                               "bicycle",
+                              "on_foot",
                               "tuktuk",
                               "car",
                               "van"
@@ -39186,6 +43473,7 @@
                       "enum": [
                         "motorbike",
                         "bicycle",
+                        "on_foot",
                         "tuktuk",
                         "car",
                         "van"
@@ -39246,10 +43534,13 @@
                             "type": "string",
                             "enum": [
                               "national_id",
+                              "national_id_back",
+                              "profile_photo",
                               "business_permit",
                               "shop_front",
                               "driving_licence",
-                              "insurance"
+                              "insurance",
+                              "logbook"
                             ]
                           },
                           "verified": {
@@ -46931,10 +51222,13 @@
                             "type": "string",
                             "enum": [
                               "national_id",
+                              "national_id_back",
+                              "profile_photo",
                               "business_permit",
                               "shop_front",
                               "driving_licence",
-                              "insurance"
+                              "insurance",
+                              "logbook"
                             ]
                           },
                           "expiresAt": {
@@ -47041,10 +51335,13 @@
                     "type": "string",
                     "enum": [
                       "national_id",
+                      "national_id_back",
+                      "profile_photo",
                       "business_permit",
                       "shop_front",
                       "driving_licence",
-                      "insurance"
+                      "insurance",
+                      "logbook"
                     ]
                   }
                 },
@@ -51145,7 +55442,8 @@
                       "customer",
                       "business",
                       "rider",
-                      "recipient"
+                      "recipient",
+                      "application"
                     ]
                   },
                   "id": {
@@ -53789,6 +58087,8 @@
                           "ledger",
                           "cash",
                           "tills",
+                          "verify_businesses",
+                          "verify_riders",
                           "suspend",
                           "dispatch",
                           "staff",
@@ -56320,6 +60620,8 @@
                                 "ledger",
                                 "cash",
                                 "tills",
+                                "verify_businesses",
+                                "verify_riders",
                                 "suspend",
                                 "dispatch",
                                 "staff",
@@ -56421,6 +60723,8 @@
                                 "ledger",
                                 "cash",
                                 "tills",
+                                "verify_businesses",
+                                "verify_riders",
                                 "suspend",
                                 "dispatch",
                                 "staff",
@@ -56659,6 +60963,8 @@
                         "ledger",
                         "cash",
                         "tills",
+                        "verify_businesses",
+                        "verify_riders",
                         "suspend",
                         "dispatch",
                         "staff",
@@ -56678,7 +60984,7 @@
                         "exports"
                       ]
                     },
-                    "maxItems": 23
+                    "maxItems": 25
                   },
                   "without": {
                     "type": "array",
@@ -56909,6 +61215,8 @@
                         "ledger",
                         "cash",
                         "tills",
+                        "verify_businesses",
+                        "verify_riders",
                         "suspend",
                         "dispatch",
                         "staff",
@@ -56928,7 +61236,7 @@
                         "exports"
                       ]
                     },
-                    "maxItems": 23
+                    "maxItems": 25
                   },
                   "without": {
                     "type": "array",

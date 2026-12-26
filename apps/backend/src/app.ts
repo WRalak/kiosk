@@ -12,6 +12,7 @@ import { createErrorHandler, notFoundHandler, tooMany } from './http/errors';
 import { deviceOf } from './middleware/device';
 import { Api } from './http/route';
 import { adminRoutes } from './modules/admin';
+import { applicationRoutes } from './modules/applications';
 import { consoleMoneyRoutes } from './modules/console-money';
 import { consoleTeamRoutes } from './modules/console-team';
 import { consoleGoodsRoutes } from './modules/console-goods';
@@ -126,6 +127,7 @@ export function buildApi(deps: Deps): Api {
   rewardRoutes(api, deps);
   trackingRoutes(api, deps);
   adminRoutes(api, deps);
+  applicationRoutes(api, deps);
   consoleOpsRoutes(api, deps);
   consoleGoodsRoutes(api, deps);
   consoleMoneyRoutes(api, deps);

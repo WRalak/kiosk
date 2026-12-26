@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import { sweepExpired } from '../database/model';
 import type { Deps } from '../app';
 import { acrossCountries } from '../country';
+import { dropOldDrafts, forgetRegistrations } from './registration-record';
 import { Contact, Purge } from '../models/care';
 import { RiskEvent } from '../models/recipients';
 import { Upload } from '../models/delivery';
@@ -27,7 +28,7 @@ export async function purgeDeletedAccounts(
     }
     await Rider.updateOne(
       { accountId },
-      { $set: { documents: [] }, $unset: { plate: 1, lastLocation: 1, emergency: 1 } },
+      { $set: { documents: [] }, $unset: { plate: 1, lastLocation: 1, emergency: 1, payPhone: 1 } },
     );
     await Order.updateMany(
       { customerId: accountId },
@@ -57,6 +58,7 @@ export async function purgeDeletedAccounts(
     );
     await RiskEvent.updateMany({ accountId }, { $unset: { phoneHash: 1, note: 1 } });
     await Contact.deleteMany({ accountId });
+    await forgetRegistrations(accountId);
     const owned = await Staff.distinct('businessId', { accountId, staffRole: 'owner' });
     await Business.updateMany(
       { id: { $in: owned } },
@@ -64,6 +66,7 @@ export async function purgeDeletedAccounts(
     );
     await Account.updateOne({ id: accountId }, { $set: { 'deletion.purgedAt': now } });
   }
+  await dropOldDrafts({ storage }, now);
   return due.length;
 }
 

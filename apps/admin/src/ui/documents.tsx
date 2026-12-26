@@ -4,11 +4,14 @@ import { Act } from './act';
 import { Chip } from './parts';
 
 export const DOCUMENTS: Record<DocumentType, string> = {
-  national_id: 'National ID',
+  national_id: 'National ID, front',
+  national_id_back: 'National ID, back',
+  profile_photo: 'Photo of the rider',
   business_permit: 'Single business permit',
   shop_front: 'Shop front photo',
   driving_licence: 'Driving licence',
   insurance: 'Motor insurance',
+  logbook: 'Logbook',
 };
 /** Links open one private file for five minutes, and each opening is audited. */
 export function Documents({

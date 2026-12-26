@@ -1,64 +1,78 @@
-import { REQUIRED_DOCUMENTS, type DocumentType } from '@kiosk/shared-types';
+import type { DocumentType } from '@kiosk/shared-types';
 import { useMutation } from '@tanstack/react-query';
 import { Camera, Check, FileText } from './icons';
-import { View } from 'react-native';
+import { Image, View } from 'react-native';
 import { t } from './i18n';
 import { chooseFile, takePhoto, upload, type Picked } from './files';
 import { message } from './states';
-import { Button, Card, colors, ErrorText, Row, Text } from '.';
+import { Badge, Button, Card, colors, ErrorText, Row, Text } from '.';
 
-export type Sent = Partial<Record<DocumentType, string>>;
-export const documentList = (sent: Sent) =>
-  Object.entries(sent).map(([type, key]) => ({ type: type as DocumentType, key }));
-export const missing = (kind: keyof typeof REQUIRED_DOCUMENTS, sent: Sent) =>
-  REQUIRED_DOCUMENTS[kind].some((type) => !sent[type]);
+/** A document as this phone knows it: one sent just now has its key and picture, an earlier one is only `true`. */
+export type SentDocument = { key: string; uri: string; type: string } | true;
 
 /** One document of an application. It goes to private storage as soon as it is picked. */
 export function DocumentCard({
   type,
   sent,
+  optional = false,
+  onFile = false,
+  error,
   onSent,
 }: {
   type: DocumentType;
-  sent: Sent;
-  onSent: (key: string) => void;
+  sent: SentDocument | undefined;
+  optional?: boolean;
+  /** KIOSK has one already, so it is only sent again when it changed. */
+  onFile?: boolean;
+  error?: string | undefined;
+  onSent: (file: Exclude<SentDocument, true>) => void;
 }) {
-  const done = Boolean(sent[type]);
   const send = useMutation({
     mutationFn: async (pick: () => Promise<Picked | null>) => {
       const file = await pick();
-      return file && upload('document', file);
+      return file && { key: await upload('document', file), uri: file.uri, type: file.type };
     },
-    onSuccess: (key) => key && onSent(key),
+    onSuccess: (file) => file && onSent(file),
   });
-  const Icon = done ? Check : FileText;
+  const has = sent || onFile;
+  const Icon = has ? Check : FileText;
+  const picture = sent && sent !== true && sent.type.startsWith('image/') ? sent.uri : null;
   return (
-    <Card>
+    <Card style={error ? { borderWidth: 1, borderColor: colors.red } : undefined}>
       <Row gap={12}>
         <View
           style={{
             width: 40,
             height: 40,
             borderRadius: 12,
-            backgroundColor: done ? colors.greenTint : colors.sand,
+            backgroundColor: has ? colors.greenTint : colors.sand,
             alignItems: 'center',
             justifyContent: 'center',
           }}
         >
-          <Icon size={20} color={done ? colors.green : colors.charcoal} />
+          <Icon size={20} color={has ? colors.green : colors.charcoal} />
         </View>
         <View style={{ flex: 1 }}>
           <Text v="strong">{t(`doc.${type}`)}</Text>
-          <Text v="tiny">{t(done ? 'doc.sent' : `doc.${type}Note`)}</Text>
+          <Text v="tiny">{t(sent ? 'doc.sent' : onFile ? 'doc.onFile' : `doc.${type}Note`)}</Text>
         </View>
+        {optional && !sent && <Badge label={t('doc.optional')} tone="sand" />}
       </Row>
+      {picture && (
+        <Image
+          source={{ uri: picture }}
+          resizeMode="contain"
+          accessibilityLabel={t('doc.preview', { doc: t(`doc.${type}`) })}
+          style={{ height: 180, borderRadius: 12, backgroundColor: colors.sand }}
+        />
+      )}
       <Row>
         <Button
           small
           kind="quiet"
           icon={Camera}
           style={{ flex: 1 }}
-          label={t(done ? 'doc.retake' : 'doc.take')}
+          label={t(sent ? 'doc.retake' : 'doc.take')}
           busy={send.isPending && send.variables === takePhoto}
           disabled={send.isPending}
           onPress={() => send.mutate(takePhoto)}
@@ -73,7 +87,7 @@ export function DocumentCard({
           onPress={() => send.mutate(chooseFile)}
         />
       </Row>
-      {send.error && <ErrorText>{message(send.error)}</ErrorText>}
+      {(send.error || error) && <ErrorText>{send.error ? message(send.error) : error}</ErrorText>}
     </Card>
   );
 }

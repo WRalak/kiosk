@@ -4,6 +4,8 @@ import { MODELS } from './database/model';
 import { ADMIN_ROLES, ADMIN_ROLE_LABELS, ESTATE_CENTRES } from '@kiosk/shared-types';
 import type { Category, Estate, StaffRole } from '@kiosk/shared-types';
 import { randomBytes } from 'node:crypto';
+import { sql } from 'drizzle-orm';
+import { rows } from './database/model';
 import { AdminUser } from './models/admin';
 import { Address, Promotion } from './models/commerce';
 import { Account, RoleGrant } from './models/identity';
@@ -335,6 +337,9 @@ export async function seed(vault: Vault): Promise<AdminLogin[]> {
     await Account.updateOne({ id: account.id }, { $set: { activeRole: 'rider' } });
   }
   await Account.updateOne({ phone: '254711000003' }, { $set: { activeRole: 'customer' } });
+
+  // The same record of each registration that businesses and riders who apply have.
+  await rows(sql`select file_registrations()`);
 
   await Promotion.create([
     {

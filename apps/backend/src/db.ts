@@ -5,7 +5,7 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import pg from 'pg';
 import { closePool, DatabaseError, isDbDown, isOpen, openPool, run } from './database/client';
 
-export { isDbDown, isDuplicate, transaction, type Tx } from './database/client';
+export { DatabaseError, isDbDown, isDuplicate, transaction, type Tx } from './database/client';
 export { newId } from './database/columns';
 export { rows } from './database/model';
 

@@ -161,7 +161,13 @@ export async function prepareBatch(payeeType: Payee, actor: string): Promise<Pay
       const account = await Account.findById(r.accountId);
       if (account && !account.deletion)
         made.push(
-          await prepareOne('rider', r.id, { channel: 'b2c', to: account.phone }, minimumPayout, actor),
+          await prepareOne(
+            'rider',
+            r.id,
+            { channel: 'b2c', to: r.payPhone ?? account.phone },
+            minimumPayout,
+            actor,
+          ),
         );
     }
   return made.filter((p) => p !== null);

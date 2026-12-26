@@ -1,6 +1,7 @@
 import type { Role } from '@kiosk/shared-types';
 import type { Deps } from '../app';
 import { Account, Session, type AccountDoc } from '../models/identity';
+import { Notice } from '../models/registration';
 
 export interface Message {
   title: string;
@@ -83,4 +84,10 @@ export async function notify(
 ): Promise<void> {
   const accounts = await Account.find({ id: { $in: accountIds }, deletion: { $exists: false } });
   await Promise.all(accounts.map((account) => deliver(deps, account, message, options)));
+}
+
+/** The same, and kept in the app too, for whoever has notifications off or deleted the SMS. */
+export async function remember(deps: Deps, accountId: string, app: Role, message: Message): Promise<void> {
+  await Notice.create({ accountId, app, ...message });
+  await notify(deps, [accountId], message, { to: app, sms: true });
 }

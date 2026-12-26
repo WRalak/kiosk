@@ -64,7 +64,9 @@ describe('every route', () => {
   it('needs a session', async () => {
     const closed = routes.filter((r) => !r.open);
     expect(closed.length).toBeGreaterThan(100);
-    for (const r of closed) {
+    for (const [i, r] of closed.entries()) {
+      // There are more routes than one made-up session may ask in a minute, so a fresh server takes over.
+      if (i % 200 === 199) app = createApp(deps);
       const bare = await request(app)[r.method](r.url).send({});
       expect(bare.status, `${r.method} ${r.path}`).toBe(401);
       const again = request(app)[r.method](r.url);

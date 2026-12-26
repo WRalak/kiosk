@@ -57,7 +57,8 @@ export function marketRoutes(api: Api, deps: Deps): void {
         paymentMethods: methods,
         categories: shown.categories,
         categoryList: shown.list,
-        vehicles: [...VEHICLES],
+        // Apps from before riders could walk can't read a way to travel they don't know. New ones have the list.
+        vehicles: VEHICLES.filter((v) => v !== 'on_foot'),
         zones: zones.map((z) => {
           const [lng, lat] = centreOf(z);
           return { estate: z.estate, city: z.city, region: z.region, lng: lng!, lat: lat! };

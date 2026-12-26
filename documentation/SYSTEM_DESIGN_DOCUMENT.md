@@ -8,20 +8,21 @@ one backend serves all four and is the only place where rules, prices and access
 
 ## Where to find what
 
-| Question                 | Document                                                                                                                                                                                |
-| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| How is it put together?  | [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md) · [diagrams](diagrams/README.md) · [the 33 backend modules](BACKEND_MODULES.md)                                                        |
-| Why this way?            | [Architecture decisions](ARCHITECTURE_DECISION_RECORDS/README.md) · [business decisions](DECISIONS.md)                                                                                  |
-| What is in the database? | [DATABASE_DESIGN.md](DATABASE_DESIGN.md) · [DATABASE_ERD.md](DATABASE_ERD.md)                                                                                                           |
-| How does the API work?   | [API_ARCHITECTURE.md](API_ARCHITECTURE.md) · [API_DOCUMENTATION.md](API_DOCUMENTATION.md)                                                                                               |
-| Orders, delivery         | [ORDER_STATE_MACHINE.md](ORDER_STATE_MACHINE.md) · [DELIVERY_ARCHITECTURE.md](DELIVERY_ARCHITECTURE.md)                                                                                 |
-| Money                    | [PAYMENT_ARCHITECTURE.md](PAYMENT_ARCHITECTURE.md) · [FINANCIAL_LEDGER_DESIGN.md](FINANCIAL_LEDGER_DESIGN.md) · [FINANCE.md](FINANCE.md) · [GO_LIVE_FINANCE.md](GO_LIVE_FINANCE.md)     |
-| Safety                   | [AUTHENTICATION_DESIGN.md](AUTHENTICATION_DESIGN.md) · [SECURITY_ARCHITECTURE.md](SECURITY_ARCHITECTURE.md) · [MOBILE_SECURITY.md](MOBILE_SECURITY.md)                                  |
-| Other countries          | [AFRICAN_MARKET_ARCHITECTURE.md](AFRICAN_MARKET_ARCHITECTURE.md) · [EXPANSION.md](EXPANSION.md) · [LANGUAGES.md](LANGUAGES.md)                                                          |
-| Speed                    | [PERFORMANCE_ARCHITECTURE.md](PERFORMANCE_ARCHITECTURE.md) · [MOBILE_PERFORMANCE.md](MOBILE_PERFORMANCE.md)                                                                             |
-| Running it               | [INFRASTRUCTURE_ARCHITECTURE.md](INFRASTRUCTURE_ARCHITECTURE.md) · [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) · [DISASTER_RECOVERY.md](DISASTER_RECOVERY.md) · [RUNBOOK.md](RUNBOOK.md) |
-| Settings and testing     | [ENVIRONMENT_SETUP.md](ENVIRONMENT_SETUP.md) · [TESTING_STRATEGY.md](TESTING_STRATEGY.md)                                                                                               |
-| Stores                   | [RELEASE.md](RELEASE.md) · [STORE.md](STORE.md) · [APP_REVIEW.md](APP_REVIEW.md)                                                                                                        |
+| Question                      | Document                                                                                                                                                                                |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| How is it put together?       | [SYSTEM_ARCHITECTURE.md](SYSTEM_ARCHITECTURE.md) · [diagrams](diagrams/README.md) · [the 33 backend modules](BACKEND_MODULES.md)                                                        |
+| How do shops and riders join? | [REGISTRATION_AND_APPROVAL.md](REGISTRATION_AND_APPROVAL.md)                                                                                                                            |
+| Why this way?                 | [Architecture decisions](ARCHITECTURE_DECISION_RECORDS/README.md) · [business decisions](DECISIONS.md)                                                                                  |
+| What is in the database?      | [DATABASE_DESIGN.md](DATABASE_DESIGN.md) · [DATABASE_ERD.md](DATABASE_ERD.md)                                                                                                           |
+| How does the API work?        | [API_ARCHITECTURE.md](API_ARCHITECTURE.md) · [API_DOCUMENTATION.md](API_DOCUMENTATION.md)                                                                                               |
+| Orders, delivery              | [ORDER_STATE_MACHINE.md](ORDER_STATE_MACHINE.md) · [DELIVERY_ARCHITECTURE.md](DELIVERY_ARCHITECTURE.md)                                                                                 |
+| Money                         | [PAYMENT_ARCHITECTURE.md](PAYMENT_ARCHITECTURE.md) · [FINANCIAL_LEDGER_DESIGN.md](FINANCIAL_LEDGER_DESIGN.md) · [FINANCE.md](FINANCE.md) · [GO_LIVE_FINANCE.md](GO_LIVE_FINANCE.md)     |
+| Safety                        | [AUTHENTICATION_DESIGN.md](AUTHENTICATION_DESIGN.md) · [SECURITY_ARCHITECTURE.md](SECURITY_ARCHITECTURE.md) · [MOBILE_SECURITY.md](MOBILE_SECURITY.md)                                  |
+| Other countries               | [AFRICAN_MARKET_ARCHITECTURE.md](AFRICAN_MARKET_ARCHITECTURE.md) · [EXPANSION.md](EXPANSION.md) · [LANGUAGES.md](LANGUAGES.md)                                                          |
+| Speed                         | [PERFORMANCE_ARCHITECTURE.md](PERFORMANCE_ARCHITECTURE.md) · [MOBILE_PERFORMANCE.md](MOBILE_PERFORMANCE.md)                                                                             |
+| Running it                    | [INFRASTRUCTURE_ARCHITECTURE.md](INFRASTRUCTURE_ARCHITECTURE.md) · [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) · [DISASTER_RECOVERY.md](DISASTER_RECOVERY.md) · [RUNBOOK.md](RUNBOOK.md) |
+| Settings and testing          | [ENVIRONMENT_SETUP.md](ENVIRONMENT_SETUP.md) · [TESTING_STRATEGY.md](TESTING_STRATEGY.md)                                                                                               |
+| Stores                        | [RELEASE.md](RELEASE.md) · [STORE.md](STORE.md) · [APP_REVIEW.md](APP_REVIEW.md)                                                                                                        |
 
 ## The target, in one paragraph
 

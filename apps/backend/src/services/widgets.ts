@@ -19,6 +19,8 @@ import { Counter, Promotion } from '../models/commerce';
 import { Job } from '../models/delivery';
 import { Campaign, LedgerEntry, Payout, Referral } from '../models/finance';
 import { Account, RoleGrant } from '../models/identity';
+import { Application } from '../models/registration';
+import { WAITING } from './registration-view';
 import { Business, Order, Rider } from '../models/marketplace';
 import { Payment, Refund, Ticket } from '../models/payments';
 import { customerBoard, salesBoard } from './boards';
@@ -155,7 +157,7 @@ function counters({ deps, now, days, tickets }: Asked) {
     riders_active: () => Rider.count({ suspended: false, status: { $ne: 'offline' } }),
     riders_available: () => Rider.count({ suspended: false, status: 'online' }),
     riders_delivering: () => Rider.count({ suspended: false, status: 'on_delivery' }),
-    riders_waiting: () => RoleGrant.count({ role: 'rider', status: 'pending' }),
+    riders_waiting: () => Application.count({ ...WAITING, role: 'rider' }),
     riders_documents: () =>
       Rider.count({
         $sql: sql`exists (select 1 from jsonb_array_elements(${t.riders.documents}) as d
@@ -171,9 +173,9 @@ function counters({ deps, now, days, tickets }: Asked) {
       return share(x.trips - x.late, x.trips);
     },
     businesses_all: () => Business.count(real),
-    businesses_waiting: () => RoleGrant.count({ role: 'business', status: 'pending' }),
+    businesses_waiting: () => Application.count({ ...WAITING, role: 'business' }),
     businesses_approved: () => Business.count({ ...real, status: 'active' }),
-    businesses_rejected: () => RoleGrant.count({ role: 'business', status: 'rejected' }),
+    businesses_rejected: () => Application.count({ role: 'business', status: 'rejected' }),
     businesses_suspended: () => Business.count({ ...real, status: 'suspended' }),
     businesses_active: () => Business.count({ ...real, status: 'active', $sql: SOLD_LATELY(now) }),
     businesses_online: async () => (await openShops(now)).length,

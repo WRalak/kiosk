@@ -1,132 +1,230 @@
-import type { VEHICLES } from '@kiosk/shared-types';
-import { REQUIRED_DOCUMENTS, type Estate } from '@kiosk/shared-types';
-import { meResponse, riderApplication } from '@kiosk/validation';
-import { useMutation } from '@tanstack/react-query';
-import { Redirect, useRouter } from 'expo-router';
-import { useState } from 'react';
-import { DocumentCard, documentList, missing, type Sent } from '@kiosk/ui/documents';
-import { Pick } from '@kiosk/ui/form';
-import { EstatePick } from '@kiosk/ui/place';
-import { useMarket } from '@kiosk/api-client/market';
-import { problems } from '@kiosk/api-client/check';
-import { message } from '@kiosk/ui/states';
-import { Button, Card, colors, ErrorText, Field, Line, Screen, Steps, Text, Tip } from '@kiosk/ui';
-import { t } from '@/i18n';
-import { api } from '@kiosk/api-client';
 import { useSession } from '@kiosk/authentication';
+import { RegistrationForms, type Filling, type Page } from '@kiosk/authentication/registration';
+import { hasMotor, VEHICLES, WALK_KM } from '@kiosk/shared-types';
+import { colors, Field, Text, Tip } from '@kiosk/ui';
+import { DocumentCard } from '@kiosk/ui/documents';
+import { Pick, toggle } from '@kiosk/ui/form';
+import { EstatePick } from '@kiosk/ui/place';
+import { formatPhone } from '@kiosk/utilities';
+import { neededDocuments, type RegistrationForm } from '@kiosk/validation';
+import { useLocalSearchParams } from 'expo-router';
+import { t } from '@/i18n';
 
-export default function ApplyRider() {
-  const router = useRouter();
-  const { signedIn, me, setMe } = useSession();
-  const { vehicles } = useMarket();
-  const [page, setPage] = useState(0);
-  const [tried, setTried] = useState(false);
-  const [vehicle, setVehicle] = useState<(typeof VEHICLES)[number]>('motorbike');
-  const [plate, setPlate] = useState('');
-  const [estate, setEstate] = useState<Estate | null>(null);
-  const [sent, setSent] = useState<Sent>({});
-  const kind = vehicle === 'bicycle' ? 'bicycle' : 'rider';
-  const needed = REQUIRED_DOCUMENTS[kind];
-  const body = {
-    role: 'rider' as const,
-    vehicle,
-    estate,
-    ...(vehicle !== 'bicycle' && { plate }),
-    documents: documentList(sent).filter((d) => (needed as readonly string[]).includes(d.type)),
-  };
-  const bad = problems(riderApplication, body);
-  const stuck = page === 0 ? Boolean(bad.plate || bad.estate) : page === 1 && missing(kind, sent);
-  const send = useMutation({
-    mutationFn: () => api('POST', '/v1/me/applications', meResponse, body),
-    onSuccess: (next) => {
-      setMe(next);
-      router.replace('/status');
-    },
-  });
-  if (!signedIn) return <Redirect href="/" />;
-  const next = () => {
-    if (stuck) return setTried(true);
-    setTried(false);
-    if (page < 2) setPage(page + 1);
-    else send.mutate();
-  };
+type Of = { f: Filling };
+type Typed =
+  'emergencyName' | 'emergencyPhone' | 'kinName' | 'kinPhone' | 'kinRelation' | 'payName' | 'payPhone';
+const Box = ({ f, of }: Of & { of: Typed }) => (
+  <Field
+    label={t(`reg.${of}`)}
+    value={f.form[of] ?? ''}
+    onChangeText={(v) => f.put({ [of]: v })}
+    error={f.error(of)}
+    keyboardType={of.endsWith('Phone') ? 'phone-pad' : 'default'}
+    maxLength={of.endsWith('Phone') ? 17 : 80}
+  />
+);
+const motor = (form: RegistrationForm) => hasMotor(form.vehicle ?? 'motorbike');
+
+function You({ f }: Of) {
   return (
-    <Screen
-      title={t('apply.rider')}
-      onBack={() =>
-        page ? setPage(page - 1) : router.canGoBack() ? router.back() : router.replace('/status')
-      }
-      footer={
+    <>
+      <Field
+        label={t('reg.legalName')}
+        note={t('reg.asOnId')}
+        value={f.form.legalName ?? ''}
+        onChangeText={(legalName) => f.put({ legalName })}
+        error={f.error('legalName')}
+        autoComplete="name"
+        maxLength={80}
+      />
+      <Field
+        label={t('reg.idNumber')}
+        note={f.idEnds ? t('reg.idKept', { ends: f.idEnds }) : t('reg.idNote')}
+        value={f.idNumber}
+        onChangeText={f.setId}
+        error={f.error('idNumber')}
+        keyboardType="number-pad"
+        maxLength={20}
+      />
+      <Field
+        label={t('reg.emailOptional')}
+        value={f.form.email ?? ''}
+        onChangeText={(email) => f.put({ email: email.trim() })}
+        error={f.error('email')}
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoCorrect={false}
+        maxLength={254}
+      />
+      <Tip>{t('apply.riderPay')}</Tip>
+    </>
+  );
+}
+
+function Where({ f }: Of) {
+  const areas = f.form.areas ?? [];
+  return (
+    <>
+      <EstatePick
+        accent="green"
+        label={t('reg.livesIn')}
+        value={f.form.estate}
+        // Most people work around where they live, so that is a good start.
+        onPick={(estate) => f.put({ estate, ...(!areas.length && { areas: [estate] }) })}
+        error={f.error('estate')}
+      />
+      <Field
+        label={t('reg.home')}
+        placeholder={t('reg.homeHint')}
+        value={f.form.home ?? ''}
+        onChangeText={(home) => f.put({ home })}
+        error={f.error('home')}
+        maxLength={160}
+      />
+      <EstatePick
+        accent="green"
+        label={t('reg.areasPick', { n: areas.length })}
+        value={areas}
+        onPick={(estate) => f.put({ areas: toggle(areas, estate) })}
+        error={f.error('areas')}
+      />
+      <Text v="tiny">{t('reg.areasNote')}</Text>
+    </>
+  );
+}
+
+function Transport({ f }: Of) {
+  const vehicle = f.form.vehicle ?? 'motorbike';
+  return (
+    <>
+      <Pick
+        accent="green"
+        label={t('reg.vehicle')}
+        options={VEHICLES.map((key) => ({ key, label: t(`vehicle.${key}`) }))}
+        on={[vehicle]}
+        onPick={(key) => f.put({ vehicle: key })}
+        error={f.error('vehicle')}
+      />
+      {motor(f.form) ? (
         <>
-          {send.error && <ErrorText>{message(send.error)}</ErrorText>}
-          <Button
-            kind="green"
-            label={t(page === 2 ? 'apply.submit' : 'common.continue')}
-            busy={send.isPending}
-            onPress={next}
+          <Field
+            label={t('apply.plate')}
+            placeholder="KMFA 123B"
+            value={f.form.plate ?? ''}
+            onChangeText={(plate) => f.put({ plate })}
+            autoCapitalize="characters"
+            autoCorrect={false}
+            maxLength={9}
+            error={f.error('plate')}
+          />
+          <Field
+            label={t('reg.model')}
+            placeholder={t('reg.modelHint')}
+            value={f.form.model ?? ''}
+            onChangeText={(model) => f.put({ model })}
+            error={f.error('model')}
+            maxLength={60}
           />
         </>
-      }
-    >
-      <Steps of={3} at={page + 1} color={colors.green} />
-      <Text v="h1">{t(`apply.ride${page}` as 'apply.ride0')}</Text>
-      {page === 0 && (
-        <>
-          <Pick
-            accent="green"
-            label={t('apply.vehicle')}
-            options={vehicles.map((key) => ({ key, label: t(`vehicle.${key}`) }))}
-            on={[vehicle]}
-            onPick={setVehicle}
-          />
-          {vehicle !== 'bicycle' && (
-            <Field
-              label={t('apply.plate')}
-              placeholder="KMFA 123B"
-              value={plate}
-              onChangeText={setPlate}
-              autoCapitalize="characters"
-              autoCorrect={false}
-              maxLength={9}
-              error={tried && bad.plate ? t('apply.bad.plate') : undefined}
-            />
-          )}
-          <EstatePick
-            accent="green"
-            label={t('apply.where')}
-            value={estate ?? undefined}
-            onPick={setEstate}
-            error={tried && bad.estate ? t('apply.bad.estate') : undefined}
-          />
-          <Tip>{t('apply.riderPay')}</Tip>
-        </>
+      ) : (
+        <Tip>{t(vehicle === 'on_foot' ? 'reg.onFoot' : 'reg.noMotor', { km: WALK_KM })}</Tip>
       )}
-      {page === 1 && (
-        <>
-          <Text>{t('apply.docsIntro')}</Text>
-          {needed.map((type) => (
-            <DocumentCard
-              key={type}
-              type={type}
-              sent={sent}
-              onSent={(key) => setSent((s) => ({ ...s, [type]: key }))}
-            />
-          ))}
-          {tried && stuck && <ErrorText>{t('apply.docsMissing')}</ErrorText>}
-        </>
-      )}
-      {page === 2 && (
-        <>
-          <Card>
-            <Line label={t('profile.name')} value={me?.name ?? ''} />
-            <Line label={t('apply.vehicle')} value={t(`vehicle.${vehicle}`)} />
-            {vehicle !== 'bicycle' && <Line label={t('apply.plate')} value={plate.toUpperCase()} />}
-            <Line label={t('apply.where')} value={estate ?? ''} />
-            <Line label={t('apply.docs')} value={t('doc.count', { n: body.documents.length })} />
-          </Card>
-          <Tip>{t('apply.riderRules')}</Tip>
-        </>
-      )}
-    </Screen>
+    </>
+  );
+}
+
+function People({ f }: Of) {
+  return (
+    <>
+      <Text v="h3">{t('reg.payTitle')}</Text>
+      <Text>{t('reg.payNote')}</Text>
+      <Box f={f} of="payName" />
+      <Box f={f} of="payPhone" />
+      <Text v="h3">{t('reg.emergencyTitle')}</Text>
+      <Text>{t('reg.emergencyNote')}</Text>
+      <Box f={f} of="emergencyName" />
+      <Box f={f} of="emergencyPhone" />
+      <Text v="h3">{t('reg.kinTitle')}</Text>
+      <Box f={f} of="kinName" />
+      <Box f={f} of="kinPhone" />
+      <Box f={f} of="kinRelation" />
+    </>
+  );
+}
+
+function Papers({ f }: Of) {
+  return (
+    <>
+      {[...neededDocuments('rider', f.form), ...(motor(f.form) ? (['logbook'] as const) : [])].map((type) => (
+        <DocumentCard
+          key={type}
+          type={type}
+          sent={f.sent[type]}
+          onFile={f.onFile(type)}
+          optional={type === 'logbook'}
+          error={f.error(type)}
+          onSent={(file) => f.setSent(type, file)}
+        />
+      ))}
+    </>
+  );
+}
+
+const PAGES: Page[] = [
+  {
+    title: t('reg.page.you'),
+    needs: () => ['legalName', 'idNumber', 'email'],
+    body: (f) => <You f={f} />,
+  },
+  {
+    title: t('reg.page.where'),
+    needs: () => ['estate', 'home', 'areas'],
+    body: (f) => <Where f={f} />,
+  },
+  {
+    title: t('reg.page.transport'),
+    needs: (f) => ['vehicle', ...(motor(f.form) ? (['plate', 'model'] as const) : [])],
+    body: (f) => <Transport f={f} />,
+  },
+  {
+    title: t('reg.page.people'),
+    needs: () => [
+      'payName',
+      'payPhone',
+      'emergencyName',
+      'emergencyPhone',
+      'kinName',
+      'kinPhone',
+      'kinRelation',
+    ],
+    body: (f) => <People f={f} />,
+  },
+  {
+    title: t('apply.ride1'),
+    intro: t('apply.docsIntro'),
+    needs: (f) => neededDocuments('rider', f.form),
+    body: (f) => <Papers f={f} />,
+  },
+];
+
+/** Registering as a rider, and later changing what KIOSK checked. */
+export default function ApplyRider() {
+  const me = useSession((s) => s.me);
+  const change = useLocalSearchParams<{ kind?: string }>().kind === 'change';
+  return (
+    <RegistrationForms
+      kind={change ? 'change' : 'registration'}
+      title={t(change ? 'reg.changeDetails' : 'apply.rider')}
+      accent={{ bar: colors.green, button: 'green' }}
+      pages={PAGES}
+      defaults={{
+        legalName: me?.name ?? '',
+        email: me?.email ?? '',
+        vehicle: 'motorbike',
+        areas: [],
+        payName: me?.name ?? '',
+        payPhone: me ? formatPhone(me.phone) : '',
+      }}
+    />
   );
 }

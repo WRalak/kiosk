@@ -176,6 +176,24 @@ erDiagram
   }
   businesses ||--o{ staff : "business_id"
   accounts ||--o{ staff : "account_id"
+  applications {
+    text id PK
+    text reference UK
+    text account_id FK
+    text status
+    text reviewer_id FK
+    text decided_by FK
+    text business_id FK
+    text rider_id FK
+  }
+  accounts ||--o{ applications : "account_id"
+  businesses |o--o{ applications : "business_id"
+  riders |o--o{ applications : "rider_id"
+  application_events {
+    text id PK
+    text application_id FK
+  }
+  applications ||--o{ application_events : "application_id"
   categories {
     text id PK
     text key UK
@@ -484,6 +502,11 @@ erDiagram
   counters {
     text id PK
   }
+  notices {
+    text id PK
+    text account_id FK
+  }
+  accounts ||--o{ notices : "account_id"
   tickets {
     text id PK
     text account_id FK

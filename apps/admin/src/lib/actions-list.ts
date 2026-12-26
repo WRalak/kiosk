@@ -4,8 +4,8 @@ import {
   adminPromotions,
   adminSettings,
   adminZones,
+  applicationActResponse,
   approvePayoutsResponse,
-  decisionResponse,
   doneResponse,
   inviteMade,
   jobResponse,
@@ -29,7 +29,8 @@ import { z } from 'zod';
  * API checks the person's role again for each.
  */
 export const ACTIONS = {
-  'application.decide': ['POST', '/applications/:id/decision', decisionResponse],
+  'application.act': ['POST', '/applications/:id/act', applicationActResponse],
+  'document.application': ['POST', '/applications/:id/document', linkResponse],
   'dashboard.layout': ['PUT', '/dashboard', okResponse],
   'job.assign': ['POST', '/dispatch/:id/assign', okResponse],
   'refund.recommend': ['POST', '/orders/:id/recommend-refund', okResponse],

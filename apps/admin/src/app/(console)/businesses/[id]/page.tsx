@@ -47,6 +47,11 @@ export default async function Business({ params }: PageProps<'/businesses/[id]'>
   return (
     <>
       <Head title={b.name} note={`${categoryLabel(b.category)} · ${b.estate} · ID ${b.id}`}>
+        {!b.branchOf && me.sections.includes('approvals') && (
+          <Link className="btn btn-small" href={`/approvals?view=every&q=${b.id}`}>
+            Application
+          </Link>
+        )}
         <Reveal me={me} kind="business" id={b.id} name={b.name} />
         <NoteContact kind="business" id={b.id} name={b.name} />
         <OpenCase me={me} kind="business" id={b.id} name={b.name} />

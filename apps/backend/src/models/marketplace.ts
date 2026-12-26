@@ -209,6 +209,10 @@ export const riders = pgTable(
     /** Who KIOSK tells if the rider asks for help. */
     'emergency.name': text(),
     'emergency.phone': text(),
+    /** The only neighbourhoods they take jobs from. Empty means any near them. */
+    areas: words(),
+    /** The M-Pesa number they are paid on, once staff have checked it. Without it, the one they sign in with. */
+    payPhone: text(),
     payoutHold: boolean().notNull().default(false),
     ...stamps,
   },

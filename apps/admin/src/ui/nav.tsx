@@ -24,6 +24,7 @@ import {
   Search,
   Send,
   Server,
+  ClipboardCheck,
   Settings,
   ShieldCheck,
   Store,
@@ -235,6 +236,18 @@ export function TopBar({ me, role }: { me: AdminUser; role: string }) {
       </form>
       <div className="ml-auto flex items-center gap-1.5">
         <CountrySwitch me={me} />
+        {(me.applications.business > 0 || me.applications.rider > 0) && (
+          <Link
+            href={me.applications.business ? '/approvals' : '/riders/applications'}
+            prefetch={false}
+            aria-label={`${me.applications.business} business and ${me.applications.rider} rider applications to check`}
+            className="btn btn-small border-orange bg-orange-tint"
+          >
+            <ClipboardCheck size={16} aria-hidden />
+            <span className="hidden sm:inline">Applications</span>
+            <span className="tabular-nums">{me.applications.business + me.applications.rider}</span>
+          </Link>
+        )}
         <Link
           href="/requests"
           prefetch={false}

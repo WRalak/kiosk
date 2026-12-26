@@ -73,35 +73,35 @@ What only customers have.
 
 ### Business registration
 
-Let a shop apply.
+Let a shop or a rider apply, page by page.
 
-|                    |                                                                     |
-| ------------------ | ------------------------------------------------------------------- |
-| Does               | Takes the application and its documents. `services/applications.ts` |
-| Depends on         | Users, Files, Zones                                                 |
-| Tables             | `role_grants` `businesses` `staff` `uploads`                        |
-| API                | `/v1/me/applications`                                               |
-| Who may            | Any signed-in person. They get nothing until approved               |
-| Events produced    | Application waiting                                                 |
-| Events consumed    | –                                                                   |
-| When it goes wrong | A missing document or unknown neighbourhood is refused              |
-| Tests              | `roles.test.ts`, `apps.test.ts`                                     |
+|                    |                                                                                                                                                             |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Does               | Saves a draft, says what is missing, files it with a reference, and does the same for changed details. `services/applications.ts`, `registration-record.ts` |
+| Depends on         | Users, Files, Zones                                                                                                                                         |
+| Tables             | `applications` `application_events` `role_grants` `businesses` `riders` `staff` `uploads` `notices`                                                         |
+| API                | `/v1/me/registration/{role}` `/v1/me/notices`; `/v1/me/applications` for older apps                                                                         |
+| Who may            | Any signed-in person, for themselves. They get nothing until approved                                                                                       |
+| Events produced    | Registration waiting                                                                                                                                        |
+| Events consumed    | –                                                                                                                                                           |
+| When it goes wrong | What is missing is named field by field. An ID number already in use is refused without saying whose                                                        |
+| Tests              | `registration.test.ts`, `roles.test.ts`, `apps.test.ts`                                                                                                     |
 
 ### Business verification
 
-Only real shops and riders trade.
+Only real shops and riders trade. [REGISTRATION_AND_APPROVAL.md](REGISTRATION_AND_APPROVAL.md) has the whole of it.
 
-|                    |                                                                                      |
-| ------------------ | ------------------------------------------------------------------------------------ |
-| Does               | Staff read private documents, approve or refuse, and are warned before permits end   |
-| Depends on         | Registration, Files, Audit                                                           |
-| Tables             | `role_grants` `businesses` `riders`                                                  |
-| API                | `/v1/admin/applications` `/v1/admin/documents/{kind}/{id}/link` `/v1/admin/expiring` |
-| Who may            | Verification officer, super admin; rider operations for expiry                       |
-| Events produced    | Applicant told                                                                       |
-| Events consumed    | Application waiting                                                                  |
-| When it goes wrong | A document link lasts minutes and each opening is audited                            |
-| Tests              | `roles.test.ts`, `console.test.ts`                                                   |
+|                    |                                                                                                                           |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| Does               | Staff check, ask for more, approve, reject, suspend, close and reopen. `services/applications.ts`, `registration-view.ts` |
+| Depends on         | Registration, Files, Audit                                                                                                |
+| Tables             | `applications` `application_events` `role_grants` `businesses` `riders`                                                   |
+| API                | `/v1/admin/applications` `/v1/admin/documents/{kind}/{id}/link` `/v1/admin/expiring`                                      |
+| Who may            | Staff with the power `verify_businesses` or `verify_riders`; never for their own registration                             |
+| Events produced    | Applicant told, in the app and by notification or SMS                                                                     |
+| Events consumed    | Registration waiting                                                                                                      |
+| When it goes wrong | Two people can't decide the same one. A document link lasts minutes and each opening is audited                           |
+| Tests              | `registration.test.ts`, `roles.test.ts`, `console.test.ts`                                                                |
 
 ### Business branches
 

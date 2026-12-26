@@ -24,6 +24,7 @@ import { avatars } from '@kiosk/ui/brand';
 import { APP, PRIVACY_URL, SUPPORT_PHONE } from '@kiosk/api-client/config';
 import { askForPush, pushSupported } from './push';
 import { leave, useSession } from '.';
+import { useNotices } from './notices';
 import { message } from '@kiosk/ui/states';
 import { useMarket } from '@kiosk/api-client/market';
 import { useSettings } from '@kiosk/api-client/settings';
@@ -79,6 +80,7 @@ export function AccountRest() {
       router.replace('/');
     },
   });
+  const notices = useNotices(signedIn && APP !== 'customer');
   const settings = useSettings();
   const market = useMarket();
   const close = () => setOpen(null);
@@ -95,6 +97,14 @@ export function AccountRest() {
               push.reset();
               setOpen('push');
             }}
+          />
+        )}
+        {signedIn && APP !== 'customer' && (
+          <MenuRow
+            icon={MessageCircle}
+            label={t('notices.title')}
+            note={notices.data?.unread ? t('notices.unread', { n: notices.data.unread }) : t('notices.note')}
+            onPress={() => router.push('/notices')}
           />
         )}
         {signedIn && APP === 'customer' && (

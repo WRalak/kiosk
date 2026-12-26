@@ -3,12 +3,10 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
 import { AdminSession, AdminUser, AuditLog } from '../src/models/admin';
-import { RoleGrant } from '../src/models/identity';
-import { Business } from '../src/models/marketplace';
 import { RateLimit } from '../src/models/identity';
 import { freshLogin } from '../src/services/admin-auth';
 import { totpAt, totpStep } from '../src/services/crypto';
-import { businessForm, createAdmin, riderForm, signIn, testDeps } from './helpers';
+import { createAdmin, signIn, testDeps } from './helpers';
 
 const setup = () => {
   const deps = testDeps();
@@ -188,80 +186,5 @@ describe('approvals', () => {
       }
     }
     expect(await AuditLog.count({ outcome: 'denied' })).toBe(ADMIN_ROLES.length * 2 - 6);
-  });
-
-  it('approves a business: the role opens, the owner gets an SMS, and it is audited', async () => {
-    const { deps, app } = setup();
-    const owner = await signIn(app, '0722000001', 'Wanjiku Kamau');
-    await owner.call('post', '/v1/me/applications', businessForm).expect(201);
-    const session = await (await createAdmin(deps, 'verification')).signIn(app);
-    const list = await session.get('/v1/admin/applications?role=business').expect(200);
-    const [application] = list.body.applications;
-    expect(application).toMatchObject({
-      applicant: { name: 'Wanjiku Kamau', phone: '0722 ••• 001' },
-      business: { name: 'Mama Wanjiku Kiosk', kraPin: 'A123456789B' },
-    });
-
-    const path = `/v1/admin/applications/${application.id}/decision`;
-    // Nobody is approved on trust: the ID and permit have to be there.
-    const early = await session.post(path, { decision: 'approve' }).expect(409);
-    expect(early.body.error.code).toBe('DOCUMENTS_MISSING');
-    await Business.updateMany(
-      {},
-      {
-        $set: {
-          documents: ['national_id', 'business_permit'].map((type) => ({
-            type,
-            fileKey: 'x',
-            verified: false,
-          })),
-        },
-      },
-    );
-    const both = await Promise.all([1, 2].map(() => session.post(path, { decision: 'approve' })));
-    expect(both.map((r) => r.status).sort()).toEqual([200, 409]);
-    expect((await Business.findOne())!.status).toBe('active');
-    expect((await Business.findOne())!.documents.every((d) => d.verified)).toBe(true);
-    expect(deps.sent.filter((s) => s.message.includes('approved'))).toHaveLength(1);
-    expect(
-      await AuditLog.count({
-        actor: 'verification@kiosk.co.ke',
-        action: 'Approved business application',
-      }),
-    ).toBe(1);
-
-    const me = await owner.call('post', '/v1/me/role', { role: 'business' }).expect(200);
-    expect(me.body.roles[1].business).toMatchObject({ staffRole: 'owner' });
-    await owner.call('get', '/v1/business/me').expect(200);
-  });
-
-  it('rejects with a reason the applicant can act on, then lets them apply again', async () => {
-    const { deps, app } = setup();
-    const rider = await signIn(app, '0798551220', 'Kevin Otieno');
-    await rider.call('post', '/v1/me/applications', riderForm).expect(201);
-    const session = await (await createAdmin(deps, 'rider_ops')).signIn(app);
-    const id = (await session.get('/v1/admin/applications?role=rider')).body.applications[0].id;
-    await session.post(`/v1/admin/applications/${id}/decision`, { decision: 'reject' }).expect(400);
-    await session
-      .post(`/v1/admin/applications/${id}/decision`, {
-        decision: 'reject',
-        note: 'Licence photo is blurred.',
-      })
-      .expect(200);
-    const me = await rider.call('get', '/v1/me').expect(200);
-    expect(me.body.roles[1]).toMatchObject({ status: 'rejected', note: 'Licence photo is blurred.' });
-    await rider.call('post', '/v1/me/role', { role: 'rider' }).expect(403);
-    const again = await rider.call('post', '/v1/me/applications', riderForm).expect(201);
-    expect(again.body.roles[1]).toMatchObject({ status: 'pending', note: null });
-  });
-
-  it('won’t let a rider manager decide a business application', async () => {
-    const { deps, app } = setup();
-    const owner = await signIn(app, '0722000001');
-    await owner.call('post', '/v1/me/applications', businessForm).expect(201);
-    const grant = (await RoleGrant.findOne({ role: 'business' }))!;
-    const session = await (await createAdmin(deps, 'rider_ops')).signIn(app);
-    await session.post(`/v1/admin/applications/${grant.id}/decision`, { decision: 'approve' }).expect(403);
-    expect((await RoleGrant.findById(grant.id))!.status).toBe('pending');
   });
 });

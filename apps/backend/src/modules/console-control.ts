@@ -35,6 +35,8 @@ import { Account } from '../models/identity';
 import { Business, Order, Rider, Staff } from '../models/marketplace';
 import { closeAccount, dataOf, keptFor } from '../services/privacy';
 import { PURGE_EVERY } from '../services/purge';
+import { Application } from '../models/registration';
+import { privateDetails, SECTION_FOR } from '../services/registration-view';
 import { deviceName } from '../services/device-name';
 import { consume } from '../services/rate-limit';
 import {
@@ -175,18 +177,26 @@ export function consoleControlRoutes(api: Api, deps: Deps): void {
         rider: ['riders', 'orders'],
         recipient: ['orders'],
       } as const;
-      if (!allowed[body.kind].some((s) => open.includes(s)))
-        throw forbidden('Your role can’t see this kind of record.');
+      const application = body.kind === 'application' ? await Application.findById(body.id) : null;
+      if (body.kind === 'application' && !application?.submittedAt) throw notFound('Application not found.');
+      const inside: readonly AdminSection[] = application
+        ? [SECTION_FOR[application.role]]
+        : allowed[body.kind as keyof typeof allowed];
+      if (!inside.some((s) => open.includes(s))) throw forbidden('Your role can’t see this kind of record.');
       await consume(
         `reveal:${adminOf(req).user.id}`,
         60,
         3600,
         'That is a lot of private details for one hour.',
       );
-      const fields = await detailsOf(body.kind, body.id);
+      const fields = application
+        ? await privateDetails(deps.vault, application)
+        : await detailsOf(body.kind as keyof typeof allowed, body.id);
       // Written before anything is shown, so there is no way to look without leaving a trace.
       await record(req, 'Saw private details', `${body.kind} ${body.id}`, undefined, {
-        subject: [body.kind === 'recipient' ? 'order' : body.kind, body.id],
+        subject: application
+          ? [application.role, application.businessId ?? application.riderId ?? '']
+          : [body.kind === 'recipient' ? 'order' : (body.kind as Subject), body.id],
         reason: body.reason,
         after: { shown: fields.map((f) => f.label) },
         sensitive: true,

@@ -1,4 +1,4 @@
-import { ADMIN_SECTIONS, COUNTRY_CODES, REQUIRED_DOCUMENTS, type DocumentType } from '@kiosk/shared-types';
+import { ADMIN_SECTIONS, COUNTRY_CODES } from '@kiosk/shared-types';
 import {
   adminSetUpBody,
   adminSetUpResponse,
@@ -15,28 +15,19 @@ import {
   resetBody,
   resetInfo,
   type adminUser,
-  applicationsQuery,
-  applicationsResponse,
-  decisionBody,
-  decisionResponse,
-  objectId,
   okResponse,
 } from '@kiosk/validation';
-import { maskPhone } from '@kiosk/utilities';
 import type { Request } from 'express';
 import { z } from 'zod';
 import type { Deps } from '../app';
-import { notFound } from '../http/errors';
 import type { Api } from '../http/route';
 import { adminOf, bearer, checkSection, guards, wherefrom, whoDid } from '../middleware/auth';
 import { AdminSession, Approval, type AdminUserDoc } from '../models/admin';
-import { Account, RoleGrant } from '../models/identity';
-import { Business, Rider } from '../models/marketplace';
 import { categoryRows, toInfo } from '../services/categories';
 import { adminSetUp, adminSignIn, changeKey } from '../services/admin-auth';
 import { forgot, invitationOf, join, reset, resetOf } from '../services/admin-links';
 import { consume } from '../services/rate-limit';
-import { decide } from '../services/applications';
+import { waitingFor } from '../services/registration-view';
 import { countryNow } from '../country';
 import { Zone } from '../models/commerce';
 import { problemsLately } from '../services/now';
@@ -60,7 +51,6 @@ const toUser = async (u: AdminUserDoc, access: Access): Promise<z.input<typeof a
 });
 /** Links can't be guessed. This only stops one address from keeping the server busy. */
 const linkLimit = (req: Request) => consume(`admin-link:${req.ip ?? 'unknown'}`, 60, 900);
-const sectionFor = (role: 'business' | 'rider') => (role === 'business' ? 'approvals' : 'riders');
 
 export function adminRoutes(api: Api, deps: Deps): void {
   const { service, adminSignedIn } = guards(deps);
@@ -202,6 +192,7 @@ export function adminRoutes(api: Api, deps: Deps): void {
       country: countryNow(),
       alerts: (await problemsLately()).filter((p) => adminOf(req).access.sections.includes(p.section)).length,
       requests: await Approval.count({ status: 'waiting', expiresAt: { $gt: new Date() } }),
+      applications: await waitingFor(adminOf(req).access.sections),
       zones: (await Zone.find().sort({ city: 1, estate: 1 })).map((z) => {
         const [lng, lat] = centreOf(z);
         return { estate: z.estate, region: z.region, lng: lng!, lat: lat! };
@@ -221,89 +212,6 @@ export function adminRoutes(api: Api, deps: Deps): void {
     handler: async ({ params }, req) => {
       await checkSection(req, params.section);
       return { ok: true as const };
-    },
-  });
-
-  api.route({
-    ...common,
-    method: 'get',
-    path: '/v1/admin/applications',
-    summary: 'Business or rider applications, oldest first',
-    use: adminSignedIn,
-    query: applicationsQuery,
-    response: applicationsResponse,
-    handler: async ({ query }, req) => {
-      await checkSection(req, sectionFor(query.role));
-      const grants = await RoleGrant.find(query).sort({ updatedAt: 1 }).limit(200);
-      const [accounts, businesses, riders] = await Promise.all([
-        Account.find({ id: { $in: grants.map((g) => g.accountId) } }),
-        Business.find({ id: { $in: grants.flatMap((g) => g.businessId ?? []) } }),
-        Rider.find({ id: { $in: grants.flatMap((g) => g.riderId ?? []) } }),
-      ]);
-      return {
-        applications: grants.map((g) => {
-          const account = accounts.find((a) => a.id === g.accountId);
-          const business = businesses.find((b) => b.id === g.businessId);
-          const rider = riders.find((r) => r.id === g.riderId);
-          const sent = (business ?? rider)?.documents.map((d) => d.type as DocumentType) ?? [];
-          const needed: readonly DocumentType[] =
-            REQUIRED_DOCUMENTS[business ? 'business' : rider?.vehicle === 'bicycle' ? 'bicycle' : 'rider'];
-          return {
-            id: String(g.id),
-            subjectId: String(g.businessId ?? g.riderId),
-            documents: sent,
-            missing: needed.filter((t) => !sent.includes(t)),
-            note: g.note ?? null,
-            role: query.role,
-            status: g.status,
-            submittedAt: g.updatedAt.toISOString(),
-            applicant: { name: account?.name ?? '', phone: maskPhone(account?.phone) },
-            business: business
-              ? {
-                  ...business,
-                  till: `${business.tillKind === 'paybill' ? 'Paybill' : 'Till'} ${business.till}`,
-                }
-              : null,
-            rider: rider
-              ? { vehicle: rider.vehicle, plate: rider.plate ?? null, estate: rider.estate }
-              : null,
-          };
-        }),
-      };
-    },
-  });
-
-  api.route({
-    ...common,
-    method: 'post',
-    path: '/v1/admin/applications/:id/decision',
-    summary: 'Approve or reject an application',
-    use: adminSignedIn,
-    params: z.object({ id: objectId }),
-    body: decisionBody,
-    response: decisionResponse,
-    handler: async ({ params, body }, req) => {
-      const { user } = adminOf(req);
-      const grant = await RoleGrant.findById(params.id);
-      if (!grant || grant.role === 'customer') throw notFound('Application not found.');
-      await checkSection(req, sectionFor(grant.role));
-      const status = await decide(deps, params.id, body, user.id, (target, session) =>
-        audit(
-          {
-            ...whoDid(req),
-            action: `${body.decision === 'approve' ? 'Approved' : 'Rejected'} ${grant.role} application`,
-            target,
-            ip: req.ip,
-            outcome: 'ok',
-            subject: [grant.role as 'business' | 'rider', grant.businessId ?? grant.riderId ?? ''],
-            before: { status: grant.status },
-            after: { status: body.decision === 'approve' ? 'approved' : 'rejected' },
-            ...(body.decision === 'reject' && { reason: body.note }),
-          },
-          session,
-        ),
-      );
-      return { id: params.id, status };
     },
   });
 }

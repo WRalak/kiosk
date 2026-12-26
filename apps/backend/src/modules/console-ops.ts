@@ -1,5 +1,7 @@
 import { availabilityOf, hoursForShop, setTimezone, zoneOf } from '../services/hours';
-import { saveDocuments } from '../services/applications';
+import { saveDocuments, setAccount } from '../services/applications';
+import { Application } from '../models/registration';
+import { WAITING } from '../services/registration-view';
 import { sql } from 'drizzle-orm';
 import { addUp, rows, type DocOf } from '../database/model';
 import * as t from '../models';
@@ -8,7 +10,7 @@ import { isDuplicate } from '../db';
 import {
   CLOSED_ORDER_STATUSES,
   RECIPIENT_REPORTS,
-  REQUIRED_DOCUMENTS,
+  riderDocuments,
   type DocumentType,
 } from '@kiosk/shared-types';
 import { formatMoney, maskCode, maskPhone } from '@kiosk/utilities';
@@ -78,7 +80,7 @@ import { dayStart, REAL, sumOf } from '../services/finance';
 import { decideCampaign, stopCampaign } from '../services/growth';
 import { dropCancelled, dropOf, dueAt, takeBackJob } from '../services/jobs';
 import { balance, lockPayee, post } from '../services/ledger';
-import { notify } from '../services/notify';
+import { notify, remember } from '../services/notify';
 import { closeOrder, isClosed } from '../services/orders';
 import { moveCredit, payReferral } from '../services/rewards';
 import { moveRiderCash } from '../services/settle';
@@ -857,7 +859,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
   const tellOwner = async (businessId: string, title: string, body: string) => {
     const owner = (await owners([businessId]))(businessId);
     if (owner)
-      deps.background(notify(deps, [owner.id], { title, body }, { to: 'business', sms: true }), title);
+      deps.background(remember(deps, owner.id, 'business', { title, body, path: '/business/status' }), title);
   };
   api.route({
     ...businesses,
@@ -878,34 +880,19 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
           : business.parentId && business.status === 'pending'
             ? 'pending'
             : 'suspended';
-      if (body.status !== 'suspended' && business.licenceStop)
-        throw new ApiError(
-          409,
-          'NO_LICENCE',
-          'This shop is paused because its licence isn’t in date. It opens again when a new one is approved.',
-        );
+      const { user } = adminOf(req);
       await act(
         req,
         `${body.status === 'suspended' ? 'Suspended' : 'Reinstated'} a business: ${body.reason}`,
         business.name,
-        async (session) => {
-          const done = await Business.updateOne(
-            // Paused for its licence as well as for something else: a new licence alone won't bring it back.
-            {
-              id: business.id,
-              ...(from === 'active' ? { $or: [{ status: from }, { licenceStop: true }] } : { status: from }),
-            },
-            {
-              $set: {
-                status: body.status,
-                licenceStop: false,
-                ...(body.status === 'suspended' && { open: false }),
-              },
-            },
-            { session },
-          );
-          if (!done.matchedCount) throw new ApiError(409, 'NO_CHANGE', `This business isn’t ${from}.`);
-        },
+        (session) =>
+          setAccount(
+            { business },
+            body.status === 'suspended' ? 'suspended' : 'approved',
+            { kind: 'staff', id: user.id, email: user.email },
+            body.reason,
+            session,
+          ),
         {
           subject: ['business', business.id],
           reason: body.reason,
@@ -1047,7 +1034,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
   const riders = { ...common, use: requireSection('riders') } as const;
   type RiderDoc = DocOf<typeof Rider>;
   const documentState = (r: RiderDoc) => {
-    const needed: readonly string[] = REQUIRED_DOCUMENTS[r.vehicle === 'bicycle' ? 'bicycle' : 'rider'];
+    const needed: readonly string[] = riderDocuments(r.vehicle);
     const soonest = Math.min(...r.documents.map((d) => d.expiresAt?.getTime() ?? Infinity));
     if (soonest < Date.now()) return 'expired' as const;
     if (needed.some((t) => !r.documents.some((d) => d.type === t))) return 'missing' as const;
@@ -1108,7 +1095,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         Rider.find(match).sort({ status: -1, id: 1 }).skip(skip).limit(limit),
         Rider.count(match),
         Rider.count({ status: { $ne: 'offline' } }),
-        RoleGrant.count({ role: 'rider', status: 'pending' }),
+        Application.count({ ...WAITING, role: 'rider' }),
       ]);
       const accounts = await Account.find({ id: { $in: rows.map((r) => r.accountId) } });
       return {
@@ -1179,16 +1166,14 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         req,
         `${body.suspended ? 'Suspended' : 'Reinstated'} a rider: ${body.reason}`,
         params.id,
-        async (session) => {
-          await Rider.updateOne({ id: rider.id }, { $set: { suspended: body.suspended } }, { session });
-          // Someone mid-delivery finishes it; they just can't take another.
-          if (body.suspended)
-            await Rider.updateOne(
-              { id: rider.id, status: 'online' },
-              { $set: { status: 'offline' }, $unset: { lastLocation: 1, lastSeenAt: 1 } },
-              { session },
-            );
-        },
+        (session) =>
+          setAccount(
+            { rider },
+            body.suspended ? 'suspended' : 'approved',
+            { kind: 'staff', id: adminOf(req).user.id, email: adminOf(req).user.email },
+            body.reason,
+            session,
+          ),
         {
           subject: ['rider', rider.id],
           reason: body.reason,
@@ -1197,14 +1182,12 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
         },
       );
       deps.background(
-        notify(
-          deps,
-          [rider.accountId],
-          body.suspended
+        remember(deps, rider.accountId, 'rider', {
+          path: '/rider/status',
+          ...(body.suspended
             ? { title: 'Your rider account is on hold', body: `You can’t take new jobs: ${body.reason}` }
-            : { title: 'You can ride again', body: 'Your rider account is active. Go online to get jobs.' },
-          { to: 'rider', sms: true },
-        ),
+            : { title: 'You can ride again', body: 'Your rider account is active. Go online to get jobs.' }),
+        }),
         'Rider notice',
       );
       return { ok: true as const };

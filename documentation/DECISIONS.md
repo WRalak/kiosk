@@ -223,3 +223,19 @@ measurements, and an old business app can't finish an order that the shop hands 
 | Staff are shown shops that are open and don't answer. Nothing closes them                        | One slow evening isn't proof of anything                                       |
 | `opens_at` and `closes_at` stay as the earliest and latest of the week                           | Older apps and lists need one pair                                             |
 | The apps ring for new work themselves while open, and not twice when a notification comes too    | A shop that misses an order loses it. See MOBILE_NAVIGATION_REDESIGN.md        |
+
+## Registration and approval
+
+| Decision                                                                                      | Why                                                                             |
+| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `role_grants` still decides who gets in. `applications` stands in front of it                 | One gate that every request already passes, and it was tested                   |
+| A registration can only be approved after somebody started checking it and ticked every check | Approval should mean that a person looked                                       |
+| Changed details are a second registration. The old ones stay in use                           | Otherwise a stolen phone could move a shop's money to another till              |
+| What a shop sells, its hours and how it delivers aren't changed there                         | The first decides commission. The others need no check and have their own pages |
+| An ID number is kept encrypted, with a keyed fingerprint to find doubles                      | Doubles must be found without a list of ID numbers to steal                     |
+| A shared phone, till or number plate is shown to staff and blocks nobody                      | Families share these. It isn't proof                                            |
+| Someone on foot gets trips of up to 3 km, and needs no licence                                | The brief allows walking. A long walk is late food                              |
+| A rider gets trips only from the estates they chose                                           | That is what the question is for. An empty list, from before, means everywhere  |
+| Closing an account for good is refused while orders, trips or held cash are open              | Somebody is waiting for these                                                   |
+| Drafts go after 90 days without a change                                                      | We keep no ID papers of people who never applied                                |
+| Older apps can still send the short form. It is filed as incomplete                           | They can't show the new pages, and staff can ask for the rest                   |

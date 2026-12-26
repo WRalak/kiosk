@@ -10,16 +10,27 @@ import type { Role } from '@kiosk/shared-types';
 import type { RequestHandler } from 'express';
 import { z } from 'zod';
 import type { Deps } from '../app';
-import { ApiError, forbidden, notFound } from '../http/errors';
+import { ApiError, forbidden } from '../http/errors';
 import type { Api } from '../http/route';
 import { auth, guards } from '../middleware/auth';
-import { Account, RoleGrant, Session } from '../models/identity';
+import { Account, Session } from '../models/identity';
 import { Consent } from '../models/care';
-import { consentBody, supportBody, okResponse, pushTokenBody } from '@kiosk/validation';
+import {
+  consentBody,
+  noticesResponse,
+  okResponse,
+  pushTokenBody,
+  registrationParams,
+  registrationResponse,
+  saveRegistrationBody,
+  supportBody,
+} from '@kiosk/validation';
 import { Ticket } from '../models/payments';
 import { consume } from '../services/rate-limit';
 import { describeMe, openRole, saysYes } from '../services/accounts';
-import { apply, decide } from '../services/applications';
+import { apply, approveInTest, dropChange, saveDraft, submit } from '../services/applications';
+import { registrationsOf } from '../services/registration-view';
+import { Notice } from '../models/registration';
 import { audit } from '../services/audit';
 import { isReviewer } from '../services/orders';
 import { closeAccount } from '../services/privacy';
@@ -158,11 +169,112 @@ export function meRoutes(api: Api, deps: Deps): void {
     },
   });
 
+  // ---- Registration ----
+  const roleParam = registrationParams.pick({ role: true });
+  api.route({
+    ...common,
+    method: 'get',
+    path: '/v1/me/registration/:role',
+    summary: 'Your own registration: what you filled in, where it stands and its history',
+    params: roleParam,
+    response: registrationResponse,
+    handler: async ({ params }, req) => {
+      const { account, app } = auth(req);
+      ownRoleOnly(app, params.role);
+      return registrationsOf(deps.vault, account.id, params.role);
+    },
+  });
+  api.route({
+    ...common,
+    method: 'put',
+    path: '/v1/me/registration/:role/:kind',
+    summary: 'Save the form as it is now, to go on with later on any phone. It isn’t sent to anyone.',
+    params: registrationParams,
+    body: saveRegistrationBody,
+    response: registrationResponse,
+    handler: async ({ params, body }, req) => {
+      const { account, app } = auth(req);
+      ownRoleOnly(app, params.role);
+      await consume(`registration:${account.id}`, 200, 3600);
+      await saveDraft(deps, account.id, params.role, params.kind, body);
+      return registrationsOf(deps.vault, account.id, params.role);
+    },
+  });
+  api.route({
+    ...common,
+    method: 'post',
+    path: '/v1/me/registration/:role/:kind/submit',
+    summary: 'Send the saved form to KIOSK. The role stays shut until staff approve it.',
+    params: registrationParams,
+    response: registrationResponse,
+    handler: async ({ params }, req) => {
+      const { account, app } = auth(req);
+      ownRoleOnly(app, params.role);
+      if (!account.name) throw new ApiError(409, 'NAME_REQUIRED', 'Add your name before you apply.');
+      await submit(deps, account, params.role, params.kind, isReviewer(deps, account.phone));
+      return registrationsOf(deps.vault, account.id, params.role);
+    },
+  });
+  api.route({
+    ...common,
+    method: 'delete',
+    path: '/v1/me/registration/:role/change',
+    summary: 'Drop new details that aren’t being checked. The approved ones stay as they are.',
+    params: roleParam,
+    response: registrationResponse,
+    handler: async ({ params }, req) => {
+      const { account, app } = auth(req);
+      ownRoleOnly(app, params.role);
+      await dropChange(deps, account.id, params.role);
+      return registrationsOf(deps.vault, account.id, params.role);
+    },
+  });
+  const noticesOf = async (accountId: string, app: Role) => {
+    const [found, unread] = await Promise.all([
+      Notice.find({ accountId, app }).sort({ createdAt: -1, id: -1 }).limit(50),
+      Notice.count({ accountId, app, readAt: { $exists: false } }),
+    ]);
+    return {
+      unread,
+      notices: found.map((n) => ({
+        id: n.id,
+        at: n.createdAt.toISOString(),
+        title: n.title,
+        body: n.body,
+        path: n.path ?? null,
+        read: Boolean(n.readAt),
+      })),
+    };
+  };
+  api.route({
+    ...common,
+    method: 'get',
+    path: '/v1/me/notices',
+    summary: 'Messages from KIOSK kept in this app, newest first',
+    response: noticesResponse,
+    handler: async (_input, req) => noticesOf(auth(req).account.id, auth(req).app ?? auth(req).activeRole),
+  });
+  api.route({
+    ...common,
+    method: 'post',
+    path: '/v1/me/notices/read',
+    summary: 'Mark every message in this app as read',
+    response: noticesResponse,
+    handler: async (_input, req) => {
+      const { account, app, activeRole } = auth(req);
+      await Notice.updateMany(
+        { accountId: account.id, app: app ?? activeRole, readAt: { $exists: false } },
+        { $set: { readAt: new Date() } },
+      );
+      return noticesOf(account.id, app ?? activeRole);
+    },
+  });
+
   api.route({
     ...common,
     method: 'post',
     path: '/v1/me/applications',
-    summary: 'Apply for the business or rider role',
+    summary: 'Apply with the short form of older apps. Newer ones use /v1/me/registration.',
     status: 201,
     body: applicationBody,
     response: meResponse,
@@ -170,7 +282,7 @@ export function meRoutes(api: Api, deps: Deps): void {
       const { account, app } = auth(req);
       ownRoleOnly(app, body.role);
       if (!account.name) throw new ApiError(409, 'NAME_REQUIRED', 'Add your name before you apply.');
-      await apply(account.id, body, isReviewer(deps, account.phone), deps.storage);
+      await apply(deps, account, body, isReviewer(deps, account.phone));
       return describeMe(account, auth(req));
     },
   });
@@ -186,9 +298,7 @@ export function meRoutes(api: Api, deps: Deps): void {
       if (deps.env.KIOSK_ENV === 'production') throw forbidden('Not available.');
       const { account, app } = auth(req);
       ownRoleOnly(app, params.role);
-      const grant = await RoleGrant.findOne({ accountId: account.id, role: params.role });
-      if (!grant) throw notFound('Application not found.');
-      await decide(deps, grant.id, { decision: 'approve' }, undefined, (target, session) =>
+      await approveInTest(deps, account.id, params.role, (target, session) =>
         audit({ actor: 'test build', action: 'Approved application (test)', target, outcome: 'ok' }, session),
       );
       return describeMe(account, auth(req));

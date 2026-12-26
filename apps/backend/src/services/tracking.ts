@@ -20,7 +20,7 @@ import { acrossCountries, countryNow, inCountry } from '../country';
 
 /** Straight-line kilometres to road kilometres, and town speeds. */
 export const DETOUR = 1.35;
-const KMH: Record<Vehicle, number> = { motorbike: 24, tuktuk: 18, bicycle: 12, car: 20, van: 17 };
+const KMH: Record<Vehicle, number> = { motorbike: 24, tuktuk: 18, bicycle: 12, on_foot: 5, car: 20, van: 17 };
 const STOP_MINUTES = 3;
 export const NEAR_KM = 0.15;
 const STALE = 60_000;
@@ -110,7 +110,7 @@ const ridersRoom = () => `admin:riders:${countryNow()}`;
 
 /** Says only that something moved, so the console asks again, through the same checks as any page. */
 const newsRoom = () => `admin:news:${countryNow()}`;
-export const changed = (deps: Deps, what: 'order' | 'rider'): void =>
+export const changed = (deps: Deps, what: 'order' | 'rider' | 'application'): void =>
   deps.live.emit(newsRoom(), 'admin:changed', { what });
 
 export async function broadcastOrder(deps: Deps, orderId: string): Promise<void> {

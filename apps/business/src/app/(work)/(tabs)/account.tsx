@@ -3,6 +3,7 @@ import {
   Boxes,
   Building2,
   Calculator,
+  ClipboardCheck,
   Clock,
   IdCard,
   Megaphone,
@@ -76,6 +77,12 @@ export default function More() {
                 label: t('licence.title'),
                 note: t('licence.menuNote'),
                 onPress: () => router.push('/licences'),
+              },
+              shop.staffRole === 'owner' && {
+                icon: ClipboardCheck,
+                label: t('reg.details'),
+                note: t('reg.detailsNote'),
+                onPress: () => router.push('/details'),
               },
               staff && {
                 icon: Users,

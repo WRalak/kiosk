@@ -1,9 +1,10 @@
 import Constants from 'expo-constants';
 import { House, Motorbike, Store, type LucideIcon } from './icons';
+import { useEffect, useRef } from 'react';
 import { Platform, View } from 'react-native';
 import MapView, { Marker, Polyline } from 'react-native-maps';
 import { useSettings } from '@kiosk/api-client/settings';
-import { SketchMap, type MapProps, type Point } from './sketch';
+import { SketchMap, SketchPlace, type MapProps, type PlaceProps, type Point } from './sketch';
 import { colors } from '.';
 
 /** Google Maps on Android closes the app when it has no key, so without one the drawn map is used. */
@@ -38,6 +39,35 @@ const Pin = ({
     </View>
   </Marker>
 );
+
+/** A map to move under a pin that stays in the middle. */
+export function PlaceMap(props: PlaceProps) {
+  const saver = useSettings((s) => s.saver);
+  const map = useRef<MapView>(null);
+  // Where the map itself said it is, so it isn't told to go where it already is.
+  const said = useRef(props.at);
+  useEffect(() => {
+    if (said.current === props.at) return;
+    said.current = props.at;
+    map.current?.animateToRegion({ ...at(props.at), latitudeDelta: 0.008, longitudeDelta: 0.008 });
+  }, [props.at]);
+  if (!TILES || saver) return <SketchPlace {...props} />;
+  return (
+    <MapView
+      ref={map}
+      style={{ height: props.height }}
+      initialRegion={{ ...at(props.at), latitudeDelta: 0.02, longitudeDelta: 0.02 }}
+      rotateEnabled={false}
+      pitchEnabled={false}
+      toolbarEnabled={false}
+      onRegionChangeComplete={(region, details) => {
+        if (!details?.isGesture) return;
+        said.current = { lng: region.longitude, lat: region.latitude };
+        props.onMove(said.current);
+      }}
+    />
+  );
+}
 
 export function RouteMap(props: MapProps) {
   const saver = useSettings((s) => s.saver);

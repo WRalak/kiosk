@@ -31,7 +31,7 @@ export function checkApp(
 
     it('only opens pages that exist', () => {
       const shared = files(join(packages, 'authentication/src')).filter(
-        ([f]) => app !== 'customer' || !/work|status/.test(f),
+        ([f]) => app !== 'customer' || !/work|status|registration|details|notices/.test(f),
       );
       const opens = pages.map((p) => new RegExp(`^${p.replace(/\[\w+\]/g, '[^/]+')}$`));
       const dead: string[] = [];
@@ -41,7 +41,9 @@ export function checkApp(
           if (!opens.some((o) => o.test(page) || o.test(page.replace(/\[\w+\]/g, 'x'))))
             dead.push(`${path} in ${file}`);
         }
-      expect(dead.filter((d) => !d.includes('push-target'))).toEqual([]);
+      // The shared account page offers messages only in the business and rider apps.
+      const known = app === 'customer' ? /push-target|^\/notices in account/ : /push-target/;
+      expect(dead.filter((d) => !known.test(d))).toEqual([]);
     });
 
     it('asks the server only for what its own person may use', () => {

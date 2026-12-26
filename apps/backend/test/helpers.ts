@@ -1,5 +1,5 @@
 import { TEST_OTP, type Role, type StaffRole } from '@kiosk/shared-types';
-import { normalisePhone, type Me } from '@kiosk/validation';
+import { normalisePhone, type Me, type Registration } from '@kiosk/validation';
 import type { Express } from 'express';
 import request from 'supertest';
 import { createApp, createDeps, type Deps } from '../src/app';
@@ -119,6 +119,85 @@ export async function openRole(client: Client, form: typeof businessForm | typeo
   return res.body as Me;
 }
 
+/** Everything a new registration asks, filled in. */
+export const shopRegistration = {
+  ownerName: 'Wanjiku Kamau',
+  mpesaPhone: '0722 000 001',
+  email: '',
+  name: 'Mama Wanjiku Kiosk',
+  category: 'groceries',
+  subcategories: [],
+  phone: '0722000009',
+  altName: 'Peter Kamau',
+  altPhone: '0733000001',
+  estate: 'Bamburi',
+  town: 'Mombasa',
+  county: 'Mombasa',
+  landmark: 'Opposite Bamburi Total',
+  pin: { lng: 39.7167, lat: -3.9989 },
+  opensAt: '07:00',
+  closesAt: '21:00',
+  deliveryModes: ['kiosk_rider'],
+  tillKind: 'till',
+  till: '5123456',
+  kraPin: 'A123456789B',
+  permit: 'yes',
+  noPermitWhy: '',
+};
+export const riderRegistration = {
+  legalName: 'Kevin Otieno',
+  email: 'kevin@example.test',
+  estate: 'Nyali',
+  home: 'House 4, Links Road',
+  areas: ['Nyali', 'Bamburi'],
+  vehicle: 'motorbike',
+  plate: 'KMFA 123B',
+  model: 'Boxer 150, red',
+  emergencyName: 'Mary Otieno',
+  emergencyPhone: '0733000002',
+  kinName: 'Mary Otieno',
+  kinPhone: '0733000002',
+  kinRelation: 'Sister',
+  payName: 'Kevin Otieno',
+  payPhone: '0798551220',
+};
+export const PAPERS = {
+  business: ['national_id', 'shop_front', 'business_permit'],
+  rider: ['national_id', 'national_id_back', 'profile_photo', 'driving_licence', 'insurance'],
+};
+/** Fills in the whole registration and saves it, without sending it. */
+export async function fillIn(
+  app: Express,
+  who: Client,
+  role: 'business' | 'rider',
+  extra: { form?: object; idNumber?: string; papers?: string[] } = {},
+) {
+  const documents = [];
+  for (const type of extra.papers ?? PAPERS[role])
+    documents.push({ type, key: await sendPhoto(app, who, 'document') });
+  const body = {
+    step: 5,
+    form: { ...(role === 'business' ? shopRegistration : riderRegistration), ...extra.form },
+    idNumber: extra.idNumber ?? '29384756',
+    documents,
+  };
+  await who.call('put', `/v1/me/registration/${role}/registration`, body).expect(200);
+  return body;
+}
+export async function register(...[app, who, role, extra]: Parameters<typeof fillIn>) {
+  await fillIn(app, who, role, extra);
+  const { body } = await who.call('post', `/v1/me/registration/${role}/registration/submit`).expect(200);
+  return body.registration as Registration;
+}
+type Session_ = Awaited<ReturnType<Awaited<ReturnType<typeof createAdmin>>['signIn']>>;
+/** The only registration that waits, as staff find it. */
+export const waitingId = async (staff: Session_, role: 'business' | 'rider'): Promise<string> =>
+  (await staff.get(`/v1/admin/applications?role=${role}`).expect(200)).body.rows[0].id;
+export const CHECKED = {
+  business: ['identity', 'shop', 'permit', 'payment'],
+  rider: ['identity', 'transport', 'areas', 'payment'],
+};
+
 /** Puts a second person on a business's staff, as the owner will be able to from phase 6. */
 export async function joinStaff(client: Client, businessId: string, staffRole: StaffRole) {
   await Staff.create({ accountId: client.me.id, businessId, staffRole });
@@ -197,10 +276,11 @@ export async function createAdmin(deps: Deps, role: string, who: string = role) 
 }
 
 /** Sends a small photo through a one-time link, and gives back its key. */
-export async function sendProof(app: Express, who: Client): Promise<string> {
+export const sendProof = (app: Express, who: Client) => sendPhoto(app, who, 'proof');
+export async function sendPhoto(app: Express, who: Client, purpose: string): Promise<string> {
   const data = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.from('the rest of the file')]);
   const { body } = await who
-    .call('post', '/v1/uploads', { purpose: 'proof', contentType: 'image/jpeg', size: data.length })
+    .call('post', '/v1/uploads', { purpose, contentType: 'image/jpeg', size: data.length })
     .expect(201);
   const url = new URL(body.url);
   await request(app)

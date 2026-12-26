@@ -1,5 +1,21 @@
 /** The words only KIOSK Business uses, and shared ones it says its own way. */
 export const words = {
+  'nav.newNote': 'Tap to accept or decline it.',
+  'ring.title': 'Hear new orders',
+  'ring.body':
+    'KIOSK rings and vibrates when an order comes in, until you answer it. Your phone will ask next.',
+  'push.unsupported':
+    'In this test version KIOSK rings only while it is open. The installed app also rings when it is closed.',
+  'tab.dashboard': 'Dashboard',
+  'tab.more': 'More',
+  'nav.newOne': '1 new order is waiting',
+  'nav.newMany': '{n} new orders are waiting',
+  'more.selling': 'Selling',
+  'more.stockNote': 'What is running low, and stock counts',
+  'more.promosNote': 'Prices off, and which are running',
+  'more.money': 'Money',
+  'more.settlements': 'Settlements',
+  'more.settlementsNote': 'What KIOSK has paid you, and what is next',
   'role.rider': 'Rider',
   'staff.owner': 'Owner',
   'staff.manager': 'Manager',

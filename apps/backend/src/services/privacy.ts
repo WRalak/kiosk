@@ -1,7 +1,7 @@
 import type { Deps } from '../app';
 import { MODELS } from '../database/model';
 import { Consent, Contact } from '../models/care';
-import { Address, Favourite } from '../models/commerce';
+import { Address, Favourite, SavedProduct } from '../models/commerce';
 import { CreditMove, PointMove, Referral } from '../models/finance';
 import { Account, RoleGrant, Session } from '../models/identity';
 import { Business, Order, Rider } from '../models/marketplace';
@@ -38,6 +38,7 @@ export async function dataOf(accountId: string) {
     points,
     invited,
     favourites,
+    savedProducts,
     consents,
     phones,
     contacts,
@@ -52,6 +53,7 @@ export async function dataOf(accountId: string) {
     PointMove.find({ accountId }).sort({ createdAt: -1 }),
     Referral.find({ referrerId: accountId }),
     Favourite.find({ accountId }),
+    SavedProduct.find({ accountId }),
     Consent.find({ accountId }).sort({ at: -1 }),
     Session.find({ accountId }),
     Contact.find({ accountId }).sort({ at: -1 }),
@@ -120,6 +122,7 @@ export async function dataOf(accountId: string) {
     points: points.map((c) => ({ at: c.createdAt, change: c.change, kind: c.kind })),
     invitations: invited.map((r) => ({ at: r.createdAt, status: r.status })),
     favourites: favourites.length,
+    savedProducts: savedProducts.length,
     consents: consents.map((c) => ({ kind: c.kind, given: c.given, source: c.source, at: c.at })),
     contacts: contacts.map((c) => ({ at: c.at, how: c.channel, outcome: c.outcome, note: c.note })),
     phones: phones.map((s) => ({ device: s.device, app: s.app, since: s.createdAt })),

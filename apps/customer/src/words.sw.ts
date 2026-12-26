@@ -2,6 +2,15 @@ import type { words } from './words';
 
 /** Kiswahili for KIOSK Customer. The rules for what is left out are in packages/ui/src/words.sw.ts. */
 export const wordsSw: Partial<Record<keyof typeof words, string>> = {
+  'basket.remove': 'Ondoa',
+  'basket.removeItem': 'Ondoa {name}',
+  'checkout.items': 'Oda yako',
+  'favs.businesses': 'Maduka',
+  'favs.products': 'Bidhaa',
+  'favs.noProducts': 'Bado hujahifadhi bidhaa',
+  'favs.noProductsBody': 'Gusa moyo kwenye bidhaa uihifadhi hapa.',
+  'product.save': 'Hifadhi bidhaa hii',
+  'product.unsave': 'Ondoa kwenye vipendwa',
   'app.tagline': 'Mtaa Wako.\nKila Kitu Kinaletwa.',
   'common.signIn': 'Ingia',
   'common.minutes': 'Dakika {from}–{to}',
@@ -138,7 +147,7 @@ export const wordsSw: Partial<Record<keyof typeof words, string>> = {
   'favs.title': 'Vipendwa',
   'favs.none': 'Hakuna vipendwa bado',
   'favs.noneBody': 'Gusa moyo kwenye duka ulihifadhi hapa.',
-  'favs.guest': 'Ingia uhifadhi maduka',
+  'favs.guest': 'Ingia uhifadhi maduka na bidhaa',
   'account.guest': 'Unaangalia kama mgeni',
   'account.shopping': 'Manunuzi',
   'account.addresses': 'Anwani',

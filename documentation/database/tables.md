@@ -3,7 +3,7 @@
 Written by `npm run docs:db` from [`apps/backend/src/models`](../../apps/backend/src/models). Don’t edit it by hand.
 [DATABASE_DESIGN.md](../DATABASE_DESIGN.md) explains the rules, and [the diagrams](../diagrams/database.md) show the links.
 
-73 tables, 106 foreign keys. A `bigint` holds a whole number of the currency’s smallest unit, or a count.
+74 tables, 108 foreign keys. A `bigint` holds a whole number of the currency’s smallest unit, or a count.
 A `jsonb` column is a list that belongs to its row and is only ever read and written with it.
 
 ## People and access
@@ -803,6 +803,23 @@ Shops someone has saved.
 | `business_id` | text                     | → `businesses`                |
 | `created_at`  | timestamp with time zone |                               |
 | `updated_at`  | timestamp with time zone |                               |
+
+### saved_products
+
+Products someone has saved.
+
+| Column       | Type                     |                               |
+| ------------ | ------------------------ | ----------------------------- |
+| `id`         | text                     | the key                       |
+| `country`    | text                     | `KE` `UG` `TZ` `RW` `GH` `NG` |
+| `account_id` | text                     | → `accounts`                  |
+| `product_id` | text                     | → `products`, goes with it    |
+| `created_at` | timestamp with time zone |                               |
+| `updated_at` | timestamp with time zone |                               |
+
+Indexes:
+
+- `product_id`
 
 ### licences
 

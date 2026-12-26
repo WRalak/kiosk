@@ -1,12 +1,16 @@
+import { isRunningInExpoGo } from 'expo';
+import { APP } from '@kiosk/api-client/config';
+import { roleColors } from '@kiosk/design-tokens';
+import { Logo } from '@kiosk/ui/logo';
 import { meResponse } from '@kiosk/validation';
 import { focusManager, onlineManager, QueryClientProvider } from '@tanstack/react-query';
 import { fonts } from '@kiosk/design-tokens/fonts';
 import { useFonts } from 'expo-font';
-import { type ErrorBoundaryProps, Stack, usePathname } from 'expo-router';
+import { type ErrorBoundaryProps, Stack, usePathname, useRouter } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { ActivityIndicator, AppState, Text as SystemText, View } from 'react-native';
+import { ActivityIndicator, AppState, BackHandler, Platform, Text as SystemText, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CircleAlert } from '@kiosk/ui/icons';
 import { Notice } from '@kiosk/ui/states';
@@ -74,6 +78,27 @@ function Keeper() {
   return null;
 }
 
+/** Where leaving the app is what Back should do. */
+const FRONT = ['/', '/home', '/onboarding'];
+/**
+ * A page opened from a notification or a link has nothing behind it. Android's Back would close the app there, so it
+ * goes to the front page first, as the arrow on the page does.
+ */
+function Back() {
+  const router = useRouter();
+  const path = usePathname();
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const watch = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (router.canGoBack() || FRONT.includes(path)) return false;
+      router.replace('/');
+      return true;
+    });
+    return () => watch.remove();
+  }, [router, path]);
+  return null;
+}
+
 /** Shown instead of a blank screen when a screen breaks. The basket and sign-in are kept. */
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   const path = usePathname();
@@ -93,10 +118,20 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   );
 }
 
+/** The logo on the app's own colour, as on its splash. */
+const ON_COLOUR = {
+  customer: { bag: colors.warm, symbol: colors.orangeDeep },
+  business: {},
+  rider: { bag: colors.warm, symbol: colors.greenFill, color: colors.white },
+};
+
 /** Longer than any phone takes. While developing, fonts come over Wi-Fi and may never arrive. */
 const PATIENCE = 3_000;
 
-/** Under the splash. Expo Go has no splash to cover a wait, and a blank page says nothing. In the phone's own letters. */
+/** Expo Go never shows an app's own splash, so this page is it there. Long enough to be seen. */
+const FIRST_LOOK = isRunningInExpoGo() ? 1_200 : 0;
+
+/** Looks like the splash, which it is under, so nothing jumps when that goes. In the phone's own letters. */
 function Starting({ waitingFor }: { waitingFor: string | null }) {
   return (
     <View
@@ -104,14 +139,16 @@ function Starting({ waitingFor }: { waitingFor: string | null }) {
         flex: 1,
         alignItems: 'center',
         justifyContent: 'center',
-        gap: 16,
-        backgroundColor: colors.cream,
+        gap: 28,
+        backgroundColor: roleColors[APP].background,
       }}
     >
-      <ActivityIndicator size="large" color={colors.charcoal} accessibilityLabel={t('common.loading')} />
+      <StatusBar style="dark" />
+      <Logo size={84} {...ON_COLOUR[APP]} />
+      <ActivityIndicator size="large" color={roleColors[APP].text} accessibilityLabel={t('common.loading')} />
       {waitingFor && (
         <SystemText
-          style={{ fontSize: 16, color: colors.charcoal }}
+          style={{ fontSize: 16, color: roleColors[APP].text }}
         >{`Waiting for ${waitingFor}`}</SystemText>
       )}
     </View>
@@ -143,7 +180,12 @@ export function AppShell({ onExpired }: { onExpired?: () => void }) {
     return () => clearTimeout(timer);
   }, []);
   // The app is worth more than its letters: late fonts are left out and the phone's own are used.
-  const go = ready && settled && (fontsReady || fontError !== null || late);
+  const [seen, setSeen] = useState(FIRST_LOOK === 0);
+  useEffect(() => {
+    const timer = setTimeout(() => setSeen(true), FIRST_LOOK);
+    return () => clearTimeout(timer);
+  }, []);
+  const go = seen && ready && settled && (fontsReady || fontError !== null || late);
   useEffect(() => {
     // Saved details first, then the token, so nothing overwrites a signed-out state.
     const start = () =>
@@ -168,6 +210,7 @@ export function AppShell({ onExpired }: { onExpired?: () => void }) {
       <QueryClientProvider client={queryClient}>
         <StatusBar style="dark" />
         <Keeper />
+        <Back />
         <OfflineBar />
         {/* A new language draws every page again, on the page it was. */}
         <Stack

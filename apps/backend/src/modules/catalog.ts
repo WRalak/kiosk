@@ -18,11 +18,11 @@ import {
 import type { Request } from 'express';
 import { z } from 'zod';
 import type { Deps } from '../app';
-import { notFound } from '../http/errors';
+import { ApiError, notFound } from '../http/errors';
 import type { Api } from '../http/route';
 import { auth, guards, maybeAuth } from '../middleware/auth';
 import { Account } from '../models/identity';
-import { Promotion } from '../models/commerce';
+import { Promotion, SavedProduct } from '../models/commerce';
 import { Business, Order, Product, ProductReport, type ProductDoc } from '../models/marketplace';
 import { shownCategories } from '../services/categories';
 import { productsShown, restrictedAmong, restrictedNow, shopsShown } from '../services/restricted';
@@ -31,6 +31,9 @@ import { consume } from '../services/rate-limit';
 import { adsFor, countAd } from '../services/growth';
 import { matches, photo, searchBusinesses, storefront, toCards } from '../services/catalog';
 import { isReviewer } from '../services/orders';
+
+/** One person's saved products, so that a script can't fill the table. */
+const MOST_SAVED = 200;
 
 const toProduct = (
   p: ProductDoc,
@@ -252,6 +255,76 @@ export function catalogRoutes(api: Api, deps: Deps): void {
       };
     },
   });
+  const saving = { tag: 'Customer', security: 'session', use: requireRole('customer') } as const;
+  api.route({
+    ...saving,
+    method: 'get',
+    path: '/v1/customer/saved-products',
+    summary: 'Saved products, newest first. One that is no longer sold is left out.',
+    response: productsResponse,
+    handler: async (_, req) => {
+      const rule = await restrictedNow();
+      const saved = await SavedProduct.find({ accountId: auth(req).account.id })
+        .sort({ createdAt: -1, id: -1 })
+        .limit(MOST_SAVED);
+      const found = await Product.find({
+        id: { $in: saved.map((s) => s.productId) },
+        available: true,
+        $and: [productsShown(rule)],
+      });
+      const shops = await Business.find({
+        id: { $in: found.map((p) => p.businessId) },
+        status: 'active',
+        review: review(req),
+        ...shopsShown(rule),
+      });
+      const names = new Map(shops.map((b) => [b.id, b.name]));
+      const aged = await restrictedAmong(found.map((p) => p.id));
+      return {
+        products: saved.flatMap((s) => {
+          const p = found.find((f) => f.id === s.productId);
+          const name = p && names.get(p.businessId);
+          return p && name ? [toProduct(p, name, aged)] : [];
+        }),
+      };
+    },
+  });
+  api.route({
+    ...saving,
+    method: 'put',
+    path: '/v1/customer/saved-products/:id',
+    summary: 'Save a product',
+    params: id,
+    response: okResponse,
+    handler: async ({ params }, req) => {
+      const accountId = auth(req).account.id;
+      const product = await Product.findOne({
+        id: params.id,
+        available: true,
+        $and: [productsShown(await restrictedNow())],
+      });
+      if (!product) throw notFound('Product not found.');
+      await find(product.businessId, req);
+      const key = { accountId, productId: params.id };
+      if ((await SavedProduct.count({ accountId })) >= MOST_SAVED && !(await SavedProduct.exists(key)))
+        throw new ApiError(409, 'TOO_MANY_SAVED', `You can save ${MOST_SAVED} products. Remove one first.`);
+      await SavedProduct.updateOne(key, { $setOnInsert: key }, { upsert: true });
+      return { ok: true as const };
+    },
+  });
+  api.route({
+    ...saving,
+    method: 'delete',
+    path: '/v1/customer/saved-products/:id',
+    summary: 'Remove a saved product',
+    params: id,
+    response: okResponse,
+    handler: async ({ params }, req) => {
+      await SavedProduct.deleteOne({ accountId: auth(req).account.id, productId: params.id });
+      return { ok: true as const };
+    },
+  });
+
   api.route({
     tag: 'Catalog',
     security: 'session',

@@ -21,6 +21,8 @@ import {
   Text,
   Toggle,
 } from '@kiosk/ui';
+import { TabHead } from '@kiosk/ui/tabs';
+import { ShopState } from '@/components/shop-state';
 import { t } from '@/i18n';
 import { api } from '@kiosk/api-client';
 import { useAct } from '@kiosk/api-client/query';
@@ -46,14 +48,16 @@ export default function Products() {
   const shown = all.filter((p) => VIEWS[view](p) && p.name.toLowerCase().includes(q.trim().toLowerCase()));
   if (shop.data && !allowed)
     return (
-      <Screen top={18}>
-        <Text v="h1">{t('tab.products')}</Text>
+      <Screen top={12}>
+        <TabHead title={t('tab.products')}>
+          <ShopState />
+        </TabHead>
         <NoAccess />
       </Screen>
     );
   return (
     <ListScreen
-      top={18}
+      top={12}
       refresh={{ busy: products.isRefetching && !products.isPending, go: () => void products.refetch() }}
       footer={
         <Button
@@ -65,7 +69,9 @@ export default function Products() {
       }
       header={
         <>
-          <Text v="h1">{t('tab.products')}</Text>
+          <TabHead title={t('tab.products')}>
+            <ShopState />
+          </TabHead>
           <Field label={t('products.search')} value={q} onChangeText={setQ} autoCorrect={false} />
           <Row>
             <Button

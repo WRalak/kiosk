@@ -2,6 +2,13 @@ import type { words } from './words';
 
 /** Kiswahili for KIOSK Rider. The rules for what is left out are in packages/ui/src/words.sw.ts. */
 export const wordsSw: Partial<Record<keyof typeof words, string>> = {
+  'nav.offerNote': 'Gusa uone malipo yake.',
+  'ring.title': 'Sikia kazi mpya',
+  'ring.body': 'KIOSK hulia na kutetema ukipewa kazi. Simu yako itakuuliza sasa.',
+  'push.unsupported':
+    'Toleo hili la majaribio hulia likiwa wazi tu. Programu iliyosakinishwa hulia hata ikiwa imefungwa.',
+  'nav.offerOne': 'Kazi 1 inapatikana',
+  'nav.offerMany': 'Kazi {n} zinapatikana',
   'ago.min': 'dakika {n}',
   'tab.jobs': 'Kazi',
   'tab.earnings': 'Mapato',

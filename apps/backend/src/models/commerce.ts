@@ -27,7 +27,7 @@ import {
 } from '../database/columns';
 import { model, type Doc } from '../database/model';
 import { accounts } from './identity';
-import { businesses, orders } from './marketplace';
+import { businesses, orders, products } from './marketplace';
 
 export const promotions = pgTable(
   'promotions',
@@ -152,6 +152,22 @@ export const favourites = pgTable(
   (t) => [...rules('favourites', t), unique().on(t.accountId, t.businessId)],
 );
 export const Favourite = model(favourites);
+
+/** Products someone has saved. A product the shop removes is gone from here too. */
+export const savedProducts = pgTable(
+  'saved_products',
+  {
+    id: recordId(),
+    country: country(),
+    accountId: ref((): AnyPgColumn => accounts.id).notNull(),
+    productId: text()
+      .references((): AnyPgColumn => products.id, { onDelete: 'cascade' })
+      .notNull(),
+    ...stamps,
+  },
+  (t) => [...rules('saved_products', t), unique().on(t.accountId, t.productId), index().on(t.productId)],
+);
+export const SavedProduct = model(savedProducts);
 
 export interface Polygon {
   type: 'Polygon';

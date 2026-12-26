@@ -9,6 +9,7 @@ import { PayoutCard } from '@kiosk/ui/money';
 import { Bones, Loaded, message } from '@kiosk/ui/states';
 import { Button, Card, colors, Confirm, Divider, ErrorText, Line, Row, Screen, Stat, Text } from '@kiosk/ui';
 import { EarnedCard } from '@/components/earned';
+import { TabHead } from '@kiosk/ui/tabs';
 import { t } from '@/i18n';
 import { api } from '@kiosk/api-client';
 import { useAct } from '@kiosk/api-client/query';
@@ -32,9 +33,10 @@ export default function Earnings() {
   );
   return (
     <Screen
-      top={18}
+      top={12}
       refresh={{ busy: earnings.isRefetching && !earnings.isPending, go: () => void earnings.refetch() }}
     >
+      <TabHead title={t('tab.earnings')} />
       <Loaded
         query={earnings}
         bones={
@@ -45,7 +47,6 @@ export default function Earnings() {
       >
         {(e) => (
           <>
-            <Text v="h1">{t('tab.earnings')}</Text>
             <EarnedCard
               label={t('period.today')}
               amount={e.today}

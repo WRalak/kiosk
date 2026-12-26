@@ -1,8 +1,8 @@
 import { colors, radius, sizes } from '@kiosk/design-tokens';
 import { Image, type ImageProps } from 'expo-image';
-import { useRouter } from 'expo-router';
+import { useRouter, useScrollToTop } from 'expo-router';
 import { ArrowRight, Check, ChevronLeft, ChevronRight, Minus, Plus, type LucideIcon } from './icons';
-import type { ReactElement, ReactNode } from 'react';
+import { useRef, type ComponentRef, type ReactElement, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -95,13 +95,15 @@ interface Frame {
   title?: string;
   back?: boolean;
   onBack?: () => void;
+  /** One small thing on the right of the header. */
+  action?: ReactNode;
   footer?: ReactNode;
   top?: number;
   refresh?: { busy: boolean; go: () => void };
   /** Behind the clock and battery. */
   sky?: string | undefined;
 }
-function Shell({ title, back, onBack, footer, sky, children }: Frame & { children: ReactNode }) {
+function Shell({ title, back, onBack, action, footer, sky, children }: Frame & { children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const goBack = onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')));
@@ -113,11 +115,12 @@ function Shell({ title, back, onBack, footer, sky, children }: Frame & { childre
     >
       <View style={{ height: insets.top, backgroundColor: sky }} />
       {title !== undefined && (
-        <Row gap={8} style={{ paddingHorizontal: 16, paddingTop: 18, paddingBottom: 10 }}>
+        <Row gap={8} style={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 8, minHeight: 64 }}>
           {back !== false && <IconButton icon={ChevronLeft} label={t('common.back')} onPress={goBack} />}
           <Text v="title" accessibilityRole="header" numberOfLines={1} style={{ flex: 1 }}>
             {title}
           </Text>
+          {action}
         </Row>
       )}
       {children}
@@ -140,9 +143,13 @@ export function Screen({
   /** The top of a home page: the app's colour from edge to edge. It scrolls away with the page. */
   head?: { color: string; body: ReactNode };
 }) {
+  const page = useRef<ComponentRef<typeof ScrollView>>(null);
+  // The tab that is already open, pressed again.
+  useScrollToTop(page);
   return (
     <Shell {...frame} sky={head?.color}>
       <ScrollView
+        ref={page}
         style={{ flex: 1 }}
         contentContainerStyle={{
           flexGrow: 1,
@@ -195,9 +202,12 @@ export function ListScreen<T extends { id: string }>({
   empty: ReactElement;
   more?: { busy: boolean; go: () => void } | undefined;
 }) {
+  const page = useRef<FlatList<T>>(null);
+  useScrollToTop(page);
   return (
     <Shell {...frame}>
       <FlatList
+        ref={page}
         style={{ flex: 1 }}
         data={data}
         keyExtractor={(item) => item.id}

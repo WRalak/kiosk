@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import { formatPhone } from '@kiosk/utilities';
 import { meResponse, okResponse } from '@kiosk/validation';
 import { useMutation } from '@tanstack/react-query';
@@ -176,6 +177,11 @@ export function AccountRest() {
           onPress={() => logout.mutate()}
         />
       )}
+      <Text v="tiny" center>
+        {[Constants.expoConfig?.name, Constants.expoConfig?.version, Constants.expoConfig?.extra?.copy]
+          .filter(Boolean)
+          .join(' · ')}
+      </Text>
       <Sheet open={open === 'push'} onClose={close} title={t(me?.push ? 'push.offTitle' : 'push.title')}>
         <Text>{t(me?.push ? 'push.offBody' : 'push.body')}</Text>
         {push.error && <ErrorText>{message(push.error)}</ErrorText>}

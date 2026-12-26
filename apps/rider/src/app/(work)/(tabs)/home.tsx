@@ -1,3 +1,4 @@
+import { AlertsCard } from '@kiosk/authentication/alerts';
 import { useSession } from '@kiosk/authentication';
 import { useTracking } from '@kiosk/api-client/live';
 import { categoryColors } from '@kiosk/design-tokens';
@@ -50,17 +51,16 @@ export default function RiderHome() {
         body: (
           <>
             {showing && <StatusBar style="light" />}
-            <View style={{ alignItems: 'center' }}>
+            <Row style={{ justifyContent: 'space-between' }}>
               <Logo size={40} bag={colors.warm} symbol={colors.greenFill} color={colors.white} />
-            </View>
-            <OnlineCard name={me?.name ?? ''}>
               <IconButton
                 icon={Shield}
-                size={20}
+                size={22}
                 label={t('safety.title')}
                 onPress={() => router.push('/safety')}
               />
-            </OnlineCard>
+            </Row>
+            <OnlineCard name={me?.name ?? ''} />
             {rider.data && <EarnedCard dark label={t('ride.hiLabel')} amount={rider.data.earnedToday} />}
           </>
         ),
@@ -80,6 +80,17 @@ export default function RiderHome() {
       >
         {(r) => (
           <>
+            {active && drop && (
+              <Card>
+                <Text v="h3">{t('ride.yours', { number: drop.number })}</Text>
+                {track && track.stage !== 'none' && <TrackMap tracking={track} viewer="rider" />}
+                <Button
+                  kind="green"
+                  label={t('ride.open')}
+                  onPress={() => router.push(`/job/${active.id}`)}
+                />
+              </Card>
+            )}
             <Row gap={8} style={{ alignItems: 'stretch' }}>
               <Tile
                 icon={CircleCheck}
@@ -106,17 +117,7 @@ export default function RiderHome() {
                 label={t('ride.cashShort')}
               />
             </Row>
-            {active && drop && (
-              <Card>
-                <Text v="h3">{t('ride.yours', { number: drop.number })}</Text>
-                {track && track.stage !== 'none' && <TrackMap tracking={track} viewer="rider" />}
-                <Button
-                  kind="green"
-                  label={t('ride.open')}
-                  onPress={() => router.push(`/job/${active.id}`)}
-                />
-              </Card>
-            )}
+            <AlertsCard />
             {!active && offers.length > 0 && r.status === 'online' && (
               <>
                 <Heading

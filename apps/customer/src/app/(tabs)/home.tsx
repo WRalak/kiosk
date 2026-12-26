@@ -4,6 +4,7 @@ import { useRouter, type Href } from 'expo-router';
 import { ChevronDown, LayoutGrid, MapPin, Search, Store } from '@kiosk/ui/icons';
 import type { ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
+import { BasketButton } from '@/components/basket-button';
 import { useSignIn } from '@/components/guest';
 import { SmallShop, Sponsored } from '@/components/shop';
 import { Bones, Loaded, Notice } from '@kiosk/ui/states';
@@ -26,7 +27,7 @@ const Rail = ({ title, href, shops }: { title: string; href: Href; shops: Busine
   const router = useRouter();
   return (
     <>
-      <Heading title={title} onAll={() => router.push(href)} />
+      <Heading title={title} onAll={() => router.navigate(href)} />
       <Pair shops={shops} />
     </>
   );
@@ -109,12 +110,10 @@ export default function Home() {
         color: colors.orange,
         body: (
           <>
-            <View style={{ alignItems: 'center', gap: 4 }}>
-              <Logo size={46} bag={colors.warm} symbol={colors.orangeDeep} />
-              <Text v="small" center color={colors.charcoal} style={{ fontFamily: font.medium }}>
-                {t('app.tagline').replace('\n', ' ')}
-              </Text>
-            </View>
+            <Row style={{ justifyContent: 'space-between' }}>
+              <Logo size={40} bag={colors.warm} symbol={colors.orangeDeep} />
+              <BasketButton />
+            </Row>
             <Pressable
               accessibilityRole="button"
               onPress={() => router.push('/addresses')}
@@ -137,7 +136,7 @@ export default function Home() {
             </Pressable>
             <Pressable
               accessibilityRole="search"
-              onPress={() => router.push('/explore')}
+              onPress={() => router.navigate('/explore')}
               style={{
                 flexDirection: 'row',
                 alignItems: 'center',
@@ -162,7 +161,7 @@ export default function Home() {
       <Pressable
         accessibilityRole="button"
         onPress={() =>
-          router.push(
+          router.navigate(
             front?.welcome ? '/explore' : { pathname: '/explore', params: { category: 'groceries' } },
           )
         }
@@ -202,13 +201,13 @@ export default function Home() {
           <Round
             key={category}
             label={categoryName(category)}
-            onPress={() => router.push({ pathname: '/explore', params: { category } })}
+            onPress={() => router.navigate({ pathname: '/explore', params: { category } })}
           >
             <CategoryDot category={category} size={52} />
           </Round>
         ))}
         {more && (
-          <Round label={t('common.seeAll')} onPress={() => router.push('/explore')}>
+          <Round label={t('common.seeAll')} onPress={() => router.navigate('/explore')}>
             <Dot icon={LayoutGrid} color={colors.charcoal} size={52} />
           </Round>
         )}
@@ -216,7 +215,7 @@ export default function Home() {
       <Sponsored placement="home_banner" />
       <Sponsored placement="featured_store" />
       <Sponsored placement="featured_product" />
-      <Heading title={t('home.near')} onAll={() => router.push('/explore?sort=nearest')} />
+      <Heading title={t('home.near')} onAll={() => router.navigate('/explore?sort=nearest')} />
       <Loaded
         query={near}
         bones={<Bones of="shop" count={2} />}

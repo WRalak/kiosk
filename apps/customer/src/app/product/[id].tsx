@@ -2,7 +2,8 @@ import { formatMoney } from '@kiosk/utilities';
 import { okResponse } from '@kiosk/validation';
 import { useMutation } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Store } from '@kiosk/ui/icons';
+import { Heart, Store } from '@kiosk/ui/icons';
+import { useSignIn } from '@/components/guest';
 import { Fragment, useState } from 'react';
 import { Pressable } from 'react-native';
 import { example, ownPhoto } from '@kiosk/ui/art';
@@ -18,6 +19,7 @@ import {
   colors,
   ErrorText,
   Field,
+  IconButton,
   Row,
   Screen,
   Sheet,
@@ -28,7 +30,7 @@ import { makeText, t } from '@/i18n';
 import { api } from '@kiosk/api-client';
 import { makeLine, unitPrice, type CatalogProduct } from '@/lib/basket';
 import { ClosedCard, stateName } from '@kiosk/ui/hours';
-import { canOrder, useProducts, useStore } from '@/lib/data';
+import { canOrder, useProducts, useSavedProducts, useSaveProduct, useStore } from '@/lib/data';
 import { useSession } from '@kiosk/authentication';
 
 export default function Product() {
@@ -47,6 +49,11 @@ export default function Product() {
   const [measured, setMeasured] = useState<Record<string, string>>({});
   const [photo, setPhoto] = useState(0);
 
+  const signIn = useSignIn(`/product/${id}?shop=${shop}`);
+  const save = useSaveProduct(id);
+  const kept = useSavedProducts().data?.products.some((p) => p.id === id) ?? false;
+  const saved = save.isPending ? save.variables : kept;
+
   const variants = product?.variants ?? [];
   const variant = chosen ?? (variants.find((v) => v.inStock) ?? variants[0])?.label;
   const picked = variants.find((v) => v.label === variant);
@@ -63,6 +70,16 @@ export default function Product() {
   return (
     <Screen
       title={t('product.title')}
+      action={
+        product && (
+          <IconButton
+            icon={Heart}
+            label={t(saved ? 'product.unsave' : 'product.save')}
+            onPress={() => (signedIn ? save.mutate(!saved) : signIn())}
+            style={saved ? { backgroundColor: colors.orange } : null}
+          />
+        )
+      }
       footer={
         product && (
           <Row>
@@ -99,6 +116,7 @@ export default function Product() {
         )
       }
     >
+      {save.error && <ErrorText>{message(save.error)}</ErrorText>}
       <Loaded
         query={products}
         bones={

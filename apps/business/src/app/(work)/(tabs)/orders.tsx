@@ -2,7 +2,9 @@ import { ReceiptText } from '@kiosk/ui/icons';
 import { useState } from 'react';
 import { NoAccess, ShopOrderCard, stageOf, type Stage } from '@/components/shop-order';
 import { Bones, NoRows, Notice, rowsOf } from '@kiosk/ui/states';
-import { ListScreen, Screen, Segments, Text } from '@kiosk/ui';
+import { ListScreen, Screen, Segments } from '@kiosk/ui';
+import { TabHead } from '@kiosk/ui/tabs';
+import { ShopState } from '@/components/shop-state';
 import { t } from '@/i18n';
 import { useCan, useShop, useShopOrders } from '@/lib/work';
 
@@ -18,17 +20,21 @@ export default function BusinessOrders() {
     return n ? `${t(`shopOrder.tab.${s}`)} ${n}` : t(`shopOrder.tab.${s}`);
   };
   const refresh = { busy: orders.isRefetching && !orders.isPending, go: () => void orders.refetch() };
-  const top = <Text v="h1">{t('orders.title')}</Text>;
+  const top = (
+    <TabHead title={t('orders.title')}>
+      <ShopState />
+    </TabHead>
+  );
   if (shop.data && !allowed)
     return (
-      <Screen top={18} refresh={refresh}>
+      <Screen top={12} refresh={refresh}>
         {top}
         <NoAccess />
       </Screen>
     );
   return (
     <ListScreen
-      top={18}
+      top={12}
       refresh={refresh}
       header={
         <>

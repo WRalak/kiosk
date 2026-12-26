@@ -7,7 +7,7 @@ import {
   PERIODS,
 } from '@kiosk/validation';
 import { useMutation } from '@tanstack/react-query';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Calculator, Download, Smartphone, Undo2, Wallet } from '@kiosk/ui/icons';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -30,6 +30,8 @@ import {
   Segments,
   Text,
 } from '@kiosk/ui';
+import { TabHead } from '@kiosk/ui/tabs';
+import { ShopState } from '@/components/shop-state';
 import { t, type Key } from '@/i18n';
 import { api } from '@kiosk/api-client';
 import { useLoad } from '@kiosk/api-client/query';
@@ -44,10 +46,14 @@ export default function Sales() {
   const router = useRouter();
   const shop = useShop();
   const allowed = useCan('sales');
-  const [tab, setTab] = useState<(typeof TABS)[number]>('overview');
+  // In the address, so that More can open the settlements.
+  const asked = useLocalSearchParams<{ tab?: string }>().tab;
+  const tab = TABS.find((k) => k === asked) ?? 'overview';
   return (
-    <Screen top={18}>
-      <Text v="h1">{t('tab.sales')}</Text>
+    <Screen top={12}>
+      <TabHead title={t('tab.sales')}>
+        <ShopState />
+      </TabHead>
       {shop.data && !allowed ? (
         <NoAccess />
       ) : (
@@ -61,7 +67,7 @@ export default function Sales() {
           />
           <Segments
             value={tab}
-            onChange={setTab}
+            onChange={(next) => router.setParams({ tab: next })}
             options={TABS.map((key) => ({ key, label: t(`sales.tab.${key}`) }))}
           />
           {tab === 'overview' && <Overview />}

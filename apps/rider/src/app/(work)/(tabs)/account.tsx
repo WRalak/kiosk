@@ -2,6 +2,7 @@ import type { DocumentType } from '@kiosk/shared-types';
 import { Check, Clock, Motorbike, Shield } from '@kiosk/ui/icons';
 import { AccountRest, AccountTop } from '@kiosk/authentication/account';
 import { Menu, MenuRow, Screen } from '@kiosk/ui';
+import { TabHead } from '@kiosk/ui/tabs';
 import { t } from '@/i18n';
 import { useRouter } from 'expo-router';
 import { useRider } from '@/lib/work';
@@ -10,7 +11,8 @@ export default function RiderAccount() {
   const router = useRouter();
   const rider = useRider().data;
   return (
-    <Screen top={18}>
+    <Screen top={12}>
+      <TabHead title={t('tab.account')} />
       <AccountTop />
       {rider && (
         <Menu title={t('ride.vehicle')}>

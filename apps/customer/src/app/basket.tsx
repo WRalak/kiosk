@@ -1,16 +1,17 @@
 import { formatMoney } from '@kiosk/utilities';
 import { useRouter } from 'expo-router';
 import { ShoppingBasket, Tag } from '@kiosk/ui/icons';
-import { Fragment, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSignIn } from '@/components/guest';
+import { BasketLines } from '@/components/lines';
 import { Totals, useQuote } from '@/components/quote';
-import { Cover, ProductPicture } from '@kiosk/ui/product';
+import { Cover } from '@kiosk/ui/product';
 import { message, Notice } from '@kiosk/ui/states';
-import { Button, Card, colors, Divider, ErrorText, Field, font, Row, Screen, Stepper, Text } from '@kiosk/ui';
+import { Button, Card, colors, ErrorText, Field, font, Row, Screen, Text } from '@kiosk/ui';
 import { makeText, t } from '@/i18n';
 import { ApiError } from '@kiosk/api-client';
-import { choicesOf, itemsTotal } from '@/lib/basket';
+import { itemsTotal } from '@/lib/basket';
 import { ClosedCard } from '@kiosk/ui/hours';
 import { canOrder, useChosenAddress, useStore } from '@/lib/data';
 import { useBasket } from '@/stores/basket';
@@ -89,27 +90,7 @@ export default function Basket() {
       {store.data && !store.data.openNow && (
         <ClosedCard of={store.data.hours} more={t(open ? 'store.canSchedule' : 'basket.kept')} />
       )}
-      <Card>
-        {basket.lines.map((line, i) => (
-          <Fragment key={line.key}>
-            {i > 0 && <Divider />}
-            <Row>
-              <ProductPicture image={line.image} name={line.name} size={56} />
-              <View style={{ flex: 1 }}>
-                <Text v="strong" style={{ fontFamily: font.semibold }}>
-                  {line.name}
-                </Text>
-                {choicesOf(line) !== '' && <Text v="tiny">{choicesOf(line)}</Text>}
-                {line.note && <Text v="tiny">“{line.note}”</Text>}
-                <Text v="name" style={{ fontFamily: font.heavy, fontSize: 14 }}>
-                  {formatMoney(quote.data?.items[i]?.unitPrice ?? line.unitPrice)}
-                </Text>
-              </View>
-              <Stepper small qty={line.qty} onChange={(n) => basket.setQty(line.key, n)} />
-            </Row>
-          </Fragment>
-        ))}
-      </Card>
+      <BasketLines quote={quote.data} />
       <Field
         label={t('basket.instructions')}
         placeholder={t('basket.instructionsHint')}

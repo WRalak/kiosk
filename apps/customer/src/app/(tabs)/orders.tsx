@@ -8,6 +8,8 @@ import type { z } from 'zod';
 import { useSignIn } from '@/components/guest';
 import { Bones, NoRows, Notice, rowsOf } from '@kiosk/ui/states';
 import { Badge, colors, ListScreen, Picture, Screen, Segments, Text } from '@kiosk/ui';
+import { TabHead } from '@kiosk/ui/tabs';
+import { BasketButton } from '@/components/basket-button';
 import { countItems, t, type Key } from '@/i18n';
 import { CATEGORY_PHOTO, ownPhoto, picture } from '@kiosk/ui/art';
 import { useOrders } from '@/lib/data';
@@ -62,10 +64,14 @@ export default function Orders() {
   const query = view === 'active' ? active : past;
   const count = active.data?.orders.length ?? 0;
 
-  const top = <Text v="h1">{t('orders.title')}</Text>;
+  const top = (
+    <TabHead title={t('orders.title')}>
+      <BasketButton />
+    </TabHead>
+  );
   if (!signedIn)
     return (
-      <Screen top={18}>
+      <Screen top={12}>
         {top}
         <Notice
           icon={ReceiptText}
@@ -87,7 +93,7 @@ export default function Orders() {
   }
   return (
     <ListScreen
-      top={18}
+      top={12}
       refresh={{ busy: query.isRefetching, go: () => void query.refetch() }}
       header={
         <>

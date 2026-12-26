@@ -20,7 +20,10 @@ export function useCan(permission: StaffPermission): boolean {
   return useShop().data?.permissions.includes(permission) ?? false;
 }
 export const useShopOrders = () =>
-  usePolled(['orders'], () => api('GET', '/v1/business/orders', businessOrdersResponse), 15_000);
+  usePolled(['orders'], () => api('GET', '/v1/business/orders', businessOrdersResponse), 15_000, {
+    // Asking without the right only gets a refusal, over and over.
+    enabled: useCan('orders'),
+  });
 export const useShopOrder = (id: string) =>
   usePolled(['orders', id], () => api('GET', `/v1/business/orders/${id}`, businessOrder), 15_000);
 export const useShopProducts = () =>

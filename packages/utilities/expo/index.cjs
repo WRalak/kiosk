@@ -1,4 +1,6 @@
 // Used by each app's app.config.ts, while an app is being built. Nothing here ends up in an app.
+const { execFileSync } = require('node:child_process');
+
 const PLACEHOLDER_PHONE = '0800 720 000';
 const KINDS = {
   development: { id: '.dev', name: ' (dev)' },
@@ -35,6 +37,21 @@ function problems(env) {
  * An app's config for one build. Development and staging builds get their own name and id, so all three can sit on
  * one phone and a tester can never mistake one for the app from the store.
  */
+/** Which copy of the code this is, so that a phone running an old one can be told apart. Nothing without git. */
+const copy = () => {
+  try {
+    const say = (...args) =>
+      execFileSync('git', args, {
+        cwd: __dirname,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      }).trim();
+    return `${say('rev-parse', '--short=7', 'HEAD')} · ${say('log', '-1', '--format=%cs')}`;
+  } catch {
+    return null;
+  }
+};
+
 exports.forThisBuild = (config, env) => {
   const wrong = problems(env);
   if (wrong.length)
@@ -57,6 +74,7 @@ exports.forThisBuild = (config, env) => {
     extra: {
       ...config.extra,
       googleMaps: Boolean(maps),
+      copy: copy(),
       ...(project && { eas: { projectId: project } }),
     },
   };

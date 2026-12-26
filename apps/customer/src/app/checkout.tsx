@@ -8,6 +8,7 @@ import { useMarket } from '@kiosk/api-client/market';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { CodeSheet } from '@/components/code';
+import { BasketLines } from '@/components/lines';
 import { Totals, useQuote } from '@/components/quote';
 import { message } from '@kiosk/ui/states';
 import {
@@ -26,7 +27,7 @@ import {
 } from '@kiosk/ui';
 import { makeText, t } from '@/i18n';
 import { api, ApiError, OfflineError } from '@kiosk/api-client';
-import { toItems } from '@/lib/basket';
+import { itemsTotal, toItems } from '@/lib/basket';
 import { ClosedCard } from '@kiosk/ui/hours';
 import { addressLine, canOrder, useChosenAddress, useRecipients, useStore } from '@/lib/data';
 import { slotsIn } from '@kiosk/utilities/time';
@@ -156,6 +157,8 @@ export default function Checkout() {
 
   if (!signedIn || (!basket.shop && !place.isPending && !place.isSuccess)) return <Redirect href="/basket" />;
 
+  const minimum = quote.data?.minOrder ?? store?.minOrder ?? 0;
+  const short = minimum - (quote.data?.subtotal ?? itemsTotal(basket));
   const total = quote.data ? formatMoney(quote.data.total) : '…';
   const ready =
     quote.data &&
@@ -164,6 +167,7 @@ export default function Checkout() {
     !quote.isError &&
     (pickup || (other ? recipient : address)) &&
     !shut &&
+    short <= 0 &&
     (!scheduled || makeDays || time) &&
     (!byPhone || payer) &&
     (!rule || (isAdult && agreed === rule.version));
@@ -190,6 +194,13 @@ export default function Checkout() {
         </>
       }
     >
+      <Text v="h3">{t('checkout.items')}</Text>
+      <BasketLines quote={quote.data} locked={place.isPending} />
+      {short > 0 && (
+        <Text v="small" color={colors.orangeText}>
+          {t('basket.minimum', { amount: formatMoney(short), min: formatMoney(minimum) })}
+        </Text>
+      )}
       <Text v="h3">{t('checkout.when')}</Text>
       {makeDays && (
         <Card>

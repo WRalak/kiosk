@@ -1,5 +1,8 @@
 /** Words that more than one app uses. Kiswahili is beside this file. */
 export const shared = {
+  'ring.title': 'Hear new work',
+  'ring.body': 'KIOSK rings and vibrates when there is work for you. Your phone will ask next.',
+  'ring.settings': 'Open settings',
   'common.back': 'Back',
   'common.seeAll': 'See all',
   'common.close': 'Close',
@@ -123,7 +126,7 @@ export const shared = {
   'status.cancelled': 'Cancelled',
   'status.rejected': 'Not accepted',
   'status.refunded': 'Refunded',
-  'account.app': 'App',
+  'account.app': 'Settings and support',
   'account.privacy': 'Privacy and data',
   'account.support': 'Help and support',
   'account.supportNote': 'Call {phone} (toll-free)',

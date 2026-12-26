@@ -18,6 +18,8 @@ import { Logo } from '@kiosk/ui/logo';
 import { Cover } from '@kiosk/ui/product';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
+import { AlertsCard } from '@kiosk/authentication/alerts';
+import { ShopState } from '@/components/shop-state';
 import { ShopOrderCard, ShopOrderRow } from '@/components/shop-order';
 import { Bones, Loaded, message } from '@kiosk/ui/states';
 import { TrackMap } from '@kiosk/ui/track';
@@ -36,7 +38,7 @@ import {
   Tile,
   Tip,
 } from '@kiosk/ui';
-import { OpenBadge, openingText } from '@kiosk/ui/hours';
+import { openingText } from '@kiosk/ui/hours';
 import { t } from '@/i18n';
 import { api } from '@kiosk/api-client';
 import { useTracking } from '@kiosk/api-client/live';
@@ -74,9 +76,10 @@ export default function BusinessHome() {
         color: colors.yellow,
         body: (
           <>
-            <View style={{ alignItems: 'center' }}>
+            <Row style={{ justifyContent: 'space-between' }}>
               <Logo size={40} />
-            </View>
+              <ShopState />
+            </Row>
             <Loaded
               query={shop}
               bones={
@@ -98,15 +101,12 @@ export default function BusinessHome() {
                           <Text v="h2" numberOfLines={2}>
                             {s.name}
                           </Text>
-                          <Row>
-                            <OpenBadge status={s.hours.status} />
-                          </Row>
+                          <Text v="small">{`${t(`staff.${s.staffRole}`)} · ${s.estate}`}</Text>
                         </View>
                       </Row>
                       <Text color={colors.charcoal}>
                         {suspended ? t('shop.suspendedBody') : openingText(s.hours)}
                       </Text>
-                      <Text v="small">{`${t(`staff.${s.staffRole}`)} · ${s.estate}`}</Text>
                       {!suspended && s.permissions.includes('profile') && (
                         <Row style={{ alignItems: 'stretch' }}>
                           {s.hours.pause && (
@@ -174,6 +174,16 @@ export default function BusinessHome() {
       }}
     >
       {reopen.error && <ErrorText>{message(reopen.error)}</ErrorText>}
+      {orders && <AlertsCard />}
+      {/* First on the page: somebody is waiting for an answer. */}
+      {waiting.length > 0 && (
+        <>
+          <Heading title={t('shop.newOrders')} count={waiting.length} />
+          {waiting.map((o) => (
+            <ShopOrderCard key={o.id} order={o} />
+          ))}
+        </>
+      )}
       <Row gap={8} style={{ alignItems: 'stretch' }}>
         <Tile
           icon={ShoppingCart}
@@ -226,12 +236,7 @@ export default function BusinessHome() {
         <Loaded query={orders} bones={<Bones of="row" count={3} />}>
           {() => (
             <>
-              <Heading title={t('shop.newOrders')} count={waiting.length} />
-              {waiting.length ? (
-                waiting.map((o) => <ShopOrderCard key={o.id} order={o} />)
-              ) : (
-                <Text>{t('shop.noneWaiting')}</Text>
-              )}
+              {!waiting.length && <Text>{t('shop.noneWaiting')}</Text>}
               {recent.length > 0 && (
                 <>
                   <Heading title={t('shop.recent')} onAll={() => router.navigate('/orders')} />

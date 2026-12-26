@@ -20,9 +20,23 @@ const APPS = {
     welcome: /Start shopping/,
     signIn: /I already have an account/,
     home: /Deliver to/,
+    tabs: ['Home', 'Explore', 'Orders', 'Saved', 'Account'],
+    beyond: 'basket',
   },
-  business: { phone: '0722000002', welcome: /Register or sign in/, home: /Orders today/ },
-  rider: { phone: '0798551220', welcome: /Register or sign in/, home: /Go online to receive/ },
+  business: {
+    phone: '0722000002',
+    welcome: /Register or sign in/,
+    home: /Sales today/,
+    tabs: ['Dashboard', 'Orders', 'Products', 'Sales', 'More'],
+    beyond: 'hours',
+  },
+  rider: {
+    phone: '0798551220',
+    welcome: /Register or sign in/,
+    home: /Go online to receive/,
+    tabs: ['Home', 'Deliveries', 'Earnings', 'History', 'Account'],
+    beyond: 'safety',
+  },
 };
 const which = process.argv[2];
 const me = APPS[which];
@@ -117,6 +131,154 @@ async function scrolling(name, app = APP) {
   console.log(name, JSON.stringify(results[name]));
 }
 
+/** The tabs as they are on the screen now: what each says, whether it is open, and where it ends. */
+const tabsShown = (xml) =>
+  me.tabs.map((name) => {
+    const node = xml
+      .match(/<node [^>]*>/g)
+      ?.findLast((n) => new RegExp(`content-desc="${name}(, [^"]*)?"`).test(n) && /clickable="true"/.test(n));
+    const box = node?.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/)?.map(Number);
+    return node
+      ? { name, open: /selected="true"/.test(node), left: box[1], right: box[3], bottom: box[4] }
+      : null;
+  });
+/** Where Android's own buttons or line at the bottom begin. */
+const systemBar = () =>
+  Number(/type=navigationBars[^\n]*?frame=\[\d+,(\d+)\]/.exec(sh('dumpsys window'))?.[1] ?? NaN);
+
+async function tabs() {
+  for (const name of me.tabs) {
+    await tap(new RegExp(`content-desc="${name}(, [^"]*)?"[^>]*clickable="true"`));
+    await wait(1500);
+    const shown = tabsShown(screen());
+    check(
+      `opens ${name}`,
+      shown.find((s) => s?.name === name)?.open && shown.filter((s) => s?.open).length === 1,
+    );
+    await picture(`tab-${name.toLowerCase()}`);
+  }
+  sh('input keyevent 4');
+  check('back from a tab goes to the first one', Boolean(await see(me.home)));
+  open(me.beyond);
+  await wait(2500);
+  check(
+    'a page has no tabs in the way',
+    tabsShown(screen()).every((s) => !s),
+  );
+  sh('input keyevent 4');
+  check('back from a page opened by a link stays in the app', Boolean(await see(me.home)));
+
+  const usual = sh('wm density').match(/\d+/)[0];
+  const wide = Number(sh('wm size').match(/(\d+)x\d+/)[1]);
+  /** Size of the words, and how many of the phone's own points across. */
+  for (const [name, words, points] of [
+    ['usual', 1, null],
+    ['large-words', 1.3, null],
+    ['small-phone', 1, 320],
+    ['small-phone-large-words', 1.3, 320],
+    ['large-phone', 1, 430],
+  ]) {
+    sh(`settings put system font_scale ${words}`);
+    sh(`wm density ${points ? Math.round((wide * 160) / points) : usual}`);
+    await wait(2000);
+    open('home');
+    await see(me.home);
+    await wait(2500);
+    const shown = tabsShown(screen());
+    const edge = systemBar();
+    check(
+      `tabs are whole and clear of the phone’s own buttons: ${name}`,
+      shown.every((s) => s && s.left >= 0 && s.right <= wide && s.bottom <= edge),
+      `they end at ${shown[0]?.bottom}, the phone’s begin at ${edge}`,
+    );
+    await picture(`tabs-${name}`);
+  }
+  sh('settings put system font_scale 1');
+  sh('wm density reset');
+  await wait(2000);
+  open('home');
+  await see(me.home);
+}
+
+/** Through the API itself, as other people on other phones. */
+async function person(phone, role) {
+  const call = async (method, path, body, token) => {
+    const res = await fetch(`http://127.0.0.1:8788${path}`, {
+      method,
+      headers: { 'content-type': 'application/json', ...(token && { authorization: `Bearer ${token}` }) },
+      ...(body && { body: JSON.stringify(body) }),
+    });
+    const out = await res.json();
+    if (!res.ok) throw new Error(`${method} ${path}: ${res.status} ${JSON.stringify(out)}`);
+    return out;
+  };
+  await call('POST', '/v1/auth/otp', { phone });
+  const { token } = await call('POST', '/v1/auth/verify', { phone, code: '246810' });
+  const me = (method, path, body) => call(method, path, body, token);
+  if (role) await me('POST', '/v1/me/role', { role });
+  return me;
+}
+
+/** A customer orders, and this phone has to make itself heard. */
+async function rings() {
+  sh(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`);
+  open('home');
+  const customer = await person('0712345678');
+  const shop = await person('0722000002', 'business');
+  const { id, hours } = await shop('GET', '/v1/business/me');
+  if (!hours.accepting) await shop('POST', '/v1/business/reopen', { minutes: 480 });
+  if (which === 'rider') {
+    const rider = await person(me.phone, 'rider');
+    await rider('POST', '/v1/rider/status', { status: 'online' });
+    await rider('POST', '/v1/rider/location', { lng: 39.7061, lat: -4.0345 });
+    // The app asks who it is once a minute.
+    await wait(62_000);
+  }
+  const { products } = await customer('GET', `/v1/catalog/businesses/${id}/products`);
+  const juice = products.find((p) => p.inStock && !p.variants.length && !p.measurements.length);
+  const { addresses } = await customer('GET', '/v1/customer/addresses');
+  const order = await customer('POST', '/v1/customer/orders', {
+    clientKey: crypto.randomUUID(),
+    businessId: id,
+    items: [{ productId: juice.id, qty: Math.ceil(500 / juice.price) }],
+    fulfilment: 'delivery',
+    addressId: addresses[0].id,
+    paymentMethod: 'cash',
+  });
+  if (which === 'rider')
+    for (const next of [
+      { status: 'accepted' },
+      { status: 'preparing' },
+      { status: 'ready', deliveryMode: 'kiosk_rider' },
+    ])
+      await shop('POST', `/v1/business/orders/${order.id}/status`, next);
+  const words = which === 'rider' ? /delivery on offer/ : /new order is waiting/;
+  const shown = () => {
+    const mine = sh('dumpsys notification --noredact')
+      .split('NotificationRecord(')
+      .filter((n) => n.includes(`pkg=${APP}`));
+    return mine.find((n) => words.test(n));
+  };
+  let heard;
+  for (let i = 0; i < 20 && !heard; i++) {
+    await wait(1500);
+    heard = shown();
+  }
+  check('rings for new work while it is open', Boolean(heard));
+  const channel = sh('dumpsys notification --noredact').match(/NotificationChannel\{mId='orders'[^\n]*/)?.[0];
+  check('the ring has a sound and a vibration', /mVibrationEnabled=true/.test(channel ?? ''), channel);
+  check(
+    'shows new work on the tabs',
+    new RegExp(which === 'rider' ? 'Deliveries, 1 ' : 'Orders, \\d+ new').test(screen()),
+  );
+  await picture('rings');
+  sh('cmd statusbar expand-notifications');
+  await wait(1500);
+  await picture('notification');
+  sh('cmd statusbar collapse');
+  await wait(1000);
+}
+
 /** The shops and the longest menu, scrolled, with one thing left in the basket. */
 async function browse() {
   open('explore');
@@ -134,6 +296,9 @@ async function browse() {
   open(`store/${shop.id}`);
   await see(/Bread 0-/);
   await picture('store');
+  // On most phones the first products start just below the screen.
+  sh('input swipe 300 1100 300 700 400');
+  await wait(1000);
   await tap(/content-desc="Add Bread 0-/);
   await see(/View basket/);
   await scrolling('scrollMenuOf400');
@@ -222,6 +387,7 @@ async function main() {
   results.memoryHomeMb = memory();
   console.log(JSON.stringify(results));
 
+  await tabs();
   const shops = which === 'customer' ? await browse() : null;
 
   sh(`am send-trim-memory ${APP} RUNNING_CRITICAL`);
@@ -257,6 +423,8 @@ async function main() {
   await wait(2500);
   await scrolling('scrollAndroidSettings', 'com.android.settings');
   launch();
+
+  if (!shops) await rings();
 
   // A real crash, as the phone sees it.
   net.starts.length = 0;

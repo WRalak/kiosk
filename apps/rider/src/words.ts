@@ -1,7 +1,14 @@
 /** The words only KIOSK Rider uses, and shared ones it says its own way. */
 export const words = {
+  'nav.offerNote': 'Tap to see what it pays.',
+  'ring.title': 'Hear new deliveries',
+  'ring.body': 'KIOSK rings and vibrates when a delivery is offered to you. Your phone will ask next.',
+  'push.unsupported':
+    'In this test version KIOSK rings only while it is open. The installed app also rings when it is closed.',
+  'nav.offerOne': '1 delivery on offer',
+  'nav.offerMany': '{n} deliveries on offer',
   'ago.min': '{n} min',
-  'tab.jobs': 'Jobs',
+  'tab.jobs': 'Deliveries',
   'tab.earnings': 'Earnings',
   'apply.rider': 'Deliver with KIOSK',
   'apply.docs': 'Documents',

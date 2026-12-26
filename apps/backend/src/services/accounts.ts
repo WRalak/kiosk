@@ -16,7 +16,7 @@ import { Consent } from '../models/care';
 import { ApiError, forbidden, unauthenticated } from '../http/errors';
 import { Account, RoleGrant, Session, type AccountDoc, type SessionDoc } from '../models/identity';
 import { Payout } from '../models/finance';
-import { Address, Favourite } from '../models/commerce';
+import { Address, Favourite, SavedProduct } from '../models/commerce';
 import { Recipient } from '../models/recipients';
 import { Business, Order, Rider, Staff } from '../models/marketplace';
 import { audit } from './audit';
@@ -255,6 +255,7 @@ export async function deleteAccount(accountId: string): Promise<Date> {
     await Address.deleteMany({ accountId }, { session });
     await Recipient.deleteMany({ accountId }, { session });
     await Favourite.deleteMany({ accountId }, { session });
+    await SavedProduct.deleteMany({ accountId }, { session });
     await Staff.updateMany({ accountId }, { $set: { active: false } }, { session });
     await Business.updateMany(
       { id: { $in: businessIds } },

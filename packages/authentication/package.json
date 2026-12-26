@@ -10,6 +10,7 @@
     "./account": "./src/account.tsx",
     "./shell": "./src/shell.tsx",
     "./work": "./src/work.ts",
+    "./alerts": "./src/alerts.tsx",
     "./push-target": "./src/push-target.ts",
     "./screens/*": "./src/screens/*.tsx"
   },

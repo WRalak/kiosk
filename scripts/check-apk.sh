@@ -16,6 +16,7 @@ for p in ACCESS_BACKGROUND_LOCATION READ_CONTACTS RECORD_AUDIO SYSTEM_ALERT_WIND
   FOREGROUND_SERVICE USE_BIOMETRIC USE_FINGERPRINT; do
   if grep -q "uses-permission.*android.permission.$p'" "$work/badging"; then no "asks for $p"; fi
 done
+if [ "$app" != customer ] && ! grep -q "uses-permission.*android.permission.VIBRATE'" "$work/badging"; then no 'can’t vibrate for new work'; fi
 if [ "$app" = customer ] && grep -q "uses-permission.*android.permission.CAMERA'" "$work/badging"; then no 'asks for CAMERA'; fi
 if ! grep -q "^package: name='ke.kiosk.$app" "$work/badging"; then no "isn't KIOSK $app"; fi
 if grep -q 'application-debuggable' "$work/badging"; then no 'can be debugged'; fi

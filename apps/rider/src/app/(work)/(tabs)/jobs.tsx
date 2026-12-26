@@ -7,6 +7,7 @@ import { View } from 'react-native';
 import { OnlineCard } from '@/components/online';
 import { Bones, Loaded, message, Notice } from '@kiosk/ui/states';
 import { Badge, Button, Card, colors, ErrorText, Row, Screen, Text } from '@kiosk/ui';
+import { TabHead } from '@kiosk/ui/tabs';
 import { t } from '@/i18n';
 import { api } from '@kiosk/api-client';
 import { useAct } from '@kiosk/api-client/query';
@@ -22,13 +23,10 @@ export default function Jobs() {
   const busy = accept.isPending || decline.isPending;
   const online = rider && rider.status !== 'offline';
   return (
-    <Screen top={18} refresh={{ busy: jobs.isRefetching && !jobs.isPending, go: () => void jobs.refetch() }}>
-      <Row>
-        <Text v="h1" style={{ flex: 1 }}>
-          {t('tab.jobs')}
-        </Text>
+    <Screen top={12} refresh={{ busy: jobs.isRefetching && !jobs.isPending, go: () => void jobs.refetch() }}>
+      <TabHead title={t('tab.jobs')}>
         {rider && <Badge tone={online ? 'green' : 'sand'} label={t(online ? 'ride.on' : 'ride.off')} />}
-      </Row>
+      </TabHead>
       {error && <ErrorText>{message(error)}</ErrorText>}
       {rider && !online ? (
         <OnlineCard />

@@ -4,7 +4,7 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { transaction } from '../src/db';
 import { createApp } from '../src/app';
-import { Address, Promotion, PromotionUse, StockMove, Zone } from '../src/models/commerce';
+import { Address, Promotion, PromotionUse, SavedProduct, StockMove, Zone } from '../src/models/commerce';
 import { Account } from '../src/models/identity';
 import { Business, Order, Product, Rider } from '../src/models/marketplace';
 import { Refund } from '../src/models/payments';
@@ -91,6 +91,49 @@ describe('catalog', () => {
     await place().expect(404);
     const { body } = await request(app).get('/v1/catalog/products?q=pilau').expect(200);
     expect(body.products).toEqual([]);
+  });
+});
+
+describe('saved products', () => {
+  const saved = async (who = amina) =>
+    (await who.call('get', '/v1/customer/saved-products').expect(200)).body.products.map(
+      (p: { name: string }) => p.name,
+    );
+  const save = (name: string, who = amina) => who.call('put', `/v1/customer/saved-products/${ids[name]}`);
+
+  it('keeps each person’s own, once each, newest first', async () => {
+    await save('Chicken Pilau').expect(200);
+    vi.setSystemTime(new Date('2026-12-22T09:01:00Z'));
+    await save('Beef Samosa ×3').expect(200);
+    await save('Chicken Pilau').expect(200);
+    expect(await saved()).toEqual(['Beef Samosa ×3', 'Chicken Pilau']);
+    const other = await signIn(app, '0700000009');
+    expect(await saved(other)).toEqual([]);
+    await other.call('delete', `/v1/customer/saved-products/${ids['Chicken Pilau']}`).expect(200);
+    expect(await saved()).toHaveLength(2);
+    await amina.call('delete', `/v1/customer/saved-products/${ids['Beef Samosa ×3']}`).expect(200);
+    expect(await saved()).toEqual(['Chicken Pilau']);
+    await request(app).get('/v1/customer/saved-products').expect(401);
+  });
+
+  it('leaves out what is no longer sold, and lets the shop remove a product someone saved', async () => {
+    await save('Chicken Pilau').expect(200);
+    await save('Beef Samosa ×3').expect(200);
+    await Product.updateOne({ id: ids['Beef Samosa ×3'] }, { $set: { available: false } });
+    expect(await saved()).toEqual(['Chicken Pilau']);
+    await save('Beef Samosa ×3').expect(404);
+    await Business.updateOne({ id: swahili }, { $set: { status: 'suspended' } });
+    expect(await saved()).toEqual([]);
+    await save('Chicken Pilau').expect(404);
+    await Product.deleteOne({ id: ids['Chicken Pilau'] });
+    expect(await SavedProduct.count({})).toBe(1);
+  });
+
+  it('goes with the account', async () => {
+    await save('Chicken Pilau').expect(200);
+    await Order.updateMany({}, { $set: { status: 'completed' } });
+    await amina.call('delete', '/v1/me', { confirmPhone: '0712345678' }).expect(200);
+    expect(await SavedProduct.count({})).toBe(0);
   });
 });
 

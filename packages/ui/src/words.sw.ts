@@ -6,6 +6,9 @@ import type { shared } from './words';
  * documentation/LANGUAGES.md). A missing word falls back to English.
  */
 export const sharedSw: Partial<Record<keyof typeof shared, string>> = {
+  'ring.title': 'Sikia kazi mpya',
+  'ring.body': 'KIOSK hulia na kutetema kukiwa na kazi. Simu yako itakuuliza sasa.',
+  'ring.settings': 'Fungua mipangilio',
   'common.back': 'Rudi',
   'common.seeAll': 'Ona zote',
   'common.close': 'Funga',
@@ -105,7 +108,7 @@ export const sharedSw: Partial<Record<keyof typeof shared, string>> = {
   'status.cancelled': 'Imeghairiwa',
   'status.rejected': 'Haikukubaliwa',
   'status.refunded': 'Pesa zimerudishwa',
-  'account.app': 'Programu',
+  'account.app': 'Mipangilio na msaada',
   'account.privacy': 'Faragha na data',
   'account.support': 'Msaada',
   'account.supportNote': 'Piga {phone} (bila malipo)',

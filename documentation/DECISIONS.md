@@ -222,3 +222,4 @@ measurements, and an old business app can't finish an order that the shop hands 
 | Changes of hours have a table that can't be edited                                               | Complaints about a shut shop need an answer                                    |
 | Staff are shown shops that are open and don't answer. Nothing closes them                        | One slow evening isn't proof of anything                                       |
 | `opens_at` and `closes_at` stay as the earliest and latest of the week                           | Older apps and lists need one pair                                             |
+| The apps ring for new work themselves while open, and not twice when a notification comes too    | A shop that misses an order loses it. See MOBILE_NAVIGATION_REDESIGN.md        |

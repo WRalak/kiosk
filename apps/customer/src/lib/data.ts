@@ -162,3 +162,19 @@ export function useSaveFavourite(business: Pick<BusinessCard, 'id'>) {
     onSettled: () => client.invalidateQueries({ queryKey: ['favourites'] }),
   });
 }
+
+export function useSavedProducts() {
+  const signedIn = useSession((s) => s.signedIn);
+  return useLoad(['saved-products'], () => api('GET', '/v1/customer/saved-products', productsResponse), {
+    enabled: signedIn,
+  });
+}
+
+export function useSaveProduct(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (save: boolean) =>
+      api(save ? 'PUT' : 'DELETE', `/v1/customer/saved-products/${id}`, okResponse),
+    onSettled: () => client.invalidateQueries({ queryKey: ['saved-products'] }),
+  });
+}

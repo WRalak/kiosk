@@ -1,7 +1,7 @@
 import { riderResponse } from '@kiosk/validation';
 import * as Location from 'expo-location';
 import { MapPin } from '@kiosk/ui/icons';
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, useState } from 'react';
 import { View } from 'react-native';
 import { t } from '@/i18n';
 import { api } from '@kiosk/api-client';
@@ -15,9 +15,9 @@ import { Button, Card, colors, ErrorText, Picture, Row, Sheet, State, Text, Togg
 
 /**
  * The online switch. Before the phone asks for location, KIOSK says what it is for. With `name` it is the top of the
- * home page, with the rider's picture and what stands beside the switch.
+ * home page, with the rider's picture.
  */
-export function OnlineCard({ name, children }: { name?: string; children?: ReactNode }) {
+export function OnlineCard({ name }: { name?: string }) {
   const rider = useRider().data;
   const sharing = useSharing();
   const [asking, setAsking] = useState(false);
@@ -51,7 +51,6 @@ export function OnlineCard({ name, children }: { name?: string; children?: React
             <Text v="h2" style={{ flex: 1 }}>
               {name}
             </Text>
-            {children}
           </Row>
         )}
         <Card tint={colors.redTint}>
@@ -100,7 +99,6 @@ export function OnlineCard({ name, children }: { name?: string; children?: React
               </Text>
               <State on={on} label={says} />
             </View>
-            {children}
             {toggle}
           </Row>
           <Text v="small">{note}</Text>

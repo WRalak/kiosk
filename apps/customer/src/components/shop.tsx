@@ -8,8 +8,8 @@ import { Pressable, View } from 'react-native';
 import { t } from '@/i18n';
 import { api } from '@kiosk/api-client';
 import { categoryName } from '@kiosk/ui/category';
-import { Cover } from '@kiosk/ui/product';
-import { needsClearing, type Line, type Shop } from '@/lib/basket';
+import { Cover, ProductPicture } from '@kiosk/ui/product';
+import { needsClearing, type CatalogProduct, type Line, type Shop } from '@/lib/basket';
 import { askFrom, useChosenAddress } from '@/lib/data';
 import { useLoad } from '@kiosk/api-client/query';
 import { momentText, OpenBadge, stateName } from '@kiosk/ui/hours';
@@ -209,3 +209,31 @@ export function useAddToBasket(done?: () => void): {
     ),
   };
 }
+
+/** A product with its shop, in a list. Opens the product. */
+export const ProductRow = memo(function ProductRow({ product: p }: { product: CatalogProduct }) {
+  const router = useRouter();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() => router.push({ pathname: '/product/[id]', params: { id: p.id, shop: p.businessId } })}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        padding: 12,
+        borderRadius: 18,
+        backgroundColor: colors.white,
+      }}
+    >
+      <ProductPicture image={p.images[0] ?? null} name={p.name} size={56} />
+      <View style={{ flex: 1 }}>
+        <Text v="strong">{p.name}</Text>
+        <Text v="tiny" style={{ marginTop: 2 }}>
+          {p.businessName}
+        </Text>
+      </View>
+      <Text v="strong">{p.inStock ? formatMoney(p.price) : t('store.soldOut')}</Text>
+    </Pressable>
+  );
+});

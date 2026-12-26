@@ -4,6 +4,7 @@ import { History as HistoryIcon } from '@kiosk/ui/icons';
 import { Fragment } from 'react';
 import { Bones, NoRows, Notice, rowsOf } from '@kiosk/ui/states';
 import { Badge, Card, colors, ListScreen, Row, Text } from '@kiosk/ui';
+import { TabHead } from '@kiosk/ui/tabs';
 import { t, type Key } from '@/i18n';
 import { api } from '@kiosk/api-client';
 import { useLoad } from '@kiosk/api-client/query';
@@ -13,9 +14,9 @@ export default function History() {
   const history = useLoad(['history'], () => api('GET', '/v1/rider/history', riderHistoryResponse));
   return (
     <ListScreen
-      top={18}
+      top={12}
       refresh={{ busy: history.isRefetching && !history.isPending, go: () => void history.refetch() }}
-      header={<Text v="h1">{t('tab.history')}</Text>}
+      header={<TabHead title={t('tab.history')} />}
       data={rowsOf(history, (d) => d.jobs)}
       row={(job) => {
         const at = job.finishedAt ?? job.startedAt;

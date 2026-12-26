@@ -87,3 +87,5 @@ export { default as Scissors } from 'lucide-react-native/icons/scissors';
 export { default as Spool } from 'lucide-react-native/icons/spool';
 export { default as Handbag } from 'lucide-react-native/icons/handbag';
 export { default as IdCard } from 'lucide-react-native/icons/id-card';
+export { default as LayoutDashboard } from 'lucide-react-native/icons/layout-dashboard';
+export { default as Menu } from 'lucide-react-native/icons/menu';

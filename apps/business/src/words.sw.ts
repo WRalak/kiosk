@@ -2,6 +2,21 @@ import type { words } from './words';
 
 /** Kiswahili for KIOSK Business. The rules for what is left out are in packages/ui/src/words.sw.ts. */
 export const wordsSw: Partial<Record<keyof typeof words, string>> = {
+  'nav.newNote': 'Gusa ukubali au ukatae.',
+  'ring.title': 'Sikia oda mpya',
+  'ring.body': 'KIOSK hulia na kutetema oda ikiingia, hadi uijibu. Simu yako itakuuliza sasa.',
+  'push.unsupported':
+    'Toleo hili la majaribio hulia likiwa wazi tu. Programu iliyosakinishwa hulia hata ikiwa imefungwa.',
+  'tab.dashboard': 'Dashibodi',
+  'tab.more': 'Zaidi',
+  'nav.newOne': 'Oda 1 mpya inasubiri',
+  'nav.newMany': 'Oda {n} mpya zinasubiri',
+  'more.selling': 'Kuuza',
+  'more.stockNote': 'Bidhaa zinazokaribia kuisha, na hesabu ya stoki',
+  'more.promosNote': 'Punguzo la bei, na zinazoendelea',
+  'more.money': 'Pesa',
+  'more.settlements': 'Malipo kwako',
+  'more.settlementsNote': 'KIOSK ilichokulipa, na kinachofuata',
   'role.rider': 'Mpelekaji',
   'staff.owner': 'Mmiliki',
   'staff.manager': 'Meneja',

@@ -3,8 +3,10 @@ import { rewardsResponse } from '@kiosk/validation';
 import { useRouter } from 'expo-router';
 import { Banknote, Gift, MapPin, ReceiptText, Users } from '@kiosk/ui/icons';
 import { AccountRest, AccountTop } from '@kiosk/authentication/account';
+import { BasketButton } from '@/components/basket-button';
 import { useSignIn } from '@/components/guest';
 import { Button, Card, colors, Menu, MenuRow, Screen, Text } from '@kiosk/ui';
+import { TabHead } from '@kiosk/ui/tabs';
 import { t } from '@/i18n';
 import { api } from '@kiosk/api-client';
 import { useAddresses, useOrders } from '@/lib/data';
@@ -21,7 +23,10 @@ export default function Account() {
     enabled: signedIn,
   });
   return (
-    <Screen top={18}>
+    <Screen top={12}>
+      <TabHead title={t('tab.account')}>
+        <BasketButton />
+      </TabHead>
       {signedIn && me ? (
         <>
           <AccountTop />
@@ -73,7 +78,6 @@ export default function Account() {
         </>
       ) : (
         <>
-          <Text v="h1">{t('tab.account')}</Text>
           <Card tint={colors.orangeTint}>
             <Text v="strong">{t('account.guest')}</Text>
             <Text v="small">{t('home.guest')}</Text>

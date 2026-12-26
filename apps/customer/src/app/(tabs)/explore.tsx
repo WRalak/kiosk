@@ -1,5 +1,4 @@
 import type { Category } from '@kiosk/shared-types';
-import { formatMoney } from '@kiosk/utilities';
 import {
   businessesResponse,
   productsResponse,
@@ -8,12 +7,11 @@ import {
 } from '@kiosk/validation';
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Search, ListFilter, X } from '@kiosk/ui/icons';
-import { memo, useDeferredValue, useEffect, useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { ChevronDown, ListFilter, MapPin, Search, X } from '@kiosk/ui/icons';
+import { useDeferredValue, useEffect, useState } from 'react';
+import { Pressable, TextInput } from 'react-native';
 import { useMarket } from '@kiosk/api-client/market';
 import { categoryName } from '@kiosk/ui/category';
-import { ProductPicture } from '@kiosk/ui/product';
 import { ShopCard, Sponsored } from '@/components/shop';
 import { Bones, NoRows, Notice, rowsOf } from '@kiosk/ui/states';
 import {
@@ -29,6 +27,9 @@ import {
   Sheet,
   Text,
 } from '@kiosk/ui';
+import { TabHead } from '@kiosk/ui/tabs';
+import { BasketButton } from '@/components/basket-button';
+import { ProductRow } from '@/components/shop';
 import { t } from '@/i18n';
 import { api } from '@kiosk/api-client';
 import type { CatalogProduct } from '@/lib/basket';
@@ -71,7 +72,8 @@ function useSettled(value: string) {
 
 export default function Explore() {
   const params = useLocalSearchParams<{ category?: string; sort?: string; offers?: string }>();
-  const { spot } = useChosenAddress();
+  const router = useRouter();
+  const { spot, estate } = useChosenAddress();
   const market = useMarket();
   const [text, setText] = useState('');
   const [view, setView] = useState<'businesses' | 'products'>('businesses');
@@ -148,6 +150,26 @@ export default function Explore() {
   const total = shops.data?.pages[0]?.total ?? 0;
   const top = (
     <>
+      <TabHead
+        title={t('tab.explore')}
+        below={
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${t('home.deliverTo')} ${estate}`}
+            hitSlop={12}
+            onPress={() => router.push('/addresses')}
+            style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 4 }}
+          >
+            <MapPin size={16} color={colors.muted} />
+            <Text v="small" numberOfLines={1}>
+              {estate}
+            </Text>
+            <ChevronDown size={16} color={colors.muted} />
+          </Pressable>
+        }
+      >
+        <BasketButton />
+      </TabHead>
       <Row>
         <Row
           style={{
@@ -273,7 +295,7 @@ export default function Explore() {
     <>
       {byShop ? (
         <ListScreen
-          top={18}
+          top={12}
           header={top}
           data={found}
           row={shopRow}
@@ -286,7 +308,7 @@ export default function Explore() {
         />
       ) : (
         <ListScreen
-          top={18}
+          top={12}
           header={top}
           data={items}
           row={productRow}
@@ -355,30 +377,3 @@ export default function Explore() {
 
 const shopRow = (b: BusinessCard) => <ShopCard business={b} />;
 const productRow = (p: Found) => <ProductRow product={p} />;
-
-const ProductRow = memo(function ProductRow({ product: p }: { product: Found }) {
-  const router = useRouter();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={() => router.push({ pathname: '/product/[id]', params: { id: p.id, shop: p.businessId } })}
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 12,
-        padding: 12,
-        borderRadius: 18,
-        backgroundColor: colors.white,
-      }}
-    >
-      <ProductPicture image={p.images[0] ?? null} name={p.name} size={56} />
-      <View style={{ flex: 1 }}>
-        <Text v="strong">{p.name}</Text>
-        <Text v="tiny" style={{ marginTop: 2 }}>
-          {p.businessName}
-        </Text>
-      </View>
-      <Text v="strong">{p.inStock ? formatMoney(p.price) : t('store.soldOut')}</Text>
-    </Pressable>
-  );
-});

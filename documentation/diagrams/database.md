@@ -219,6 +219,13 @@ erDiagram
   }
   accounts ||--o{ favourites : "account_id"
   businesses ||--o{ favourites : "business_id"
+  saved_products {
+    text id PK
+    text account_id FK
+    text product_id FK
+  }
+  accounts ||--o{ saved_products : "account_id"
+  products ||--o{ saved_products : "product_id"
   licences {
     text id PK
     text business_id FK

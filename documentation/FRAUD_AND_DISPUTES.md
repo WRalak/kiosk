@@ -24,9 +24,9 @@ These hold even for a mistake in the program, or for somebody with the database 
 | Delete an order, a payment, a refund, a payout or a ticket                                        | Refused |
 | Change or remove a line of the audit log, the ledger, an order's steps, price changes or evidence | Refused |
 
-**What this can't stop:** whoever holds the password of the database's owner can switch these rules off. As installed, the
-API uses that same password (`DATABASE_URL`). So keep it with one person, and send backups somewhere that person can't
-change. A separate database user for the API, without the right to change tables, is NOT IMPLEMENTED.
+**What this can't stop:** whoever holds the password of the database's owner can switch these rules off. So in production the
+API must sign in as the smaller user that `npm run db:role` makes: it can add to the record, but can't change or empty it,
+or switch a rule off. Keep the owner's password with one person. ENVIRONMENT_SETUP.md has the steps.
 
 ## An order's record
 
@@ -108,7 +108,8 @@ Over KSh 5,000 a second person has to agree, and the limit holds for them too. B
 
 ## Putting it live
 
-1. Make a backup, then run `npm run migrate`. It fills in the record of older orders and marks old disputes "Not recorded".
+1. Make a backup, then run `npm run migrate`, and `npm run db:role` again as the database's owner, so the new history tables are
+   add-only too. It fills in the record of older orders and marks old disputes "Not recorded".
 2. It needs no new environment variables.
 3. Restart the API. The hourly count starts by itself.
 4. Look at the limits and signs in Settings before the first day.

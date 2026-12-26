@@ -294,6 +294,43 @@ export default async function Order({ params }: PageProps<'/orders/[id]'>) {
               )}
             </Section>
           )}
+          {o.shortages.length > 0 && (
+            <Section
+              title="Not in stock"
+              note="What was ordered and what it cost stay as they were. The customer decided about each of these."
+            >
+              <Table
+                cols={['What', 'Offered instead', 'Customer’s answer', '#They pay less']}
+                count={o.shortages.length}
+                empty=""
+              >
+                {o.shortages.map((s) => (
+                  <tr key={s.id}>
+                    <td>{`${s.qty} × ${s.name}`}</td>
+                    <td>{s.offer ? `${s.offer.name}, ${ksh(s.offer.price)}` : 'Nothing'}</td>
+                    <td>
+                      {
+                        {
+                          asked: 'Not answered yet',
+                          left_out: 'Leave it out',
+                          swapped: 'Take the other',
+                          cancelled: 'Cancel the order',
+                          withdrawn: '',
+                        }[s.status]
+                      }
+                    </td>
+                    <td className="num">
+                      {s.status === 'left_out'
+                        ? ksh(s.offLeft)
+                        : s.status === 'swapped'
+                          ? ksh(s.offSwapped ?? 0)
+                          : '–'}
+                    </td>
+                  </tr>
+                ))}
+              </Table>
+            </Section>
+          )}
           <Section title="Payments">
             <Table
               cols={['Receipt', 'When', '#Amount', 'Status']}

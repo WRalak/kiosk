@@ -200,6 +200,7 @@ export const riders = pgTable(
     lastLocation: point(),
     lastSeenAt: when(),
     rating: decimal(),
+    ratingCount: integer().notNull().default(0),
     onTimePct: decimal(),
     cashInHand: money().notNull().default(0),
     suspended: boolean().notNull().default(false),
@@ -407,6 +408,8 @@ export const orders = pgTable(
     /** Why the business rejected or cancelled it. */
     closeReason: text(),
     rating: integer(),
+    /** For the KIOSK rider who brought it. */
+    riderRating: integer(),
     ratedAt: when(),
     deliveredAt: when(),
     clientKey: text(),
@@ -418,6 +421,7 @@ export const orders = pgTable(
   (t) => [
     ...rules('orders', t, {
       rating_range: sql`rating between 1 and 5`,
+      rider_rating_range: sql`rider_rating between 1 and 5`,
       commission_range: sql`commission_pct between 0 and 100`,
       adds_up: sql`total = subtotal + delivery_fee + service_fee - discount - credit`,
       economics: together(

@@ -110,4 +110,9 @@ export const wordsSw: Partial<Record<keyof typeof words, string>> = {
   'job.otherNote':
     'Mtu mwingine amemwagizia {name}. Kila unachohitaji kiko hapa. Usipompata, piga simu KIOSK.',
   'job.giftNote': 'Hii ni zawadi ya {name}. Usiseme kilichomo wala bei. Usipompata, piga simu KIOSK.',
+  'ride.fake':
+    'Programu kwenye simu yako inabuni mahali ulipo, kwa hiyo wateja hawawezi kukuona. Izime kwenye mipangilio ya simu yako.',
+  'job.arrive': 'Nimefika dukani',
+  'job.arrived': 'Duka linajua umefika tangu {time}',
+  'job.arrivedOff': 'Simu yako haijatoa mahali ulipo. Kama uko dukani, chukua oda tu.',
 };

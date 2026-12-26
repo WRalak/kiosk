@@ -26,7 +26,7 @@ import {
   RISK_KIND_KEYS,
 } from '@kiosk/shared-types';
 import { AD_PLACEMENTS, CONFIG_KEYS, PLANS, percent } from '../config';
-import { categoryInfo } from './orders';
+import { categoryInfo, withShortages } from './orders';
 import { licenceRow } from './workspace';
 import { categoryKey, isoDate, money, objectId, estate } from './common';
 import { tracking } from './live';
@@ -157,6 +157,7 @@ export const adminOrder = adminOrderRow.extend({
   items: z.array(
     z.object({ name: z.string(), qty: z.number().int(), unitPrice: money, madeToOrder: z.boolean() }),
   ),
+  ...withShortages,
   /** The youngest age it may be handed to. */
   idAge: z.number().int().nullable(),
   subtotal: money,
@@ -752,7 +753,7 @@ export const adminRefunds = paged(
     reason: z.string(),
     /** Recommended by staff for the customer. */
     byStaff: z.boolean(),
-    kind: z.enum(['complaint', 'cancelled', 'overpayment']),
+    kind: z.enum(['complaint', 'cancelled', 'overpayment', 'left_out']),
     businessView: z.enum(['agrees', 'disagrees']).nullable(),
     status: z.enum(['requested', 'approved', 'declined', 'paid']),
     borneBy: z.enum(['business', 'kiosk']).nullable(),

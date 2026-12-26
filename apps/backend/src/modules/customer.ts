@@ -22,6 +22,7 @@ import {
   recipientsResponse,
   refundBody,
   refundsResponse,
+  shortageAnswerBody,
   type address,
   type orderRecipient,
   type RecipientBody,
@@ -48,6 +49,8 @@ import { restrictedNow, shopsShown } from '../services/restricted';
 import { photo, toCards } from '../services/catalog';
 import { receiptOf } from '../services/receipt';
 import { askRefund } from '../services/settle';
+import { answer } from '../services/shortage-steps';
+import { toShortages } from '../services/shortages';
 import { orderArrived, orderChanged } from '../services/events';
 import { closeOrder, deliveryPin, isClosed, NOT_THE_SHOP, placeOrder, quote } from '../services/orders';
 import { zoneNamed } from '../services/zones';
@@ -161,6 +164,8 @@ async function toCustomerOrder(deps: Deps, o: OrderDoc): Promise<z.input<typeof 
     history: o.history.map((h) => ({ status: h.status, at: h.at.toISOString() })),
     reason: o.closeReason ?? null,
     rating: o.rating ?? null,
+    forRider: o.riderId ? { rating: o.riderRating ?? null } : null,
+    ...(await toShortages(o.id)),
     canCancel: o.status === 'pending',
     recipientName: o.recipient?.name ?? null,
     recipient: await recipientOf(deps, o),
@@ -312,32 +317,56 @@ export function customerRoutes(api: Api, deps: Deps): void {
     ...common,
     method: 'post',
     path: '/v1/customer/orders/:id/rating',
-    summary: 'Rate a delivered order, once',
+    summary: 'Rate the shop, the rider or both, once each',
     params: id,
     body: rateOrderBody,
     response: okResponse,
     handler: async ({ params, body }, req) => {
-      const { businessId } = await own(params.id, auth(req).account.id);
+      const { businessId, riderId } = await own(params.id, auth(req).account.id);
       await transaction(async (session) => {
-        const rated = await Order.updateOne(
-          { id: params.id, status: 'delivered', rating: { $exists: false } },
-          { $set: { rating: body.rating, ratedAt: new Date() } },
-          { session },
-        );
-        if (rated.matchedCount !== 1)
-          throw new ApiError(409, 'CANT_RATE', 'You can rate a delivered order once.');
-        await Business.updateOne(
-          { id: businessId },
-          {
-            $set: {
-              rating: sql`(coalesce(rating, 0) * rating_count + ${body.rating}) / (rating_count + 1.0)`,
-              ratingCount: sql`rating_count + 1`,
-            },
+        /** The average moves by one more answer. Every one counts once. */
+        const counted = (stars: number) => ({
+          $set: {
+            rating: sql`(coalesce(rating, 0) * rating_count + ${stars}) / (rating_count + 1.0)`,
+            ratingCount: sql`rating_count + 1`,
           },
-          { session },
-        );
+        });
+        const give = async (which: 'rating' | 'riderRating', stars: number, set: object = {}) => {
+          const given = await Order.updateOne(
+            { id: params.id, status: 'delivered', [which]: { $exists: false } },
+            { $set: { [which]: stars, ...set } },
+            { session },
+          );
+          if (given.matchedCount !== 1)
+            throw new ApiError(409, 'CANT_RATE', 'You can rate a delivered order once.');
+        };
+        if (body.rating) {
+          await give('rating', body.rating, { ratedAt: new Date() });
+          await Business.updateOne({ id: businessId }, counted(body.rating), { session });
+        }
+        if (body.rider) {
+          if (!riderId) throw new ApiError(409, 'NO_RIDER', 'No KIOSK rider brought this order.');
+          await give('riderRating', body.rider);
+          await Rider.updateOne({ id: riderId }, counted(body.rider), { session });
+        }
       });
       return { ok: true as const };
+    },
+  });
+
+  api.route({
+    ...common,
+    method: 'post',
+    path: '/v1/customer/orders/:id/shortages/:shortageId',
+    summary: 'Decide about something the shop doesn’t have: leave it out, take what it offers, or cancel',
+    params: z.object({ id: objectId, shortageId: objectId }),
+    body: shortageAnswerBody,
+    response: customerOrder,
+    handler: async ({ params, body }, req) => {
+      const mine = { id: params.id, customerId: auth(req).account.id };
+      const order = await answer(deps, mine, params.shortageId, body.answer);
+      if (body.answer === 'cancelled') orderChanged(deps, order.id);
+      return toCustomerOrder(deps, order);
     },
   });
 

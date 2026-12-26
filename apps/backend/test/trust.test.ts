@@ -111,7 +111,11 @@ const dispute = (who: Client, body: object) =>
   who.call('post', '/v1/me/disputes', { message: 'It never came to my door at all.', ...body });
 const say = (text = 'We checked the PIN and where the rider was, and we agree.') => text;
 const events = async (orderId: string) =>
-  (await OrderEvent.find({ orderId }).sort({ at: 1, id: 1 })).map((e) => [e.kind, e.value ?? null, e.byKind]);
+  (await OrderEvent.find({ orderId }).sort({ at: 1, seq: 1 })).map((e) => [
+    e.kind,
+    e.value ?? null,
+    e.byKind,
+  ]);
 /** Says no inside the database, whatever the program asked. */
 const refused = (work: Promise<unknown>, text: RegExp) => expect(work).rejects.toThrow(text);
 
@@ -223,7 +227,10 @@ describe('an order', () => {
     await confirm(order.id, { pin: wrongPin(order.deliveryPin) }).expect(400);
     const home = (await Address.findById(addressId).orFail()).location!.coordinates;
     const rider = await Rider.findOne({ plate: 'KMFA 123B' }).orFail();
-    await Rider.updateOne({ id: rider.id }, { $set: { lastLocation: { type: 'Point', coordinates: home } } });
+    await Rider.updateOne(
+      { id: rider.id },
+      { $set: { lastLocation: { type: 'Point', coordinates: home }, lastSeenAt: new Date() } },
+    );
     await confirm(order.id, { pin: order.deliveryPin }).expect(200);
     expect(await events(order.id)).toEqual([
       ['status', 'pending', 'customer'],

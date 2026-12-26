@@ -43,6 +43,8 @@ import { reorder } from '@/lib/basket';
 import { addressLine, useOrder, useProducts, useStore } from '@/lib/data';
 import { badge, isClosed, progress, timeline } from '@/lib/order';
 import { useTracking } from '@kiosk/api-client/live';
+import { useAct } from '@kiosk/api-client/query';
+import { ProductPicture } from '@kiosk/ui/product';
 import { clock, dayName } from '@kiosk/utilities/time';
 import { useBasket } from '@/stores/basket';
 
@@ -135,6 +137,10 @@ function OrderDetail({ order }: { order: CustomerOrder }) {
           {order.reason && <Text v="small">{order.reason}</Text>}
         </Card>
       )}
+      {!closed &&
+        order.shortages
+          .filter((s) => s.status === 'asked')
+          .map((s) => <Missing key={s.id} order={order} missing={s} />)}
       {order.recipient && <Receiver order={order} closed={closed} unpaid={unpaid} />}
       {order.deliveryPin && !unpaid && (
         <Card tint={colors.yellow}>
@@ -212,20 +218,31 @@ function OrderDetail({ order }: { order: CustomerOrder }) {
       <Card>
         <Text v="h3">{t('track.items')}</Text>
         {order.items.map((item, i) => (
-          <Line
-            key={i}
-            label={`${item.qty} × ${[
-              item.name,
-              item.variant,
-              ...item.addons.map((a) => a.label),
-              ...item.measurements.map((m) => `${m.label} ${m.value}`),
-            ]
-              .filter(Boolean)
-              .join(' · ')}`}
-            value={formatMoney(item.qty * item.unitPrice)}
-          />
+          <View key={i} style={{ gap: 2 }}>
+            <Line
+              label={`${item.qty} × ${[
+                item.name,
+                item.variant,
+                ...item.addons.map((a) => a.label),
+                ...item.measurements.map((m) => `${m.label} ${m.value}`),
+              ]
+                .filter(Boolean)
+                .join(' · ')}`}
+              value={formatMoney(item.qty * item.unitPrice)}
+            />
+            {order.shortages
+              .filter((s) => s.line === i && ['left_out', 'swapped'].includes(s.status))
+              .map((s) => (
+                <Text key={s.id} v="small" color={colors.orangeText}>
+                  {s.status === 'swapped'
+                    ? t('missing.swapped', { n: s.qty, name: s.offer?.name ?? '' })
+                    : t('missing.leftOut', { n: s.qty })}
+                </Text>
+              ))}
+          </View>
         ))}
         <AmountRows of={order} itemsLine={false} />
+        {order.off > 0 && !lost && <Line label={t('missing.off')} value={`− ${formatMoney(order.off)}`} />}
         <Divider />
         <Line
           total
@@ -236,8 +253,11 @@ function OrderDetail({ order }: { order: CustomerOrder }) {
                 ? t('track.paidMpesa', { method: t(`pay.method.${order.paymentMethod}`) })
                 : t(order.paymentStatus === 'paid' ? 'track.paidCash' : 'track.payCash')
           }
-          value={formatMoney(order.total)}
+          value={formatMoney(lost ? order.total : order.total - order.off)}
         />
+        {order.off > 0 && !lost && order.paymentMethod !== 'cash' && (
+          <Text v="small">{t('missing.refund', { amount: formatMoney(order.off) })}</Text>
+        )}
       </Card>
       {order.business.returnsPolicy && (
         <Card>
@@ -426,25 +446,132 @@ function Timeline({ order }: { order: CustomerOrder }) {
   );
 }
 
-function Rating({ order }: { order: CustomerOrder }) {
+/** Nothing is changed without them. Leaving it out, or taking the other thing, only ever makes it cheaper. */
+function Missing({
+  order,
+  missing: s,
+}: {
+  order: CustomerOrder;
+  missing: CustomerOrder['shortages'][number];
+}) {
   const client = useQueryClient();
-  const rate = useMutation({
-    mutationFn: (rating: number) =>
-      api('POST', `/v1/customer/orders/${order.id}/rating`, okResponse, { rating }),
-    onSettled: () => client.invalidateQueries({ queryKey: ['orders'] }),
-  });
-  const given = order.rating ?? (rate.isPending || rate.isSuccess ? rate.variables : null);
+  const [sure, setSure] = useState(false);
+  const decide = useAct(
+    (answer: 'left_out' | 'swapped' | 'cancelled') =>
+      api('POST', `/v1/customer/orders/${order.id}/shortages/${s.id}`, customerOrder, { answer }),
+    ['orders'],
+    (next) => client.setQueryData(['orders', order.id], next),
+  );
+  const cash = order.paymentMethod === 'cash';
+  const pick = (answer: 'left_out' | 'swapped', label: string, kind: 'green' | 'outline') => (
+    <Button
+      kind={kind}
+      label={label}
+      busy={decide.isPending && decide.variables === answer}
+      disabled={decide.isPending}
+      onPress={() => decide.mutate(answer)}
+    />
+  );
+  return (
+    <Card tint={colors.orangeTint}>
+      <Text v="h3">{t('missing.title', { n: s.qty, name: s.name })}</Text>
+      {s.offer && (
+        <Row gap={12}>
+          <ProductPicture image={s.offer.image} name={s.offer.name} size={56} />
+          <View style={{ flex: 1 }}>
+            <Text v="small" color={colors.charcoal}>
+              {t('missing.offers', { shop: order.business.name })}
+            </Text>
+            <Text v="strong">{`${s.qty} × ${s.offer.name}`}</Text>
+            <Text v="small" color={colors.charcoal}>
+              {t('missing.each', { price: formatMoney(s.offer.price) })}
+            </Text>
+          </View>
+        </Row>
+      )}
+      <Text v="small" color={colors.charcoal}>
+        {t(cash ? 'missing.cash' : 'missing.paid')}
+      </Text>
+      {s.offer &&
+        pick(
+          'swapped',
+          s.offSwapped ? t('missing.takeLess', { amount: formatMoney(s.offSwapped) }) : t('missing.take'),
+          'green',
+        )}
+      {(s.offer === null || order.items.length > 1 || order.items[0]!.qty > s.qty) &&
+        pick(
+          'left_out',
+          t('missing.leave', { amount: formatMoney(s.offLeft) }),
+          s.offer ? 'outline' : 'green',
+        )}
+      <Button
+        kind="quiet"
+        label={t('track.cancel')}
+        disabled={decide.isPending}
+        onPress={() => setSure(true)}
+      />
+      {decide.error && <ErrorText>{message(decide.error)}</ErrorText>}
+      <Confirm
+        open={sure}
+        title={t('track.cancelTitle')}
+        body={t(cash ? 'missing.cancelCash' : 'missing.cancelPaid')}
+        yes={t('track.cancelYes')}
+        no={t('track.keep')}
+        busy={decide.isPending}
+        onYes={() => decide.mutate('cancelled', { onSettled: () => setSure(false) })}
+        onClose={() => setSure(false)}
+      />
+    </Card>
+  );
+}
+
+function Rating({ order }: { order: CustomerOrder }) {
   return (
     <Card>
-      <Text v="strong">
-        {given ? t('track.rated', { n: given }) : t('track.rate', { shop: order.business.name })}
-      </Text>
+      <Stars
+        order={order}
+        who="rating"
+        given={order.rating}
+        ask={t('track.rate', { shop: order.business.name })}
+      />
+      {order.forRider && (
+        <>
+          <Divider />
+          <Stars order={order} who="rider" given={order.forRider.rating} ask={t('track.rateRider')} />
+        </>
+      )}
+    </Card>
+  );
+}
+
+function Stars({
+  order,
+  who,
+  given: before,
+  ask,
+}: {
+  order: CustomerOrder;
+  who: 'rating' | 'rider';
+  given: number | null;
+  ask: string;
+}) {
+  const client = useQueryClient();
+  const rate = useMutation({
+    mutationFn: (stars: number) =>
+      api('POST', `/v1/customer/orders/${order.id}/rating`, okResponse, { [who]: stars }),
+    onSettled: () => client.invalidateQueries({ queryKey: ['orders'] }),
+  });
+  const given = before ?? (rate.isPending || rate.isSuccess ? rate.variables : null);
+  return (
+    <View style={{ gap: 6 }}>
+      <Text v="strong">{ask}</Text>
+      {given !== null && <Text v="small">{t('track.rated', { n: given })}</Text>}
       <Row gap={4}>
         {[1, 2, 3, 4, 5].map((n) => (
           <Press
             key={n}
             accessibilityRole="button"
-            accessibilityLabel={t('track.star', { n })}
+            accessibilityLabel={`${ask} ${t('track.star', { n })}`}
             disabled={given !== null}
             onPress={() => rate.mutate(n)}
             style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}
@@ -458,7 +585,7 @@ function Rating({ order }: { order: CustomerOrder }) {
         ))}
       </Row>
       {rate.error && <ErrorText>{message(rate.error)}</ErrorText>}
-    </Card>
+    </View>
   );
 }
 

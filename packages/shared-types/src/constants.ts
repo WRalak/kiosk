@@ -604,7 +604,9 @@ export const BUSINESS_ORDER_MOVES = {
   cancelled: ['accepted', 'preparing'],
   on_the_way: ['ready'],
   delivered: ['ready', 'on_the_way'],
-} as const satisfies Partial<Record<OrderStatus, readonly OrderStatus[]>>;
+  /** Its own staff couldn't deliver it, or nobody came for it. The order ends as cancelled. */
+  failed: ['ready', 'on_the_way'],
+} as const satisfies Partial<Record<OrderStatus | 'failed', readonly OrderStatus[]>>;
 export type BusinessOrderMove = keyof typeof BUSINESS_ORDER_MOVES;
 
 export const FAIL_REASONS = [
@@ -656,7 +658,11 @@ export const RISK_KINDS = {
     label: 'Delivery details changed after the shop accepted',
     innocent: 'A mistake that somebody noticed late.',
   },
-  // The three below are about a rider's position.
+  // The four below are about a rider's position.
+  gps_fake: {
+    label: 'The rider’s phone sent a made-up position',
+    innocent: 'A setting for developers left on, or an app that came with a second-hand phone.',
+  },
   gps_jump: {
     label: 'The rider’s position jumped impossibly far',
     innocent: 'Phones lose GPS between tall buildings and indoors.',

@@ -5,10 +5,16 @@ import { load } from '@/lib/api';
 import { count, ksh, listQuery, search, tone, when, words } from '@/lib/format';
 import { Act } from '@/ui/act';
 import { Chip, Export, Filters, Head, Pager, Stat, Stats, Table } from '@/ui/parts';
+import type { ComponentProps } from 'react';
 import { REASON } from '@/ui/record';
 
 export const metadata: Metadata = { title: 'Refunds' };
-const KIND = { complaint: 'Customer asked', cancelled: 'Order cancelled', overpayment: 'Paid too much' };
+const KIND = {
+  complaint: 'Customer asked',
+  cancelled: 'Order cancelled',
+  overpayment: 'Paid too much',
+  left_out: 'Not in stock',
+};
 
 export default async function Refunds({ searchParams }: PageProps<'/refunds'>) {
   const query = listQuery(await searchParams);
@@ -87,24 +93,30 @@ export default async function Refunds({ searchParams }: PageProps<'/refunds'>) {
                     fixed={{ decision: 'approve' }}
                     title={`Refund ${r.customer}`}
                     note="It goes back to the customer’s M-Pesa now, or waits in Payouts if a second person must approve."
+                    // The shop never sent these goods, so how much it is and who pays aren't a choice.
+                    {...(r.kind === 'left_out' && { fixed: { decision: 'approve', borneBy: 'business' } })}
                     fields={[
-                      {
-                        name: 'amount',
-                        label: 'Amount (KSh)',
-                        type: 'number',
-                        value: r.amount,
-                        note: 'M-Pesa can’t send less than KSh 10.',
-                      },
-                      {
-                        name: 'borneBy',
-                        label: 'Who pays for it',
-                        type: 'select',
-                        options: [
-                          ['business', 'The business'],
-                          ['kiosk', 'KIOSK'],
-                        ],
-                        value: r.kind === 'overpayment' ? 'kiosk' : 'business',
-                      },
+                      ...(r.kind === 'left_out'
+                        ? []
+                        : ([
+                            {
+                              name: 'amount',
+                              label: 'Amount (KSh)',
+                              type: 'number',
+                              value: r.amount,
+                              note: 'M-Pesa can’t send less than KSh 10.',
+                            },
+                            {
+                              name: 'borneBy',
+                              label: 'Who pays for it',
+                              type: 'select',
+                              options: [
+                                ['business', 'The business'],
+                                ['kiosk', 'KIOSK'],
+                              ],
+                              value: r.kind === 'overpayment' ? 'kiosk' : 'business',
+                            },
+                          ] satisfies ComponentProps<typeof Act>['fields'])),
                       { ...REASON, label: 'Why' },
                     ]}
                     done="Refund approved"

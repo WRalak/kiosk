@@ -1,20 +1,21 @@
 import type { Server as HttpServer } from 'node:http';
 import { distanceKm } from '@kiosk/utilities';
-import { coordinates, type Tracking } from '@kiosk/validation';
+import { positionBody, type Tracking } from '@kiosk/validation';
 import { Server, type Socket } from 'socket.io';
 import { z } from 'zod';
 import type { Deps } from '../app';
-import { STAFF_ACCESS, type CountryCode, type Vehicle } from '@kiosk/shared-types';
+import { STAFF_ACCESS, STAFF_ROLES, type CountryCode, type Vehicle } from '@kiosk/shared-types';
 import { AdminUser } from '../models/admin';
 import { Job, LocationPing, type JobDoc } from '../models/delivery';
 import { Account, Session } from '../models/identity';
-import { Business, Order, Rider, type OrderDoc } from '../models/marketplace';
+import { Business, Order, Rider, Staff, type OrderDoc } from '../models/marketplace';
 import { accessOf } from './permissions';
 import { openRole } from './accounts';
 import { safeEqual } from './crypto';
 import { activeJob, dropOf, pickupOf } from './jobs';
 import { isClosed } from './orders';
-import { jumped, noteJump, noteOrder } from './order-record';
+import { jumped, noteOrder, notePosition, whereNow } from './order-record';
+import { notify } from './notify';
 import { accountRoom, sessionRoom } from './rooms';
 import { centres } from './zones';
 import { acrossCountries, countryNow, inCountry } from '../country';
@@ -25,8 +26,6 @@ const KMH: Record<Vehicle, number> = { motorbike: 24, tuktuk: 18, bicycle: 12, o
 const STOP_MINUTES = 3;
 export const NEAR_KM = 0.15;
 const STALE = 60_000;
-/** Older than this and nobody is told where the rider is, because they probably aren't there. */
-export const TOO_OLD = 5 * STALE;
 const THROTTLE = 4_000;
 
 export interface Live {
@@ -69,8 +68,7 @@ export async function trackingOf(order: OrderDoc): Promise<Tracking> {
   const collected = job.status === 'picked_up';
   const speed = KMH[rider.vehicle] / DETOUR / 60;
   // Location is sent only while the rider shares it; without it there is no pretend position.
-  const fresh = rider.lastLocation && rider.lastSeenAt && Date.now() - rider.lastSeenAt.getTime() < TOO_OLD;
-  const at = fresh ? rider.lastLocation!.coordinates : null;
+  const at = whereNow(rider) ?? null;
   let from = at ?? (collected ? pickup : null);
   let minutes = 0;
   const go = (point: number[], stop = false) => {
@@ -128,8 +126,12 @@ export async function moveRider(
   deps: Deps,
   riderId: string,
   at: { lng: number; lat: number },
-  simulated = false,
+  {
+    simulated = false,
+    mocked = false,
+  }: { simulated?: boolean | undefined; mocked?: boolean | undefined } = {},
 ): Promise<void> {
+  if (mocked) return fakePosition(riderId);
   const location = { type: 'Point' as const, coordinates: [at.lng, at.lat] };
   const now = new Date();
   // Offline riders are never tracked. The time filter drops anything faster than the app should send.
@@ -155,7 +157,8 @@ export async function moveRider(
   await LocationPing.create({ riderId, jobId: job.id, location, at: now, simulated });
   const jump = before && !simulated && !before.simulated && jumped(before, { at: now, location });
   if (jump)
-    await noteJump(
+    await notePosition(
+      'gps_jump',
       rider.accountId,
       `${jump.km} km in ${jump.seconds} seconds`,
       job.drops.find((d) => d.status === 'waiting')?.orderId,
@@ -164,16 +167,53 @@ export async function moveRider(
     job.status === 'accepted' &&
     !job.arrivedAt &&
     distanceKm(location.coordinates, job.pickup.coordinates) <= NEAR_KM
-  ) {
-    const first = await Job.updateOne(
-      { id: job.id, arrivedAt: { $exists: false } },
-      { $set: { arrivedAt: now } },
-    );
-    if (first.matchedCount)
-      for (const d of job.drops)
-        if (d.status === 'waiting') await noteOrder(d.orderId, 'arrived', { by: `rider:${rider.accountId}` });
-  }
+  )
+    await atTheShop(deps, job, rider.accountId);
   await broadcastJob(deps, job);
+}
+
+/** The phone says itself that an app made this position up. It is written down for a person to read, and never shown or used. */
+async function fakePosition(riderId: string): Promise<void> {
+  const [rider, job] = await Promise.all([Rider.findById(riderId).orFail(), activeJob(riderId)]);
+  await notePosition(
+    'gps_fake',
+    rider.accountId,
+    'The phone marked its position as made up',
+    job?.drops.find((d) => d.status === 'waiting')?.orderId,
+  );
+}
+
+/** Waiting pay counts from here, once, and the shop hears that somebody is standing there. */
+export async function atTheShop(deps: Deps, job: JobDoc, accountId: string): Promise<void> {
+  const first = await Job.updateOne(
+    { id: job.id, status: 'accepted', arrivedAt: { $exists: false } },
+    { $set: { arrivedAt: new Date() } },
+  );
+  if (!first.matchedCount) return;
+  const waiting = job.drops.filter((d) => d.status === 'waiting');
+  for (const d of waiting) await noteOrder(d.orderId, 'arrived', { by: `rider:${accountId}` });
+  const work = async () => {
+    const orders = await Order.find({ id: { $in: waiting.map((d) => d.orderId) } });
+    if (!orders[0]) return;
+    await notify(
+      deps,
+      await orderStaffOf(job.businessId),
+      {
+        title: 'The rider is here',
+        body: `They’ve come for ${orders.map((o) => o.number).join(', ')}.`,
+        path: `/business/order/${orders[0].id}`,
+      },
+      { to: 'business', sms: false },
+    );
+  };
+  deps.background(work(), 'Rider at the shop');
+}
+
+/** Everyone in a shop who works on orders. */
+export async function orderStaffOf(businessId: string): Promise<string[]> {
+  const roles = STAFF_ROLES.filter((r) => STAFF_ACCESS[r].includes('orders'));
+  const staff = await Staff.find({ businessId, active: true, staffRole: { $in: roles } });
+  return staff.map((s) => s.accountId);
 }
 
 export async function broadcastJob(deps: Deps, job: JobDoc): Promise<void> {
@@ -332,12 +372,12 @@ export function attachSockets(server: HttpServer, deps: Deps): Server {
     let last = 0;
     socket.on('rider:location', (raw: unknown, ack: unknown) =>
       run(async () => {
-        const at = coordinates.safeParse(raw);
+        const at = positionBody.safeParse(raw);
         if (!at.success || Date.now() - last < THROTTLE) return false;
         last = Date.now();
         const who = await person(deps, socket);
         if (who?.role !== 'rider') return false;
-        await moveRider(deps, who.riderId!, at.data);
+        await moveRider(deps, who.riderId!, at.data, at.data);
         return true;
       })(ack),
     );

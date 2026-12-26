@@ -531,7 +531,7 @@ describe('live tracking', () => {
     await Rider.updateOne({ plate: 'KMFA 123B' }, { $set: { lastSeenAt: new Date(Date.now() - 6000) } });
     const arrived = next(customer);
     const { id } = await Rider.findOne({ plate: 'KMFA 123B' }).orFail();
-    await moveRider(deps, id, { lng: 39.7195, lat: -3.9945 }, true);
+    await moveRider(deps, id, { lng: 39.7195, lat: -3.9945 }, { simulated: true });
     expect(await arrived).toMatchObject({ stage: 'arrived', etaMinutes: 0, progress: 1, simulated: true });
 
     const finished = next(customer);

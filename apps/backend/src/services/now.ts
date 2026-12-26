@@ -18,7 +18,8 @@ import { dayStart, REAL } from './finance';
 import { REVENUE, signalsNow } from './insights';
 import { dueAt, LATE_AFTER } from './jobs';
 import { payeeNames } from './reports';
-import { NEAR_KM, TOO_OLD } from './tracking';
+import { TOO_OLD } from './order-record';
+import { NEAR_KM } from './tracking';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;

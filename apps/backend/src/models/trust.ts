@@ -3,14 +3,16 @@ import {
   ORDER_EVENT_KEYS,
   RISK_OUTCOME_KEYS,
   RISK_SUBJECTS,
+  SHORTAGE_STATUSES,
   type RiskRuleKey,
 } from '@kiosk/shared-types';
 import { sql } from 'drizzle-orm';
-import { boolean, index, integer, pgTable, text, uniqueIndex } from 'drizzle-orm/pg-core';
+import { bigserial, boolean, index, integer, pgTable, text, uniqueIndex } from 'drizzle-orm/pg-core';
 import { country, list, money, recordId, ref, rules, stamps, when } from '../database/columns';
 import { model, type Doc } from '../database/model';
 import { adminUsers } from './admin';
 import { cases } from './care';
+import { accounts } from './identity';
 import { orders } from './marketplace';
 
 const at = () =>
@@ -37,9 +39,56 @@ export const orderEvents = pgTable(
     /** How far the rider's phone was from where it should be. Where it was isn't kept here: that is somebody's door. */
     metres: integer(),
     at: at(),
+    /** Counts up. Two steps can happen in the same millisecond, and still came one after the other. */
+    seq: bigserial({ mode: 'number' }),
   },
   (t) => [...rules('order_events', t), index().on(t.orderId, t.at)],
 );
+/**
+ * Something on an order that the shop turned out not to have, and what the customer decided. What was ordered and what
+ * it cost stay as they were; this says what is different, and `off` is what the customer pays less.
+ */
+export const shortages = pgTable(
+  'shortages',
+  {
+    id: recordId(),
+    country: country(),
+    orderId: ref(() => orders.id).notNull(),
+    /** Which line of the order. */
+    line: integer().notNull(),
+    productId: text().notNull(),
+    name: text().notNull(),
+    qty: integer().notNull(),
+    unitPrice: money().notNull(),
+    offerId: text(),
+    offerName: text(),
+    offerPrice: money(),
+    /** What comes off if it is left out, and if they take the other thing. Worked out when the shop asked. */
+    offLeft: money().notNull(),
+    offSwapped: money(),
+    status: text({ enum: SHORTAGE_STATUSES }).notNull().default('asked'),
+    off: money().notNull().default(0),
+    askedBy: ref(() => accounts.id).notNull(),
+    answeredAt: when(),
+    ...stamps,
+  },
+  (t) => [
+    ...rules('shortages', t, {
+      some: sql`qty > 0`,
+      offer: sql`num_nulls(offer_id, offer_name, offer_price, off_swapped) in (0, 4)`,
+      swapped_for: sql`status <> 'swapped' or offer_id is not null`,
+      never_dearer: sql`offer_price <= unit_price`,
+      answered: sql`(status = 'asked') = (answered_at is null)`,
+      off_as_agreed: sql`off = case status when 'left_out' then off_left when 'swapped' then off_swapped else 0 end`,
+    }),
+    uniqueIndex('shortages_one_a_line')
+      .on(t.orderId, t.line)
+      .where(sql`${t.status} <> 'withdrawn'`),
+  ],
+);
+export const Shortage = model(shortages);
+export type ShortageDoc = Doc<typeof shortages>;
+
 export const OrderEvent = model(orderEvents, { appendOnly: 'What happened to an order' });
 export type OrderEventDoc = Doc<typeof orderEvents>;
 

@@ -397,8 +397,11 @@ async function main() {
   check('carries on when memory runs low', sh(`pidof ${APP} || true`).trim() !== '');
   sh('input keyevent 3');
   await wait(1500);
-  sh(`am kill ${APP}`);
-  await wait(1000);
+  // Android only closes what it no longer counts as in use, which can take it a few seconds.
+  for (let i = 0; i < 8 && sh(`pidof ${APP} || true`).trim(); i++) {
+    sh(`am kill ${APP}`);
+    await wait(1000);
+  }
   check('is really closed by the phone', sh(`pidof ${APP} || true`).trim() === '');
 
   net.mode = 'down';
@@ -416,7 +419,10 @@ async function main() {
     check('opens a new menu on a slow connection', Boolean(await see(new RegExp(`Add \\w+ ${number}-`), 40)));
   } else {
     open('account');
-    check('carries on over a slow connection', Boolean(await see(/Log out|Language/, 40)));
+    check(
+      'carries on over a slow connection',
+      Boolean(await see(/Log out|Language|Opening hours|My details/, 40)),
+    );
   }
   net.mode = 'ok';
   await wait(4000);

@@ -2,10 +2,12 @@ import type { z } from 'zod';
 import type { receiptResponse } from '@kiosk/validation';
 import { Business, type OrderDoc } from '../models/marketplace';
 import { Payment, Refund } from '../models/payments';
+import { shortagesOf } from './shortages';
 
 /** A receipt says "paid" only from what the server confirmed: a payment, or cash that was handed over. */
 export async function receiptOf(order: OrderDoc): Promise<z.input<typeof receiptResponse>> {
-  const [business, payment, refunds] = await Promise.all([
+  const [missing, business, payment, refunds] = await Promise.all([
+    shortagesOf(order.id),
     Business.findById(order.businessId).orFail(),
     Payment.findOne({ orderId: order.id, status: 'confirmed' }).sort({ createdAt: 1 }),
     Refund.find({ orderId: order.id }).sort({ createdAt: 1 }),
@@ -34,6 +36,17 @@ export async function receiptOf(order: OrderDoc): Promise<z.input<typeof receipt
       receipt: payment?.mpesaReceipt ?? null,
       at: settled ? ((payment?.verifiedAt ?? order.deliveredAt)?.toISOString() ?? null) : null,
     },
-    refunds: refunds.map((r) => ({ amount: r.amount, status: r.status, at: r.createdAt.toISOString() })),
+    missing: missing
+      .filter((m) => ['left_out', 'swapped'].includes(m.status))
+      .map((m) => ({
+        name: m.name,
+        qty: m.qty,
+        instead: m.status === 'swapped' ? m.offerName! : null,
+        off: m.off,
+      })),
+    // With cash nothing was sent back: they paid less at the door.
+    refunds: refunds
+      .filter((r) => r.kind !== 'left_out' || order.paymentMethod !== 'cash')
+      .map((r) => ({ amount: r.amount, status: r.status, at: r.createdAt.toISOString() })),
   };
 }

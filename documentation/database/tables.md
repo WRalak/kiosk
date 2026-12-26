@@ -3,7 +3,7 @@
 Written by `npm run docs:db` from [`apps/backend/src/models`](../../apps/backend/src/models). Don’t edit it by hand.
 [DATABASE_DESIGN.md](../DATABASE_DESIGN.md) explains the rules, and [the diagrams](../diagrams/database.md) show the links.
 
-81 tables, 123 foreign keys. A `bigint` holds a whole number of the currency’s smallest unit, or a count.
+82 tables, 125 foreign keys. A `bigint` holds a whole number of the currency’s smallest unit, or a count.
 A `jsonb` column is a list that belongs to its row and is only ever read and written with it.
 
 ## People and access
@@ -118,20 +118,20 @@ Rows are deleted at `expires_at`.
 
 Something unusual about orders for other people. A sign to look at, never proof.
 
-| Column        | Type                     |                                                                                                                                                         |
-| ------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`          | text                     | the key                                                                                                                                                 |
-| `country`     | text                     | `KE` `UG` `TZ` `RW` `GH` `NG`                                                                                                                           |
-| `kind`        | text                     | `many_people` `too_many` `large_first` `failed_before` `not_expected` `wrong_address` `cant_receive` `late_change` `gps_jump` `far_pickup` `far_finish` |
-| `account_id`  | text                     | → `accounts`                                                                                                                                            |
-| `order_id`    | text                     | optional, → `orders`                                                                                                                                    |
-| `phone_hash`  | text                     | optional                                                                                                                                                |
-| `detail`      | text                     | starts as `""`                                                                                                                                          |
-| `at`          | timestamp with time zone |                                                                                                                                                         |
-| `outcome`     | text                     | optional, `innocent` `watching` `case_opened`                                                                                                           |
-| `note`        | text                     | optional                                                                                                                                                |
-| `reviewed_by` | text                     | optional, → `admin_users`                                                                                                                               |
-| `reviewed_at` | timestamp with time zone | optional                                                                                                                                                |
+| Column        | Type                     |                                                                                                                                                                    |
+| ------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`          | text                     | the key                                                                                                                                                            |
+| `country`     | text                     | `KE` `UG` `TZ` `RW` `GH` `NG`                                                                                                                                      |
+| `kind`        | text                     | `many_people` `too_many` `large_first` `failed_before` `not_expected` `wrong_address` `cant_receive` `late_change` `gps_fake` `gps_jump` `far_pickup` `far_finish` |
+| `account_id`  | text                     | → `accounts`                                                                                                                                                       |
+| `order_id`    | text                     | optional, → `orders`                                                                                                                                               |
+| `phone_hash`  | text                     | optional                                                                                                                                                           |
+| `detail`      | text                     | starts as `""`                                                                                                                                                     |
+| `at`          | timestamp with time zone |                                                                                                                                                                    |
+| `outcome`     | text                     | optional, `innocent` `watching` `case_opened`                                                                                                                      |
+| `note`        | text                     | optional                                                                                                                                                           |
+| `reviewed_by` | text                     | optional, → `admin_users`                                                                                                                                          |
+| `reviewed_at` | timestamp with time zone | optional                                                                                                                                                           |
 
 Indexes:
 
@@ -1041,6 +1041,7 @@ An order. Amounts and rates are fixed when it is placed.
 | `fail_reason`              | text                     | optional                                                                                                                                     |
 | `close_reason`             | text                     | optional                                                                                                                                     |
 | `rating`                   | integer                  | optional                                                                                                                                     |
+| `rider_rating`             | integer                  | optional                                                                                                                                     |
 | `rated_at`                 | timestamp with time zone | optional                                                                                                                                     |
 | `delivered_at`             | timestamp with time zone | optional                                                                                                                                     |
 | `client_key`               | text                     | optional                                                                                                                                     |
@@ -1052,6 +1053,7 @@ An order. Amounts and rates are fixed when it is placed.
 Must be true:
 
 - `rating between 1 and 5`
+- `rider_rating between 1 and 5`
 - `commission_pct between 0 and 100`
 - `total = subtotal + delivery_fee + service_fee - discount - credit`
 - `subtotal >= 0`
@@ -1169,21 +1171,65 @@ Every step, payment and PIN try of an order, who made it, and how far the rider 
 
 **The database refuses any change or deletion.**
 
-| Column     | Type                     |                                                                                                        |
-| ---------- | ------------------------ | ------------------------------------------------------------------------------------------------------ |
-| `id`       | text                     | the key                                                                                                |
-| `country`  | text                     | `KE` `UG` `TZ` `RW` `GH` `NG`                                                                          |
-| `order_id` | text                     | → `orders`                                                                                             |
-| `kind`     | text                     | `status` `payment` `arrived` `collected` `pin_right` `pin_wrong` `photo` `handed_over` `not_delivered` |
-| `value`    | text                     | optional                                                                                               |
-| `by_kind`  | text                     | `customer` `business` `rider` `staff` `system`                                                         |
-| `by`       | text                     | optional                                                                                               |
-| `metres`   | integer                  | optional                                                                                               |
-| `at`       | timestamp with time zone |                                                                                                        |
+| Column     | Type                     |                                                                                                                                     |
+| ---------- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `id`       | text                     | the key                                                                                                                             |
+| `country`  | text                     | `KE` `UG` `TZ` `RW` `GH` `NG`                                                                                                       |
+| `order_id` | text                     | → `orders`                                                                                                                          |
+| `kind`     | text                     | `status` `payment` `arrived` `collected` `pin_right` `pin_wrong` `photo` `handed_over` `not_delivered` `item_missing` `item_answer` |
+| `value`    | text                     | optional                                                                                                                            |
+| `by_kind`  | text                     | `customer` `business` `rider` `staff` `system`                                                                                      |
+| `by`       | text                     | optional                                                                                                                            |
+| `metres`   | integer                  | optional                                                                                                                            |
+| `at`       | timestamp with time zone |                                                                                                                                     |
+| `seq`      | bigserial                |                                                                                                                                     |
 
 Indexes:
 
 - `order_id, at`
+
+### shortages
+
+Something on an order the shop didn’t have, what it offered instead, and what the customer decided. Never changed after that.
+
+| Column        | Type                     |                                                                           |
+| ------------- | ------------------------ | ------------------------------------------------------------------------- |
+| `id`          | text                     | the key                                                                   |
+| `country`     | text                     | `KE` `UG` `TZ` `RW` `GH` `NG`                                             |
+| `order_id`    | text                     | → `orders`                                                                |
+| `line`        | integer                  |                                                                           |
+| `product_id`  | text                     |                                                                           |
+| `name`        | text                     |                                                                           |
+| `qty`         | integer                  |                                                                           |
+| `unit_price`  | bigint                   |                                                                           |
+| `offer_id`    | text                     | optional                                                                  |
+| `offer_name`  | text                     | optional                                                                  |
+| `offer_price` | bigint                   | optional                                                                  |
+| `off_left`    | bigint                   |                                                                           |
+| `off_swapped` | bigint                   | optional                                                                  |
+| `status`      | text                     | `asked` `left_out` `swapped` `cancelled` `withdrawn`, starts as `"asked"` |
+| `off`         | bigint                   | starts as `0`                                                             |
+| `asked_by`    | text                     | → `accounts`                                                              |
+| `answered_at` | timestamp with time zone | optional                                                                  |
+| `created_at`  | timestamp with time zone |                                                                           |
+| `updated_at`  | timestamp with time zone |                                                                           |
+
+Must be true:
+
+- `qty > 0`
+- `status <> 'swapped' or offer_id is not null`
+- `offer_price <= unit_price`
+- `(status = 'asked') = (answered_at is null)`
+- `off = case status when 'left_out' then off_left when 'swapped' then off_swapped else 0 end`
+- `unit_price >= 0`
+- `offer_price >= 0`
+- `off_left >= 0`
+- `off_swapped >= 0`
+- `off >= 0`
+
+Indexes:
+
+- `order_id, line` · **can’t repeat** · only where `status <> 'withdrawn'`
 
 ### recipient_notices
 
@@ -1302,6 +1348,7 @@ A rider: vehicle, status, last place and the cash they hold.
 | `last_location`   | point                    | optional                                                |
 | `last_seen_at`    | timestamp with time zone | optional                                                |
 | `rating`          | double precision         | optional                                                |
+| `rating_count`    | integer                  | starts as `0`                                           |
 | `on_time_pct`     | double precision         | optional                                                |
 | `cash_in_hand`    | bigint                   | starts as `0`                                           |
 | `suspended`       | boolean                  | starts as `false`                                       |
@@ -1473,24 +1520,24 @@ Indexes:
 
 Money to give back, who bears it and who decided.
 
-| Column            | Type                     |                                                                   |
-| ----------------- | ------------------------ | ----------------------------------------------------------------- |
-| `id`              | text                     | the key                                                           |
-| `country`         | text                     | `KE` `UG` `TZ` `RW` `GH` `NG`                                     |
-| `order_id`        | text                     | → `orders`                                                        |
-| `amount`          | bigint                   |                                                                   |
-| `reason`          | text                     |                                                                   |
-| `status`          | text                     | `requested` `approved` `declined` `paid`, starts as `"requested"` |
-| `kind`            | text                     | `complaint` `cancelled` `overpayment`, starts as `"complaint"`    |
-| `borne_by`        | text                     | optional, `business` `kiosk`                                      |
-| `business_view`   | text                     | optional, `agrees` `disagrees`                                    |
-| `business_part`   | bigint                   | starts as `0`                                                     |
-| `commission_back` | bigint                   | starts as `0`                                                     |
-| `asked_by`        | text                     | optional, → `admin_users`                                         |
-| `decided_by`      | text                     | optional, → `admin_users`                                         |
-| `note`            | text                     | optional                                                          |
-| `created_at`      | timestamp with time zone |                                                                   |
-| `updated_at`      | timestamp with time zone |                                                                   |
+| Column            | Type                     |                                                                           |
+| ----------------- | ------------------------ | ------------------------------------------------------------------------- |
+| `id`              | text                     | the key                                                                   |
+| `country`         | text                     | `KE` `UG` `TZ` `RW` `GH` `NG`                                             |
+| `order_id`        | text                     | → `orders`                                                                |
+| `amount`          | bigint                   |                                                                           |
+| `reason`          | text                     |                                                                           |
+| `status`          | text                     | `requested` `approved` `declined` `paid`, starts as `"requested"`         |
+| `kind`            | text                     | `complaint` `cancelled` `overpayment` `left_out`, starts as `"complaint"` |
+| `borne_by`        | text                     | optional, `business` `kiosk`                                              |
+| `business_view`   | text                     | optional, `agrees` `disagrees`                                            |
+| `business_part`   | bigint                   | starts as `0`                                                             |
+| `commission_back` | bigint                   | starts as `0`                                                             |
+| `asked_by`        | text                     | optional, → `admin_users`                                                 |
+| `decided_by`      | text                     | optional, → `admin_users`                                                 |
+| `note`            | text                     | optional                                                                  |
+| `created_at`      | timestamp with time zone |                                                                           |
+| `updated_at`      | timestamp with time zone |                                                                           |
 
 Must be true:
 

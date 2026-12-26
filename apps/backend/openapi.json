@@ -13018,6 +13018,108 @@
                         "null"
                       ]
                     },
+                    "forRider": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "rating": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        }
+                      },
+                      "default": null,
+                      "required": [
+                        "rating"
+                      ]
+                    },
+                    "shortages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "line": {
+                            "type": "integer"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "qty": {
+                            "type": "integer"
+                          },
+                          "offer": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "price": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "image": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "price",
+                              "image"
+                            ]
+                          },
+                          "offLeft": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "offSwapped": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 0
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "asked",
+                              "left_out",
+                              "swapped",
+                              "cancelled",
+                              "withdrawn"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "line",
+                          "name",
+                          "qty",
+                          "offer",
+                          "offLeft",
+                          "offSwapped",
+                          "status"
+                        ]
+                      },
+                      "default": []
+                    },
+                    "off": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "default": 0
+                    },
                     "canCancel": {
                       "type": "boolean"
                     },
@@ -13836,6 +13938,108 @@
                         "null"
                       ]
                     },
+                    "forRider": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "rating": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        }
+                      },
+                      "default": null,
+                      "required": [
+                        "rating"
+                      ]
+                    },
+                    "shortages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "line": {
+                            "type": "integer"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "qty": {
+                            "type": "integer"
+                          },
+                          "offer": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "price": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "image": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "price",
+                              "image"
+                            ]
+                          },
+                          "offLeft": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "offSwapped": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 0
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "asked",
+                              "left_out",
+                              "swapped",
+                              "cancelled",
+                              "withdrawn"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "line",
+                          "name",
+                          "qty",
+                          "offer",
+                          "offLeft",
+                          "offSwapped",
+                          "status"
+                        ]
+                      },
+                      "default": []
+                    },
+                    "off": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "default": 0
+                    },
                     "canCancel": {
                       "type": "boolean"
                     },
@@ -14465,6 +14669,108 @@
                         "null"
                       ]
                     },
+                    "forRider": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "rating": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        }
+                      },
+                      "default": null,
+                      "required": [
+                        "rating"
+                      ]
+                    },
+                    "shortages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "line": {
+                            "type": "integer"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "qty": {
+                            "type": "integer"
+                          },
+                          "offer": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "price": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "image": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "price",
+                              "image"
+                            ]
+                          },
+                          "offLeft": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "offSwapped": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 0
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "asked",
+                              "left_out",
+                              "swapped",
+                              "cancelled",
+                              "withdrawn"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "line",
+                          "name",
+                          "qty",
+                          "offer",
+                          "offLeft",
+                          "offSwapped",
+                          "status"
+                        ]
+                      },
+                      "default": []
+                    },
+                    "off": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "default": 0
+                    },
                     "canCancel": {
                       "type": "boolean"
                     },
@@ -14653,7 +14959,7 @@
     },
     "/v1/customer/orders/{id}/rating": {
       "post": {
-        "summary": "Rate a delivered order, once",
+        "summary": "Rate the shop, the rider or both, once each",
         "tags": [
           "Customer"
         ],
@@ -14683,11 +14989,13 @@
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 5
+                  },
+                  "rider": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 5
                   }
                 },
-                "required": [
-                  "rating"
-                ],
                 "additionalProperties": false
               }
             }
@@ -14710,6 +15018,769 @@
                   },
                   "required": [
                     "ok"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/customer/orders/{id}/shortages/{shortageId}": {
+      "post": {
+        "summary": "Decide about something the shop doesn’t have: leave it out, take what it offers, or cancel",
+        "tags": [
+          "Customer"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "required": true,
+            "name": "shortageId",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "answer": {
+                    "type": "string",
+                    "enum": [
+                      "left_out",
+                      "swapped",
+                      "cancelled"
+                    ]
+                  }
+                },
+                "required": [
+                  "answer"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{24}$"
+                    },
+                    "number": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "accepted",
+                        "preparing",
+                        "ready",
+                        "rider_assigned",
+                        "picked_up",
+                        "on_the_way",
+                        "delivered",
+                        "cancelled",
+                        "rejected"
+                      ]
+                    },
+                    "paymentStatus": {
+                      "type": "string",
+                      "enum": [
+                        "unpaid",
+                        "processing",
+                        "paid",
+                        "failed",
+                        "refunded"
+                      ]
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "itemCount": {
+                      "type": "integer"
+                    },
+                    "firstItem": {
+                      "type": "string"
+                    },
+                    "placedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "business": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{24}$"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "category": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9_]{1,39}$"
+                        },
+                        "cover": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "estate": {
+                          "type": "string"
+                        },
+                        "landmark": {
+                          "type": "string"
+                        },
+                        "phone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "returnsPolicy": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "category",
+                        "cover",
+                        "estate",
+                        "landmark",
+                        "phone",
+                        "returnsPolicy"
+                      ]
+                    },
+                    "recipientName": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "default": null
+                    },
+                    "subtotal": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "deliveryFee": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "serviceFee": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "discount": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "credit": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "productId": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "variant": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "addons": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "label": {
+                                  "type": "string"
+                                },
+                                "price": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                }
+                              },
+                              "required": [
+                                "label",
+                                "price"
+                              ]
+                            }
+                          },
+                          "note": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "measurements": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "label": {
+                                  "type": "string"
+                                },
+                                "value": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "label",
+                                "value"
+                              ]
+                            }
+                          },
+                          "madeToOrder": {
+                            "type": "boolean"
+                          },
+                          "qty": {
+                            "type": "integer"
+                          },
+                          "unitPrice": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "productId",
+                          "name",
+                          "variant",
+                          "addons",
+                          "note",
+                          "measurements",
+                          "madeToOrder",
+                          "qty",
+                          "unitPrice"
+                        ]
+                      }
+                    },
+                    "address": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "label": {
+                          "type": "string"
+                        },
+                        "estate": {
+                          "type": "string"
+                        },
+                        "landmark": {
+                          "type": "string"
+                        },
+                        "building": {
+                          "type": "string"
+                        },
+                        "city": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "street": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "house": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "directions": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "phone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "label",
+                        "estate",
+                        "landmark",
+                        "building",
+                        "city",
+                        "street",
+                        "house",
+                        "directions",
+                        "phone"
+                      ]
+                    },
+                    "instructions": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "scheduledFor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "paymentMethod": {
+                      "type": "string",
+                      "enum": [
+                        "mpesa",
+                        "cash",
+                        "airtel",
+                        "mtn",
+                        "telecel",
+                        "tigo",
+                        "card",
+                        "bank",
+                        "ussd"
+                      ]
+                    },
+                    "deliveryMode": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "kiosk_rider",
+                        "own_staff",
+                        "pickup",
+                        null
+                      ]
+                    },
+                    "deliveryPin": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "rider": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "phone": {
+                          "type": "string"
+                        },
+                        "vehicle": {
+                          "type": "string",
+                          "enum": [
+                            "motorbike",
+                            "bicycle",
+                            "on_foot",
+                            "tuktuk",
+                            "car",
+                            "van"
+                          ]
+                        },
+                        "plate": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "rating": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "phone",
+                        "vehicle",
+                        "plate",
+                        "rating"
+                      ]
+                    },
+                    "carrier": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "idAge": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "history": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "pending",
+                              "accepted",
+                              "preparing",
+                              "ready",
+                              "rider_assigned",
+                              "picked_up",
+                              "on_the_way",
+                              "delivered",
+                              "cancelled",
+                              "rejected"
+                            ]
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "status",
+                          "at"
+                        ]
+                      }
+                    },
+                    "reason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "rating": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "forRider": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "rating": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        }
+                      },
+                      "default": null,
+                      "required": [
+                        "rating"
+                      ]
+                    },
+                    "shortages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "line": {
+                            "type": "integer"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "qty": {
+                            "type": "integer"
+                          },
+                          "offer": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "price": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "image": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "price",
+                              "image"
+                            ]
+                          },
+                          "offLeft": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "offSwapped": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 0
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "asked",
+                              "left_out",
+                              "swapped",
+                              "cancelled",
+                              "withdrawn"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "line",
+                          "name",
+                          "qty",
+                          "offer",
+                          "offLeft",
+                          "offSwapped",
+                          "status"
+                        ]
+                      },
+                      "default": []
+                    },
+                    "off": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "default": 0
+                    },
+                    "canCancel": {
+                      "type": "boolean"
+                    },
+                    "recipient": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "phone": {
+                          "type": "string"
+                        },
+                        "altPhone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "gift": {
+                          "type": "boolean"
+                        },
+                        "message": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "showSender": {
+                          "type": "boolean"
+                        },
+                        "link": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "notices": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "sent_to_you",
+                                  "on_the_way",
+                                  "delivered",
+                                  "cancelled",
+                                  "withdrawn"
+                                ]
+                              },
+                              "sent": {
+                                "type": "boolean"
+                              },
+                              "at": {
+                                "type": "string",
+                                "format": "date-time"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "sent",
+                              "at"
+                            ]
+                          }
+                        },
+                        "said": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "enum": [
+                              "not_expected",
+                              "wrong_address",
+                              "cant_receive"
+                            ]
+                          }
+                        },
+                        "canChange": {
+                          "type": "boolean"
+                        },
+                        "changeNeedsCode": {
+                          "type": "boolean"
+                        }
+                      },
+                      "default": null,
+                      "required": [
+                        "name",
+                        "phone",
+                        "altPhone",
+                        "gift",
+                        "message",
+                        "showSender",
+                        "link",
+                        "notices",
+                        "said",
+                        "canChange",
+                        "changeNeedsCode"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "number",
+                    "status",
+                    "paymentStatus",
+                    "total",
+                    "itemCount",
+                    "firstItem",
+                    "placedAt",
+                    "business",
+                    "subtotal",
+                    "deliveryFee",
+                    "serviceFee",
+                    "discount",
+                    "credit",
+                    "items",
+                    "address",
+                    "instructions",
+                    "scheduledFor",
+                    "paymentMethod",
+                    "deliveryMode",
+                    "deliveryPin",
+                    "rider",
+                    "carrier",
+                    "idAge",
+                    "history",
+                    "reason",
+                    "rating",
+                    "canCancel"
                   ]
                 }
               }
@@ -17023,6 +18094,108 @@
                         "null"
                       ]
                     },
+                    "forRider": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "rating": {
+                          "type": [
+                            "integer",
+                            "null"
+                          ]
+                        }
+                      },
+                      "default": null,
+                      "required": [
+                        "rating"
+                      ]
+                    },
+                    "shortages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "line": {
+                            "type": "integer"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "qty": {
+                            "type": "integer"
+                          },
+                          "offer": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "price": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "image": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "price",
+                              "image"
+                            ]
+                          },
+                          "offLeft": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "offSwapped": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 0
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "asked",
+                              "left_out",
+                              "swapped",
+                              "cancelled",
+                              "withdrawn"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "line",
+                          "name",
+                          "qty",
+                          "offer",
+                          "offLeft",
+                          "offSwapped",
+                          "status"
+                        ]
+                      },
+                      "default": []
+                    },
+                    "off": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "default": 0
+                    },
                     "canCancel": {
                       "type": "boolean"
                     },
@@ -18068,6 +19241,37 @@
                           "at"
                         ]
                       }
+                    },
+                    "missing": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "qty": {
+                            "type": "integer"
+                          },
+                          "instead": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "off": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "qty",
+                          "instead",
+                          "off"
+                        ]
+                      },
+                      "default": []
                     }
                   },
                   "required": [
@@ -20997,7 +22201,7 @@
     },
     "/v1/business/orders": {
       "get": {
-        "summary": "Latest orders",
+        "summary": "Every open order, and the latest that are over",
         "tags": [
           "Business"
         ],
@@ -21698,6 +22902,90 @@
                         "integer",
                         "null"
                       ]
+                    },
+                    "shortages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "line": {
+                            "type": "integer"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "qty": {
+                            "type": "integer"
+                          },
+                          "offer": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "price": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "image": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "price",
+                              "image"
+                            ]
+                          },
+                          "offLeft": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "offSwapped": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 0
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "asked",
+                              "left_out",
+                              "swapped",
+                              "cancelled",
+                              "withdrawn"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "line",
+                          "name",
+                          "qty",
+                          "offer",
+                          "offLeft",
+                          "offSwapped",
+                          "status"
+                        ]
+                      },
+                      "default": []
+                    },
+                    "off": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "default": 0
                     }
                   },
                   "required": [
@@ -21896,6 +23184,34 @@
                     "required": [
                       "status",
                       "reason"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "failed"
+                        ]
+                      },
+                      "failReason": {
+                        "type": "string",
+                        "enum": [
+                          "no_answer",
+                          "bad_address",
+                          "refused",
+                          "no_cash",
+                          "unsafe",
+                          "no_id",
+                          "too_late"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "status",
+                      "failReason"
                     ],
                     "additionalProperties": false
                   },
@@ -22352,6 +23668,1301 @@
                         "integer",
                         "null"
                       ]
+                    },
+                    "shortages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "line": {
+                            "type": "integer"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "qty": {
+                            "type": "integer"
+                          },
+                          "offer": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "price": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "image": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "price",
+                              "image"
+                            ]
+                          },
+                          "offLeft": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "offSwapped": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 0
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "asked",
+                              "left_out",
+                              "swapped",
+                              "cancelled",
+                              "withdrawn"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "line",
+                          "name",
+                          "qty",
+                          "offer",
+                          "offLeft",
+                          "offSwapped",
+                          "status"
+                        ]
+                      },
+                      "default": []
+                    },
+                    "off": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "default": 0
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "number",
+                    "status",
+                    "paymentMethod",
+                    "paymentStatus",
+                    "total",
+                    "placedAt",
+                    "scheduledFor",
+                    "customer",
+                    "items",
+                    "address",
+                    "instructions",
+                    "subtotal",
+                    "discount",
+                    "deliveryFee",
+                    "deliveryMode",
+                    "history",
+                    "reason",
+                    "rider",
+                    "carrier",
+                    "idAge"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/business/orders/{id}/shortages": {
+      "post": {
+        "summary": "Say that something isn’t in stock, and offer something else. The customer decides.",
+        "tags": [
+          "Business"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "line": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 200
+                  },
+                  "qty": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 999
+                  },
+                  "offerId": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{24}$"
+                  }
+                },
+                "required": [
+                  "line",
+                  "qty"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{24}$"
+                    },
+                    "number": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "accepted",
+                        "preparing",
+                        "ready",
+                        "rider_assigned",
+                        "picked_up",
+                        "on_the_way",
+                        "delivered",
+                        "cancelled",
+                        "rejected"
+                      ]
+                    },
+                    "paymentMethod": {
+                      "type": "string",
+                      "enum": [
+                        "mpesa",
+                        "cash",
+                        "airtel",
+                        "mtn",
+                        "telecel",
+                        "tigo",
+                        "card",
+                        "bank",
+                        "ussd"
+                      ]
+                    },
+                    "paymentStatus": {
+                      "type": "string",
+                      "enum": [
+                        "unpaid",
+                        "processing",
+                        "paid",
+                        "failed",
+                        "refunded"
+                      ]
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "placedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "scheduledFor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "customer": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "phone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "estate": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "phone",
+                        "estate"
+                      ]
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "productId": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "variant": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "addons": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "label": {
+                                  "type": "string"
+                                },
+                                "price": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                }
+                              },
+                              "required": [
+                                "label",
+                                "price"
+                              ]
+                            }
+                          },
+                          "note": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "measurements": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "label": {
+                                  "type": "string"
+                                },
+                                "value": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "label",
+                                "value"
+                              ]
+                            }
+                          },
+                          "madeToOrder": {
+                            "type": "boolean"
+                          },
+                          "qty": {
+                            "type": "integer"
+                          },
+                          "unitPrice": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "productId",
+                          "name",
+                          "variant",
+                          "addons",
+                          "note",
+                          "measurements",
+                          "madeToOrder",
+                          "qty",
+                          "unitPrice"
+                        ]
+                      }
+                    },
+                    "forOther": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "gift": {
+                          "type": "boolean"
+                        }
+                      },
+                      "default": null,
+                      "required": [
+                        "name",
+                        "gift"
+                      ]
+                    },
+                    "address": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "label": {
+                          "type": "string"
+                        },
+                        "estate": {
+                          "type": "string"
+                        },
+                        "landmark": {
+                          "type": "string"
+                        },
+                        "building": {
+                          "type": "string"
+                        },
+                        "city": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "street": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "house": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "directions": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "phone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "label",
+                        "estate",
+                        "landmark",
+                        "building",
+                        "city",
+                        "street",
+                        "house",
+                        "directions",
+                        "phone"
+                      ]
+                    },
+                    "instructions": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "subtotal": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "discount": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "deliveryFee": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "deliveryMode": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "kiosk_rider",
+                        "own_staff",
+                        "pickup",
+                        null
+                      ]
+                    },
+                    "history": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "pending",
+                              "accepted",
+                              "preparing",
+                              "ready",
+                              "rider_assigned",
+                              "picked_up",
+                              "on_the_way",
+                              "delivered",
+                              "cancelled",
+                              "rejected"
+                            ]
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "status",
+                          "at"
+                        ]
+                      }
+                    },
+                    "reason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "rider": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "phone": {
+                          "type": "string"
+                        },
+                        "plate": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "phone",
+                        "plate"
+                      ]
+                    },
+                    "carrier": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "recipient": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "phone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "altPhone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "gift": {
+                          "type": "boolean"
+                        },
+                        "message": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "default": null,
+                      "required": [
+                        "name",
+                        "phone",
+                        "altPhone",
+                        "gift",
+                        "message"
+                      ]
+                    },
+                    "idAge": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "shortages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "line": {
+                            "type": "integer"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "qty": {
+                            "type": "integer"
+                          },
+                          "offer": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "price": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "image": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "price",
+                              "image"
+                            ]
+                          },
+                          "offLeft": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "offSwapped": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 0
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "asked",
+                              "left_out",
+                              "swapped",
+                              "cancelled",
+                              "withdrawn"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "line",
+                          "name",
+                          "qty",
+                          "offer",
+                          "offLeft",
+                          "offSwapped",
+                          "status"
+                        ]
+                      },
+                      "default": []
+                    },
+                    "off": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "default": 0
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "number",
+                    "status",
+                    "paymentMethod",
+                    "paymentStatus",
+                    "total",
+                    "placedAt",
+                    "scheduledFor",
+                    "customer",
+                    "items",
+                    "address",
+                    "instructions",
+                    "subtotal",
+                    "discount",
+                    "deliveryFee",
+                    "deliveryMode",
+                    "history",
+                    "reason",
+                    "rider",
+                    "carrier",
+                    "idAge"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/business/orders/{id}/shortages/{shortageId}/withdraw": {
+      "post": {
+        "summary": "It was in stock after all",
+        "tags": [
+          "Business"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "required": true,
+            "name": "shortageId",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{24}$"
+                    },
+                    "number": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "accepted",
+                        "preparing",
+                        "ready",
+                        "rider_assigned",
+                        "picked_up",
+                        "on_the_way",
+                        "delivered",
+                        "cancelled",
+                        "rejected"
+                      ]
+                    },
+                    "paymentMethod": {
+                      "type": "string",
+                      "enum": [
+                        "mpesa",
+                        "cash",
+                        "airtel",
+                        "mtn",
+                        "telecel",
+                        "tigo",
+                        "card",
+                        "bank",
+                        "ussd"
+                      ]
+                    },
+                    "paymentStatus": {
+                      "type": "string",
+                      "enum": [
+                        "unpaid",
+                        "processing",
+                        "paid",
+                        "failed",
+                        "refunded"
+                      ]
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "placedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "scheduledFor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "customer": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "phone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "estate": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "phone",
+                        "estate"
+                      ]
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "productId": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "variant": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "addons": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "label": {
+                                  "type": "string"
+                                },
+                                "price": {
+                                  "type": "integer",
+                                  "minimum": 0
+                                }
+                              },
+                              "required": [
+                                "label",
+                                "price"
+                              ]
+                            }
+                          },
+                          "note": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "measurements": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "label": {
+                                  "type": "string"
+                                },
+                                "value": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "label",
+                                "value"
+                              ]
+                            }
+                          },
+                          "madeToOrder": {
+                            "type": "boolean"
+                          },
+                          "qty": {
+                            "type": "integer"
+                          },
+                          "unitPrice": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "productId",
+                          "name",
+                          "variant",
+                          "addons",
+                          "note",
+                          "measurements",
+                          "madeToOrder",
+                          "qty",
+                          "unitPrice"
+                        ]
+                      }
+                    },
+                    "forOther": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "gift": {
+                          "type": "boolean"
+                        }
+                      },
+                      "default": null,
+                      "required": [
+                        "name",
+                        "gift"
+                      ]
+                    },
+                    "address": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "label": {
+                          "type": "string"
+                        },
+                        "estate": {
+                          "type": "string"
+                        },
+                        "landmark": {
+                          "type": "string"
+                        },
+                        "building": {
+                          "type": "string"
+                        },
+                        "city": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "street": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "house": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "directions": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "phone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "label",
+                        "estate",
+                        "landmark",
+                        "building",
+                        "city",
+                        "street",
+                        "house",
+                        "directions",
+                        "phone"
+                      ]
+                    },
+                    "instructions": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "subtotal": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "discount": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "deliveryFee": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "deliveryMode": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "kiosk_rider",
+                        "own_staff",
+                        "pickup",
+                        null
+                      ]
+                    },
+                    "history": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "pending",
+                              "accepted",
+                              "preparing",
+                              "ready",
+                              "rider_assigned",
+                              "picked_up",
+                              "on_the_way",
+                              "delivered",
+                              "cancelled",
+                              "rejected"
+                            ]
+                          },
+                          "at": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        },
+                        "required": [
+                          "status",
+                          "at"
+                        ]
+                      }
+                    },
+                    "reason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "rider": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "phone": {
+                          "type": "string"
+                        },
+                        "plate": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "phone",
+                        "plate"
+                      ]
+                    },
+                    "carrier": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "recipient": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "phone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "altPhone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "gift": {
+                          "type": "boolean"
+                        },
+                        "message": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "default": null,
+                      "required": [
+                        "name",
+                        "phone",
+                        "altPhone",
+                        "gift",
+                        "message"
+                      ]
+                    },
+                    "idAge": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "shortages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "line": {
+                            "type": "integer"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "qty": {
+                            "type": "integer"
+                          },
+                          "offer": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "price": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "image": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "price",
+                              "image"
+                            ]
+                          },
+                          "offLeft": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "offSwapped": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 0
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "asked",
+                              "left_out",
+                              "swapped",
+                              "cancelled",
+                              "withdrawn"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "line",
+                          "name",
+                          "qty",
+                          "offer",
+                          "offLeft",
+                          "offSwapped",
+                          "status"
+                        ]
+                      },
+                      "default": []
+                    },
+                    "off": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "default": 0
                     }
                   },
                   "required": [
@@ -32314,6 +34925,12 @@
                     "minimum": -35,
                     "maximum": 38
                   },
+                  "mocked": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  },
                   "simulated": {
                     "type": "boolean",
                     "enum": [
@@ -32810,6 +35427,14 @@
                             ]
                           }
                         },
+                        "arrivedAt": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time",
+                          "default": null
+                        },
                         "distanceKm": {
                           "type": "number"
                         },
@@ -33057,6 +35682,14 @@
                                 "amount"
                               ]
                             }
+                          },
+                          "arrivedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time",
+                            "default": null
                           },
                           "distanceKm": {
                             "type": "number"
@@ -33390,6 +36023,14 @@
                         ]
                       }
                     },
+                    "arrivedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time",
+                      "default": null
+                    },
                     "distanceKm": {
                       "type": "number"
                     },
@@ -33714,6 +36355,14 @@
                           "amount"
                         ]
                       }
+                    },
+                    "arrivedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time",
+                      "default": null
                     },
                     "distanceKm": {
                       "type": "number"
@@ -34226,6 +36875,385 @@
                         ]
                       }
                     },
+                    "arrivedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time",
+                      "default": null
+                    },
+                    "distanceKm": {
+                      "type": "number"
+                    },
+                    "minutes": {
+                      "type": "integer"
+                    },
+                    "cash": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "pickup": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "estate": {
+                          "type": "string"
+                        },
+                        "landmark": {
+                          "type": "string"
+                        },
+                        "phone": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "at": {
+                          "type": "object",
+                          "properties": {
+                            "lng": {
+                              "type": "number"
+                            },
+                            "lat": {
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "lng",
+                            "lat"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "estate",
+                        "landmark",
+                        "phone",
+                        "at"
+                      ]
+                    },
+                    "drops": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "orderId": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "number": {
+                            "type": "string"
+                          },
+                          "estate": {
+                            "type": "string"
+                          },
+                          "landmark": {
+                            "type": "string"
+                          },
+                          "building": {
+                            "type": "string"
+                          },
+                          "street": {
+                            "type": "string"
+                          },
+                          "house": {
+                            "type": "string"
+                          },
+                          "directions": {
+                            "type": "string"
+                          },
+                          "instructions": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "customer": {
+                            "type": "string"
+                          },
+                          "phone": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "altPhone": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "default": null
+                          },
+                          "forOther": {
+                            "type": "boolean",
+                            "default": false
+                          },
+                          "gift": {
+                            "type": "boolean",
+                            "default": false
+                          },
+                          "items": {
+                            "type": "integer"
+                          },
+                          "collectCash": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "idAge": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "waiting",
+                              "delivered",
+                              "failed",
+                              "cancelled"
+                            ]
+                          },
+                          "failReason": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "at": {
+                            "type": "object",
+                            "properties": {
+                              "lng": {
+                                "type": "number"
+                              },
+                              "lat": {
+                                "type": "number"
+                              }
+                            },
+                            "required": [
+                              "lng",
+                              "lat"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "orderId",
+                          "number",
+                          "estate",
+                          "landmark",
+                          "building",
+                          "street",
+                          "house",
+                          "directions",
+                          "instructions",
+                          "customer",
+                          "phone",
+                          "items",
+                          "collectCash",
+                          "idAge",
+                          "status",
+                          "failReason",
+                          "at"
+                        ]
+                      }
+                    },
+                    "startedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "finishedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "status",
+                    "earnings",
+                    "earningLines",
+                    "distanceKm",
+                    "minutes",
+                    "cash",
+                    "pickup",
+                    "drops",
+                    "startedAt",
+                    "finishedAt"
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "requestId": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "retryAfter": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "requestId"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/rider/jobs/{id}/arrived": {
+      "post": {
+        "summary": "The rider is at the shop. The server checks the position; waiting pay counts from here.",
+        "tags": [
+          "Rider"
+        ],
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{24}$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "lng": {
+                    "type": "number",
+                    "minimum": -26,
+                    "maximum": 58
+                  },
+                  "lat": {
+                    "type": "number",
+                    "minimum": -35,
+                    "maximum": 38
+                  },
+                  "mocked": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  },
+                  "simulated": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  }
+                },
+                "required": [
+                  "lng",
+                  "lat"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{24}$"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "offered",
+                        "accepted",
+                        "picked_up",
+                        "completed",
+                        "cancelled"
+                      ]
+                    },
+                    "earnings": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "earningLines": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "label": {
+                            "type": "string"
+                          },
+                          "amount": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "label",
+                          "amount"
+                        ]
+                      }
+                    },
+                    "arrivedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time",
+                      "default": null
+                    },
                     "distanceKm": {
                       "type": "number"
                     },
@@ -34574,6 +37602,14 @@
                         ]
                       }
                     },
+                    "arrivedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time",
+                      "default": null
+                    },
                     "distanceKm": {
                       "type": "number"
                     },
@@ -34921,6 +37957,14 @@
                           "amount"
                         ]
                       }
+                    },
+                    "arrivedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time",
+                      "default": null
                     },
                     "distanceKm": {
                       "type": "number"
@@ -35278,6 +38322,14 @@
                         ]
                       }
                     },
+                    "arrivedAt": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time",
+                      "default": null
+                    },
                     "distanceKm": {
                       "type": "number"
                     },
@@ -35596,6 +38648,14 @@
                                 "amount"
                               ]
                             }
+                          },
+                          "arrivedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time",
+                            "default": null
                           },
                           "distanceKm": {
                             "type": "number"
@@ -41300,6 +44360,90 @@
                         ]
                       }
                     },
+                    "shortages": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "line": {
+                            "type": "integer"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "qty": {
+                            "type": "integer"
+                          },
+                          "offer": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "name": {
+                                "type": "string"
+                              },
+                              "price": {
+                                "type": "integer",
+                                "minimum": 0
+                              },
+                              "image": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "name",
+                              "price",
+                              "image"
+                            ]
+                          },
+                          "offLeft": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "offSwapped": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 0
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "asked",
+                              "left_out",
+                              "swapped",
+                              "cancelled",
+                              "withdrawn"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "line",
+                          "name",
+                          "qty",
+                          "offer",
+                          "offLeft",
+                          "offSwapped",
+                          "status"
+                        ]
+                      },
+                      "default": []
+                    },
+                    "off": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "default": 0
+                    },
                     "idAge": {
                       "type": [
                         "integer",
@@ -41477,7 +44621,9 @@
                               "pin_wrong",
                               "photo",
                               "handed_over",
-                              "not_delivered"
+                              "not_delivered",
+                              "item_missing",
+                              "item_answer"
                             ]
                           },
                           "value": {
@@ -41711,6 +44857,7 @@
                                   "wrong_address",
                                   "cant_receive",
                                   "late_change",
+                                  "gps_fake",
                                   "gps_jump",
                                   "far_pickup",
                                   "far_finish"
@@ -52607,7 +55754,8 @@
                             "enum": [
                               "complaint",
                               "cancelled",
-                              "overpayment"
+                              "overpayment",
+                              "left_out"
                             ]
                           },
                           "businessView": {
@@ -73227,7 +76375,9 @@
                                   "pin_wrong",
                                   "photo",
                                   "handed_over",
-                                  "not_delivered"
+                                  "not_delivered",
+                                  "item_missing",
+                                  "item_answer"
                                 ]
                               },
                               "value": {
@@ -74113,6 +77263,7 @@
                                     "shop_at_fault",
                                     "failed_drops",
                                     "gps_jumps",
+                                    "fake_gps",
                                     "far_finishes",
                                     "no_pin",
                                     "said_missing",
@@ -74407,6 +77558,7 @@
                               "shop_at_fault",
                               "failed_drops",
                               "gps_jumps",
+                              "fake_gps",
                               "far_finishes",
                               "no_pin",
                               "said_missing",
@@ -75509,6 +78661,7 @@
                               "wrong_address",
                               "cant_receive",
                               "late_change",
+                              "gps_fake",
                               "gps_jump",
                               "far_pickup",
                               "far_finish"

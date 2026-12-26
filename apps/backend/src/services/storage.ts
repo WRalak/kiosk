@@ -160,10 +160,25 @@ export async function attachFile(
 ): Promise<string> {
   const upload = await Upload.findOne({ key, purpose, accountId });
   if (!upload) throw new ApiError(400, 'BAD_FILE', 'Send that photo again.');
+  if (purpose === 'proof' && upload.attached) throw usedPhoto();
   if ((await storage.size(key)) !== upload.size)
     throw new ApiError(409, 'NOT_UPLOADED', 'The photo didn’t finish sending. Try again.');
   if (!LOOKS_LIKE[upload.contentType]?.(await storage.head(key)))
     throw new ApiError(400, 'BAD_FILE', 'That file isn’t a photo or PDF we can read. Choose another.');
-  await Upload.updateOne({ id: upload.id }, { $set: { attached: true } }, session ? { session } : {});
+  // A proof photo is used up together with the delivery it is for: see `spendProof`.
+  if (purpose !== 'proof')
+    await Upload.updateOne({ id: upload.id }, { $set: { attached: true } }, session ? { session } : {});
   return key;
+}
+
+const usedPhoto = () =>
+  new ApiError(409, 'PHOTO_USED', 'That photo was already used for another delivery. Take a new one.');
+/** One photo shows one delivery. Two at the same moment take turns, and the second is refused. */
+export async function spendProof(key: string, session: Tx): Promise<void> {
+  const spent = await Upload.updateOne(
+    { key, purpose: 'proof', attached: false },
+    { $set: { attached: true } },
+    { session },
+  );
+  if (!spent.matchedCount) throw usedPhoto();
 }

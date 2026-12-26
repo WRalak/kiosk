@@ -35,6 +35,24 @@ export default function Receipt() {
             <Divider />
             <AmountRows of={r} />
             <Line total label={t('basket.total')} value={formatMoney(r.total)} />
+            {r.missing.map((m, n) => (
+              <Line
+                key={n}
+                label={
+                  m.instead
+                    ? t('receipt.instead', { n: m.qty, name: m.name, other: m.instead })
+                    : t('receipt.missing', { n: m.qty, name: m.name })
+                }
+                value={`− ${formatMoney(m.off)}`}
+              />
+            ))}
+            {r.missing.length > 0 && (
+              <Line
+                total
+                label={t('receipt.after')}
+                value={formatMoney(r.missing.reduce((n, m) => n - m.off, r.total))}
+              />
+            )}
             <Card tint={r.paid.status === 'not_paid' ? colors.orangeTint : colors.greenTint} pad={12} gap={4}>
               <Text v="strong">{t(`receipt.${r.paid.status}`)}</Text>
               <Text v="small" color={colors.charcoal}>

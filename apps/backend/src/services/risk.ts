@@ -111,6 +111,7 @@ const COUNT: Record<RiskRuleKey, Count> = {
       from(least),
     ),
   gps_jumps: (since, least) => riderSigns(['gps_jump'], since, least),
+  fake_gps: (since, least) => riderSigns(['gps_fake'], since, least),
   far_finishes: (since, least) => riderSigns(['far_finish', 'far_pickup'], since, least),
   no_pin: (since, least) =>
     Order.totals<Hit>(
@@ -171,7 +172,7 @@ const atFault = (who: 'business', id: typeof o.businessId, since: Date, least: n
     where ${Ticket.where({ kind: 'dispute', atFault: who, sideOf: { $exists: false }, resolvedAt: { $gte: since }, ...STANDS })}
     group by 1 having count(distinct ${o.id}) >= ${least} order by 2 desc limit 200`);
 const riderSigns = (
-  kinds: ('gps_jump' | 'far_finish' | 'far_pickup')[],
+  kinds: ('gps_fake' | 'gps_jump' | 'far_finish' | 'far_pickup')[],
   since: Date,
   least: number,
 ): Promise<Hit[]> =>

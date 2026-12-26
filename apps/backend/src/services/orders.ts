@@ -17,6 +17,7 @@ import type { AccountDoc } from '../models/identity';
 import { Business, Order, Product, type BusinessDoc, type OrderDoc } from '../models/marketplace';
 import { orders } from '../models/marketplace';
 import { Refund } from '../models/payments';
+import { Shortage } from '../models/trust';
 import { assessDelivery, closeSubsidy, openBudget, reserveSubsidy } from './margin';
 import { stopped } from './accounts';
 import { paymentMethods } from './countries';
@@ -37,7 +38,8 @@ import {
   noteRisk,
 } from './recipients';
 import type { Caller } from './sign-in-guard';
-import { settleOrder } from './settle';
+import { itemsToReturn, shortagesOf } from './shortages';
+import { settleOrder, settleShortages } from './settle';
 import { centreOf } from './zones';
 import { moveStock } from './stock';
 
@@ -624,7 +626,14 @@ export async function closeOrder(
   set: Set = {},
 ): Promise<OrderDoc> {
   const order = await moveOrder(scope, from, to, session, { ...set, closeReason: reason });
-  for (const { qty, ...what } of stockOf(order.items))
+  const missing = await shortagesOf(order.id, session);
+  if (missing.some((m) => m.status === 'asked'))
+    await Shortage.updateMany(
+      { orderId: order.id, status: 'asked' },
+      { $set: { status: 'withdrawn', answeredAt: new Date() } },
+      { session },
+    );
+  for (const { qty, ...what } of stockOf(itemsToReturn(order, missing)))
     // A product the business has since removed has no stock to return to.
     if (await Product.exists({ id: what.productId }, { session }))
       await moveStock(
@@ -684,6 +693,7 @@ export async function completeOrder(
   // A KIOSK rider's trip is booked when it ends. Any other way of delivering costs KIOSK nothing.
   if (order.deliveryMode !== 'kiosk_rider') await closeSubsidy(order, 0, session);
   await settleOrder(order, session);
+  await settleShortages(order, session);
   return order;
 }
 

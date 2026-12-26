@@ -2,7 +2,7 @@ import { logoutOthersResponse } from '@kiosk/validation';
 import { useMutation } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Linking } from 'react-native';
+import { Linking, Platform } from 'react-native';
 import { message } from '@kiosk/ui/states';
 import { Button, Card, colors, Confirm, Screen, Text } from '@kiosk/ui';
 import { t } from '@kiosk/ui/i18n';
@@ -58,7 +58,9 @@ export default function Privacy() {
         </Card>
       ))}
       {signedIn && <OtherPhones />}
-      <Button kind="outline" label={t('privacy.settings')} onPress={() => void Linking.openSettings()} />
+      {Platform.OS !== 'web' && (
+        <Button kind="outline" label={t('privacy.settings')} onPress={() => void Linking.openSettings()} />
+      )}
       <Button kind="outline" label={t('privacy.full')} onPress={() => void Linking.openURL(PRIVACY_URL)} />
       <Button
         kind="quiet"

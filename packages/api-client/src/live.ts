@@ -84,7 +84,7 @@ export function useTracking(orderId: string | undefined, on = true): Tracking | 
 export function openRiderLine() {
   const socket = borrow();
   return {
-    send: (at: { lng: number; lat: number }): boolean => {
+    send: (at: { lng: number; lat: number; mocked?: true }): boolean => {
       if (!socket.connected) return false;
       socket.emit('rider:location', at);
       return true;

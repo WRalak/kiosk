@@ -191,3 +191,58 @@ Used by: everyone.
 | +      | Rider can’t deliver                                                   | live run |
 | +      | Missing item reported, refund asked                                   | live run |
 | +      | Shop and rider suspended mid-order                                    | tests    |
+
+## After the repairs
+
+Done on 26 December 2026, after the report above. The tables above are left as they were found.
+
+### Fixed
+
+| ID   | Now                                                                                                                                                                                                                                                      | Shown by                                         |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| A-01 | A photo proves one delivery. The second try is refused, also when two are sent at the same moment, for riders and for a shop's own staff                                                                                                                 | tests, live run                                  |
+| A-02 | A shop always sees every open order, and the newest 100 that are over                                                                                                                                                                                    | test with 121 orders                             |
+| A-03 | The customer gives stars to the shop and to the rider, once each. The rider's average comes only from those                                                                                                                                              | tests, live run, browser                         |
+| A-04 | The shop says what isn't in stock and may offer something else that costs the same or less. The customer takes it, leaves it out or cancels. The order as agreed is never rewritten. Cash: they pay less. M-Pesa: a refund that staff approve, as before | tests of every ledger account, live run, browser |
+| A-05 | A shop can say that its own delivery failed, or that nobody came after an hour. Stock goes back and a payment is returned                                                                                                                                | tests, live run, browser                         |
+| A-06 | A position that Android marks as made up is never stored, shown or counted. It is written down, the rider is told, and a repeat adds to the warning signs. Nobody is blocked by it                                                                       | tests; the mark itself needs a real phone        |
+| A-07 | "I'm at the shop", checked by the server within 150 m. The shop is told, and waiting time counts from there                                                                                                                                              | tests, browser                                   |
+| A-08 | A position older than five minutes proves nothing                                                                                                                                                                                                        | test                                             |
+| A-09 | The payer's number is taken out of Safaricom's message before it is kept                                                                                                                                                                                 | test                                             |
+
+Found on the way and fixed: two steps of an order in the same millisecond could be shown in the wrong order in the
+evidence. The database now numbers them. Migration `0017` was also applied to a database that already held orders: every
+order, step and shilling was still there.
+
+### Tests
+
+| What                                            | Passed | Failed |
+| ----------------------------------------------- | ------ | ------ |
+| Server tests, 18 of them new                    | 635    | 0      |
+| Other tests: apps, admin, shared parts          | 236    | 0      |
+| Black-box run against a running server          | 69     | 0      |
+| Tries to reach somebody else's record, of those | 24     | 0      |
+| Console pages opened                            | all    | 0      |
+
+Before the repairs the black-box run failed on A-01 and A-03.
+
+### Still open
+
+- The same picture sent again as a new file isn't recognised.
+- Uploaded files aren't scanned for viruses.
+- `npm audit` names Expo's own build tools. There is no fixed version. They aren't in the finished apps or the server.
+- One API process. A second one needs a shared channel for live updates first.
+- Kiswahili for money and safety texts waits for a person to approve it.
+
+For the owner to decide: whether an order nobody accepts should cancel itself, and after how long; penalties for riders;
+whether goods from a failed delivery go back on sale at once.
+
+### Needs real phones
+
+Sound, vibration and notifications; the camera at a door; GPS, battery use and a fake-location app; typing a PIN; a weak
+signal; iPhones, which nothing has run on yet.
+
+### Needs real M-Pesa
+
+A payment, a wrong PIN, a cancelled prompt, a late confirmation, a refund, a payout to a shop and to a rider, and
+handing in cash. Until then every payment here is a simulated one.

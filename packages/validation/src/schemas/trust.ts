@@ -109,6 +109,10 @@ export const receiptResponse = z.object({
     at: isoDate.nullable(),
   }),
   refunds: z.array(z.object({ amount: money, status: z.string(), at: isoDate })),
+  /** What wasn't there, and what came instead. */
+  missing: z
+    .array(z.object({ name: z.string(), qty: count, instead: z.string().nullable(), off: money }))
+    .default([]),
 });
 
 export const priceHistory = z.object({

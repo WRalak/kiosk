@@ -1,4 +1,9 @@
-import { BUSINESS_ORDER_MOVES, STAFF_ACCESS, type StaffRole } from '@kiosk/shared-types';
+import {
+  BUSINESS_ORDER_MOVES,
+  CLOSED_ORDER_STATUSES,
+  STAFF_ACCESS,
+  type StaffRole,
+} from '@kiosk/shared-types';
 import {
   adjustStockBody,
   adjustStockResponse,
@@ -13,11 +18,12 @@ import {
   reopenBody,
   setHoursBody,
   stockHistoryResponse,
+  shortageBody,
   type businessOrderSummary,
 } from '@kiosk/validation';
 import type { Request } from 'express';
 import { z } from 'zod';
-import { transaction } from '../db';
+import { transaction, type Tx } from '../db';
 import type { Deps } from '../app';
 import { ApiError, notFound } from '../http/errors';
 import type { Api } from '../http/route';
@@ -40,8 +46,11 @@ import { orderChanged } from '../services/events';
 import { dispatch } from '../services/jobs';
 import { noteOrder } from '../services/order-record';
 import { checkProof } from '../services/proof';
-import { checkHandover } from '../services/restricted';
+import { checkHandover, noted } from '../services/restricted';
 import { closeOrder, completeOrder, isClosed, moveOrder } from '../services/orders';
+import { askAbout, checkAnswered, takeBack } from '../services/shortage-steps';
+import { toShortages } from '../services/shortages';
+import { spendProof } from '../services/storage';
 import { moveStock } from '../services/stock';
 import { toItems, toOrderAddress } from './order-view';
 
@@ -126,6 +135,7 @@ async function detail(o: OrderDoc): Promise<z.input<typeof businessOrder>> {
         : null,
     carrier: await carrierOf(o),
     idAge: o.idAge ?? null,
+    ...(await toShortages(o.id)),
     recipient: to
       ? {
           name: to.name ?? 'Someone else',
@@ -136,6 +146,39 @@ async function detail(o: OrderDoc): Promise<z.input<typeof businessOrder>> {
         }
       : null,
   };
+}
+
+/** Customers who are late still get a fair chance to come. */
+const WAIT_TO_COLLECT = 60 * 60_000;
+/** The shop's own staff couldn't hand it over, or nobody came for it. The same end as when a KIOSK rider can't. */
+async function notHandedOver(scope: object, reason: string, by: string, session: Tx): Promise<OrderDoc> {
+  const order = await Order.findOne({ $and: [scope, BY_THE_SHOP] }).session(session);
+  if (!order)
+    throw new ApiError(409, 'ORDER_MOVED_ON', 'This order has changed. Refresh to see where it is now.');
+  const pickup = order.deliveryMode === 'pickup';
+  const since = Math.max(
+    order.history.findLast((h) => h.status === 'ready')?.at.getTime() ?? 0,
+    order.scheduledFor?.getTime() ?? 0,
+  );
+  if (pickup && reason === 'no_answer' && Date.now() - since < WAIT_TO_COLLECT)
+    throw new ApiError(409, 'TOO_SOON', 'Give them an hour to come. Call them if you can’t wait.');
+  const closed = await closeOrder(
+    { $and: [scope, BY_THE_SHOP] },
+    [order.status],
+    'cancelled',
+    by,
+    pickup ? 'This order wasn’t collected' : 'The shop couldn’t deliver this order',
+    session,
+    { failReason: reason },
+  );
+  await noteOrder(order.id, 'not_delivered', { value: reason }, session);
+  if (order.idAge)
+    await noted(
+      'not_handed_over',
+      { businessId: order.businessId, orderId: order.id, by, detail: reason },
+      session,
+    );
+  return closed;
 }
 
 /** An M-Pesa order stays out of sight until Safaricom has confirmed the money. */
@@ -193,13 +236,21 @@ export function businessRoutes(api: Api, deps: Deps): void {
     ...common,
     method: 'get',
     path: '/v1/business/orders',
-    summary: 'Latest orders',
+    summary: 'Every open order, and the latest that are over',
     use: requireStaff('orders'),
     response: businessOrdersResponse,
     handler: async (_input, req) => {
-      const orders = await Order.find({ businessId: staffOf(req).businessId, ...VISIBLE })
-        .sort({ createdAt: -1 })
-        .limit(100);
+      const mine = { businessId: staffOf(req).businessId, ...VISIBLE };
+      const latest = (status: object, most: number) =>
+        Order.find({ ...mine, status })
+          .sort({ createdAt: -1 })
+          .limit(most);
+      // Work still to do is never left out, however old: an order for next week waits behind hundreds of newer ones.
+      const [open, done] = await Promise.all([
+        latest({ $nin: CLOSED_ORDER_STATUSES }, 1000),
+        latest({ $in: CLOSED_ORDER_STATUSES }, 100),
+      ]);
+      const orders = [...open, ...done].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
       const customers = await Account.find({ id: { $in: orders.map((o) => o.customerId) } });
       return {
         orders: orders.map((o) =>
@@ -270,6 +321,8 @@ export function businessRoutes(api: Api, deps: Deps): void {
           case 'rejected':
           case 'cancelled':
             return closeOrder(scope, from, body.status, by, body.reason, session);
+          case 'failed':
+            return notHandedOver(scope, body.failReason, by, session);
           case 'ready': {
             // A customer who chose pickup can't be sent a rider, and one who paid for delivery must get it.
             const pickup = body.deliveryMode === 'pickup';
@@ -289,6 +342,7 @@ export function businessRoutes(api: Api, deps: Deps): void {
             const ready = await moveOrder(scope, from, 'ready', session, {
               deliveryMode: body.deliveryMode,
             });
+            await checkAnswered(ready.id, session);
             if (body.deliveryMode === 'kiosk_rider') await dispatch(ready, session);
             return ready;
           }
@@ -308,6 +362,7 @@ export function businessRoutes(api: Api, deps: Deps): void {
             );
           case 'delivered': {
             // KIOSK riders finish their own deliveries.
+            if (!body.pin && body.photo) await spendProof(body.photo, session);
             await noteOrder(params.id, body.pin ? 'pin_right' : 'photo', {}, session);
             const done = await completeOrder(scope, from, by, session, { $and: [BY_THE_SHOP] });
             if (!body.pin && body.photo)
@@ -332,6 +387,32 @@ export function businessRoutes(api: Api, deps: Deps): void {
       orderChanged(deps, order.id);
       return detail(order);
     },
+  });
+
+  const missing = {
+    ...common,
+    method: 'post',
+    use: requireStaff('orders'),
+    response: businessOrder,
+  } as const;
+  const inShop = (req: Request, id: string) => ({ id, businessId: staffOf(req).businessId, ...VISIBLE });
+  api.route({
+    ...missing,
+    path: '/v1/business/orders/:id/shortages',
+    summary: 'Say that something isn’t in stock, and offer something else. The customer decides.',
+    params: z.object({ id: objectId }),
+    body: shortageBody,
+    handler: async ({ params, body }, req) => {
+      const order = await askAbout(deps, inShop(req, params.id), body, auth(req).account.id);
+      return detail(order);
+    },
+  });
+  api.route({
+    ...missing,
+    path: '/v1/business/orders/:id/shortages/:shortageId/withdraw',
+    summary: 'It was in stock after all',
+    params: z.object({ id: objectId, shortageId: objectId }),
+    handler: async ({ params }, req) => detail(await takeBack(inShop(req, params.id), params.shortageId)),
   });
 
   api.route({

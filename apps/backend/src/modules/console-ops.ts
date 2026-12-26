@@ -87,7 +87,9 @@ import { moveCredit, payReferral } from '../services/rewards';
 import { moveRiderCash } from '../services/settle';
 import { activeCustomer, openShops, VIEWS } from '../services/now';
 import { HAS_ISSUE, longPaused, SOLD_LATELY, unanswered } from '../services/widgets';
-import { TOO_OLD, trackingOf } from '../services/tracking';
+import { TOO_OLD } from '../services/order-record';
+import { toShortages } from '../services/shortages';
+import { trackingOf } from '../services/tracking';
 import { centres } from '../services/zones';
 import { countryNow } from '../country';
 import { Case } from '../models/care';
@@ -397,6 +399,7 @@ export function consoleOpsRoutes(api: Api, deps: Deps): void {
           status: r.status,
           at: r.createdAt.toISOString(),
         })),
+        ...(await toShortages(o.id)),
         record: await recordOf(o.id),
         tickets: tickets.map((x) => ({
           id: x.id,

@@ -7,6 +7,7 @@ import {
   PAYMENT_STATUSES,
   RECIPIENT_NOTICES,
   RECIPIENT_REPORTS,
+  SHORTAGE_STATUSES,
   VEHICLES,
 } from '@kiosk/shared-types';
 import { customerHours, moment, OPEN_STATES } from './hours';
@@ -412,6 +413,24 @@ export const customerOrderSummary = z.object({
   /** Who it goes to, when that isn't the customer. */
   recipientName: z.string().nullable().default(null),
 });
+/** Something the shop turned out not to have. */
+export const shortage = z.object({
+  id: objectId,
+  line: z.number().int(),
+  name: z.string(),
+  qty: z.number().int(),
+  offer: z.object({ name: z.string(), price: money, image: z.string().nullable() }).nullable(),
+  /** What the customer pays less if it is left out, and if they take the other thing. */
+  offLeft: money,
+  offSwapped: money.nullable(),
+  status: z.enum(SHORTAGE_STATUSES),
+});
+export const withShortages = {
+  shortages: z.array(shortage).default([]),
+  /** What the customer pays less than the total, for what was missing. */
+  off: money.default(0),
+};
+export const shortageAnswerBody = z.strictObject({ answer: z.enum(['left_out', 'swapped', 'cancelled']) });
 export const customerOrder = customerOrderSummary.extend({
   ...totals,
   items: z.array(orderItem),
@@ -448,13 +467,20 @@ export const customerOrder = customerOrderSummary.extend({
   history: z.array(orderEvent),
   reason: z.string().nullable(),
   rating: z.number().int().nullable(),
+  /** Set only when a KIOSK rider brought it. */
+  forRider: z.object({ rating: z.number().int().nullable() }).nullable().default(null),
+  ...withShortages,
   canCancel: z.boolean(),
   recipient: orderRecipient.nullable().default(null),
 });
 export type CustomerOrder = z.infer<typeof customerOrder>;
 export const customerOrdersQuery = z.strictObject({ view: z.enum(['active', 'past']).default('active') });
 export const customerOrdersResponse = z.object({ orders: z.array(customerOrderSummary) });
-export const rateOrderBody = z.strictObject({ rating: z.number().int().min(1).max(5) });
+const stars = z.number().int().min(1).max(5);
+/** The shop, the rider who brought it, or both. Each once. */
+export const rateOrderBody = z
+  .strictObject({ rating: stars.optional(), rider: stars.optional() })
+  .refine((b) => b.rating ?? b.rider, 'Choose how many stars');
 
 // ---- Payments ----
 

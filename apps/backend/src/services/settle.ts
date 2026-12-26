@@ -2,10 +2,11 @@ import { formatMoney, percentOf } from '@kiosk/utilities';
 import { type Tx } from '../db';
 import { ApiError, notFound } from '../http/errors';
 import { Order, Rider, type OrderDoc } from '../models/marketplace';
-import { Refund } from '../models/payments';
+import { Refund, type RefundDoc } from '../models/payments';
 import { configAt } from './config';
 import { lockPayee, post, type Posting } from './ledger';
 import { rewardOrder, takeBackPoints } from './rewards';
+import { offOf, shortagesOf } from './shortages';
 
 const fundedBy = (order: OrderDoc, funder: 'business' | 'kiosk') =>
   order.promotions.reduce((sum, p) => sum + (p.funder === funder ? p.amount : 0), 0);
@@ -128,6 +129,94 @@ export async function settleOrder(order: OrderDoc, session: Tx): Promise<void> {
   await rewardOrder(order, session);
 }
 
+/** The shop gives back its share of goods it never sent, KIOSK gives back the commission on them and keeps its own code. */
+function leftOutRows(
+  order: OrderDoc,
+  refund: Pick<RefundDoc, 'id' | 'amount' | 'businessPart' | 'commissionBack'>,
+) {
+  const { amount, businessPart, commissionBack } = refund;
+  const fromBusiness = businessPart - commissionBack;
+  const toCustomer = Math.min(amount, fromBusiness);
+  const base = {
+    type: 'refund' as const,
+    orderId: order.id,
+    accountId: order.customerId,
+    businessId: order.businessId,
+    reference: order.number,
+    simulated: order.review,
+  };
+  const row = (key: string, debit: Posting['debit'], credit: Posting['credit'], sum: number): Posting => ({
+    ...base,
+    key: `refund:${refund.id}:${key}`,
+    debit,
+    credit,
+    amount: sum,
+  });
+  return [
+    row('business', 'business_payable', 'refunds_payable', toCustomer),
+    row('commission', 'commission_revenue', 'refunds_payable', amount - toCustomer),
+    row('code', 'business_payable', 'promotion_cost', fromBusiness - toCustomer),
+    row('code-commission', 'commission_revenue', 'promotion_cost', commissionBack - (amount - toCustomer)),
+  ];
+}
+
+/**
+ * Money for what was missing, once the rest has arrived. With cash the customer simply paid less, so it is settled here.
+ * Money that was paid in the app goes back as a refund that staff approve and send, like any other.
+ */
+export async function settleShortages(order: OrderDoc, session: Tx): Promise<void> {
+  const missing = (await shortagesOf(order.id, session)).filter((m) =>
+    ['left_out', 'swapped'].includes(m.status),
+  );
+  const goods = missing.reduce(
+    (n, m) => n + m.qty * (m.unitPrice - (m.status === 'swapped' ? m.offerPrice! : 0)),
+    0,
+  );
+  if (!goods) return;
+  const { commissionable, commission } = split(order);
+  const amount = offOf(missing);
+  const businessPart = Math.max(amount, Math.floor((goods * commissionable) / order.subtotal));
+  const commissionBack = commission - percentOf(commissionable - businessPart, order.commissionPct);
+  const now = order.paymentMethod === 'cash' || amount === 0;
+  const refund = await Refund.create(
+    {
+      orderId: order.id,
+      kind: 'left_out',
+      amount,
+      reason: `Not in stock: ${missing.map((m) => `${m.qty} × ${m.name}`).join(', ')}`,
+      borneBy: 'business',
+      businessPart,
+      commissionBack,
+      status: now ? 'paid' : 'requested',
+    },
+    { session },
+  );
+  if (!now) return;
+  await lockPayee(order.businessId, session);
+  const byRider = order.deliveryMode === 'kiosk_rider' && order.riderId;
+  await post(
+    [
+      ...leftOutRows(order, refund),
+      {
+        key: `refund:${refund.id}:kept`,
+        type: 'refund',
+        debit: 'refunds_payable',
+        credit: byRider ? 'rider_cash' : 'business_payable',
+        amount,
+        orderId: order.id,
+        accountId: order.customerId,
+        ...(byRider ? { riderId: byRider } : { businessId: order.businessId }),
+        reference: order.number,
+        simulated: order.review,
+      },
+    ],
+    'system:orders',
+    session,
+  );
+  if (byRider && amount) await moveRiderCash(byRider, -amount, session);
+  await takeBackPoints(order, amount, session);
+}
+
 export async function refundable(
   order: OrderDoc,
   serviceFeeRefundable: boolean,
@@ -188,13 +277,13 @@ export async function approveRefund(
   }
   const order = await Order.findById(refund.orderId).session(session).orFail();
   const complaint = refund.kind === 'complaint';
+  const leftOut = refund.kind === 'left_out';
   const amount = choice.amount ?? refund.amount;
   if (amount > refund.amount) throw new ApiError(400, 'TOO_MUCH', 'That is more than was asked for.');
   if (!complaint && amount !== refund.amount)
     throw new ApiError(400, 'FULL_ONLY', 'Nothing was delivered for this money, so all of it goes back.');
 
-  let businessPart = 0;
-  let commissionBack = 0;
+  let { businessPart, commissionBack } = refund;
   const common = {
     type: 'refund' as const,
     credit: 'refunds_payable' as const,
@@ -204,7 +293,11 @@ export async function approveRefund(
     simulated: order.review,
   };
   const rows: Posting[] = [];
-  if (!complaint) rows.push({ ...common, key: `refund:${refund.id}`, debit: 'customer_deposits', amount });
+  if (leftOut) {
+    await lockPayee(order.businessId, session);
+    rows.push(...leftOutRows(order, refund));
+  } else if (!complaint)
+    rows.push({ ...common, key: `refund:${refund.id}`, debit: 'customer_deposits', amount });
   else {
     if (choice.borneBy === 'business') {
       const goods = split(order).commissionable;
@@ -250,7 +343,7 @@ export async function approveRefund(
     commissionBack,
   };
   const decided = await Refund.findOneAndUpdate({ id: refund.id }, { $set: changes }, { session }).orFail();
-  if (complaint) await takeBackPoints(order, amount, session);
+  if (complaint || leftOut) await takeBackPoints(order, amount, session);
   const everything = (
     await Refund.find({
       orderId: order.id,

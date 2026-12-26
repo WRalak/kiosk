@@ -29,6 +29,8 @@ import { avatars } from '@kiosk/ui/brand';
 import { useTracking } from '@kiosk/api-client/live';
 import { useAct } from '@kiosk/api-client/query';
 import { useJob } from '@/lib/work';
+import { whereAmI } from '@kiosk/utilities/location';
+import { clock } from '@kiosk/utilities/time';
 
 type Drop = RiderJob['drops'][number];
 const MONEY = ['jobs', 'rider', 'earnings', 'history'];
@@ -109,6 +111,7 @@ function Job({ job }: { job: RiderJob }) {
         }
       >
         {map}
+        <AtTheShop job={job} />
         <Card>
           <Row gap={12}>
             <Store size={24} color={colors.charcoal} />
@@ -227,6 +230,41 @@ function Job({ job }: { job: RiderJob }) {
       )}
       <Pin key={drop.orderId} drop={drop} jobId={job.id} />
     </Screen>
+  );
+}
+
+/** Says that they are waiting. The server looks at where the phone is, because waiting is paid. */
+function AtTheShop({ job }: { job: RiderJob }) {
+  const client = useQueryClient();
+  const arrive = useAct(
+    async () => {
+      const found = await whereAmI();
+      if ('problem' in found) throw new Error(t('job.arrivedOff'));
+      return api('POST', `/v1/rider/jobs/${job.id}/arrived`, riderJob, {
+        ...found.at,
+        ...(found.mocked && { mocked: true }),
+      });
+    },
+    ['jobs'],
+    (next) => client.setQueryData(['jobs', job.id], next),
+  );
+  if (job.arrivedAt)
+    return (
+      <Tip icon={Check} tint={colors.greenTint}>
+        {t('job.arrived', { time: clock(job.arrivedAt) })}
+      </Tip>
+    );
+  return (
+    <>
+      <Button
+        kind="outline"
+        icon={Store}
+        label={t('job.arrive')}
+        busy={arrive.isPending}
+        onPress={() => arrive.mutate()}
+      />
+      {arrive.error && <ErrorText>{message(arrive.error)}</ErrorText>}
+    </>
   );
 }
 

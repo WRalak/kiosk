@@ -310,6 +310,14 @@ erDiagram
     text order_id FK
   }
   orders ||--o{ order_events : "order_id"
+  shortages {
+    text id PK
+    text order_id FK
+    text status
+    text asked_by FK
+  }
+  orders ||--o{ shortages : "order_id"
+  accounts ||--o{ shortages : "asked_by"
   recipient_notices {
     text id PK
     text order_id FK

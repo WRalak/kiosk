@@ -77,7 +77,7 @@ export const refunds = pgTable(
       .notNull()
       .default('requested'),
     /** Complaints are about delivered orders. The others return money for goods that were never delivered. */
-    kind: text({ enum: ['complaint', 'cancelled', 'overpayment'] })
+    kind: text({ enum: ['complaint', 'cancelled', 'overpayment', 'left_out'] })
       .notNull()
       .default('complaint'),
     borneBy: text({ enum: ['business', 'kiosk'] }),

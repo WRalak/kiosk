@@ -1,4 +1,4 @@
-import type { DELIVERY_MODES } from '@kiosk/shared-types';
+import { FAIL_REASONS, type DELIVERY_MODES } from '@kiosk/shared-types';
 import { formatMoney, formatPhone } from '@kiosk/utilities';
 import { businessOrder, carriersResponse } from '@kiosk/validation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -11,6 +11,7 @@ import {
   MessageCircle,
   MessageSquare,
   Motorbike,
+  PackageX,
   Phone,
   ShoppingBag,
   User,
@@ -38,6 +39,7 @@ import {
   Row,
   Screen,
   Sheet,
+  Stepper,
   Text,
 } from '@kiosk/ui';
 import { takePhoto, upload, type Picked } from '@kiosk/ui/files';
@@ -53,7 +55,7 @@ import { useShop, useShopOrder, useShopProducts } from '@/lib/work';
 
 type Mode = (typeof DELIVERY_MODES)[number];
 type Order = z.output<typeof businessOrder>;
-type Move = { status: string; reason?: string; deliveryMode?: Mode; staffId?: string };
+type Move = { status: string; reason?: string; deliveryMode?: Mode; staffId?: string; failReason?: string };
 const LEAVE: { mode: Mode; icon: LucideIcon }[] = [
   { mode: 'kiosk_rider', icon: Motorbike },
   { mode: 'own_staff', icon: User },
@@ -70,6 +72,8 @@ export default function BusinessOrder() {
   const [reason, setReason] = useState('');
   const [leaving, setLeaving] = useState(false);
   const [handing, setHanding] = useState(false);
+  const [failing, setFailing] = useState(false);
+  const [without, setWithout] = useState<number | null>(null);
   const [sending, setSending] = useState(false);
   const move = useAct(
     (body: Move) => api('POST', `/v1/business/orders/${id}/status`, businessOrder, body),
@@ -79,6 +83,7 @@ export default function BusinessOrder() {
       setAsking(null);
       setLeaving(false);
       setSending(false);
+      setFailing(false);
       setReason('');
     },
   );
@@ -147,15 +152,26 @@ export default function BusinessOrder() {
       }
     />
   ) : (o.status === 'ready' && o.deliveryMode === 'pickup') || (o.status === 'on_the_way' && own) ? (
-    <Button
-      kind="green"
-      style={{ flex: 1 }}
-      label={t(pickup ? 'shopOrder.collected' : 'shopOrder.delivered')}
-      onPress={() => {
-        move.reset();
-        setHanding(true);
-      }}
-    />
+    <Row>
+      <Button
+        kind="outline"
+        style={{ flex: 0.8 }}
+        label={t(pickup ? 'shopOrder.notCollected' : 'shopOrder.notDelivered')}
+        onPress={() => {
+          move.reset();
+          setFailing(true);
+        }}
+      />
+      <Button
+        kind="green"
+        style={{ flex: 1 }}
+        label={t(pickup ? 'shopOrder.collected' : 'shopOrder.delivered')}
+        onPress={() => {
+          move.reset();
+          setHanding(true);
+        }}
+      />
+    </Row>
   ) : null;
   return (
     <Screen
@@ -172,8 +188,29 @@ export default function BusinessOrder() {
       }
     >
       <Loaded query={order} bones={<Bones of="row" count={5} />}>
-        {(data) => <Details order={data} />}
+        {(data) => <Details order={data} onMissing={setWithout} />}
       </Loaded>
+      {o && (
+        <NotHanded
+          open={failing}
+          order={o}
+          busy={move.isPending}
+          error={move.error}
+          onClose={() => setFailing(false)}
+          onSend={(failReason) => move.mutate({ status: 'failed', failReason })}
+        />
+      )}
+      {o && without !== null && o.items[without] && (
+        <MissingSheet
+          order={o}
+          line={without}
+          onClose={() => setWithout(null)}
+          onDone={(next) => {
+            client.setQueryData(key, next);
+            setWithout(null);
+          }}
+        />
+      )}
       {o && (
         <HandOver
           open={handing}
@@ -232,6 +269,161 @@ export default function BusinessOrder() {
   );
 }
 
+/** Their own staff couldn't hand it over, or nobody came. The order ends, stock comes back and a payment is returned. */
+function NotHanded({
+  open,
+  order: o,
+  busy,
+  error,
+  onClose,
+  onSend,
+}: {
+  open: boolean;
+  order: Order;
+  busy: boolean;
+  error: Error | null;
+  onClose: () => void;
+  onSend: (reason: string) => void;
+}) {
+  const [why, setWhy] = useState<string>(FAIL_REASONS[0].key);
+  const pickup = !o.address;
+  const shown = FAIL_REASONS.filter(({ key }) =>
+    key === 'no_cash'
+      ? o.paymentMethod === 'cash'
+      : key === 'no_id' || key === 'too_late'
+        ? o.idAge !== null
+        : !pickup || key === 'no_answer' || key === 'refused',
+  );
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title={t(pickup ? 'shopOrder.notCollectedTitle' : 'shopOrder.notDeliveredTitle')}
+    >
+      <Text>{t('shopOrder.failedBody')}</Text>
+      {shown.map(({ key }) => (
+        <Choice
+          key={key}
+          tint={colors.charcoal}
+          label={t(pickup && key === 'no_answer' ? 'shopFail.never' : `shopFail.${key}`)}
+          on={why === key}
+          onPress={() => setWhy(key)}
+        />
+      ))}
+      {error && <ErrorText>{message(error)}</ErrorText>}
+      <Button kind="red" label={t('shopOrder.failedYes')} busy={busy} onPress={() => onSend(why)} />
+      <Button kind="outline" label={t('common.close')} onPress={onClose} />
+    </Sheet>
+  );
+}
+
+/** One thing isn't on the shelf. The shop asks, and may offer something else; the customer decides. */
+function MissingSheet({
+  order: o,
+  line,
+  onClose,
+  onDone,
+}: {
+  order: Order;
+  line: number;
+  onClose: () => void;
+  onDone: (next: Order) => void;
+}) {
+  const item = o.items[line]!;
+  const [qty, setQty] = useState(1);
+  const [offer, setOffer] = useState<string | null>(null);
+  const [find, setFind] = useState('');
+  const products = useShopProducts().data?.products ?? [];
+  // Never dearer, and nothing the customer would have to choose or measure. The server checks it all again.
+  const fits = products.filter(
+    (p) =>
+      p.id !== item.productId &&
+      p.available &&
+      p.stock >= qty &&
+      p.price <= item.unitPrice &&
+      !p.variants.length &&
+      !p.measurements.length &&
+      !p.makeDays &&
+      !p.prescription &&
+      !p.restricted &&
+      p.name.toLowerCase().includes(find.trim().toLowerCase()),
+  );
+  const ask = useAct(
+    () =>
+      api('POST', `/v1/business/orders/${o.id}/shortages`, businessOrder, {
+        line,
+        qty,
+        ...(offer && { offerId: offer }),
+      }),
+    ['orders'],
+    onDone,
+  );
+  return (
+    <Sheet open onClose={onClose} title={t('short.title', { name: item.name })}>
+      {item.qty > 1 && (
+        <Row>
+          <Text style={{ flex: 1 }}>{t('short.howMany', { of: item.qty })}</Text>
+          <Stepper qty={qty} min={1} onChange={(n) => setQty(Math.min(item.qty, Math.max(1, n)))} />
+        </Row>
+      )}
+      <Text v="h3">{t('short.instead')}</Text>
+      <Choice
+        tint={colors.charcoal}
+        label={t('short.nothing')}
+        on={offer === null}
+        onPress={() => setOffer(null)}
+      />
+      {(fits.length > 6 || find) && <Field label={t('short.find')} value={find} onChangeText={setFind} />}
+      {fits.slice(0, 6).map((p) => (
+        <Choice
+          key={p.id}
+          tint={colors.charcoal}
+          label={p.name}
+          detail={formatMoney(p.price)}
+          on={offer === p.id}
+          onPress={() => setOffer(p.id)}
+        />
+      ))}
+      <Text v="small">{t('short.note')}</Text>
+      {ask.error && <ErrorText>{message(ask.error)}</ErrorText>}
+      <Button kind="green" label={t('short.ask')} busy={ask.isPending} onPress={() => ask.mutate()} />
+      <Button kind="outline" label={t('common.close')} onPress={onClose} />
+    </Sheet>
+  );
+}
+
+/** What was asked about a line, and what the customer said. */
+function Asked({ order, missing: s }: { order: Order; missing: Order['shortages'][number] }) {
+  const client = useQueryClient();
+  const back = useAct(
+    () => api('POST', `/v1/business/orders/${order.id}/shortages/${s.id}/withdraw`, businessOrder),
+    ['orders'],
+    (next) => client.setQueryData(['orders', order.id], next),
+  );
+  const asked = s.status === 'asked';
+  return (
+    <Card tint={asked ? colors.orangeTint : colors.greenTint} pad={12} gap={8}>
+      <Text v="strong">
+        {asked
+          ? t('short.waiting', { n: s.qty })
+          : s.status === 'swapped'
+            ? t('short.swapped', { n: s.qty, name: s.offer?.name ?? '' })
+            : t('short.leftOut', { n: s.qty })}
+      </Text>
+      {asked && (
+        <Button
+          small
+          kind="quiet"
+          label={t('short.back')}
+          busy={back.isPending}
+          onPress={() => back.mutate()}
+        />
+      )}
+      {back.error && <ErrorText>{message(back.error)}</ErrorText>}
+    </Card>
+  );
+}
+
 /** The customer has the order: their PIN, or a photo when they can't give it. The server checks both. */
 function HandOver({
   open,
@@ -263,7 +455,7 @@ function HandOver({
     <Sheet open={open} onClose={onClose} title={t('shopOrder.handTitle')}>
       <Text>
         {t(o.paymentMethod === 'cash' ? 'shopOrder.handCash' : 'shopOrder.handBody', {
-          amount: formatMoney(o.total),
+          amount: formatMoney(o.total - o.off),
         })}
       </Text>
       {photo ? (
@@ -406,7 +598,8 @@ function ForOther({ to }: { to: NonNullable<Order['recipient']> }) {
   );
 }
 
-function Details({ order: o }: { order: Order }) {
+function Details({ order: o, onMissing }: { order: Order; onMissing: (line: number) => void }) {
+  const packing = o.status === 'accepted' || o.status === 'preparing';
   const products = useShopProducts().data?.products;
   const router = useRouter();
   const state = shopBadge(o.status);
@@ -518,38 +711,57 @@ function Details({ order: o }: { order: Order }) {
       )}
       <Card>
         <Text v="h3">{t('track.items')}</Text>
-        {o.items.map((item, i) => (
-          <Row key={i}>
-            <ProductPicture
-              image={products?.find((p) => p.id === item.productId)?.images[0] ?? null}
-              name={item.name}
-              size={44}
-            />
-            <View style={{ flex: 1 }}>
-              <Text v="strong">{`${item.qty}× ${item.name}`}</Text>
-              {(item.variant || item.addons.length > 0) && (
-                <Text v="tiny">
-                  {[item.variant, ...item.addons.map((a) => a.label)].filter(Boolean).join(' · ')}
-                </Text>
-              )}
-              {item.measurements.map((m) => (
-                <Text key={m.label} v="small" color={colors.charcoal}>
-                  {`${m.label}: ${m.value}`}
-                </Text>
-              ))}
-              {item.note && (
-                <Text v="tiny" color={colors.orangeText}>
-                  “{item.note}”
-                </Text>
+        {o.items.map((item, i) => {
+          const missing = o.shortages.find((s) => s.line === i && s.status !== 'cancelled');
+          return (
+            <View key={i} style={{ gap: 8 }}>
+              <Row>
+                <ProductPicture
+                  image={products?.find((p) => p.id === item.productId)?.images[0] ?? null}
+                  name={item.name}
+                  size={44}
+                />
+                <View style={{ flex: 1 }}>
+                  <Text v="strong">{`${item.qty}× ${item.name}`}</Text>
+                  {(item.variant || item.addons.length > 0) && (
+                    <Text v="tiny">
+                      {[item.variant, ...item.addons.map((a) => a.label)].filter(Boolean).join(' · ')}
+                    </Text>
+                  )}
+                  {item.measurements.map((m) => (
+                    <Text key={m.label} v="small" color={colors.charcoal}>
+                      {`${m.label}: ${m.value}`}
+                    </Text>
+                  ))}
+                  {item.note && (
+                    <Text v="tiny" color={colors.orangeText}>
+                      “{item.note}”
+                    </Text>
+                  )}
+                </View>
+                <Text v="strong">{formatMoney(item.qty * item.unitPrice)}</Text>
+              </Row>
+              {missing ? (
+                <Asked order={o} missing={missing} />
+              ) : (
+                packing && (
+                  <Button
+                    small
+                    kind="quiet"
+                    icon={PackageX}
+                    label={t('short.open')}
+                    onPress={() => onMissing(i)}
+                  />
+                )
               )}
             </View>
-            <Text v="strong">{formatMoney(item.qty * item.unitPrice)}</Text>
-          </Row>
-        ))}
+          );
+        })}
         <Divider />
         {o.discount > 0 && <Line label={t('basket.discount')} value={`− ${formatMoney(o.discount)}`} />}
         {fees > 0 && <Line label={t('shopOrder.fees')} value={formatMoney(fees)} />}
-        <Line total label={t('shopOrder.customerPays')} value={formatMoney(o.total)} />
+        {o.off > 0 && <Line label={t('short.off')} value={`− ${formatMoney(o.off)}`} />}
+        <Line total label={t('shopOrder.customerPays')} value={formatMoney(o.total - o.off)} />
         <Row>
           <Text style={{ flex: 1 }}>{t('pay.title')}</Text>
           <Badge label={t(paid.label)} tone={paid.tone} />

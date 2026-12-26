@@ -30,7 +30,7 @@ const PEOPLE = {
 
 type Timeline = z.input<typeof orderRecord>['events'];
 export async function recordOf(orderId: string): Promise<Timeline> {
-  const events = await OrderEvent.find({ orderId }).sort({ at: 1, id: 1 });
+  const events = await OrderEvent.find({ orderId }).sort({ at: 1, seq: 1 });
   return named(events);
 }
 async function named(events: OrderEventDoc[]): Promise<Timeline> {
@@ -249,7 +249,7 @@ export async function evidenceOf(
 async function aboutOrder(order: OrderDoc, canLocate: boolean) {
   const { serviceFeeRefundable } = await configAt('refunds');
   const [events, payments, refunds, job, messages, left] = await Promise.all([
-    OrderEvent.find({ orderId: order.id }).sort({ at: 1, id: 1 }),
+    OrderEvent.find({ orderId: order.id }).sort({ at: 1, seq: 1 }),
     Payment.find({ orderId: order.id }).sort({ createdAt: 1 }),
     Refund.find({ orderId: order.id }).sort({ createdAt: 1 }),
     Job.findOne({ 'drops.orderId': order.id }).sort({ createdAt: -1 }),

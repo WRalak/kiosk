@@ -16,7 +16,7 @@ const PACE = {
  * signing out or closing the app ends it. Nothing runs in the background.
  */
 export function Beacon() {
-  const { on, set, setStuck } = useSharing();
+  const { on, set, setStuck, setFake } = useSharing();
   const status = useRider().data?.status;
   const pace = status === 'online' || status === 'on_delivery' ? status : null;
 
@@ -34,7 +34,7 @@ export function Beacon() {
     if (!on || !pace) return;
     const { every, accuracy, metres } = PACE[pace];
     const line = openRiderLine();
-    let latest: { lng: number; lat: number } | null = null;
+    let latest: { lng: number; lat: number; mocked?: true } | null = null;
     let missed = 0;
     let stopped = false;
     let watch: Location.LocationSubscription | undefined;
@@ -42,11 +42,15 @@ export function Beacon() {
       missed = latest && line.send(latest) ? 0 : missed + 1;
       setStuck(missed > 1);
     };
-    Location.watchPositionAsync({ accuracy, timeInterval: every, distanceInterval: metres }, ({ coords }) => {
-      const first = !latest;
-      latest = { lng: coords.longitude, lat: coords.latitude };
-      if (first) send();
-    }).then(
+    Location.watchPositionAsync(
+      { accuracy, timeInterval: every, distanceInterval: metres },
+      ({ coords, mocked }) => {
+        const first = !latest;
+        latest = { lng: coords.longitude, lat: coords.latitude, ...(mocked && { mocked }) };
+        setFake(Boolean(mocked));
+        if (first) send();
+      },
+    ).then(
       (w) => (stopped ? w.remove() : (watch = w)),
       () => set(false),
     );
@@ -58,6 +62,6 @@ export function Beacon() {
       watch?.remove();
       line.close();
     };
-  }, [on, pace, set, setStuck]);
+  }, [on, pace, set, setStuck, setFake]);
   return null;
 }

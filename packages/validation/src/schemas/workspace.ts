@@ -14,7 +14,7 @@ import { FAIL_REASON_KEYS, PROMOTION_TYPES, STAFF_PERMISSIONS, STAFF_ROLES } fro
 import { categoryKey, isoDate, money, objectId, phoneInput, timeOfDay, estate } from './common';
 import { shopHoursResponse } from './hours';
 import { fileKey } from './money';
-import { coordinates, orderAddress, orderEvent, orderItem } from './orders';
+import { coordinates, orderAddress, orderEvent, orderItem, withShortages } from './orders';
 
 export const businessResponse = z.object({
   id: objectId,
@@ -121,6 +121,13 @@ export const businessOrder = businessOrderSummary.extend({
     .default(null),
   /** The youngest age it may be handed to. Whoever hands it over checks ID. */
   idAge: z.number().int().nullable(),
+  ...withShortages,
+});
+/** `line` counts from 0, in the order the items are listed. */
+export const shortageBody = z.strictObject({
+  line: z.number().int().min(0).max(200),
+  qty: z.number().int().min(1).max(999),
+  offerId: objectId.optional(),
 });
 export const carriersResponse = z.object({
   staff: z.array(z.object({ id: objectId, name: z.string(), you: z.boolean() })),
@@ -134,6 +141,8 @@ export const businessOrderStatusBody = z.discriminatedUnion('status', [
   z.strictObject({ status: z.literal('preparing') }),
   z.strictObject({ status: z.literal('ready'), deliveryMode: z.enum(DELIVERY_MODES) }),
   z.strictObject({ status: z.literal('cancelled'), reason }),
+  // Only what the shop hands over itself: its own staff couldn't deliver it, or nobody came to collect it.
+  z.strictObject({ status: z.literal('failed'), failReason: z.enum(FAIL_REASON_KEYS) }),
   z.strictObject({ status: z.literal('on_the_way'), staffId: objectId.optional() }),
   // The customer's PIN, or the key of a photo when they can't give it. The server refuses one with neither.
   z.strictObject({
@@ -397,8 +406,10 @@ export const riderStatusBody = z.strictObject({
   status: z.enum(['online', 'offline']),
   location: coordinates.optional(),
 });
+/** `mocked` is what an Android phone says about a position that another app made up. */
+export const positionBody = coordinates.extend({ mocked: z.literal(true).optional() });
 /** `simulated` marks positions from the delivery simulator. Production refuses it. */
-export const riderLocationBody = coordinates.extend({ simulated: z.literal(true).optional() });
+export const riderLocationBody = positionBody.extend({ simulated: z.literal(true).optional() });
 
 const spot = z.object({ lng: z.number(), lat: z.number() });
 export const riderJob = z.object({
@@ -406,6 +417,8 @@ export const riderJob = z.object({
   status: z.enum(['offered', 'accepted', 'picked_up', 'completed', 'cancelled']),
   earnings: money,
   earningLines: z.array(z.object({ label: z.string(), amount: money })),
+  /** When the rider reached the shop. */
+  arrivedAt: isoDate.nullable().default(null),
   distanceKm: z.number(),
   minutes: z.number().int(),
   cash: money,

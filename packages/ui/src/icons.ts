@@ -32,6 +32,7 @@ export { default as Minus } from 'lucide-react-native/icons/minus';
 export { default as Motorbike } from 'lucide-react-native/icons/motorbike';
 export { default as Navigation } from 'lucide-react-native/icons/navigation';
 export { default as Package } from 'lucide-react-native/icons/package';
+export { default as PackageX } from 'lucide-react-native/icons/package-x';
 export { default as Pencil } from 'lucide-react-native/icons/pencil';
 export { default as Phone } from 'lucide-react-native/icons/phone';
 export { default as Plus } from 'lucide-react-native/icons/plus';

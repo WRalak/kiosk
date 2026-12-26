@@ -3,7 +3,7 @@
 **KIOSK is not production-ready.** The code is built and passes its automated tests, with payments simulated. 9 of the 15
 launch gates still need real accounts, phones, money or a server. Checked on 25 December 2026,
 for Kenya only: no other country is open or ready ([EXPANSION.md](EXPANSION.md)).
-Every finding is in [KIOSK_FULL_APPLICATION_INSPECTION.md](KIOSK_FULL_APPLICATION_INSPECTION.md).
+The newest audit is [PLATFORM_AUDIT.md](PLATFORM_AUDIT.md). Every earlier finding is in [KIOSK_FULL_APPLICATION_INSPECTION.md](KIOSK_FULL_APPLICATION_INSPECTION.md).
 The apps have their own reports: [MOBILE_SECURITY.md](MOBILE_SECURITY.md) and [MOBILE_PERFORMANCE.md](MOBILE_PERFORMANCE.md).
 
 - **PASS**: done, and the evidence is in the table.

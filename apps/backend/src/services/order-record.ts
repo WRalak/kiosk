@@ -27,6 +27,17 @@ export const FAR_METRES = 500;
 export const metresTo = (at: number[] | undefined, to: number[]): number | undefined =>
   at && Math.round(distanceKm(at, to) * 1000);
 
+/** Older than this and nobody is told where the rider is, because they probably aren't there. */
+export const TOO_OLD = 5 * 60_000;
+/** Where a rider is now. An old position says nothing about where they were when something happened. */
+export const whereNow = (rider: {
+  lastLocation?: { coordinates: number[] } | null | undefined;
+  lastSeenAt?: Date | null | undefined;
+}): number[] | undefined =>
+  rider.lastLocation && rider.lastSeenAt && Date.now() - rider.lastSeenAt.getTime() < TOO_OLD
+    ? rider.lastLocation.coordinates
+    : undefined;
+
 /** Nothing on a Kenyan road goes faster than this for long. */
 const TOP_KMH = 150;
 /** Shorter hops are ordinary GPS noise. */
@@ -44,12 +55,13 @@ export function jumped(
 }
 
 /** One sign for each stretch of ten minutes, so a phone that keeps losing its place isn't counted a hundred times. */
-export async function noteJump(
+export async function notePosition(
+  kind: 'gps_jump' | 'gps_fake',
   accountId: string,
   detail: string,
   orderId: string | undefined,
 ): Promise<void> {
   const lately = { $gte: new Date(Date.now() - 600_000) };
-  if (await RiskEvent.exists({ accountId, kind: 'gps_jump', at: lately })) return;
-  await RiskEvent.create({ kind: 'gps_jump', accountId, detail, ...(orderId && { orderId }) });
+  if (await RiskEvent.exists({ accountId, kind, at: lately })) return;
+  await RiskEvent.create({ kind, accountId, detail, ...(orderId && { orderId }) });
 }

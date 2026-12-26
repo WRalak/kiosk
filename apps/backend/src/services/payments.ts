@@ -295,6 +295,20 @@ type Callback = z.infer<typeof callbackBody>['Body']['stkCallback'];
 const metadata = (callback: Callback, name: string) =>
   callback.CallbackMetadata?.Item.find((i) => i.Name === name)?.Value;
 
+/** The payer's number is kept once, with the payment. The message it came in is kept for its receipt and result. */
+const withoutPhone = (message: { Body: { stkCallback: Callback } }) => {
+  const { stkCallback } = message.Body;
+  const { CallbackMetadata: data } = stkCallback;
+  return {
+    Body: {
+      stkCallback: {
+        ...stkCallback,
+        ...(data && { CallbackMetadata: { Item: data.Item.filter((i) => i.Name !== 'PhoneNumber') } }),
+      },
+    },
+  };
+};
+
 /** STK Query doesn't return the receipt, so it comes from the callback, once the payment is confirmed. */
 async function attachReceipt(deps: Deps, paymentId: string): Promise<void> {
   const payment = await Payment.findOne({
@@ -372,7 +386,7 @@ async function darajaCallback(deps: Deps, raw: unknown): Promise<void> {
   // Keep the first one only; repeats change nothing.
   await Payment.updateOne(
     { id: payment.id, rawCallback: { $exists: false } },
-    { $set: { rawCallback: parsed.data } },
+    { $set: { rawCallback: withoutPhone(parsed.data) } },
   );
   // Safaricom once said this failed and now says it was paid. Ask again instead of losing the money.
   if (payment.status === 'failed' && String(stkCallback.ResultCode) === '0') {

@@ -14,11 +14,13 @@ import { Business, Order, Rider, type OrderDoc } from '../models/marketplace';
 import { configAt } from './config';
 import { lockPayee, post } from './ledger';
 import { bookSubsidies } from './margin';
-import { FAR_METRES, metresTo, noteOrder } from './order-record';
+import { FAR_METRES, metresTo, noteOrder, whereNow } from './order-record';
 import { noteRisk } from './recipients';
 import { closeOrder, completeOrder, moveOrder } from './orders';
 import { checkHandover, noted } from './restricted';
 import { checkProof, type Proof } from './proof';
+import { itemsNow, offOf, shortagesOf } from './shortages';
+import { spendProof } from './storage';
 import { centres } from './zones';
 
 const MAX_DROPS = 3;
@@ -68,12 +70,13 @@ export async function dispatch(order: OrderDoc, session: Tx): Promise<void> {
   const config = await configAt('riderPay');
   const centre = await centres();
   const pickup = pickupOf(business, centre);
+  const missing = await shortagesOf(order.id, session);
   const drop = {
     orderId: order.id,
     estate: order.address?.estate ?? business.estate,
     location: pointAt(dropOf(order, centre)),
-    collectCash: order.paymentMethod === 'cash' ? order.total : 0,
-    items: order.items.reduce((n, i) => n + i.qty, 0),
+    collectCash: order.paymentMethod === 'cash' ? order.total - offOf(missing) : 0,
+    items: itemsNow(order, missing).reduce((n, i) => n + i.qty, 0),
     status: 'waiting' as const,
   };
   const offered = await Job.find({
@@ -298,7 +301,7 @@ export async function collectJob(riderId: string, jobId: string): Promise<JobDoc
     if (waiting[0])
       await moveOrder(orderScope(job, riderId, waiting[0].orderId), ['picked_up'], 'on_the_way', session);
     const rider = await Rider.findById(riderId).session(session).orFail();
-    const metres = metresTo(rider.lastLocation?.coordinates, job.pickup.coordinates);
+    const metres = metresTo(whereNow(rider), job.pickup.coordinates);
     for (const d of waiting) await noteOrder(d.orderId, 'collected', { metres }, session);
     if (metres !== undefined && metres > FAR_METRES && waiting[0])
       await noteRisk(
@@ -348,7 +351,7 @@ export async function finishDrop(
   if (finish.how !== 'fail') await checkProof(deps, orderId, finish, rider.accountId);
 
   const drop = live.drops.find((d) => String(d.orderId) === orderId)!;
-  const metres = metresTo(rider.lastLocation?.coordinates, drop.location.coordinates);
+  const metres = metresTo(whereNow(rider), drop.location.coordinates);
   const far = metres !== undefined && metres > FAR_METRES;
   const flags = [
     ...(finish.how === 'photo' ? ['photo_proof'] : []),
@@ -367,6 +370,7 @@ export async function finishDrop(
         : { proof: finish.how }),
     });
     if (!job) throw new ApiError(409, 'ALREADY_DONE', 'This drop is already finished.');
+    if (finish.how === 'photo') await spendProof(finish.key, session);
     const scope = orderScope(job, rider.id, drop.orderId);
     const from = ['on_the_way', 'picked_up'] as const;
     const extra = {

@@ -123,6 +123,11 @@ export function OnlineCard({ name }: { name?: string }) {
           {t('ride.stuck')}
         </Text>
       )}
+      {on && sharing.on && sharing.fake && (
+        <Text v="small" accessibilityRole="alert" color={colors.orangeText}>
+          {t('ride.fake')}
+        </Text>
+      )}
       {on && riding && !sharing.on && <Text v="small">{t('ride.notShared')}</Text>}
       {go.error && !asking && <ErrorText>{message(go.error)}</ErrorText>}
       <Sheet open={asking} onClose={() => setAsking(false)} title={t('ride.shareTitle')}>

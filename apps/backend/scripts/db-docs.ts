@@ -67,6 +67,8 @@ const GROUPS: [string, Record<string, string>][] = [
       order_changes: 'Each change to who an order goes to or where, and who made it. Never changed',
       order_events:
         'Every step, payment and PIN try of an order, who made it, and how far the rider was. The database writes the steps itself',
+      shortages:
+        'Something on an order the shop didn’t have, what it offered instead, and what the customer decided. Never changed after that',
       recipient_notices: 'Each SMS KIOSK owed somebody who receives an order, and whether it went',
       group_baskets: 'A basket several people fill',
       promotions: 'An offer, with or without a code. Without a business it is KIOSK’s',

@@ -48,7 +48,8 @@ import { balance } from '../services/ledger';
 import { isReviewer } from '../services/orders';
 import { checkPayment, simulateOutcome, startCashIn } from '../services/payments';
 import { requestPayout } from '../services/payouts';
-import { changed, moveRider } from '../services/tracking';
+import { metresTo } from '../services/order-record';
+import { atTheShop, changed, moveRider, NEAR_KM } from '../services/tracking';
 
 /** A rider sees who and exactly where only while that drop is theirs to make. The PIN is never here. */
 async function toJobs(jobs: JobDoc[]): Promise<RiderJob[]> {
@@ -109,7 +110,7 @@ async function toJobs(jobs: JobDoc[]): Promise<RiderJob[]> {
           altPhone: theirs ? (other?.altPhone ?? null) : null,
           forOther: Boolean(other),
           gift: other?.gift ?? false,
-          items: order.items.reduce((n, i) => n + i.qty, 0),
+          items: d.items,
           collectCash: d.collectCash,
           idAge: order.idAge ?? null,
           status: d.status,
@@ -117,6 +118,7 @@ async function toJobs(jobs: JobDoc[]): Promise<RiderJob[]> {
           at: theirs ? at(d.location.coordinates) : around(d.location.coordinates),
         };
       }),
+      arrivedAt: j.arrivedAt?.toISOString() ?? null,
       startedAt: j.acceptedAt?.toISOString() ?? null,
       finishedAt: j.finishedAt?.toISOString() ?? null,
     };
@@ -215,7 +217,7 @@ export function riderRoutes(api: Api, deps: Deps): void {
     handler: async ({ body }, req) => {
       if (body.simulated && deps.env.KIOSK_ENV === 'production')
         throw new ApiError(403, 'NOT_IN_PRODUCTION', 'Simulated positions aren’t allowed here.');
-      await moveRider(deps, auth(req).riderId!, body, body.simulated);
+      await moveRider(deps, auth(req).riderId!, body, body);
       return { ok: true as const };
     },
   });
@@ -356,6 +358,40 @@ export function riderRoutes(api: Api, deps: Deps): void {
     },
   });
 
+  api.route({
+    ...common,
+    method: 'post',
+    path: '/v1/rider/jobs/:id/arrived',
+    summary: 'The rider is at the shop. The server checks the position; waiting pay counts from here.',
+    params: id,
+    body: riderLocationBody,
+    response: riderJob,
+    handler: async ({ params, body }, req) => {
+      const { account, riderId } = auth(req);
+      const mine = { id: params.id, riderId: riderId!, status: 'accepted' as const };
+      const job = await Job.findOne(mine);
+      if (!job) throw new ApiError(409, 'JOB_MOVED_ON', 'This job has changed. Refresh to see it.');
+      if (body.simulated && deps.env.KIOSK_ENV === 'production')
+        throw new ApiError(403, 'NOT_IN_PRODUCTION', 'Simulated positions aren’t allowed here.');
+      await moveRider(deps, riderId!, body, body);
+      if (body.mocked)
+        throw new ApiError(
+          409,
+          'FAKE_POSITION',
+          'Your phone is sending a made-up position. Switch off the app that changes it, then try again.',
+        );
+      const metres = metresTo([body.lng, body.lat], job.pickup.coordinates)!;
+      if (metres > NEAR_KM * 1000)
+        throw new ApiError(
+          409,
+          'NOT_THERE',
+          `Your phone shows you ${metres < 1000 ? `${metres} m` : `${(metres / 1000).toFixed(1)} km`} from the shop. If you’re there, just collect the order.`,
+        );
+      await atTheShop(deps, job, account.id);
+      return toJob(await Job.findOne(mine).orFail());
+    },
+  });
+
   const drop = {
     ...common,
     method: 'post',
@@ -428,7 +464,11 @@ export function riderRoutes(api: Api, deps: Deps): void {
         daily(earned, 7),
         balance('rider_payable', { riderId, ...REAL }),
         balance('payouts_in_transit', { riderId, ...REAL }),
-        sumOf({ type: 'customer_payment', debit: 'rider_cash', riderId, at: { $gte: week } }),
+        // Less what customers didn't pay for goods that weren't in stock.
+        Promise.all([
+          sumOf({ type: 'customer_payment', debit: 'rider_cash', riderId, at: { $gte: week } }),
+          sumOf({ type: 'refund', credit: 'rider_cash', riderId, at: { $gte: week } }),
+        ]).then(([taken, less]) => taken - less),
         Payout.find({ payeeType: 'rider', payeeId: riderId }).sort({ createdAt: -1 }).limit(20),
         configAt('settlements'),
         Job.find({ riderId, status: 'completed', finishedAt: { $gte: week } }),

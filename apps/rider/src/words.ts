@@ -216,4 +216,9 @@ export const words = {
     'Someone else ordered this for {name}. Everything you need is on this page. If you can’t reach them, call KIOSK support.',
   'job.giftNote':
     'This is a gift for {name}. Don’t say what’s inside or what it cost. If you can’t reach them, call KIOSK support.',
+  'ride.fake':
+    'An app on your phone makes up where you are, so customers can’t see you. Switch it off in your phone’s developer settings.',
+  'job.arrive': 'I’m at the shop',
+  'job.arrived': 'The shop knows you’re here since {time}',
+  'job.arrivedOff': 'Your phone didn’t give a location. If you’re at the shop, just collect the order.',
 } as const;

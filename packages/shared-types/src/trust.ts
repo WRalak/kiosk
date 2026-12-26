@@ -62,15 +62,21 @@ export const ORDER_EVENTS = {
   pin_wrong: 'A wrong PIN was tried',
   photo: 'Photo taken instead of a PIN',
   handed_over: 'Position when finishing',
-  not_delivered: 'Rider couldn’t deliver',
+  not_delivered: 'Couldn’t be handed over',
+  item_missing: 'Shop said something is missing',
+  item_answer: 'Customer decided about it',
 } as const;
 export type OrderEventKind = keyof typeof ORDER_EVENTS;
 export const ORDER_EVENT_KEYS = Object.keys(ORDER_EVENTS) as [OrderEventKind, ...OrderEventKind[]];
+/** What became of something the shop didn't have. */
+export const SHORTAGE_STATUSES = ['asked', 'left_out', 'swapped', 'cancelled', 'withdrawn'] as const;
+export type ShortageStatus = (typeof SHORTAGE_STATUSES)[number];
+
 export const ACTORS = ['customer', 'business', 'rider', 'staff', 'system'] as const;
 export type Actor = (typeof ACTORS)[number];
 
 /** About a rider's position. Kept with the other signs in `risk_events`. */
-export const GPS_RISKS = ['gps_jump', 'far_pickup', 'far_finish'] as const;
+export const GPS_RISKS = ['gps_fake', 'gps_jump', 'far_pickup', 'far_finish'] as const;
 
 export const RISK_SUBJECTS = ['customer', 'business', 'rider', 'staff'] as const;
 export type RiskSubject = (typeof RISK_SUBJECTS)[number];
@@ -228,6 +234,15 @@ export const RISK_RULES = {
     days: 7,
     from: 3,
     points: 25,
+  },
+  fake_gps: {
+    about: 'rider',
+    label: 'Phone sent made-up positions',
+    counts: 'times',
+    innocent: 'A setting for developers left on, or an app that came with a second-hand phone.',
+    days: 7,
+    from: 2,
+    points: 35,
   },
   far_finishes: {
     about: 'rider',

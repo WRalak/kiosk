@@ -6,11 +6,13 @@ import { Account } from '../models/identity';
 import { Business, Rider, type OrderDoc } from '../models/marketplace';
 import { deliveryPin, isClosed } from '../services/orders';
 import { orderByLink, recipientSays, saidBy, senderOf } from '../services/recipient-orders';
+import { itemsNow, offOf, shortagesOf } from '../services/shortages';
 import { trackingOf } from '../services/tracking';
 
 /** What the holder of a link sees. Built field by field, so nothing about the buyer or the money can slip in. */
 async function toView(deps: Deps, o: OrderDoc): Promise<z.input<typeof recipientView>> {
-  const [business, rider, from, tracking] = await Promise.all([
+  const [missing, business, rider, from, tracking] = await Promise.all([
+    shortagesOf(o.id),
     Business.findById(o.businessId).orFail(),
     o.riderId && !isClosed(o.status) ? Rider.findById(o.riderId) : null,
     senderOf(o),
@@ -26,7 +28,7 @@ async function toView(deps: Deps, o: OrderDoc): Promise<z.input<typeof recipient
     gift: gift ?? false,
     message: message ?? null,
     shop: quiet ? null : business.name,
-    items: gift || quiet ? null : o.items.map((i) => ({ name: i.name, qty: i.qty })),
+    items: gift || quiet ? null : itemsNow(o, missing).map((i) => ({ name: i.name, qty: i.qty })),
     estate: o.address?.estate ?? '',
     status: o.status,
     history: o.history.map((h) => ({ status: h.status, at: h.at.toISOString() })),
@@ -38,7 +40,9 @@ async function toView(deps: Deps, o: OrderDoc): Promise<z.input<typeof recipient
     rider: rider && account ? { name: account.name, phone: account.phone, plate: rider.plate ?? null } : null,
     pin: isClosed(o.status) ? null : deliveryPin(deps, o),
     cashToPay:
-      o.paymentMethod === 'cash' && o.paymentStatus !== 'paid' && !isClosed(o.status) ? o.total : null,
+      o.paymentMethod === 'cash' && o.paymentStatus !== 'paid' && !isClosed(o.status)
+        ? o.total - offOf(missing)
+        : null,
     idAge: o.idAge ?? null,
     said: saidBy(o),
   };

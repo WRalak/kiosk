@@ -96,10 +96,11 @@ export function Table({
       <table className="table">
         <thead>
           <tr>
-            {cols.map((col) => {
+            {cols.map((col, i) => {
               const [name, shown] = typeof col === 'string' ? [col, col.replace(/^#/, '')] : col;
               return (
-                <th key={name} scope="col" className={name.startsWith('#') ? 'num' : undefined}>
+                // By place: a table can have several columns without a heading.
+                <th key={i} scope="col" className={name.startsWith('#') ? 'num' : undefined}>
                   {shown}
                 </th>
               );

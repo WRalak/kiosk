@@ -101,7 +101,7 @@ export default async function Countries() {
               action="country.open"
               label={now.open ? `Close ${now.name}` : `Open ${now.name}`}
               kind={now.open ? 'red' : 'green'}
-              disabled={!now.open && now.needed.length > 0}
+              why={!now.open && now.needed.length > 0 && `Still needed: ${now.needed.join(', ')}`}
               fixed={{ open: !now.open }}
               title={now.open ? `Close ${now.name}?` : `Open ${now.name} to customers?`}
               note={

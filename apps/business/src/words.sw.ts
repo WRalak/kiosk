@@ -72,7 +72,8 @@ export const wordsSw: Partial<Record<keyof typeof words, string>> = {
   'hoursPage.addSpecial': 'Ongeza tarehe',
   'hoursPage.special': 'Sikukuu au siku maalum',
   'hoursPage.later': 'Pokea oda za baadaye',
-  'hoursPage.laterNote': 'Wateja wanaweza kuagiza kwa wakati ukiwa umefungua, hata ukiwa umefunga sasa.',
+  'hoursPage.laterNote':
+    'Wateja wanaweza kuagiza mapema, hata nje ya saa zako. Hakuna anayeweza ukiwa umesimamisha oda mpya.',
   'hoursPage.laterOff': 'KIOSK imezima hii kwa sasa.',
   'hoursPage.undo': 'Rudisha',
   'hoursPage.oneDay': 'Fungua angalau siku moja.',

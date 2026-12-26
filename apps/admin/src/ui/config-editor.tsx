@@ -255,12 +255,16 @@ export function ConfigEditor({
           <button
             type="button"
             className="btn btn-navy"
-            onClick={publish}
-            disabled={
-              busy ||
-              note.trim().length < 3 ||
-              Boolean((margins?.losing.length || check.losing.length) && !acceptLoss)
+            onClick={() =>
+              note.trim().length < 3
+                ? toast('Give a reason before you publish.')
+                : (margins?.losing.length || check.losing.length) && !acceptLoss
+                  ? toast(
+                      'Some deliveries would lose money. Tick the box to accept that, or change the prices.',
+                    )
+                  : publish()
             }
+            disabled={busy}
           >
             {busy ? 'Working…' : check.needsSecond ? 'Ask for approval' : from ? 'Schedule it' : 'Publish'}
           </button>

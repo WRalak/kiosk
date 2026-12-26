@@ -371,13 +371,25 @@ describe('orders for later', () => {
     expect(await codeOf(order())).toBe('CLOSED');
     expect(await codeOf(order({ scheduledFor: at('23:30', '2026-12-23').toISOString() }))).toBe('CLOSED');
   });
-  it('wait for the end of a pause, and need one that ends', async () => {
+  it('stop too while somebody at the shop has closed it, however they closed it', async () => {
     await setHours({ takesScheduled: true }).expect(200);
-    await hassan.call('post', '/v1/business/pause', { kind: 'closed', minutes: 60 * 30 }).expect(200); // to 18:00
-    expect(await codeOf(order(tomorrow))).toBe('CLOSED');
-    await order({ scheduledFor: at('19:00', '2026-12-23').toISOString() }).expect(201);
-    await hassan.call('post', '/v1/business/pause', { kind: 'closed' }).expect(200);
-    expect(await codeOf(order({ scheduledFor: at('19:00', '2026-12-23').toISOString() }))).toBe('CLOSED');
+    for (const kind of ['paused', 'closed', 'emergency'])
+      for (const length of [{ minutes: 15 }, { untilNextOpening: true }, {}]) {
+        await hassan.call('post', '/v1/business/pause', { kind, ...length }).expect(200);
+        const code = kind === 'paused' ? 'PAUSED' : 'CLOSED';
+        expect(await codeOf(order())).toBe(code);
+        expect(await codeOf(order(tomorrow))).toBe(code);
+        expect(await store()).toMatchObject({
+          openNow: false,
+          hours: { takesScheduled: false, bookable: [] },
+        });
+      }
+    await hassan.call('post', '/v1/business/reopen', {}).expect(200);
+    await order(tomorrow).expect(201);
+  });
+  it('are off in every shop until its owner switches them on', async () => {
+    // This one said no itself, before the test.
+    expect((await Business.find({ takesScheduled: true })).map((b) => b.name)).toEqual([]);
   });
   it('stop everywhere when KIOSK switches them off', async () => {
     await setHours({ takesScheduled: true }).expect(200);

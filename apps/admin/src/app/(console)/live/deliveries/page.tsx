@@ -1,6 +1,7 @@
 import { adminLive, adminOrders } from '@kiosk/validation';
 import type { Metadata } from 'next';
 import { load, whoAmI } from '@/lib/api';
+import { rightNow } from '@/lib/format';
 import { Live } from '@/ui/live';
 import { OrdersTable } from '@/ui/orders';
 import { Head } from '@/ui/parts';
@@ -27,7 +28,7 @@ export default async function LiveDeliveries() {
       >
         {!live && <Updates />}
       </Head>
-      {live && <Live live={live} mayReveal={me.powers.includes('reveal')} height={380} />}
+      {live && <Live live={live} asOf={rightNow()} mayReveal={me.powers.includes('reveal')} height={380} />}
       {active && <OrdersTable rows={active.rows} empty="Nothing is on the way." />}
     </>
   );

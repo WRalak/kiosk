@@ -111,12 +111,10 @@ export function useStore(id: string | undefined, { fresh = false } = {}) {
     async () => api('GET', `/v1/catalog/businesses/${id}?${await askFrom()}`, storefrontResponse),
     {
       enabled: Boolean(id),
-      // Asks again when the shop opens or closes, so an open page never goes on offering what can't be ordered.
+      // Asks again when the shop opens or closes, and each minute in case someone closed it by hand, so an open page never goes on offering what can't be ordered.
       refetchInterval: ({ state }) => {
         const next = state.data?.hours.changesAt;
-        return next
-          ? Math.min(Math.max(Date.parse(next) - Date.now() + 1000, 15_000), 6 * 3_600_000)
-          : 300_000;
+        return next ? Math.min(Math.max(Date.parse(next) - Date.now() + 1000, 15_000), 60_000) : 60_000;
       },
       ...(fresh && { staleTime: 0 }),
     },

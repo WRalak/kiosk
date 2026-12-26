@@ -187,6 +187,7 @@ export function Access({ role: r, editable }: { role: AdminRoleInfo; editable: b
     !same(v.without, r.without);
   const save = (e: FormEvent) => {
     e.preventDefault();
+    if (reason.trim().length < 3) return setError('Write a reason first.');
     begin(async () => {
       const answer = await run('permissions.set', r.role, { ...v, reason });
       if (!answer.ok)
@@ -224,7 +225,7 @@ export function Access({ role: r, editable }: { role: AdminRoleInfo; editable: b
           <button type="button" className="btn" onClick={() => setV(start)}>
             Undo
           </button>
-          <button className="btn btn-navy" disabled={busy || reason.trim().length < 3}>
+          <button className="btn btn-navy" disabled={busy}>
             {busy ? 'Saving…' : 'Save changes'}
           </button>
         </div>
@@ -251,6 +252,8 @@ export function NewRole({ from }: { from: AdminRoleInfo[] }) {
   const router = useRouter();
   const save = (e: FormEvent) => {
     e.preventDefault();
+    if (text.name.trim().length < 3) return setError('Give the role a name of at least 3 letters.');
+    if (text.reason.trim().length < 3) return setError('Write a reason first.');
     begin(async () => {
       const answer = await run('role.add', undefined, { ...v, ...text, dashboard });
       if (!answer.ok)
@@ -347,10 +350,7 @@ export function NewRole({ from }: { from: AdminRoleInfo[] }) {
       </div>
       <Matrix value={v} most={MOST} locked={false} onChange={setV} />
       <Problem text={error} />
-      <button
-        className="btn btn-navy"
-        disabled={busy || text.name.trim().length < 3 || text.reason.trim().length < 3}
-      >
+      <button className="btn btn-navy" disabled={busy}>
         {busy ? 'Saving…' : 'Make the role'}
       </button>
     </form>

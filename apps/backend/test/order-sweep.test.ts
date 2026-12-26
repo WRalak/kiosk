@@ -93,6 +93,7 @@ describe('an order the shop never answers', () => {
   });
 
   it('is cancelled after that time, with the stock back and a refund to approve', async () => {
+    await Business.updateMany({}, { $set: { takesScheduled: true } });
     const stock = async () => (await Product.findOne({ name: 'Beef Biryani' }).orFail()).stock;
     const before = await stock();
     const id = await place();

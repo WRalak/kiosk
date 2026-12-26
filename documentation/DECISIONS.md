@@ -217,6 +217,7 @@ measurements, and an old business app can't finish an order that the shop hands 
 | It is checked at the basket, at the order, inside the order's transaction and before any payment | Each closes a gap that somebody at checkout at closing time could fall through |
 | Ordering stops exactly at closing time                                                           | A shop that wants time to finish sets an earlier time                          |
 | Orders for later are off until a shop switches them on                                           | The brief asks for the shop's own yes                                          |
+| A shop closed by hand takes nothing, also not for later                                          | The owner closed a shop and could still order. Closed has to mean closed       |
 | A time zone belongs to a shop, and KIOSK sets it                                                 | A country can have more than one, and changing it moves every hour             |
 | Changes of hours have a table that can't be edited                                               | Complaints about a shut shop need an answer                                    |
 | Staff are shown shops that are open and don't answer. Nothing closes them                        | One slow evening isn't proof of anything                                       |

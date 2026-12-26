@@ -101,6 +101,7 @@ For apps from before this:
 - `opensAt` and `closesAt` stay in the answers, as the earliest and latest of the week. `PATCH /v1/business/me` still takes them,
   and sets all seven days when they really changed.
 - `POST /v1/business/open` still opens and closes a shop.
+- **A shop closed by hand takes no orders for later either.** `takesScheduled` is false for customers until it opens again.
 - **A shop takes orders for later only once it switches that on.** Before, every shop did. An older app that asks for a later time
   gets `NO_SCHEDULING` with words it can show.
 

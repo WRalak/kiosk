@@ -238,14 +238,15 @@ export function Composer({ languages, templates }: Pick<Data, 'languages' | 'tem
           <button
             type="button"
             className="btn"
-            disabled={busy || name.trim().length < 3}
-            onClick={() =>
+            disabled={busy}
+            onClick={() => {
+              if (name.trim().length < 3) return toast('Name the template first.');
               send('template.save', { name, kind, texts: filled }, () => {
                 setName('');
                 toast('Template saved');
                 router.refresh();
-              })
-            }
+              });
+            }}
           >
             Save template
           </button>

@@ -2,7 +2,7 @@ import { adminLive, adminRiderBoard } from '@kiosk/validation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { load, mayLoad, whoAmI } from '@/lib/api';
-import { count, ksh, minutes, tone, whole, words } from '@/lib/format';
+import { count, ksh, minutes, tone, whole, words, rightNow } from '@/lib/format';
 import { LateOrders, Tiles } from '@/ui/boards';
 import { Live } from '@/ui/live';
 import { Days, daysOf } from '@/ui/now';
@@ -51,7 +51,14 @@ export default async function Riders({ searchParams }: PageProps<'/analytics/rid
         ]}
       />
       {live && (
-        <Live live={live} mayReveal={me.powers.includes('reveal')} height={360} ridersOnly lists={false} />
+        <Live
+          live={live}
+          asOf={rightNow()}
+          mayReveal={me.powers.includes('reveal')}
+          height={360}
+          ridersOnly
+          lists={false}
+        />
       )}
       {mine && (
         <Section title="Performance" note={`Orders placed in the last ${days} days, most delivered first`}>

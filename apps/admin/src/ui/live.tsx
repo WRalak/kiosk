@@ -28,6 +28,7 @@ import {
   type View,
 } from '@/lib/live-map';
 import { useMapsKey, useZones } from './country';
+import { toast } from './toast';
 import { GoogleStreets, type Streets } from './google-map';
 import { LiveCard, type Pick } from './live-card';
 import { useLive, type FreeRider } from './live-link';
@@ -148,6 +149,7 @@ export function Live({
   orders,
   aside,
   mayReveal,
+  asOf,
   height = 520,
   ridersOnly = false,
   lists = true,
@@ -158,6 +160,8 @@ export function Live({
   /** Beside the map and the orders on a wide screen, and above them on a narrow one. */
   aside?: ReactNode;
   mayReveal: boolean;
+  /** The server's time when it answered. */
+  asOf: number;
   height?: number;
   ridersOnly?: boolean;
   lists?: boolean;
@@ -168,7 +172,7 @@ export function Live({
   const [off, setOff] = useState<Kind[]>([]);
   const mapsKey = useMapsKey();
   const [streets, setStreets] = useState<Streets>(mapsKey ? 'loading' : 'off');
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(asOf);
   const [of, setOf] = useState(live);
   // The server's own answer is newer than any message that came before it.
   if (of !== live) {
@@ -636,7 +640,16 @@ function Map({
             [
               ['Zoom in', Plus, () => setView((v) => zoom(v, 1.5))],
               ['Zoom out', Minus, () => setView((v) => zoom(v, 1 / 1.5))],
-              ['Show everything', Maximize, () => setView(everything())],
+              [
+                'Show everything',
+                Maximize,
+                () => {
+                  const all = everything();
+                  if (JSON.stringify(all) === JSON.stringify(view))
+                    toast('Everything is already on the map.');
+                  setView(all);
+                },
+              ],
             ] as const
           ).map(([label, Icon, go]) => (
             <button

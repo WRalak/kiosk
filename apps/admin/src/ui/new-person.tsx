@@ -159,7 +159,7 @@ export function NewPerson({
           {message}
         </p>
       )}
-      <button className="btn btn-navy" disabled={busy || !role}>
+      <button className="btn btn-navy" disabled={busy}>
         {busy ? 'Working…' : way === 'invite' ? 'Invite' : 'Make the account'}
       </button>
     </form>

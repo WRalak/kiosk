@@ -7,6 +7,7 @@ import { useEffect, useId, useRef, useState, useTransition, type FormEvent, type
 import type { z } from 'zod';
 import { lookup, run } from '@/lib/actions';
 import type { ActionName } from '@/lib/actions-list';
+import { copyFrom, newKey } from '@/lib/browser';
 import { isShown, toBody, type FieldSpec, type Values } from '@/lib/fields';
 import { inMoney, ksh, when } from '@/lib/format';
 import { outcome } from '@/lib/outcome';
@@ -27,7 +28,8 @@ interface Props {
   done?: string;
   kind?: Kind;
   small?: boolean;
-  disabled?: boolean;
+  /** Why it can't be used yet. It is shown when somebody presses it, so no button is silent. */
+  why?: string | false | undefined;
   /** Adds a one-time key, so a double click or a retry can't record the same thing twice. */
   once?: boolean;
   icon?: ReactNode;
@@ -44,7 +46,7 @@ const CLASS: Record<Kind, string> = {
 
 /** One button and what it does. With a title it asks first; every answer comes from the server. */
 export function Act(props: Props) {
-  const { action, id, label, fixed, title, done, kind = 'plain', small = true, disabled, icon } = props;
+  const { action, id, label, fixed, title, done, kind = 'plain', small = true, why, icon } = props;
   const [open, setOpen] = useState(false);
   const [busy, start] = useTransition();
   const router = useRouter();
@@ -72,10 +74,12 @@ export function Act(props: Props) {
     <>
       <button
         type="button"
-        className={`btn ${small ? 'btn-small' : ''} ${CLASS[kind]}`}
-        disabled={disabled || busy}
+        className={`btn ${small ? 'btn-small' : ''} ${CLASS[kind]} ${why ? 'opacity-50' : ''}`}
+        disabled={busy}
+        aria-disabled={why ? true : undefined}
+        title={why || undefined}
         aria-busy={busy}
-        onClick={() => (title ? setOpen(true) : go())}
+        onClick={() => (why ? toast(why) : title ? setOpen(true) : go())}
       >
         {icon}
         {busy ? 'Working…' : label}
@@ -102,7 +106,7 @@ function Ask({
 }: Props & { onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const router = useRouter();
-  const [key] = useState(() => crypto.randomUUID());
+  const [key] = useState(newKey);
   const [values, setValues] = useState<Values>(() =>
     Object.fromEntries(
       fields.map((f) => [
@@ -422,7 +426,8 @@ export function Result({ data }: { data: unknown }) {
 
 /** A link that opens an account. It goes by email when that is set up, and otherwise by hand. */
 function PassOn({ made }: { made: z.output<typeof linkMade> }) {
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<boolean | null>(null);
+  const link = useRef<HTMLParagraphElement>(null);
   if (!made.link)
     return (
       <p>
@@ -444,14 +449,16 @@ function PassOn({ made }: { made: z.output<typeof linkMade> }) {
       </p>
       <div>
         <p className="text-xs text-muted">Link for {made.email}</p>
-        <p className="font-mono text-sm font-semibold break-all select-all">{address}</p>
+        <p ref={link} className="font-mono text-sm font-semibold break-all select-all">
+          {address}
+        </p>
       </div>
       <button
         type="button"
         className="btn btn-small"
-        onClick={() => void navigator.clipboard.writeText(address).then(() => setCopied(true))}
+        onClick={() => void copyFrom(link.current!).then(setCopied)}
       >
-        {copied ? 'Copied' : 'Copy link'}
+        {copied ? 'Copied' : copied === false ? 'Selected: press Ctrl+C' : 'Copy link'}
       </button>
       <p className="text-muted">
         Shown once. It works once, until {when(made.expiresAt)}. Give it only to them: whoever opens it
@@ -490,7 +497,7 @@ export function PickPayouts({ rows }: { rows: { id: string; net: number }[] }) {
         action="payouts.approve"
         kind="green"
         label={chosen.length ? `Approve ${chosen.length} · ${ksh(total)}` : 'Approve'}
-        disabled={!chosen.length}
+        why={!chosen.length && (rows.length ? 'Tick the payouts to send first.' : 'No payouts are waiting.')}
         fixed={{ ids: chosen.map((r) => r.id) }}
         title={`Send ${ksh(total)}?`}
         note={`${chosen.length} ${chosen.length === 1 ? 'payout goes' : 'payouts go'} out by M-Pesa now. This can’t be called back.`}

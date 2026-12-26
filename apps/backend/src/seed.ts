@@ -272,7 +272,6 @@ export async function seed(vault: Vault): Promise<AdminLogin[]> {
       opensAt: shop.hours[0],
       closesAt: shop.hours[1],
       open: true,
-      takesScheduled: !shop.breaks,
       ...(shop.breaks && {
         week: [1, 2, 3, 4, 5, 6].map((day) => ({
           day,

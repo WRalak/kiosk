@@ -21,7 +21,7 @@ built. **FAIL** was tried and is wrong. **BLOCKED** needs something from outside
 
 ## The findings in short
 
-38 findings: 14 fixed now, 7 partial, 3 missing, 1 failing, 13 blocked by something outside the code.
+40 findings: 16 fixed now, 7 partial, 3 missing, 1 failing, 13 blocked by something outside the code.
 
 | ID              | Finding                                                         | Severity | Status      |
 | --------------- | --------------------------------------------------------------- | -------- | ----------- |
@@ -63,6 +63,8 @@ built. **FAIL** was tried and is wrong. **BLOCKED** needs something from outside
 | [KI-36](#ki-36) | Legal texts are drafts                                          | High     | BLOCKED     |
 | [KI-37](#ki-37) | No store accounts or signed builds                              | High     | BLOCKED     |
 | [KI-38](#ki-38) | Nobody receives alerts yet                                      | High     | BLOCKED     |
+| [KI-39](#ki-39) | A closed shop could still be ordered from, for later            | Critical | PASS, fixed |
+| [KI-40](#ki-40) | Buttons in the console that did nothing                         | High     | PASS, fixed |
 
 ## 1. Critical issues
 
@@ -577,6 +579,32 @@ built. **FAIL** was tried and is wrong. **BLOCKED** needs something from outside
 - **Recommended fix:** Fill in the `ALERT_` settings and send a test
 - **Tests:** `ops.test.ts`
 - **Status:** BLOCKED
+
+### KI-39
+
+**A closed shop could still be ordered from, for later**
+
+- **Where:** Backend, opening hours: `apps/backend/src/services/hours.ts`, `apps/backend/src/seed.ts`
+- **What:** The owner of KIOSK found this after the inspection. Most demo shops had orders for later switched on without anybody choosing it. A shop with it on kept taking baskets and orders for a later time, also after somebody at the shop had closed it by hand.
+- **Severity:** Critical
+- **Effect on the business:** Orders at a shop that said it was closed
+- **Effect on security:** None
+- **Recommended fix:** Closed by hand now means closed, for later too. Orders for later are off until an owner switches them on, and migration 0013 switches them off wherever no choice is on record. A page left open notices within a minute; the server refuses straight away
+- **Tests:** `hours.test.ts`: “stop too while somebody at the shop has closed it, however they closed it”, “are off in every shop until its owner switches them on”. Played in a browser
+- **Status:** PASS, fixed
+
+### KI-40
+
+**Buttons in the console that did nothing**
+
+- **Where:** Admin: `apps/admin/next.config.ts`, `apps/admin/src/ui/act.tsx`
+- **What:** The inspection followed links and did not press buttons, so it missed this. With `npm run dev:admin`, a console opened by any address but `localhost` got no scripts, and every button was dead. Opened over plain http by its address, boxes that ask first and “Copy link” failed too. Elsewhere grey buttons gave no reason, and “Show everything” on a map that already did was silent.
+- **Severity:** High
+- **Effect on the business:** Staff can't do their work
+- **Effect on security:** None. Only this computer's own addresses are allowed, in development only
+- **Recommended fix:** Done. A button that can't be used yet says why when pressed
+- **Tests:** `browser.test.ts`, and every kind of button on every kind of page pressed in a browser, for seven roles
+- **Status:** PASS, fixed
 
 ## Every module
 

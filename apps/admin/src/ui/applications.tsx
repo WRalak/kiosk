@@ -72,7 +72,10 @@ export async function Applications({
                   id={a.id}
                   label="Approve"
                   kind="green"
-                  disabled={a.missing.length > 0}
+                  why={
+                    a.missing.length > 0 &&
+                    `Still missing: ${a.missing.map((d) => DOCUMENTS[d]).join(', ')}. Ask for it with Reject.`
+                  }
                   fixed={{ decision: 'approve' }}
                   title={`Approve ${a.business?.name ?? a.applicant.name}?`}
                   note="You’ve opened each document and the names match. They get an SMS and can start straight away."

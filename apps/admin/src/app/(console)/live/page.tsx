@@ -1,6 +1,7 @@
 import { adminLive, adminNow, adminOrders } from '@kiosk/validation';
 import type { Metadata } from 'next';
 import { load, whoAmI } from '@/lib/api';
+import { rightNow } from '@/lib/format';
 import { Live } from '@/ui/live';
 import { Figures, LIVE_FIGURES, Problems, Switcher } from '@/ui/now';
 import { OrdersTable } from '@/ui/orders';
@@ -26,7 +27,15 @@ export default async function LiveOperations() {
       </Head>
       <Problems problems={now.problems} most={6} />
       <Figures me={me} figures={now.figures} only={LIVE_FIGURES} />
-      {live && <Live live={live} orders={now.orders} mayReveal={me.powers.includes('reveal')} height={620} />}
+      {live && (
+        <Live
+          live={live}
+          asOf={rightNow()}
+          orders={now.orders}
+          mayReveal={me.powers.includes('reveal')}
+          height={620}
+        />
+      )}
       {active && (
         <>
           <p className="card mb-4 text-muted">

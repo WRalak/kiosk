@@ -29,6 +29,7 @@ import {
   tone,
   whole,
   words,
+  rightNow,
 } from '@/lib/format';
 import { Sales } from './boards';
 import { DispatchTable } from './dispatch';
@@ -98,6 +99,7 @@ const DRAW: Record<Block, (asked: Asked) => Promise<ReactNode> | ReactNode> = {
     const [live, n] = await Promise.all([get('/live', adminLive), now()]);
     return (
       <Live
+        asOf={rightNow()}
         live={live}
         orders={n.orders}
         mayReveal={me.powers.includes('reveal')}

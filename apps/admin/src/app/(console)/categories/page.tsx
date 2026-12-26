@@ -53,13 +53,13 @@ export default async function Categories() {
         <Act
           action="categories.set"
           label="Up"
-          disabled={i === 0}
+          why={i === 0 && 'It’s already first.'}
           fixed={{ order: swap(c, beside[i - 1]), hidden }}
         />
         <Act
           action="categories.set"
           label="Down"
-          disabled={i === beside.length - 1}
+          why={i === beside.length - 1 && 'It’s already last.'}
           fixed={{ order: swap(c, beside[i + 1]), hidden }}
         />
         {!c.parent && c.active && (

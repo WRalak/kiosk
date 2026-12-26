@@ -208,6 +208,7 @@ describe('pricing', () => {
 
 describe('placing an order', () => {
   it('checks minimum, hours, age, prescription, delivery area and address ownership', async () => {
+    await Business.updateMany({}, { $set: { takesScheduled: true } });
     const code = async (body: object) => (await place(body)).body.error?.code;
     expect(await code({ items: [samosa(1)] })).toBe('BELOW_MINIMUM');
     expect(await code({ addressId: undefined })).toBe('ADDRESS_REQUIRED');

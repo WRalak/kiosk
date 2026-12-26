@@ -353,6 +353,7 @@ describe('alcohol', () => {
   });
 
   it('asks for age, the terms, a permitted place and permitted hours', async () => {
+    await Business.updateMany({}, { $set: { takesScheduled: true } });
     await licensed();
     const { version, minimumAge } = await terms(corner, [lager]);
     expect(minimumAge).toBe(21);
@@ -610,6 +611,7 @@ describe('where a shop delivers', () => {
   });
 
   it('is at the hours it chose, while the shop itself stays open', async () => {
+    await Business.updateMany({}, { $set: { takesScheduled: true } });
     await set({ deliveryHours: { from: '14:00', to: '18:00' } }).expect(200);
     expect(await codeOf(order(shop, [sugar]))).toBe('NO_DELIVERY_NOW');
     await order(shop, [sugar], { fulfilment: 'pickup' }).expect(201);

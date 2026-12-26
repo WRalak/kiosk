@@ -78,7 +78,8 @@ export const words = {
   'hoursPage.addSpecial': 'Add a date',
   'hoursPage.special': 'Holiday or special day',
   'hoursPage.later': 'Take orders for later',
-  'hoursPage.laterNote': 'Customers can order for a time when you’re open, also while you’re closed.',
+  'hoursPage.laterNote':
+    'Customers can order ahead, also outside your hours. Nobody can while you have stopped new orders.',
   'hoursPage.laterOff': 'KIOSK has switched this off for now.',
   'hoursPage.undo': 'Undo',
   'hoursPage.oneDay': 'Open on at least one day.',

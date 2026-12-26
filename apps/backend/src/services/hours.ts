@@ -223,13 +223,13 @@ export const takesScheduled = (shop: Pick<Shop, 'takesScheduled'>, rules: Rules)
 export function hoursForCustomer(shop: Shop, rules: Rules, at = new Date()): z.input<typeof customerHours> {
   const now = at.getTime();
   const state = availabilityOf(shop, rules, at);
-  const later = takesScheduled(shop, rules) && isUp(shop);
-  const pause = pauseNow(shop, now);
+  // Closed by hand means closed: nothing for later either, until it opens again.
+  const later = takesScheduled(shop, rules) && isUp(shop) && !pauseNow(shop, now);
   const bookable: { from: string; to: string; offset: number }[] = [];
-  if (later && !(pause && pause.until === null)) {
-    const [start, end] = [Math.max(now, pause?.until ?? 0), now + 6 * DAY];
+  if (later) {
+    const end = now + 6 * DAY;
     for (const span of spans(shop, now, 8)) {
-      const [from, to] = [Math.max(span.from, start), Math.min(span.to, end)];
+      const [from, to] = [Math.max(span.from, now), Math.min(span.to, end)];
       if (from >= end) break;
       if (to > from)
         bookable.push({
@@ -315,7 +315,8 @@ export function checkOpen(
         ? `${shop.name} has paused orders for now.${again}`
         : `${shop.name} is closed.${again}`,
     );
-  if (!scheduledFor) {
+  // Somebody at the shop closed it, so it takes nothing, also not for later.
+  if (!scheduledFor || pauseNow(shop, now.getTime())) {
     if (!state.accepting) throw refuse();
     return;
   }

@@ -42,6 +42,8 @@ export const period = (label: string) =>
 export const shortDay = (day: string) => dayMonth(fromLocal(day));
 /** yyyy-mm-dd there, for date fields. */
 export const isoDay = (at: Date = new Date()) => localTime(at).toISOString().slice(0, 10);
+/** The server's clock. A page that counts from it says the same before and after its scripts start. */
+export const rightNow = () => Date.now();
 export const ago = (at: string, now = Date.now()) => {
   const m = Math.max(0, Math.round((now - Date.parse(at)) / 60_000));
   if (m < 60) return `${m} min`;

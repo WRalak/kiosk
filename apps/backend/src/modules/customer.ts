@@ -635,6 +635,7 @@ export function customerRoutes(api: Api, deps: Deps): void {
           .sort((a, b) => b.r.createdAt.getTime() - a.r.createdAt.getTime())
           .map(({ r, amount, reason }) => ({
             id: String(r.id),
+            ...(number.has(String(r.orderId)) && { orderId: String(r.orderId) }),
             orderNumber: number.get(String(r.orderId)) ?? '',
             amount,
             reason,

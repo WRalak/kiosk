@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { formatMoney } from '@kiosk/utilities';
 import { okResponse, refundsResponse } from '@kiosk/validation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Redirect, useLocalSearchParams } from 'expo-router';
+import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { View } from 'react-native';
@@ -31,6 +31,7 @@ const STATUS: Record<string, [Key, 'green' | 'orange' | 'sand']> = {
 const plain = (number: string) => number.trim().replace(/^#/, '').toUpperCase();
 
 export default function Refunds() {
+  const router = useRouter();
   const { number } = useLocalSearchParams<{ number?: string }>();
   const signedIn = useSession((s) => s.signedIn);
   const client = useQueryClient();
@@ -100,7 +101,14 @@ export default function Refunds() {
       {refunds.data?.refunds.map((r) => {
         const [label, tone] = STATUS[r.status] ?? STATUS.requested!;
         return (
-          <Card key={r.id}>
+          <Card
+            key={r.id}
+            onPress={
+              r.orderId
+                ? () => router.push({ pathname: '/track/[id]', params: { id: r.orderId! } })
+                : undefined
+            }
+          >
             <Row>
               <View style={{ flex: 1 }}>
                 <Text v="strong">

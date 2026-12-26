@@ -191,6 +191,7 @@ export const wordsSw: Partial<Record<keyof typeof words, string>> = {
   'products.finalSale': 'Haiwezi kurudishwa wala kubadilishwa',
   'products.bad.makeDays': 'Weka siku 1 hadi 120',
   'products.bad.measurements': 'Taja kila kimoja mara moja, hadi 15',
+  'inventory.howMany': 'Ngapi',
   'inventory.which': 'Ipi?',
   'profileShop.where': 'Unapopeleka',
   'profileShop.radiusKm': 'Mbali zaidi unapopeleka (km)',

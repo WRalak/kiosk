@@ -2,10 +2,24 @@ import { STOCK_REASONS } from '@kiosk/shared-types';
 import { adjustStockResponse, stockHistoryResponse, type BusinessProduct } from '@kiosk/validation';
 import { useState } from 'react';
 import { View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { ChevronRight } from '@kiosk/ui/icons';
 import { Pick } from '@kiosk/ui/form';
 import { ProductPicture } from '@kiosk/ui/product';
 import { Bones, message, NoRows, rowsOf } from '@kiosk/ui/states';
-import { Button, Card, colors, ErrorText, ListScreen, Row, Segments, Sheet, Stepper, Text } from '@kiosk/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  colors,
+  ErrorText,
+  ListScreen,
+  Row,
+  Segments,
+  Sheet,
+  Stepper,
+  Text,
+} from '@kiosk/ui';
 import { t, type Key } from '@/i18n';
 import { api } from '@kiosk/api-client';
 import { useLoad } from '@kiosk/api-client/query';
@@ -14,6 +28,7 @@ import { useAct } from '@kiosk/api-client/query';
 import { useShopProducts } from '@/lib/work';
 
 export default function Inventory() {
+  const router = useRouter();
   const [tab, setTab] = useState<'levels' | 'history'>('levels');
   const products = useShopProducts();
   const history = useLoad(
@@ -46,7 +61,7 @@ export default function Inventory() {
           {...frame}
           data={levels}
           row={(p) => (
-            <Card pad={12}>
+            <Card pad={12} hint={t('inventory.adjust')} onPress={() => setPicked(p)}>
               <Row>
                 <ProductPicture image={p.images[0] ?? null} name={p.name} size={44} />
                 <View style={{ flex: 1 }}>
@@ -60,7 +75,8 @@ export default function Inventory() {
                       .join(' · ')}
                   </Text>
                 </View>
-                <Button small kind="quiet" label={t('inventory.adjust')} onPress={() => setPicked(p)} />
+                <Badge label={t('inventory.adjust')} tone="yellow" />
+                <ChevronRight size={18} color={colors.charcoal} />
               </Row>
             </Card>
           )}
@@ -71,7 +87,7 @@ export default function Inventory() {
           {...frame}
           data={rowsOf(history, (d) => d.moves)}
           row={(m) => (
-            <Card pad={12}>
+            <Card pad={12} onPress={m.productId ? () => router.push(`/product/${m.productId}`) : undefined}>
               <Row>
                 <View style={{ flex: 1 }}>
                   <Text v="strong">{m.product}</Text>
@@ -87,6 +103,7 @@ export default function Inventory() {
                   </Text>
                   <Text v="tiny">{t('inventory.balance', { n: m.balance })}</Text>
                 </View>
+                {m.productId && <ChevronRight size={18} color={colors.charcoal} />}
               </Row>
             </Card>
           )}
@@ -148,7 +165,7 @@ function Adjust({ product, onClose }: { product: BusinessProduct; onClose: () =>
         <Text v="strong" style={{ flex: 1 }}>
           {t(out ? 'inventory.remove' : 'inventory.add')}
         </Text>
-        <Stepper qty={qty} min={1} onChange={setQty} />
+        <Stepper qty={qty} min={1} type={t('inventory.howMany')} onChange={setQty} />
       </Row>
       <Row>
         {[5, 10, 50].map((n) => (

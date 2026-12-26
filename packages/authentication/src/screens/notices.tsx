@@ -1,7 +1,7 @@
 import { api } from '@kiosk/api-client';
 import { APP } from '@kiosk/api-client/config';
 import { queryClient } from '@kiosk/api-client/query';
-import { Card, colors, Screen, Text } from '@kiosk/ui';
+import { Card, colors, Press, Screen, Text } from '@kiosk/ui';
 import { t } from '@kiosk/ui/i18n';
 import { Bones, Loaded, Notice } from '@kiosk/ui/states';
 import { Bell } from '@kiosk/ui/icons';
@@ -9,7 +9,6 @@ import { clock, dayName } from '@kiosk/utilities/time';
 import { noticesResponse } from '@kiosk/validation';
 import { Redirect, useRouter, type Href } from 'expo-router';
 import { useEffect } from 'react';
-import { Pressable } from 'react-native';
 import { useSession } from '..';
 import { NOTICES, useNotices } from '../notices';
 import { pushTarget } from '../push-target';
@@ -46,7 +45,7 @@ export default function Notices() {
           {notices.map((n) => {
             const to = pushTarget(APP, n.path);
             return (
-              <Pressable
+              <Press
                 key={n.id}
                 accessibilityRole={to ? 'button' : undefined}
                 disabled={!to}
@@ -57,7 +56,7 @@ export default function Notices() {
                   <Text color={colors.charcoal}>{n.body}</Text>
                   <Text v="tiny">{`${dayName(n.at)}, ${clock(n.at)}`}</Text>
                 </Card>
-              </Pressable>
+              </Press>
             );
           })}
         </Screen>

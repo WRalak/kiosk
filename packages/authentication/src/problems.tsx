@@ -1,11 +1,11 @@
 import { api } from '@kiosk/api-client';
 import { useLoad, usePolled } from '@kiosk/api-client/query';
-import { Badge, Button, Card, colors, Row, Text, type Tone } from '@kiosk/ui';
+import { Badge, Button, Card, colors, Press, Row, Text, type Tone } from '@kiosk/ui';
 import { t } from '@kiosk/ui/i18n';
 import { dayName } from '@kiosk/utilities/time';
 import { problemResponse, standingResponse, type Problem } from '@kiosk/validation';
 import { useRouter } from 'expo-router';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 /** What this person has told KIOSK about, and whether KIOSK has stopped them doing anything. */
 export const useStanding = (on = true) =>
@@ -34,7 +34,7 @@ export const ProblemBadge = ({ of: p }: { of: Problem }) =>
 export function ProblemCard({ of: p }: { of: Problem }) {
   const router = useRouter();
   return (
-    <Pressable
+    <Press
       accessibilityRole="button"
       onPress={() => router.push({ pathname: '/problems/[id]', params: { id: p.id } })}
     >
@@ -52,7 +52,7 @@ export function ProblemCard({ of: p }: { of: Problem }) {
           {p.message}
         </Text>
       </Card>
-    </Pressable>
+    </Press>
   );
 }
 

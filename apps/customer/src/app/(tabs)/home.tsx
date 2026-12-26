@@ -8,7 +8,7 @@ import { BasketButton } from '@/components/basket-button';
 import { useSignIn } from '@/components/guest';
 import { SmallShop, Sponsored } from '@/components/shop';
 import { Bones, Loaded, Notice } from '@kiosk/ui/states';
-import { Button, Card, colors, font, Heading, Picture, Row, Screen, styles, Text } from '@kiosk/ui';
+import { Button, Card, colors, font, Heading, Picture, Press, Row, Screen, styles, Text } from '@kiosk/ui';
 import { t } from '@/i18n';
 import { CATEGORY_PHOTO } from '@kiosk/ui/art';
 import { Logo } from '@kiosk/ui/logo';
@@ -118,7 +118,7 @@ export default function Home() {
               <Logo size={40} bag={colors.warm} symbol={colors.orangeDeep} />
               <BasketButton />
             </Row>
-            <Pressable
+            <Press
               accessibilityRole="button"
               onPress={() => router.push('/addresses')}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}
@@ -137,8 +137,8 @@ export default function Home() {
                 </Text>
               </View>
               <ChevronDown size={18} color={colors.charcoal} />
-            </Pressable>
-            <Pressable
+            </Press>
+            <Press
               accessibilityRole="search"
               onPress={() => router.navigate('/explore')}
               style={{
@@ -153,7 +153,7 @@ export default function Home() {
             >
               <Search size={20} color={colors.charcoal} />
               <Text style={{ fontFamily: font.medium, fontSize: 15 }}>{t('home.search')}</Text>
-            </Pressable>
+            </Press>
           </>
         ),
       }}
@@ -162,7 +162,7 @@ export default function Home() {
         go: () => void client.invalidateQueries({ queryKey: ['businesses'] }),
       }}
     >
-      <Pressable
+      <Press
         accessibilityRole="button"
         onPress={() =>
           router.navigate(
@@ -191,7 +191,7 @@ export default function Home() {
             />
           </Row>
         </Card>
-      </Pressable>
+      </Press>
       {!signedIn && (
         <Card tint={colors.orangeTint}>
           <Text v="small" color={colors.charcoal}>

@@ -162,6 +162,8 @@ export const stockHistoryResponse = z.object({
   moves: z.array(
     z.object({
       id: objectId,
+      /** Left out once the product is gone. */
+      productId: objectId.optional(),
       product: z.string(),
       change: z.number().int(),
       balance: z.number().int(),

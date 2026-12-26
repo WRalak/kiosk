@@ -143,6 +143,8 @@ export const businessRefunds = z.object({
   refunds: z.array(
     z.object({
       id: objectId,
+      /** Newer than the first apps. */
+      orderId: objectId.optional(),
       order: z.string(),
       customer: z.string(),
       amount: money,

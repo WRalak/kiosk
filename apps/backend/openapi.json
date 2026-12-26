@@ -17796,6 +17796,10 @@
                             "type": "string",
                             "pattern": "^[0-9a-f]{24}$"
                           },
+                          "orderId": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
                           "orderNumber": {
                             "type": "string"
                           },
@@ -25029,6 +25033,10 @@
                             "type": "string",
                             "pattern": "^[0-9a-f]{24}$"
                           },
+                          "productId": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
                           "product": {
                             "type": "string"
                           },
@@ -30478,6 +30486,10 @@
                             "type": "string",
                             "pattern": "^[0-9a-f]{24}$"
                           },
+                          "orderId": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
                           "order": {
                             "type": "string"
                           },
@@ -30642,6 +30654,10 @@
                         "type": "object",
                         "properties": {
                           "id": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{24}$"
+                          },
+                          "orderId": {
                             "type": "string",
                             "pattern": "^[0-9a-f]{24}$"
                           },

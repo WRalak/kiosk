@@ -4,9 +4,9 @@ import { requestOtpResponse, verifyOtpResponse } from '@kiosk/validation';
 import { useMutation } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, TextInput, View, type TextInputInstance } from 'react-native';
+import { Platform, TextInput, View, type TextInputInstance } from 'react-native';
 import { message } from '@kiosk/ui/states';
-import { Button, colors, ErrorText, Row, Screen, Text } from '@kiosk/ui';
+import { Button, colors, ErrorText, Press, Row, Screen, Text } from '@kiosk/ui';
 import { t } from '@kiosk/ui/i18n';
 import { Logo } from '@kiosk/ui/logo';
 import { roleColors } from '@kiosk/design-tokens';
@@ -92,11 +92,11 @@ export default function Otp({
       <Text v="h1">{t('otp.title')}</Text>
       <Row gap={4} style={{ flexWrap: 'wrap' }}>
         <Text>{t('otp.sentTo', { phone: formatPhone(phone) })}</Text>
-        <Pressable accessibilityRole="button" hitSlop={14} onPress={() => router.back()}>
+        <Press accessibilityRole="button" hitSlop={14} onPress={() => router.back()}>
           <Text bold color={colors.charcoal}>
             {t('common.change')}
           </Text>
-        </Pressable>
+        </Press>
       </Row>
       <View>
         <Row gap={8}>
@@ -138,7 +138,7 @@ export default function Otp({
       {timer.left > 0 ? (
         <Text v="small">{t('otp.resendIn', { time: mmss(timer.left) })}</Text>
       ) : (
-        <Pressable
+        <Press
           accessibilityRole="button"
           hitSlop={12}
           disabled={resend.isPending}
@@ -148,7 +148,7 @@ export default function Otp({
           <Text v="small" bold color={colors.charcoal}>
             {t('otp.resend')}
           </Text>
-        </Pressable>
+        </Press>
       )}
     </Screen>
   );

@@ -11,6 +11,7 @@ import {
   IconButton,
   Row,
   Screen,
+  Sheet,
   Text,
   Tile,
   Tip,
@@ -25,6 +26,7 @@ import type { RiderJob } from '@kiosk/validation';
 import { useQueryClient } from '@tanstack/react-query';
 import { useIsFocused, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useState } from 'react';
 import { View } from 'react-native';
 import { EarnedCard } from '@/components/earned';
 import { OnlineCard } from '@/components/online';
@@ -33,6 +35,7 @@ import { useAccept, useJobs, useRider } from '@/lib/work';
 
 export default function RiderHome() {
   const router = useRouter();
+  const [about, setAbout] = useState<'rating' | 'onTime' | null>(null);
   const client = useQueryClient();
   const me = useSession((s) => s.me);
   const rider = useRider();
@@ -61,7 +64,14 @@ export default function RiderHome() {
               />
             </Row>
             <OnlineCard name={me?.name ?? ''} />
-            {rider.data && <EarnedCard dark label={t('ride.hiLabel')} amount={rider.data.earnedToday} />}
+            {rider.data && (
+              <EarnedCard
+                dark
+                label={t('ride.hiLabel')}
+                amount={rider.data.earnedToday}
+                onPress={() => router.navigate('/earnings')}
+              />
+            )}
           </>
         ),
       }}
@@ -97,24 +107,28 @@ export default function RiderHome() {
                 color={categoryColors.electronics}
                 value={String(r.deliveredToday)}
                 label={t('status.delivered')}
+                onPress={() => router.navigate('/history')}
               />
               <Tile
                 icon={Star}
                 color={categoryColors.fashion}
                 value={r.rating ? r.rating.toFixed(1) : t('store.new')}
                 label={t('ride.rating')}
+                onPress={() => setAbout('rating')}
               />
               <Tile
                 icon={Clock}
                 color={categoryColors.bakery}
                 value={r.onTimePct === null ? '–' : `${r.onTimePct}%`}
                 label={t('ride.onTime')}
+                onPress={() => setAbout('onTime')}
               />
               <Tile
                 icon={Banknote}
                 color={colors.green}
                 value={formatMoney(r.cashInHand)}
                 label={t('ride.cashShort')}
+                onPress={() => router.push('/cash')}
               />
             </Row>
             <AlertsCard />
@@ -141,6 +155,12 @@ export default function RiderHome() {
           </>
         )}
       </Loaded>
+      {about && (
+        <Sheet open onClose={() => setAbout(null)} title={t(`ride.${about}`)}>
+          <Text>{t(`ride.${about}About`)}</Text>
+          <Button label={t('common.close')} onPress={() => setAbout(null)} />
+        </Sheet>
+      )}
     </Screen>
   );
 }

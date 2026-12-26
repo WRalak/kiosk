@@ -13,19 +13,20 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, font, Row, styles, Text as Words } from '.';
+import { chosen, colors, font, Row, styles, Text as Words } from '.';
 import { ChevronRight } from './icons';
 import { badgeText, labelScale } from './tab-size';
 
-/** The mark over the current tab is the app's own colour. Its icon and word are a shade that reads on white. */
+/** The current tab's word is a shade of the app's colour that reads on white. */
 const LOOK = {
-  customer: { mark: colors.orange, ink: colors.orangeText, press: colors.orangeTint },
-  business: { mark: colors.yellow, ink: colors.charcoal, press: colors.yellowTint },
-  rider: { mark: colors.green, ink: colors.greenDark, press: colors.greenTint },
+  customer: { ink: colors.orangeText, press: colors.orangeTint },
+  business: { ink: colors.charcoal, press: colors.yellowTint },
+  rider: { ink: colors.greenDark, press: colors.greenTint },
 } as const;
 /** Wider than this, as on a tablet, the tabs stay together in the middle. */
 const WIDEST = 560;
-const MARK = 32;
+/** The filled shape behind the current tab's icon. */
+const MARK = { width: 56, height: 32, top: 8 };
 
 export interface Tab {
   icon: LucideIcon;
@@ -64,7 +65,7 @@ function useSlide(to: number) {
     if (still.current) return x.setValue(to);
     const slide = Animated.timing(x, {
       toValue: to,
-      duration: 180,
+      duration: 200,
       useNativeDriver: Platform.OS !== 'web',
     });
     slide.start();
@@ -97,37 +98,39 @@ export function TabBar({
   const current = state.routes[state.index]!;
   const each = Math.min(width - insets.left - insets.right, WIDEST) / shown.length;
   const at = shown.findIndex((s) => s.route.key === current.key);
-  const x = useSlide(at * each + (each - MARK) / 2);
-  const look = LOOK[role];
+  const x = useSlide(at * each + (each - MARK.width) / 2);
+  const look = { ...LOOK[role], ...chosen[role] };
+  const word = LOOK[role].ink;
   const largest = labelScale(
     each,
     shown.map((s) => s.tab.label),
   );
   if (typing) return null;
   return (
-    <View style={{ backgroundColor: colors.white }}>
+    <View style={{ backgroundColor: colors.cream }}>
       {above?.(current.name)}
       <View
         style={{
           alignItems: 'center',
           paddingLeft: insets.left,
           paddingRight: insets.right,
-          paddingBottom: Math.max(4, insets.bottom),
-          borderTopWidth: 1,
-          borderColor: colors.line,
+          paddingBottom: Math.max(6, insets.bottom),
+          borderTopLeftRadius: 24,
+          borderTopRightRadius: 24,
+          backgroundColor: colors.white,
+          boxShadow: '0px -3px 14px rgba(32, 33, 36, 0.10)',
         }}
       >
         <View accessibilityRole="tablist" style={{ flexDirection: 'row', width: each * shown.length }}>
           <Animated.View
             style={{
               position: 'absolute',
-              top: -1,
+              top: MARK.top,
               left: 0,
-              width: MARK,
-              height: 4,
-              borderBottomLeftRadius: 4,
-              borderBottomRightRadius: 4,
-              backgroundColor: look.mark,
+              width: MARK.width,
+              height: MARK.height,
+              borderRadius: MARK.height / 2,
+              backgroundColor: look.fill,
               transform: [{ translateX: x }],
             }}
           />
@@ -151,11 +154,11 @@ export function TabBar({
                   if (!on && !event.defaultPrevented) navigateToTab(route.key);
                 }}
                 style={({ pressed }) => [
-                  { flex: 1, minHeight: 58, alignItems: 'center', justifyContent: 'center', gap: 4 },
+                  { flex: 1, minHeight: 64, paddingTop: MARK.top, alignItems: 'center', gap: 3 },
                   pressed && Platform.OS !== 'android' && styles.pressed,
                 ]}
               >
-                <View>
+                <View style={{ height: MARK.height, justifyContent: 'center' }}>
                   <Icon size={24} color={on ? look.ink : colors.muted} strokeWidth={on ? 2.25 : 1.75} />
                   <Count n={tab.count} />
                 </View>
@@ -166,7 +169,7 @@ export function TabBar({
                     fontFamily: on ? font.bold : font.medium,
                     fontSize: 12 * Math.min(1, largest),
                     lineHeight: 16,
-                    color: on ? look.ink : colors.muted,
+                    color: on ? word : colors.muted,
                   }}
                 >
                   {tab.label}
@@ -187,7 +190,7 @@ export const Count = ({ n }: { n: number | undefined }) =>
       accessible={false}
       style={{
         position: 'absolute',
-        top: -7,
+        top: -3,
         left: 13,
         minWidth: 20,
         height: 20,
@@ -236,7 +239,6 @@ export function Strip({
           alignItems: 'center',
           gap: 12,
           minHeight: 48,
-          // Off the bar's own edge, so the mark over the current tab can still be seen under it.
           marginHorizontal: 10,
           marginVertical: 8,
           paddingHorizontal: 14,

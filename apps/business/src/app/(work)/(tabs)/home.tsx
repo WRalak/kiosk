@@ -18,7 +18,7 @@ import { adminColors, categoryColors } from '@kiosk/design-tokens';
 import { Logo } from '@kiosk/ui/logo';
 import { Cover } from '@kiosk/ui/product';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { AlertsCard } from '@kiosk/authentication/alerts';
 import { ShopState } from '@/components/shop-state';
 import { ShopOrderCard, ShopOrderRow } from '@/components/shop-order';
@@ -33,6 +33,7 @@ import {
   ErrorText,
   Heading,
   IconButton,
+  Press,
   Row,
   Screen,
   Text,
@@ -134,14 +135,18 @@ export default function BusinessHome() {
                     {home.data?.salesToday !== null && (
                       <Card tint={adminColors.navy} pad={18}>
                         <Row gap={6}>
-                          <View style={{ flex: 1, gap: 2 }}>
+                          <Press
+                            disabled={!s.permissions.includes('sales')}
+                            onPress={() => router.push('/day')}
+                            style={{ flex: 1, gap: 2 }}
+                          >
                             <Text v="strong" color={colors.white}>
                               {t('shop.salesToday')}
                             </Text>
                             <Text v="display" color={colors.white} numberOfLines={1} adjustsFontSizeToFit>
                               {hidden ? '••••' : home.data ? formatMoney(home.data.salesToday!) : '–'}
                             </Text>
-                          </View>
+                          </Press>
                           <IconButton
                             icon={hidden ? EyeOff : Eye}
                             size={20}
@@ -192,28 +197,32 @@ export default function BusinessHome() {
           color={categoryColors.electronics}
           value={String(home.data?.waiting ?? '–')}
           label={t('shop.newOrders')}
+          onPress={() => router.navigate('/orders?stage=new')}
         />
         <Tile
           icon={CircleCheck}
           color={colors.green}
           value={String(home.data?.preparing ?? '–')}
           label={t('status.preparing')}
+          onPress={() => router.navigate('/orders?stage=preparing')}
         />
         <Tile
           icon={Truck}
           color={categoryColors.fashion}
           value={String(home.data?.outNow ?? '–')}
           label={t('shop.outNow')}
+          onPress={() => router.navigate('/orders?stage=ready')}
         />
         <Tile
           icon={ReceiptText}
           color={categoryColors.hardware}
           value={String(home.data?.ordersToday ?? '–')}
           label={t('shop.ordersToday')}
+          onPress={() => router.navigate('/orders?stage=done')}
         />
       </Row>
       {live && track && track.stage !== 'none' && track.stage !== 'delivered' && (
-        <Pressable accessibilityRole="button" onPress={() => router.push(`/order/${live.id}`)}>
+        <Press accessibilityRole="button" onPress={() => router.push(`/order/${live.id}`)}>
           <Card>
             <Row>
               <Text v="name" style={{ flex: 1 }}>
@@ -225,14 +234,14 @@ export default function BusinessHome() {
               {[live.rider, live.plate, stageText(track, 'business')].filter(Boolean).slice(0, 2).join(' · ')}
             </Text>
           </Card>
-        </Pressable>
+        </Press>
       )}
       {(home.data?.lowStock ?? 0) > 0 && (
-        <Pressable accessibilityRole="button" onPress={() => router.push('/inventory')}>
+        <Press accessibilityRole="button" onPress={() => router.push('/inventory')}>
           <Tip icon={Boxes} tint={colors.orangeTint}>
             {t('shop.lowStock', { n: home.data!.lowStock })}
           </Tip>
-        </Pressable>
+        </Press>
       )}
       {sees && (
         <Loaded query={orders} bones={<Bones of="row" count={3} />}>

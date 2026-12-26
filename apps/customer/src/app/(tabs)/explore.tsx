@@ -9,7 +9,7 @@ import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ChevronDown, ListFilter, MapPin, Search, X } from '@kiosk/ui/icons';
 import { useDeferredValue, useEffect, useState } from 'react';
-import { Pressable, TextInput } from 'react-native';
+import { TextInput } from 'react-native';
 import { useMarket } from '@kiosk/api-client/market';
 import { categoryName } from '@kiosk/ui/category';
 import { ShopCard, Sponsored } from '@/components/shop';
@@ -21,8 +21,9 @@ import {
   colors,
   font,
   IconButton,
-  Row,
   ListScreen,
+  Press,
+  Row,
   Segments,
   Sheet,
   Text,
@@ -153,7 +154,7 @@ export default function Explore() {
       <TabHead
         title={t('tab.explore')}
         below={
-          <Pressable
+          <Press
             accessibilityRole="button"
             accessibilityLabel={`${t('home.deliverTo')} ${estate}`}
             hitSlop={12}
@@ -165,7 +166,7 @@ export default function Explore() {
               {estate}
             </Text>
             <ChevronDown size={16} color={colors.muted} />
-          </Pressable>
+          </Press>
         }
       >
         <BasketButton />
@@ -204,14 +205,14 @@ export default function Explore() {
             }}
           />
           {text !== '' && (
-            <Pressable
+            <Press
               accessibilityRole="button"
               accessibilityLabel={t('explore.clear')}
               onPress={() => setText('')}
               style={{ padding: 14 }}
             >
               <X size={18} color={colors.muted} />
-            </Pressable>
+            </Press>
           )}
         </Row>
         <IconButton

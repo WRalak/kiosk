@@ -6,7 +6,7 @@ import { MapPin, Store } from '@kiosk/ui/icons';
 import { here, PROMPT_METHODS } from '@kiosk/shared-types';
 import { useMarket } from '@kiosk/api-client/market';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { CodeSheet } from '@/components/code';
 import { BasketLines } from '@/components/lines';
 import { Totals, useQuote } from '@/components/quote';
@@ -20,6 +20,7 @@ import {
   colors,
   ErrorText,
   Field,
+  Press,
   Row,
   Screen,
   Segments,
@@ -358,11 +359,11 @@ export default function Checkout() {
               <Text v="strong">{`${address.label} · ${address.estate}`}</Text>
               <Text v="small">{addressLine(address)}</Text>
             </View>
-            <Pressable accessibilityRole="button" hitSlop={14} onPress={() => router.push('/addresses')}>
+            <Press accessibilityRole="button" hitSlop={14} onPress={() => router.push('/addresses')}>
               <Text v="small" bold color={colors.charcoal}>
                 {t('common.change')}
               </Text>
-            </Pressable>
+            </Press>
           </Row>
         </Card>
       ) : (
@@ -401,7 +402,7 @@ export default function Checkout() {
                   error={payer ? undefined : here().phone.hint}
                 />
               ) : (
-                <Pressable
+                <Press
                   accessibilityRole="button"
                   accessibilityLabel={`${t('common.change')}, ${t('checkout.mpesaPhone', { method: t(`pay.method.${m}`) })}`}
                   hitSlop={12}
@@ -411,7 +412,7 @@ export default function Checkout() {
                   <Text v="small" bold color={colors.charcoal}>
                     {t('common.change')}
                   </Text>
-                </Pressable>
+                </Press>
               ))}
           </Choice>
         );

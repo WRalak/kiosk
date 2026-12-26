@@ -2,13 +2,13 @@ import { formatMoney } from '@kiosk/utilities';
 import { useRouter } from 'expo-router';
 import { ShoppingBasket, Tag } from '@kiosk/ui/icons';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { useSignIn } from '@/components/guest';
 import { BasketLines } from '@/components/lines';
 import { Totals, useQuote } from '@/components/quote';
 import { Cover } from '@kiosk/ui/product';
 import { message, Notice } from '@kiosk/ui/states';
-import { Button, Card, colors, ErrorText, Field, font, Row, Screen, Text } from '@kiosk/ui';
+import { Button, Card, colors, ErrorText, Field, font, Press, Row, Screen, Text } from '@kiosk/ui';
 import { makeText, t } from '@/i18n';
 import { ApiError } from '@kiosk/api-client';
 import { itemsTotal } from '@/lib/basket';
@@ -109,7 +109,7 @@ export default function Basket() {
               <Text bold color={colors.greenDark}>
                 {`− ${formatMoney(quote.data?.codeDiscount ?? 0)}`}
               </Text>
-              <Pressable
+              <Press
                 accessibilityRole="button"
                 hitSlop={14}
                 onPress={() => {
@@ -120,7 +120,7 @@ export default function Basket() {
                 <Text v="label" style={{ textDecorationLine: 'underline' }}>
                   {t('basket.removeCode')}
                 </Text>
-              </Pressable>
+              </Press>
             </Row>
           </Card>
         ) : (

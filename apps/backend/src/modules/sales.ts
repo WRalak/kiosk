@@ -259,6 +259,7 @@ export function salesRoutes(api: Api, deps: Deps): void {
         const order = orders.find((o) => o.id === r.orderId)!;
         return {
           id: String(r.id),
+          orderId: String(order.id),
           order: order.number,
           customer: customers.find((c) => c.id === order.customerId)?.name || 'Customer',
           amount: r.amount,

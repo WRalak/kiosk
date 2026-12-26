@@ -8,9 +8,9 @@ import {
 } from '@kiosk/validation';
 import { useMutation } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Calculator, Download, Smartphone, Undo2, Wallet } from '@kiosk/ui/icons';
+import { Calculator, ChevronRight, Download, Smartphone, Undo2, Wallet } from '@kiosk/ui/icons';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { z } from 'zod';
 import { DayBars } from '@kiosk/ui/chart';
 import { PayoutCard, signed, StatementLines } from '@kiosk/ui/money';
@@ -25,6 +25,7 @@ import {
   colors,
   ErrorText,
   Line,
+  Press,
   Row,
   Screen,
   Segments,
@@ -160,9 +161,9 @@ function Payouts() {
       >
         {(d) =>
           d.payouts.map((p) => (
-            <Pressable key={p.id} accessibilityRole="button" onPress={() => router.push(`/payout/${p.id}`)}>
+            <Press key={p.id} accessibilityRole="button" onPress={() => router.push(`/payout/${p.id}`)}>
               <PayoutCard payout={p} />
-            </Pressable>
+            </Press>
           ))
         }
       </Loaded>
@@ -171,6 +172,7 @@ function Payouts() {
 }
 
 function Payments() {
+  const router = useRouter();
   const payments = useLoad(['transactions'], () =>
     api('GET', '/v1/business/transactions', businessTransactions),
   );
@@ -183,7 +185,8 @@ function Payments() {
     >
       {(d) =>
         d.transactions.map((p) => (
-          <Card key={p.id} pad={12}>
+          // Each payment here is named after its order.
+          <Card key={p.id} pad={12} onPress={() => router.push(`/order/${p.id}`)}>
             <Row>
               <View style={{ flex: 1 }}>
                 <Text v="strong">
@@ -207,6 +210,7 @@ function Payments() {
 }
 
 function Refunds() {
+  const router = useRouter();
   const refunds = useLoad(['refunds'], () => api('GET', '/v1/business/refunds', businessRefunds));
   const say = useAct(
     ({ id, view }: { id: string; view: 'agrees' | 'disagrees' }) =>
@@ -226,7 +230,11 @@ function Refunds() {
         {(d) =>
           d.refunds.map((r) => (
             <Card key={r.id}>
-              <Row>
+              <Press
+                disabled={!r.orderId}
+                onPress={() => router.push(`/order/${r.orderId}`)}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}
+              >
                 <View style={{ flex: 1 }}>
                   <Text v="strong">{`${formatMoney(r.amount)} · #${r.order}`}</Text>
                   <Text v="tiny">{`${r.customer} · ${dayName(r.at)}`}</Text>
@@ -235,7 +243,8 @@ function Refunds() {
                   label={t(`refund.${r.status}` as Key)}
                   tone={r.status === 'requested' ? 'orange' : r.status === 'declined' ? 'sand' : 'green'}
                 />
-              </Row>
+                {r.orderId && <ChevronRight size={18} color={colors.charcoal} />}
+              </Press>
               <Text>{r.reason}</Text>
               {r.yourPart > 0 && (
                 <Text v="small" color={colors.orangeText}>

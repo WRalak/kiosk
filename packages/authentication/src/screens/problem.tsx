@@ -1,7 +1,7 @@
 import { api } from '@kiosk/api-client';
 import { reachable } from '@kiosk/api-client/config';
 import { useAct } from '@kiosk/api-client/query';
-import { Button, Card, colors, Confirm, ErrorText, Field, Line, Row, Screen, Text } from '@kiosk/ui';
+import { Button, Card, colors, Confirm, ErrorText, Field, Line, Press, Row, Screen, Text } from '@kiosk/ui';
 import { EvidencePick, type Evidence } from '@kiosk/ui/evidence';
 import { t, type SharedKey } from '@kiosk/ui/i18n';
 import { FileText } from '@kiosk/ui/icons';
@@ -11,7 +11,7 @@ import { clock, dayName } from '@kiosk/utilities/time';
 import { okResponse, type ProblemResponse } from '@kiosk/validation';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Image, Linking, Pressable, View } from 'react-native';
+import { Image, Linking, View } from 'react-native';
 import { useSession } from '..';
 import { ProblemBadge, titleOf, useProblem } from '../problems';
 
@@ -97,7 +97,7 @@ function Detail({ of: p }: { of: ProblemResponse }) {
         {p.files.length > 0 && (
           <Row style={{ flexWrap: 'wrap' }}>
             {p.files.map((f, i) => (
-              <Pressable
+              <Press
                 key={f.id}
                 accessibilityRole="imagebutton"
                 accessibilityLabel={t('problem.photo', { n: i + 1 })}
@@ -111,7 +111,7 @@ function Detail({ of: p }: { of: ProblemResponse }) {
                 ) : (
                   <Image source={{ uri: reachable(f.url) }} style={TILE} />
                 )}
-              </Pressable>
+              </Press>
             ))}
           </Row>
         )}

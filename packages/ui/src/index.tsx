@@ -1,8 +1,9 @@
 import { colors, radius, sizes } from '@kiosk/design-tokens';
 import { Image, type ImageProps } from 'expo-image';
 import { useRouter, useScrollToTop } from 'expo-router';
-import { ArrowRight, Check, ChevronLeft, ChevronRight, Minus, Plus, type LucideIcon } from './icons';
-import { useRef, type ComponentRef, type ReactElement, type ReactNode } from 'react';
+import { APP } from '@kiosk/api-client/config';
+import { ArrowRight, Check, ChevronLeft, ChevronRight, Minus, Plus, X, type LucideIcon } from './icons';
+import { useRef, useState, type ComponentRef, type ReactElement, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -17,6 +18,7 @@ import {
   Text as RNText,
   TextInput,
   View,
+  type PressableProps,
   type StyleProp,
   type TextInputProps,
   type TextProps,
@@ -88,6 +90,25 @@ export const Row = ({
   style?: StyleProp<ViewStyle>;
 }) => <View style={[{ flexDirection: 'row', alignItems: 'center', gap }, style]}>{children}</View>;
 
+/** Anything that can be pressed. It dims under the finger, so nobody wonders whether the phone noticed. */
+export const Press = ({
+  style,
+  ...props
+}: Omit<PressableProps, 'style'> & { style?: StyleProp<ViewStyle> }) => (
+  <Pressable
+    accessibilityRole="button"
+    {...props}
+    style={({ pressed }) => [style, pressed && styles.touched]}
+  />
+);
+
+/** The app's own colour behind whatever is chosen, and what can be read on it. */
+export const chosen = {
+  customer: { fill: colors.orange, ink: colors.charcoal },
+  business: { fill: colors.yellow, ink: colors.charcoal },
+  rider: { fill: colors.greenFill, ink: colors.white },
+} as const;
+
 export const Divider = () => <View style={{ height: 1, backgroundColor: colors.line }} />;
 
 interface Frame {
@@ -98,12 +119,23 @@ interface Frame {
   /** One small thing on the right of the header. */
   action?: ReactNode;
   footer?: ReactNode;
+  /** One button over the corner of the page, where a bar would sit on top of the tabs. */
+  float?: ReactNode;
   top?: number;
   refresh?: { busy: boolean; go: () => void };
   /** Behind the clock and battery. */
   sky?: string | undefined;
 }
-function Shell({ title, back, onBack, action, footer, sky, children }: Frame & { children: ReactNode }) {
+function Shell({
+  title,
+  back,
+  onBack,
+  action,
+  footer,
+  float,
+  sky,
+  children,
+}: Frame & { children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const goBack = onBack ?? (() => (router.canGoBack() ? router.back() : router.replace('/')));
@@ -123,7 +155,10 @@ function Shell({ title, back, onBack, action, footer, sky, children }: Frame & {
           {action}
         </Row>
       )}
-      {children}
+      <View style={{ flex: 1 }}>
+        {children}
+        {float && <View style={styles.float}>{float}</View>}
+      </View>
       {footer && <Footer>{footer}</Footer>}
     </KeyboardAvoidingView>
   );
@@ -226,7 +261,13 @@ export function ListScreen<T extends { id: string }>({
           </View>
         }
         ItemSeparatorComponent={Gap}
-        contentContainerStyle={{ flexGrow: 1, paddingTop: top, paddingHorizontal: 16, paddingBottom: 20 }}
+        contentContainerStyle={{
+          flexGrow: 1,
+          paddingTop: top,
+          paddingHorizontal: 16,
+          // The last row can be pulled out from under the button.
+          paddingBottom: frame.float ? 92 : 20,
+        }}
         keyboardShouldPersistTaps="handled"
         refreshControl={puller(refresh)}
         onEndReached={more && !more.busy ? more.go : undefined}
@@ -370,8 +411,12 @@ export function Button({
   );
 }
 
+/** With `onPress` the whole card is one button. */
 export function Card({
   children,
+  onPress,
+  label,
+  hint,
   tint = colors.white,
   border,
   pad = 14,
@@ -384,17 +429,22 @@ export function Card({
   pad?: number;
   gap?: number;
   style?: StyleProp<ViewStyle>;
+  onPress?: (() => void) | undefined;
+  /** What a screen reader says, when the words on the card aren't enough. */
+  label?: string;
+  hint?: string;
 }) {
-  return (
-    <View
-      style={[
-        { backgroundColor: tint, borderRadius: radius.card, padding: pad, gap },
-        border ? { borderWidth: 2, borderColor: border } : null,
-        style,
-      ]}
-    >
+  const box = [
+    { backgroundColor: tint, borderRadius: radius.card, padding: pad, gap },
+    border ? { borderWidth: 2, borderColor: border } : null,
+    style,
+  ];
+  return onPress ? (
+    <Press accessibilityLabel={label} accessibilityHint={hint} onPress={onPress} style={box}>
       {children}
-    </View>
+    </Press>
+  ) : (
+    <View style={box}>{children}</View>
   );
 }
 
@@ -420,7 +470,7 @@ export function Choice({
 }) {
   return (
     <Card gap={10} border={on && !many ? tint : 'transparent'}>
-      <Pressable
+      <Press
         accessibilityRole={many ? 'checkbox' : 'radio'}
         accessibilityState={{ checked: on }}
         accessibilityLabel={[label, detail, note].filter(Boolean).join(', ')}
@@ -448,7 +498,7 @@ export function Choice({
           {note && <Text v="small">{note}</Text>}
         </View>
         {detail && <Text v="strong">{detail}</Text>}
-      </Pressable>
+      </Press>
       {children}
     </Card>
   );
@@ -467,7 +517,7 @@ export function Chip({
 }) {
   const fill = { dark: colors.charcoal, orange: colors.orange, green: colors.greenFill }[accent];
   return (
-    <Pressable
+    <Press
       accessibilityRole="button"
       accessibilityState={{ selected: on }}
       onPress={onPress}
@@ -484,7 +534,7 @@ export function Chip({
       >
         {label}
       </RNText>
-    </Pressable>
+    </Press>
   );
 }
 export const Chips = ({ children }: { children: ReactNode }) => (
@@ -517,33 +567,47 @@ export function Segments<T extends string>({
   value,
   onChange,
 }: {
-  options: { key: T; label: string }[];
+  options: { key: T; label: string; count?: number }[];
   value: T;
   onChange: (key: T) => void;
 }) {
+  const look = chosen[APP] ?? chosen.customer;
   return (
     <View style={styles.segments} accessibilityRole="tablist">
-      {options.map(({ key, label }) => {
+      {options.map(({ key, label, count = 0 }) => {
         const on = key === value;
         return (
-          <Pressable
+          <Press
             key={key}
             accessibilityRole="tab"
             accessibilityState={{ selected: on }}
+            accessibilityLabel={count ? `${label}, ${count}` : label}
             onPress={() => onChange(key)}
-            style={[styles.segment, on && { backgroundColor: colors.white }]}
+            style={[styles.segment, on && { backgroundColor: look.fill }]}
           >
             <RNText
-              maxFontSizeMultiplier={1.4}
+              numberOfLines={1}
+              maxFontSizeMultiplier={options.length > 2 ? 1.1 : 1.4}
               style={{
+                flexShrink: 1,
                 fontFamily: on ? font.bold : font.semibold,
-                fontSize: 14,
-                color: on ? colors.charcoal : colors.muted,
+                fontSize: options.length > 3 ? 13 : 14,
+                color: on ? look.ink : colors.muted,
               }}
             >
               {label}
             </RNText>
-          </Pressable>
+            {count > 0 && (
+              <View style={[styles.many, { backgroundColor: on ? colors.white : colors.sand }]}>
+                <RNText
+                  allowFontScaling={false}
+                  style={{ fontFamily: font.bold, fontSize: 11, lineHeight: 18, color: colors.charcoal }}
+                >
+                  {count > 99 ? '99+' : count}
+                </RNText>
+              </View>
+            )}
+          </Press>
         );
       })}
     </View>
@@ -590,8 +654,11 @@ export function Stepper({
   onChange,
   small = false,
   min = 0,
+  type,
 }: {
   qty: number;
+  /** Lets a large number be typed. What the box is called. */
+  type?: string;
   onChange: (qty: number) => void;
   small?: boolean;
   min?: number;
@@ -618,10 +685,14 @@ export function Stepper({
       >
         <Minus size={icon} color={colors.charcoal} />
       </Pressable>
-      <Text v={small ? 'strong' : 'title'} accessibilityLiveRegion="polite">
-        {qty}
-      </Text>
-      <Pressable
+      {type ? (
+        <Typed qty={qty} min={min} label={type} onChange={onChange} />
+      ) : (
+        <Text v={small ? 'strong' : 'title'} accessibilityLiveRegion="polite">
+          {qty}
+        </Text>
+      )}
+      <Press
         accessibilityRole="button"
         accessibilityLabel={t('product.more')}
         hitSlop={hitSlop}
@@ -629,8 +700,41 @@ export function Stepper({
         style={[box, { backgroundColor: small ? colors.orange : colors.charcoal }]}
       >
         <Plus size={icon} color={small ? colors.charcoal : colors.white} />
-      </Pressable>
+      </Press>
     </Row>
+  );
+}
+
+const MOST = 100_000;
+function Typed({
+  qty,
+  min,
+  label,
+  onChange,
+}: {
+  qty: number;
+  min: number;
+  label: string;
+  onChange: (qty: number) => void;
+}) {
+  // Empty while somebody is between two numbers. It counts as the smallest until they type the next.
+  const [empty, setEmpty] = useState(false);
+  return (
+    <TextInput
+      accessibilityLabel={label}
+      keyboardType="number-pad"
+      selectTextOnFocus
+      maxLength={6}
+      maxFontSizeMultiplier={1.3}
+      value={empty ? '' : String(qty)}
+      onBlur={() => setEmpty(false)}
+      onChangeText={(text) => {
+        const digits = text.replace(/\D/g, '');
+        setEmpty(!digits);
+        onChange(Math.min(MOST, Math.max(min, Number(digits))));
+      }}
+      style={[styles.input, { width: 92, minHeight: 44, textAlign: 'center', fontFamily: font.bold }]}
+    />
   );
 }
 
@@ -639,12 +743,12 @@ export function MenuRow({
   label,
   note,
   onPress,
-  end,
+  toggle,
   danger = false,
   last = false,
 }: {
-  /** Something at the right instead of the arrow, such as a switch. */
-  end?: ReactNode;
+  /** A switch at the right instead of the arrow. */
+  toggle?: { on: boolean; onChange: (on: boolean) => void };
   icon: LucideIcon;
   label: string;
   note?: string;
@@ -653,17 +757,9 @@ export function MenuRow({
   danger?: boolean;
   last?: boolean;
 }) {
-  return (
-    <Pressable
-      accessibilityRole={onPress ? 'button' : undefined}
-      disabled={!onPress}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.menuRow,
-        !last && { borderBottomWidth: 1, borderColor: colors.line },
-        pressed && { backgroundColor: colors.sand },
-      ]}
-    >
+  const box = [styles.menuRow, !last && { borderBottomWidth: 1, borderColor: colors.line }];
+  const words = (
+    <>
       <View style={styles.menuIcon}>
         <Icon size={18} color={danger ? colors.redDark : colors.charcoal} />
       </View>
@@ -677,7 +773,23 @@ export function MenuRow({
           </Text>
         )}
       </View>
-      {end ?? (onPress && <ChevronRight size={18} color={colors.charcoal} />)}
+    </>
+  );
+  if (toggle)
+    return (
+      <Flip {...toggle} label={[label, note].filter(Boolean).join(', ')} style={box}>
+        {words}
+      </Flip>
+    );
+  if (!onPress) return <View style={box}>{words}</View>;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [box, pressed && { backgroundColor: colors.sand }]}
+    >
+      {words}
+      <ChevronRight size={18} color={colors.charcoal} />
     </Pressable>
   );
 }
@@ -741,6 +853,40 @@ export const Toggle = ({
   />
 );
 
+/** A row of words with a switch at its end. The whole row switches it, not only the small part that moves. */
+export const Flip = ({
+  on,
+  label,
+  onChange,
+  style,
+  children,
+}: {
+  on: boolean;
+  label: string;
+  onChange: (on: boolean) => void;
+  style?: StyleProp<ViewStyle>;
+  children: ReactNode;
+}) => (
+  <Press
+    accessibilityRole="switch"
+    accessibilityLabel={label}
+    accessibilityState={{ checked: on }}
+    aria-checked={on}
+    onPress={() => onChange(!on)}
+    style={[{ flexDirection: 'row', alignItems: 'center', gap: 12 }, style]}
+  >
+    {children}
+    <View
+      style={{ pointerEvents: 'none' }}
+      aria-hidden
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      <Toggle on={on} label={label} onChange={onChange} />
+    </View>
+  </Press>
+);
+
 /** A label and an amount on one line. */
 export const Line = ({
   label,
@@ -763,20 +909,22 @@ export const Line = ({
   </Row>
 );
 
-/** One figure under a coloured icon. Four fit across a phone. */
+/** One figure under a coloured icon, and the way to what it counts. Four fit across a phone. */
 export const Tile = ({
   icon: Icon,
   color,
   value,
   label,
+  onPress,
 }: {
   icon: LucideIcon;
   color: string;
   value: string;
   label: string;
+  onPress: () => void;
 }) => (
-  <View
-    accessible
+  <Press
+    onPress={onPress}
     accessibilityLabel={`${label}, ${value}`}
     style={{
       flex: 1,
@@ -801,7 +949,7 @@ export const Tile = ({
     >
       {label}
     </Text>
-  </View>
+  </Press>
 );
 
 /** The name of a part of a page, how many it holds, and the way to the rest. */
@@ -825,7 +973,7 @@ export const Heading = ({
     )}
     <View style={{ flex: 1 }} />
     {onAll && (
-      <Pressable
+      <Press
         accessibilityRole="button"
         accessibilityLabel={`${t('common.seeAll')}, ${title}`}
         hitSlop={14}
@@ -836,7 +984,7 @@ export const Heading = ({
           {t('common.seeAll')}
         </Text>
         <ArrowRight size={16} color={colors.muted} />
-      </Pressable>
+      </Press>
     )}
   </Row>
 );
@@ -852,9 +1000,9 @@ export const State = ({ on, label }: { on: boolean; label: string }) => (
   </Row>
 );
 
-/** A small box with one figure in it. */
+/** A figure to read. Flat, because it opens nothing. */
 export const Stat = ({ label, value }: { label: string; value: string }) => (
-  <Card gap={4} pad={12} style={{ flex: 1 }}>
+  <Card gap={4} pad={12} tint={colors.sand} style={{ flex: 1 }}>
     <Text v="tiny">{label}</Text>
     <Text v="title" numberOfLines={1} adjustsFontSizeToFit>
       {value}
@@ -908,17 +1056,25 @@ export function Sheet({
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={onClose}>
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+      {/* The panel stands on the keyboard. Placed by hand at the bottom, it would be behind it. */}
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, justifyContent: 'flex-end' }}>
         <Pressable
           accessibilityLabel={t('common.close')}
-          style={{ flex: 1, backgroundColor: 'rgba(32,33,36,0.5)' }}
+          style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(32,33,36,0.5)' }]}
           onPress={onClose}
         />
         <ScrollView
           style={styles.sheet}
           contentContainerStyle={{ padding: 20, paddingBottom: 20 + insets.bottom, gap: 14 }}
+          // Otherwise the first press after typing only closes the keyboard, and the button seems dead.
+          keyboardShouldPersistTaps="handled"
         >
-          <Text v="h2">{title}</Text>
+          <Row style={{ alignItems: 'flex-start' }}>
+            <Text v="h2" style={{ flex: 1, paddingTop: 8 }}>
+              {title}
+            </Text>
+            <IconButton icon={X} label={t('common.close')} onPress={onClose} />
+          </Row>
           {children}
         </ScrollView>
       </KeyboardAvoidingView>
@@ -994,8 +1150,36 @@ export const styles = StyleSheet.create({
     borderRadius: radius.pill,
     justifyContent: 'center',
   },
-  segments: { flexDirection: 'row', padding: 4, borderRadius: 14, backgroundColor: colors.sand },
-  segment: { flex: 1, minHeight: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  segments: {
+    flexDirection: 'row',
+    gap: 2,
+    padding: 4,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.white,
+  },
+  segment: {
+    // As wide as its words need, so that a long one doesn't lose its end to a short neighbour.
+    flexGrow: 1,
+    flexShrink: 1,
+    flexDirection: 'row',
+    gap: 5,
+    minHeight: sizes.touch,
+    paddingHorizontal: 7,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  many: { minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center' },
+  float: {
+    position: 'absolute',
+    right: 16,
+    bottom: 14,
+    borderRadius: radius.controlLarge,
+    boxShadow: '0px 4px 12px rgba(32, 33, 36, 0.22)',
+  },
+  touched: { opacity: 0.6 },
   input: {
     minHeight: 52,
     borderWidth: 1.5,
@@ -1034,10 +1218,8 @@ export const styles = StyleSheet.create({
     paddingBottom: 6,
   },
   sheet: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
+    flexGrow: 0,
+    flexShrink: 1,
     maxHeight: '85%',
     backgroundColor: colors.cream,
     borderTopLeftRadius: 24,

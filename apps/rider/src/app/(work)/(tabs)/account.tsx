@@ -20,6 +20,7 @@ export default function RiderAccount() {
             icon={Motorbike}
             label={[t(`vehicle.${rider.vehicle}`), rider.plate].filter(Boolean).join(' · ')}
             note={t('ride.basedIn', { estate: rider.estate })}
+            onPress={() => router.push('/details')}
           />
           {rider.documents.map((d) => (
             <MenuRow
@@ -27,6 +28,7 @@ export default function RiderAccount() {
               icon={d.verified ? Check : Clock}
               label={t(`doc.${d.type as DocumentType}`)}
               note={t(d.verified ? 'doc.verified' : 'doc.waiting')}
+              onPress={() => router.push('/details')}
             />
           ))}
           <MenuRow

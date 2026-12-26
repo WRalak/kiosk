@@ -46,6 +46,23 @@ export function checkApp(
       expect(dead.filter((d) => !known.test(d))).toEqual([]);
     });
 
+    it('answers every press with something to see', () => {
+      // `Press` dims under the finger. A bare Pressable shows nothing, and feels like a dead button.
+      const silent = [...own, ...files(join(packages, 'authentication/src'))].flatMap(([file, code]) =>
+        [...code.matchAll(/<Pressable\b[\s\S]*?<\/Pressable>/g)]
+          .filter(([tag]) => !tag.includes('pressed'))
+          .map(() => file),
+      );
+      expect(silent).toEqual([]);
+      // A row of a menu without an arrow or a switch looks the same as one that opens something.
+      const idle = [...own, ...files(join(packages, 'authentication/src'))].flatMap(([file, code]) =>
+        [...code.matchAll(/<MenuRow\b[\s\S]*?\n\s*\/>/g)]
+          .filter(([tag]) => !/onPress=|toggle=|\{\.\.\.item\}/.test(tag))
+          .map(() => file),
+      );
+      expect(idle).toEqual([]);
+    });
+
     it('asks the server only for what its own person may use', () => {
       const others = ['customer', 'business', 'rider'].filter((r) => r !== app);
       for (const [file, code] of own)

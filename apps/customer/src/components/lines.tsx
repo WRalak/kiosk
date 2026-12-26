@@ -1,10 +1,10 @@
-import { Card, Divider, font, Row, Stepper, Text } from '@kiosk/ui';
+import { Card, Divider, font, Press, Row, Stepper, Text } from '@kiosk/ui';
 import { ProductPicture } from '@kiosk/ui/product';
 import { formatMoney } from '@kiosk/utilities';
 import type { quoteResponse } from '@kiosk/validation';
 import type { z } from 'zod';
 import { Fragment } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { t } from '@/i18n';
 import { choicesOf } from '@/lib/basket';
 import { useBasket } from '@/stores/basket';
@@ -37,7 +37,7 @@ export function BasketLines({
             </View>
             <View style={{ alignItems: 'center' }}>
               <Stepper small qty={line.qty} onChange={(n) => setQty(line.key, n)} />
-              <Pressable
+              <Press
                 accessibilityRole="button"
                 accessibilityLabel={t('basket.removeItem', { name: line.name })}
                 onPress={() => setQty(line.key, 0)}
@@ -46,7 +46,7 @@ export function BasketLines({
                 <Text v="label" style={{ textDecorationLine: 'underline' }}>
                   {t('basket.remove')}
                 </Text>
-              </Pressable>
+              </Press>
             </View>
           </Row>
         </Fragment>

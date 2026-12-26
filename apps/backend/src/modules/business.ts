@@ -448,6 +448,7 @@ export function businessRoutes(api: Api, deps: Deps): void {
       return {
         moves: moves.map((m) => ({
           id: String(m.id),
+          ...(products.some((p) => p.id === m.productId) && { productId: String(m.productId) }),
           product: `${products.find((p) => p.id === m.productId)?.name ?? 'Removed product'}${m.variant ? `, ${m.variant}` : ''}`,
           change: m.change,
           balance: m.balance,

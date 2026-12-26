@@ -17,7 +17,7 @@ import {
   type LucideIcon,
 } from '@kiosk/ui/icons';
 import { useState } from 'react';
-import { Image, Linking, Pressable, View } from 'react-native';
+import { Image, Linking, View } from 'react-native';
 import type { z } from 'zod';
 import { paidLabel, shopBadge } from '@/components/shop-order';
 import { ProductPicture } from '@kiosk/ui/product';
@@ -34,6 +34,7 @@ import {
   Field,
   Line,
   Picture,
+  Press,
   Row,
   Screen,
   Sheet,
@@ -341,7 +342,7 @@ function LeaveSheet({
   return (
     <Sheet open={open} onClose={onClose} title={t('leave.title')}>
       {(shown.length ? shown : LEAVE.slice(0, 1)).map(({ mode, icon: Icon }) => (
-        <Pressable key={mode} accessibilityRole="button" disabled={busy} onPress={() => onPick(mode)}>
+        <Press key={mode} accessibilityRole="button" disabled={busy} onPress={() => onPick(mode)}>
           <Card>
             <Row gap={12}>
               <View
@@ -362,7 +363,7 @@ function LeaveSheet({
               </View>
             </Row>
           </Card>
-        </Pressable>
+        </Press>
       ))}
       {error && <ErrorText>{message(error)}</ErrorText>}
       <Button kind="outline" label={t('common.close')} busy={busy} onPress={onClose} />

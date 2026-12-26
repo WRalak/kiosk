@@ -29,23 +29,26 @@ These are the real apps in a browser with the local API behind them, not drawing
 
 ## Decisions
 
-| Decision                                                                                    | Why                                                                             |
-| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| One bar in `packages/ui/src/tabs.tsx`; each app says in its own layout what is on it        | One family, three identities, and one place to fix                              |
-| A short mark in the app's colour slides over the open tab; icon and word turn a dark shade  | Colour, weight and the mark all say it, so nobody depends on colour alone       |
-| Lucide icons, 24 px, all outlined, thicker when open                                        | The library already in use. No filled ones mixed in                             |
-| Words of 12 px that grow with the phone's text size as far as the longest one fits          | A cut-off word says less than a smaller one                                     |
-| The slide runs on the phone's animation thread for 0.18 s, or not at all if movement is off | Costs a cheap phone next to nothing                                             |
-| Numbers only for real things waiting: open orders, new orders, offered deliveries           | An invented number would be ignored after a day                                 |
-| The basket is a button at the top right of every customer tab                               | As asked: not a sixth tab                                                       |
-| Saved holds businesses and products                                                         | Products are new: table `saved_products`, `GET /v1/customer/saved-products`     |
-| Home and Account became Dashboard and More in the business app; Jobs became Deliveries      | As asked. The pages keep their addresses, so links and notifications still work |
-| New orders come first on the dashboard, and a dark strip leads to them from the other tabs  | Somebody is waiting for an answer                                               |
-| Open or closed is at the top right of every business tab and opens the hours                | It decides whether orders come at all                                           |
-| A green strip leads a rider back to the delivery from every tab. No offers are counted then | One thing to do at a time                                                       |
-| Muted words stay `#4B5563`, darker than the `#6B7280` asked for                             | Small words need the contrast in sunlight                                       |
-| Back goes to the first tab, then out. A page opened by a link goes to the front page first  | What Android users expect. Before, Back closed the app there                    |
-| The bar hides while somebody types on Android                                               | It would sit on top of the keyboard                                             |
+| Decision                                                                                          | Why                                                                             |
+| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| One bar in `packages/ui/src/tabs.tsx`; each app says in its own layout what is on it              | One family, three identities, and one place to fix                              |
+| The open tab's icon sits in a filled shape of the app's colour, which slides; its word is bold    | Easier to see than the thin line that was there first, and not by colour alone  |
+| Tabs inside a page use the same colour, with small counts                                         | The two kinds of tabs read as one family                                        |
+| Whole rows and figures open what they show. Every press dims. A figure that opens nothing is flat | On the Stock page only a small button worked, and the rest seemed dead          |
+| Adding a product is a button over the page's corner                                               | A bar above the tabs, and the order strip, made three bars on top of each other |
+| Lucide icons, 24 px, all outlined, thicker when open                                              | The library already in use. No filled ones mixed in                             |
+| Words of 12 px that grow with the phone's text size as far as the longest one fits                | A cut-off word says less than a smaller one                                     |
+| The slide runs on the phone's animation thread for 0.18 s, or not at all if movement is off       | Costs a cheap phone next to nothing                                             |
+| Numbers only for real things waiting: open orders, new orders, offered deliveries                 | An invented number would be ignored after a day                                 |
+| The basket is a button at the top right of every customer tab                                     | As asked: not a sixth tab                                                       |
+| Saved holds businesses and products                                                               | Products are new: table `saved_products`, `GET /v1/customer/saved-products`     |
+| Home and Account became Dashboard and More in the business app; Jobs became Deliveries            | As asked. The pages keep their addresses, so links and notifications still work |
+| New orders come first on the dashboard, and a dark strip leads to them from the other tabs        | Somebody is waiting for an answer                                               |
+| Open or closed is at the top right of every business tab and opens the hours                      | It decides whether orders come at all                                           |
+| A green strip leads a rider back to the delivery from every tab. No offers are counted then       | One thing to do at a time                                                       |
+| Muted words stay `#4B5563`, darker than the `#6B7280` asked for                                   | Small words need the contrast in sunlight                                       |
+| Back goes to the first tab, then out. A page opened by a link goes to the front page first        | What Android users expect. Before, Back closed the app there                    |
+| The bar hides while somebody types on Android                                                     | It would sit on top of the keyboard                                             |
 
 ## Alerts for shops and riders
 

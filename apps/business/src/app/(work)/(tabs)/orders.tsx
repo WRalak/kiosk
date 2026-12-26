@@ -1,5 +1,5 @@
 import { ReceiptText } from '@kiosk/ui/icons';
-import { useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { NoAccess, ShopOrderCard, stageOf, type Stage } from '@/components/shop-order';
 import { Bones, NoRows, Notice, rowsOf } from '@kiosk/ui/states';
 import { ListScreen, Screen, Segments } from '@kiosk/ui';
@@ -8,17 +8,18 @@ import { ShopState } from '@/components/shop-state';
 import { t } from '@/i18n';
 import { useCan, useShop, useShopOrders } from '@/lib/work';
 
+const TABS: Stage[] = ['new', 'preparing', 'ready', 'done'];
+
 export default function BusinessOrders() {
   const shop = useShop();
   const allowed = useCan('orders');
   const orders = useShopOrders();
-  const [stage, setStage] = useState<Stage>('new');
+  const router = useRouter();
+  // In the address, so that the figures on the dashboard open the right one.
+  const asked = useLocalSearchParams<{ stage?: string }>().stage;
+  const stage = TABS.find((s) => s === asked) ?? 'new';
   const all = rowsOf(orders, (d) => d.orders);
   const count = (s: Stage) => all.filter((o) => stageOf(o) === s).length;
-  const label = (s: Stage) => {
-    const n = s === 'done' ? 0 : count(s);
-    return n ? `${t(`shopOrder.tab.${s}`)} ${n}` : t(`shopOrder.tab.${s}`);
-  };
   const refresh = { busy: orders.isRefetching && !orders.isPending, go: () => void orders.refetch() };
   const top = (
     <TabHead title={t('orders.title')}>
@@ -41,10 +42,11 @@ export default function BusinessOrders() {
           {top}
           <Segments
             value={stage}
-            onChange={setStage}
-            options={(['new', 'preparing', 'ready', 'done'] as const).map((key) => ({
+            onChange={(next) => router.setParams({ stage: next })}
+            options={TABS.map((key) => ({
               key,
-              label: label(key),
+              label: t(`shopOrder.tab.${key}`),
+              ...(key !== 'done' && { count: count(key) }),
             }))}
           />
         </>

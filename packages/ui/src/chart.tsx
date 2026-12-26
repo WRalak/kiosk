@@ -1,9 +1,9 @@
 import { formatMoney } from '@kiosk/utilities';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { t } from './i18n';
 import { dayName } from '@kiosk/utilities/time';
-import { colors, font, Text } from '.';
+import { colors, font, Press, Text } from '.';
 
 const weekday = (day: string) => 'SMTWTFS'.charAt(new Date(`${day}T09:00:00Z`).getUTCDay());
 
@@ -37,7 +37,7 @@ export function DayBars({
         }}
       >
         {days.map((d, i) => (
-          <Pressable
+          <Press
             key={d.day}
             accessibilityRole="button"
             accessibilityLabel={`${dayName(`${d.day}T09:00:00Z`)}, ${formatMoney(d.amount)}`}
@@ -52,7 +52,7 @@ export function DayBars({
                 backgroundColor: i === (picked ?? days.length - 1) ? color : rest,
               }}
             />
-          </Pressable>
+          </Press>
         ))}
       </View>
       <View style={{ flexDirection: 'row', gap: wide ? 2 : 10 }}>

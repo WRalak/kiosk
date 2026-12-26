@@ -3,7 +3,7 @@ import { businessProduct, type BusinessProduct } from '@kiosk/validation';
 import { useRouter } from 'expo-router';
 import { Boxes, Package, Plus, Tag } from '@kiosk/ui/icons';
 import { memo, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { ProductPicture } from '@kiosk/ui/product';
 import { NoAccess } from '@/components/shop-order';
 import { Bones, message, NoRows, Notice, rowsOf } from '@kiosk/ui/states';
@@ -11,13 +11,13 @@ import {
   Badge,
   Button,
   Card,
-  Chip,
-  Chips,
   ErrorText,
   Field,
   ListScreen,
+  Press,
   Row,
   Screen,
+  Segments,
   Text,
   Toggle,
 } from '@kiosk/ui';
@@ -59,7 +59,7 @@ export default function Products() {
     <ListScreen
       top={12}
       refresh={{ busy: products.isRefetching && !products.isPending, go: () => void products.refetch() }}
-      footer={
+      float={
         <Button
           kind="yellow"
           icon={Plus}
@@ -93,16 +93,15 @@ export default function Products() {
               />
             )}
           </Row>
-          <Chips>
-            {(['all', 'low', 'hidden'] as const).map((key) => (
-              <Chip
-                key={key}
-                label={`${t(`products.${key}`)} ${all.filter(VIEWS[key]).length}`}
-                on={view === key}
-                onPress={() => setView(key)}
-              />
-            ))}
-          </Chips>
+          <Segments
+            value={view}
+            onChange={setView}
+            options={(['all', 'low', 'hidden'] as const).map((key) => ({
+              key,
+              label: t(`products.${key}`),
+              count: all.filter(VIEWS[key]).length,
+            }))}
+          />
           {flip.error && <ErrorText>{message(flip.error)}</ErrorText>}
         </>
       }
@@ -141,7 +140,7 @@ const ProductRow = memo(function ProductRow({
   return (
     <Card pad={12}>
       <Row>
-        <Pressable
+        <Press
           accessibilityRole="button"
           accessibilityHint={t('products.edit')}
           onPress={() => router.push(`/product/${p.id}`)}
@@ -167,7 +166,7 @@ const ProductRow = memo(function ProductRow({
               <Text v="tiny">{t('products.stock', { n: p.stock })}</Text>
             )}
           </View>
-        </Pressable>
+        </Press>
         <Toggle
           on={on}
           label={t('products.onSale', { name: p.name })}

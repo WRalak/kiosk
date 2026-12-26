@@ -250,6 +250,7 @@ export const words = {
     'Customers see this only while KIOSK sells goods with a minimum age here and your licence is approved.',
   'products.bad.makeDays': 'Enter 1 to 120 days',
   'products.bad.measurements': 'List each one once, up to 15',
+  'inventory.howMany': 'How many',
   'inventory.which': 'Which one?',
   'profileShop.where': 'Where you deliver',
   'profileShop.radiusKm': 'Farthest you deliver (km)',

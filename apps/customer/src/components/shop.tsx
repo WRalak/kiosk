@@ -4,7 +4,7 @@ import { adsResponse, okResponse, type AdPlacement, type BusinessCard } from '@k
 import { useRouter } from 'expo-router';
 import { Motorbike, Clock, Star } from '@kiosk/ui/icons';
 import { memo, useState, type ReactElement } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import { t } from '@/i18n';
 import { api } from '@kiosk/api-client';
 import { categoryName } from '@kiosk/ui/category';
@@ -14,7 +14,7 @@ import { askFrom, useChosenAddress } from '@/lib/data';
 import { useLoad } from '@kiosk/api-client/query';
 import { momentText, OpenBadge, stateName } from '@kiosk/ui/hours';
 import { useBasket } from '@/stores/basket';
-import { Badge, colors, Confirm, Row, Text } from '@kiosk/ui';
+import { Badge, colors, Confirm, Press, Row, Text } from '@kiosk/ui';
 
 export const place = (b: BusinessCard) =>
   [
@@ -42,7 +42,7 @@ export const ShopCard = memo(function ShopCard({
 }) {
   const router = useRouter();
   return (
-    <Pressable
+    <Press
       accessibilityRole="button"
       accessibilityLabel={[
         sponsored && t('ad.label'),
@@ -100,7 +100,7 @@ export const ShopCard = memo(function ShopCard({
           {t('hours.opens', { when: momentText(business.opens) })}
         </Text>
       )}
-    </Pressable>
+    </Press>
   );
 });
 
@@ -112,7 +112,7 @@ export const SmallShop = memo(function SmallShop({ business }: { business: Busin
     business.distanceKm !== null && `${Math.max(0.1, business.distanceKm).toFixed(1)} km`,
   ].filter(Boolean);
   return (
-    <Pressable
+    <Press
       accessibilityRole="button"
       accessibilityLabel={[
         business.name,
@@ -154,7 +154,7 @@ export const SmallShop = memo(function SmallShop({ business }: { business: Busin
         </Row>
         <Text v="tiny">{`${t('common.minutes', business.minutes)} · ${fee(business)}`}</Text>
       </View>
-    </Pressable>
+    </Press>
   );
 });
 
@@ -214,7 +214,7 @@ export function useAddToBasket(done?: () => void): {
 export const ProductRow = memo(function ProductRow({ product: p }: { product: CatalogProduct }) {
   const router = useRouter();
   return (
-    <Pressable
+    <Press
       accessibilityRole="button"
       onPress={() => router.push({ pathname: '/product/[id]', params: { id: p.id, shop: p.businessId } })}
       style={{
@@ -234,6 +234,6 @@ export const ProductRow = memo(function ProductRow({ product: p }: { product: Ca
         </Text>
       </View>
       <Text v="strong">{p.inStock ? formatMoney(p.price) : t('store.soldOut')}</Text>
-    </Pressable>
+    </Press>
   );
 });

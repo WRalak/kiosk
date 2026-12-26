@@ -3,11 +3,11 @@ import { formatMoney } from '@kiosk/utilities';
 import { useRouter } from 'expo-router';
 import { ReceiptText } from '@kiosk/ui/icons';
 import { memo, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import type { z } from 'zod';
 import { useSignIn } from '@/components/guest';
 import { Bones, NoRows, Notice, rowsOf } from '@kiosk/ui/states';
-import { Badge, colors, ListScreen, Picture, Screen, Segments, Text } from '@kiosk/ui';
+import { Badge, colors, ListScreen, Picture, Press, Screen, Segments, Text } from '@kiosk/ui';
 import { TabHead } from '@kiosk/ui/tabs';
 import { BasketButton } from '@/components/basket-button';
 import { countItems, t, type Key } from '@/i18n';
@@ -26,7 +26,7 @@ const OrderRow = memo(function OrderRow({ order }: { order: Summary }) {
   const art = ownPhoto([order.business.cover]) ? cover : (CATEGORY_PHOTO[order.business.category] ?? cover);
   const what = order.itemCount === 1 ? order.firstItem : countItems(order.itemCount);
   return (
-    <Pressable
+    <Press
       accessibilityRole="button"
       onPress={() => router.push({ pathname: '/track/[id]', params: { id: order.id } })}
       style={{
@@ -51,7 +51,7 @@ const OrderRow = memo(function OrderRow({ order }: { order: Summary }) {
         </Text>
       </View>
       <Badge label={t(label)} tone={tone} />
-    </Pressable>
+    </Press>
   );
 });
 
@@ -104,7 +104,8 @@ export default function Orders() {
             options={[
               {
                 key: 'active',
-                label: count ? t('orders.activeCount', { n: count }) : t('orders.active'),
+                label: t('orders.active'),
+                count,
               },
               { key: 'past', label: t('orders.past') },
             ]}

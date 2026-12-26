@@ -5,7 +5,7 @@ import { Camera, Plus, Trash2 } from '@kiosk/ui/icons';
 import { here } from '@kiosk/shared-types';
 import { moneyText, parseMoney } from '@kiosk/utilities';
 import { useState } from 'react';
-import { Image, Pressable, View } from 'react-native';
+import { Image, View } from 'react-native';
 import { fieldError, problems } from '@kiosk/api-client/check';
 import { ProductPicture } from '@kiosk/ui/product';
 import { Bones, Loaded, message, Notice } from '@kiosk/ui/states';
@@ -20,6 +20,7 @@ import {
   ErrorText,
   Field,
   IconButton,
+  Press,
   Row,
   Screen,
   Text,
@@ -386,7 +387,7 @@ function Photos({
         {list.length === 0 && <ProductPicture image={null} size={120} />}
         {list.map((photo, i) => (
           <View key={photo.key} style={{ alignItems: 'center', gap: 4 }}>
-            <Pressable
+            <Press
               accessibilityRole="button"
               accessibilityLabel={t(i ? 'products.photoFirst' : 'products.photoMain', { n: i + 1 })}
               onPress={() => onChange([photo, ...list.filter((other) => other !== photo)])}
@@ -401,7 +402,7 @@ function Photos({
               ) : (
                 <ProductPicture image={photo.key} name={name} size={88} />
               )}
-            </Pressable>
+            </Press>
             <IconButton
               icon={Trash2}
               size={18}

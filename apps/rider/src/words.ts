@@ -37,6 +37,10 @@ export const words = {
   'ride.without': 'Go online without location',
   'ride.rating': 'Rating',
   'ride.onTime': 'On time',
+  'ride.ratingAbout':
+    'The average of the stars customers gave you after a delivery. It is “New” until the first one.',
+  'ride.onTimeAbout':
+    'Of all your finished deliveries, how many arrived within an hour of the order, or of the time the customer chose.',
   'ride.yours': 'Your delivery · #{number}',
   'ride.open': 'Open delivery',
   'ride.busy': 'Busy right now: {places}. Stay close to get jobs faster.',

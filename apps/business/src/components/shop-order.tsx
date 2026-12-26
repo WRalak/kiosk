@@ -4,14 +4,14 @@ import type { businessOrderSummary } from '@kiosk/validation';
 import { useRouter } from 'expo-router';
 import { Dot } from '@kiosk/ui/category';
 import { Lock, ShoppingBag } from '@kiosk/ui/icons';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import type { z } from 'zod';
 import { t, type Key } from '@/i18n';
 import { avatars } from '@kiosk/ui/brand';
 import { clock, dayName, daysAgo } from '@kiosk/utilities/time';
 import { useCan, useShop } from '@/lib/work';
 import { Notice } from '@kiosk/ui/states';
-import { Badge, Card, colors, Picture, Row, Text, type Tone } from '@kiosk/ui';
+import { Badge, Card, colors, Picture, Press, Row, Text, type Tone } from '@kiosk/ui';
 
 export type ShopOrder = z.output<typeof businessOrderSummary>;
 export type Stage = 'new' | 'preparing' | 'ready' | 'done';
@@ -64,7 +64,7 @@ export function ShopOrderCard({ order }: { order: ShopOrder }) {
     order.customer.estate ?? t('checkout.pickup'),
   ].join(' · ');
   return (
-    <Pressable
+    <Press
       accessibilityRole="button"
       accessibilityLabel={[
         order.customer.name,
@@ -103,7 +103,7 @@ export function ShopOrderCard({ order }: { order: ShopOrder }) {
           <Badge label={t(paid.label)} tone={paid.tone} />
         </Row>
       </Card>
-    </Pressable>
+    </Press>
   );
 }
 
@@ -112,7 +112,7 @@ export function ShopOrderRow({ order }: { order: ShopOrder }) {
   const router = useRouter();
   const state = shopBadge(order.status);
   return (
-    <Pressable
+    <Press
       accessibilityRole="button"
       accessibilityLabel={[
         `#${order.number}`,
@@ -129,7 +129,7 @@ export function ShopOrderRow({ order }: { order: ShopOrder }) {
         <Text v="tiny">{`${ago(order.placedAt)} · ${formatMoney(order.total)}`}</Text>
       </View>
       <Badge label={t(state.label)} tone={state.tone} />
-    </Pressable>
+    </Press>
   );
 }
 

@@ -9,7 +9,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { ChevronRight, Plus, Trash2 } from '@kiosk/ui/icons';
 import { useState, type ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import type { z } from 'zod';
 import { useUnsaved } from '@/components/unsaved';
 import { t } from '@/i18n';
@@ -27,11 +27,12 @@ import {
   Field,
   font,
   IconButton,
+  Press,
   Row,
   Screen,
   Sheet,
   Text,
-  Toggle,
+  Flip,
 } from '@kiosk/ui';
 import { dayText, momentText, OpenBadge, openingText, periodsText } from '@kiosk/ui/hours';
 import { Bones, Loaded, message } from '@kiosk/ui/states';
@@ -153,19 +154,23 @@ function Editor({ shop }: { shop: Shop }) {
         )}
       </Card>
       <Card>
-        <Row>
-          <View style={{ flex: 1, gap: 2 }}>
+        {may && hours.schedulingAllowed ? (
+          <Flip
+            on={later.isPending ? later.variables : hours.takesScheduled}
+            label={t('hoursPage.later')}
+            onChange={(on) => later.mutate(on)}
+          >
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text v="h3">{t('hoursPage.later')}</Text>
+              <Text v="small">{t('hoursPage.laterNote')}</Text>
+            </View>
+          </Flip>
+        ) : (
+          <>
             <Text v="h3">{t('hoursPage.later')}</Text>
             <Text v="small">{t(hours.schedulingAllowed ? 'hoursPage.laterNote' : 'hoursPage.laterOff')}</Text>
-          </View>
-          {may && hours.schedulingAllowed && (
-            <Toggle
-              on={later.isPending ? later.variables : hours.takesScheduled}
-              label={t('hoursPage.later')}
-              onChange={(on) => later.mutate(on)}
-            />
-          )}
-        </Row>
+          </>
+        )}
         {later.error && <ErrorText>{message(later.error)}</ErrorText>}
       </Card>
       {day !== null && (
@@ -199,7 +204,7 @@ function Editor({ shop }: { shop: Shop }) {
 }
 
 const DayRow = ({ label, value, onPress }: { label: string; value: string; onPress?: () => void }) => (
-  <Pressable
+  <Press
     accessibilityRole={onPress ? 'button' : undefined}
     accessibilityLabel={`${label}, ${value}`}
     disabled={!onPress}
@@ -211,7 +216,7 @@ const DayRow = ({ label, value, onPress }: { label: string; value: string; onPre
     </Text>
     <Text style={{ flex: 1.2, textAlign: 'right' }}>{value}</Text>
     {onPress && <ChevronRight size={18} color={colors.muted} />}
-  </Pressable>
+  </Press>
 );
 
 // ---- Now ----
@@ -409,12 +414,11 @@ const tidy = (periods: Period[]) =>
     .sort((a, b) => a.from.localeCompare(b.from));
 
 const OpenThatDay = ({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) => (
-  <Row>
+  <Flip on={on} label={t('hoursPage.openDay')} onChange={onChange} style={{ minHeight: 44 }}>
     <Text v="strong" style={{ flex: 1 }}>
       {t(on ? 'hoursPage.openDay' : 'hoursPage.closedDay')}
     </Text>
-    <Toggle on={on} label={t('hoursPage.openDay')} onChange={onChange} />
-  </Row>
+  </Flip>
 );
 
 function PeriodsSheet({

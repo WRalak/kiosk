@@ -491,6 +491,8 @@ export const refundBody = z.strictObject({
 });
 export const refund = z.object({
   id: objectId,
+  /** Newer than the first apps. */
+  orderId: objectId.optional(),
   orderNumber: z.string(),
   amount: money.nullable(),
   reason: z.string(),

@@ -14,7 +14,7 @@ import {
 } from '@kiosk/ui/icons';
 import { shareOnWhatsApp } from '@kiosk/ui/share';
 import { useState } from 'react';
-import { Linking, Pressable, View } from 'react-native';
+import { Linking, View } from 'react-native';
 import { AmountRows } from '@/components/quote';
 import { Bone, Loaded, message } from '@kiosk/ui/states';
 import { TrackMap } from '@kiosk/ui/track';
@@ -31,6 +31,7 @@ import {
   IconButton,
   Line,
   Picture,
+  Press,
   Row,
   Screen,
   Text,
@@ -440,7 +441,7 @@ function Rating({ order }: { order: CustomerOrder }) {
       </Text>
       <Row gap={4}>
         {[1, 2, 3, 4, 5].map((n) => (
-          <Pressable
+          <Press
             key={n}
             accessibilityRole="button"
             accessibilityLabel={t('track.star', { n })}
@@ -453,7 +454,7 @@ function Rating({ order }: { order: CustomerOrder }) {
               color={given && n <= given ? colors.orange : colors.muted}
               fill={given && n <= given ? colors.orange : 'none'}
             />
-          </Pressable>
+          </Press>
         ))}
       </Row>
       {rate.error && <ErrorText>{message(rate.error)}</ErrorText>}

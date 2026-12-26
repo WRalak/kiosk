@@ -23,6 +23,7 @@ import {
   Footer,
   IconButton,
   listPace,
+  Press,
   Row,
   Sheet,
   styles,
@@ -331,7 +332,7 @@ const ProductTile = memo(function ProductTile({
         opacity: p.inStock ? 1 : 0.6,
       }}
     >
-      <Pressable
+      <Press
         accessibilityRole="button"
         accessibilityLabel={`${p.name}, ${formatMoney(p.price)}`}
         onPress={() => router.push({ pathname: '/product/[id]', params: { id: p.id, shop } })}
@@ -351,7 +352,7 @@ const ProductTile = memo(function ProductTile({
         <Text color={colors.charcoal} numberOfLines={2} style={{ fontFamily: font.semibold, lineHeight: 20 }}>
           {p.name}
         </Text>
-      </Pressable>
+      </Press>
       <Row gap={6} style={{ minHeight: 36, marginTop: 'auto' }}>
         <View
           style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 6 }}

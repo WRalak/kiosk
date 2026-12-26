@@ -5,7 +5,6 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Heart, Store } from '@kiosk/ui/icons';
 import { useSignIn } from '@/components/guest';
 import { Fragment, useState } from 'react';
-import { Pressable } from 'react-native';
 import { example, ownPhoto } from '@kiosk/ui/art';
 import { ProductPicture } from '@kiosk/ui/product';
 import { useAddToBasket } from '@/components/shop';
@@ -20,6 +19,7 @@ import {
   ErrorText,
   Field,
   IconButton,
+  Press,
   Row,
   Screen,
   Sheet,
@@ -144,7 +144,7 @@ export default function Product() {
               {product.images.length > 1 && (
                 <Chips>
                   {product.images.map((image, i) => (
-                    <Pressable
+                    <Press
                       key={image}
                       accessibilityRole="button"
                       accessibilityLabel={t('product.photo', { n: i + 1, of: product.images.length })}
@@ -157,7 +157,7 @@ export default function Product() {
                       }}
                     >
                       <ProductPicture image={image} size={56} />
-                    </Pressable>
+                    </Press>
                   ))}
                 </Chips>
               )}

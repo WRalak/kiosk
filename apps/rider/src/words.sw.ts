@@ -30,6 +30,9 @@ export const wordsSw: Partial<Record<keyof typeof words, string>> = {
   'ride.without': 'Endelea bila kushiriki mahali',
   'ride.rating': 'Nyota',
   'ride.onTime': 'Kwa wakati',
+  'ride.ratingAbout': 'Wastani wa nyota ulizopewa na wateja baada ya kuwapelekea oda.',
+  'ride.onTimeAbout':
+    'Kati ya oda zote ulizopeleka, ni ngapi zilizofika ndani ya saa moja tangu oda iwekwe, au tangu muda ambao mteja alichagua.',
   'ride.yours': 'Oda yako · #{number}',
   'ride.open': 'Fungua oda',
   'ride.busy': 'Kuna shughuli nyingi: {places}. Kaa karibu upate kazi haraka.',

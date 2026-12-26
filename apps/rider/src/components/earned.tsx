@@ -9,14 +9,16 @@ export const EarnedCard = ({
   amount,
   note,
   dark,
+  onPress,
 }: {
   label: string;
   amount: number;
   note?: string;
   /** On the green top of the home page. */
   dark?: boolean;
+  onPress?: () => void;
 }) => (
-  <Card tint={dark ? colors.greenDark : colors.greenFill} pad={18}>
+  <Card tint={dark ? colors.greenDark : colors.greenFill} pad={18} onPress={onPress}>
     <Row>
       <View style={{ flex: 1, gap: 2 }}>
         <Text v="strong" color={colors.white}>

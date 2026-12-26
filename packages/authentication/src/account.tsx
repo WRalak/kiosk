@@ -18,7 +18,7 @@ import {
   Trash2,
 } from '@kiosk/ui/icons';
 import { useState } from 'react';
-import { Linking, Pressable, View } from 'react-native';
+import { Linking, View } from 'react-native';
 import { t } from '@kiosk/ui/i18n';
 import { api } from '@kiosk/api-client';
 import { avatars } from '@kiosk/ui/brand';
@@ -30,7 +30,7 @@ import { message } from '@kiosk/ui/states';
 import { useMarket } from '@kiosk/api-client/market';
 import { useSettings } from '@kiosk/api-client/settings';
 import { LANGUAGES } from '@kiosk/shared-types';
-import { Button, Choice, ErrorText, Toggle, Menu, MenuRow, Picture, Sheet, Text } from '@kiosk/ui';
+import { Button, Choice, ErrorText, Menu, MenuRow, Picture, Press, Sheet, Text } from '@kiosk/ui';
 
 /** Who is signed in. Tap to change the name or email. */
 export function AccountTop() {
@@ -38,7 +38,7 @@ export function AccountTop() {
   const me = useSession((s) => s.me);
   if (!me) return null;
   return (
-    <Pressable
+    <Press
       accessibilityRole="button"
       accessibilityHint={t('account.edit')}
       onPress={() => router.push('/auth/profile?edit=1')}
@@ -49,7 +49,7 @@ export function AccountTop() {
         <Text v="h2">{me.name}</Text>
         <Text>{[formatPhone(me.phone), me.email].filter(Boolean).join(' · ')}</Text>
       </View>
-    </Pressable>
+    </Press>
   );
 }
 
@@ -113,13 +113,10 @@ export function AccountRest() {
             icon={Tag}
             label={t('account.offers')}
             note={t('account.offersNote')}
-            end={
-              <Toggle
-                on={offers.isPending ? offers.variables : Boolean(me?.marketing)}
-                label={t('account.offers')}
-                onChange={(on) => offers.mutate(on)}
-              />
-            }
+            toggle={{
+              on: offers.isPending ? offers.variables : Boolean(me?.marketing),
+              onChange: (on) => offers.mutate(on),
+            }}
           />
         )}
         <MenuRow
@@ -132,13 +129,7 @@ export function AccountRest() {
           icon={Signal}
           label={t('saver.title')}
           note={t('saver.note')}
-          end={
-            <Toggle
-              on={settings.saver}
-              label={t('saver.title')}
-              onChange={(saver) => settings.set({ saver })}
-            />
-          }
+          toggle={{ on: settings.saver, onChange: (saver) => settings.set({ saver }) }}
         />
         <MenuRow
           icon={BookOpen}

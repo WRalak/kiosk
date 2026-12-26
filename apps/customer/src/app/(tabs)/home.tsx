@@ -3,7 +3,7 @@ import { useIsFetching, useQueryClient } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
 import { ChevronDown, LayoutGrid, MapPin, Search, Store } from '@kiosk/ui/icons';
 import type { ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, View, useWindowDimensions } from 'react-native';
 import { BasketButton } from '@/components/basket-button';
 import { useSignIn } from '@/components/guest';
 import { SmallShop, Sponsored } from '@/components/shop';
@@ -55,26 +55,30 @@ const Pill = ({ label }: { label: string }) => (
   </View>
 );
 /** The way to one category, or to all of them. */
-const Round = ({ label, onPress, children }: { label: string; onPress: () => void; children: ReactNode }) => (
-  <Pressable
-    accessibilityRole="button"
-    accessibilityLabel={label}
-    onPress={onPress}
-    style={({ pressed }) => [{ width: '25%', alignItems: 'center', gap: 6 }, pressed && styles.pressed]}
-  >
-    {children}
-    <Text
-      v="tiny"
-      center
-      numberOfLines={2}
-      maxFontSizeMultiplier={1.2}
-      color={colors.charcoal}
-      style={{ fontFamily: font.medium, fontSize: 12, lineHeight: 15 }}
+const Round = ({ label, onPress, children }: { label: string; onPress: () => void; children: ReactNode }) => {
+  // A quarter of a narrow phone is too little for the longest name at full size, and a name must not break in two.
+  const fits = Math.min(1.2, useWindowDimensions().width / 360);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [{ width: '25%', alignItems: 'center', gap: 6 }, pressed && styles.pressed]}
     >
-      {label}
-    </Text>
-  </Pressable>
-);
+      {children}
+      <Text
+        v="tiny"
+        center
+        numberOfLines={2}
+        maxFontSizeMultiplier={Math.max(1, fits)}
+        color={colors.charcoal}
+        style={{ fontFamily: font.medium, fontSize: 12 * Math.min(1, fits), lineHeight: 15 }}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+};
 
 export default function Home() {
   const router = useRouter();

@@ -75,18 +75,19 @@ Expo Go never shows an app's own splash, so the start page now looks like it.
 
 ## Results
 
-| Check                                                                                              | Result                                                       |
-| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| Automated tests, among them saved products, ring timing and word sizes                             | PASS                                                         |
-| Every tab pressed in the three apps, in a browser, at 320, 360 and 393 points                      | PASS                                                         |
-| Every page opened at 360 points: errors, cut words, words off the page                             | PASS                                                         |
-| Basket button and count, saving a product, pressing the open tab, Back from a tab                  | PASS                                                         |
-| Every row of More, Settlements opening on payouts, the order strip, the delivery strip from 5 tabs | PASS                                                         |
-| Less, more, Remove and the minimum at checkout                                                     | PASS                                                         |
-| Android emulator: tabs, Back, large words, three sizes, clear of the phone's own buttons, the ring | Runs in the `Mobile` workflow with `scripts/phone-check.mjs` |
-| iPhone simulator                                                                                   | Only when the `Mobile` workflow is started by hand           |
-| A real Android phone or iPhone: feel, sound, vibration, screen reader                              | BLOCKED: none here                                           |
-| Notifications with the app closed                                                                  | BLOCKED: needs an installed build and Expo's push service    |
+| Check                                                                                                      | Result                                                    |
+| ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| Automated tests, among them saved products, ring timing and word sizes                                     | PASS                                                      |
+| Every tab pressed in the three apps, in a browser, at 320, 360 and 393 points                              | PASS                                                      |
+| Every page opened at 360 points: errors, cut words, words off the page                                     | PASS                                                      |
+| Basket button and count, saving a product, pressing the open tab, Back from a tab                          | PASS                                                      |
+| Every row of More, Settlements opening on payouts, the order strip, the delivery strip from 5 tabs         | PASS                                                      |
+| Less, more, Remove and the minimum at checkout                                                             | PASS                                                      |
+| Android 14 emulator, release builds: tabs, Back, large words, five sizes, clear of the phone's own buttons | PASS, within one pixel of rounding                        |
+| Android 14 emulator: the ring for a new order and an offered delivery, with sound and vibration on         | PASS                                                      |
+| iPhone simulator                                                                                           | Only when the `Mobile` workflow is started by hand        |
+| A real Android phone or iPhone: feel, sound, vibration, screen reader                                      | BLOCKED: none here                                        |
+| Notifications with the app closed                                                                          | BLOCKED: needs an installed build and Expo's push service |
 
 ## Still open
 

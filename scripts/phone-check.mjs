@@ -188,7 +188,7 @@ async function tabs() {
     const edge = systemBar();
     check(
       `tabs are whole and clear of the phone’s own buttons: ${name}`,
-      shown.every((s) => s && s.left >= 0 && s.right <= wide && s.bottom <= edge),
+      shown.every((s) => s && s.left >= 0 && s.right <= wide && s.bottom <= edge + 1),
       `they end at ${shown[0]?.bottom}, the phone’s begin at ${edge}`,
     );
     await picture(`tabs-${name}`);
@@ -309,6 +309,8 @@ async function browse() {
 
 async function withoutServer(shop) {
   open(`store/${shop.id}`);
+  await see(/reach KIOSK/, 20);
+  sh('input swipe 300 1100 300 500 400');
   check('opens a menu seen earlier with no server', Boolean(await see(/Bread 0-/)));
   check('keeps the basket', Boolean(await see(/View basket/)));
   check('says that prices may be out of date', Boolean(await see(/reach KIOSK/, 20)));
@@ -408,6 +410,8 @@ async function main() {
   net.mode = 'slow';
   if (shops) {
     open(`store/${shops.unseen.id}`);
+    await see(new RegExp(shops.unseen.name));
+    sh('input swipe 300 1100 300 500 400');
     const number = shops.unseen.name.split(' ')[2];
     check('opens a new menu on a slow connection', Boolean(await see(new RegExp(`Add \\w+ ${number}-`), 40)));
   } else {

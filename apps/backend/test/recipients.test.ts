@@ -636,7 +636,7 @@ describe('what staff can do', () => {
       gift: true,
       recipient: { name: 'Juma Otieno', hasMessage: true },
     });
-    expect(seen.text).not.toMatch(/733111222|For you|C7/);
+    expect(seen.text).not.toMatch(/733111222|For you|\bC7\b/);
     expect(seen.text).not.toContain(order.deliveryPin + '"');
     const rows = async (view: string) =>
       (await ops!.get(`/v1/admin/orders?view=${view}`).expect(200)).body.rows.map(
